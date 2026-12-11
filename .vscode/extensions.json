@@ -1,0 +1,10 @@
+{
+    "recommendations": [
+        "EditorConfig.EditorConfig",
+        "nefrob.vscode-just-syntax",
+        "redhat.vscode-yaml",
+        "rust-lang.rust-analyzer",
+        "rvben.rumdl",
+        "Shellomo.enhanced-toml"
+    ]
+}

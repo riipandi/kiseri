@@ -1,0 +1,27 @@
+[package]
+name = "kiseri-cli"
+description = "Command-line tool for kiseri: migrations, seeds, and one-off queries"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["database", "command-line-utilities"]
+
+# `cargo binstall kiseri-cli` downloads the release archive instead of compiling.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/kiseri-{ version }-{ target }.tar.gz"
+bin-dir = "kiseri-{ version }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[[bin]]
+name = "kiseri"
+path = "src/main.rs"
+# The binary shares the name `kiseri` with the core library, and both docs would write target/doc/kiseri.
+doc = false
+
+[lints]
+workspace = true

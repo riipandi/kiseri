@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json
+
+# The databases the integration suites run against: `just compose-up`, then `just test-pg`.
+# SQLite and Turso are embedded and need no service. The credentials match `.env.example` and
+# CI's service container; they are throwaway test values.
+
+name: kiseri
+
+x-common: &common
+  networks: ["intranet"]
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cpus: 1.0
+
+services:
+  pgsql:
+    <<: *common
+    image: docker.io/postgres:${PGSQL_VERSION:-18-trixie}
+    hostname: pgsql
+    ports: ["${PGSQL_PORT:-5432}:5432"]
+    volumes: ["pgsql_data:/var/lib/postgresql:rw"]
+    environment:
+      POSTGRES_DB: kiseri_test
+      POSTGRES_USER: kiseri
+      POSTGRES_PASSWORD: kiseri
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+      # Extra databases created on first start (comma-separated), see the pgsql_multidb config.
+      POSTGRES_DATABASES: kiseri_dev
+    configs: [{ source: pgsql_multidb, target: /docker-entrypoint-initdb.d/multidb.sh }]
+    shm_size: 256m
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+configs:
+  pgsql_multidb:
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      [ -z "$${POSTGRES_DATABASES:-}" ] && exit 0
+      IFS=',' read -ra databases <<<"$$POSTGRES_DATABASES"
+      for db in "$${databases[@]}"; do
+        echo "Creating database '$$db' owned by '$$POSTGRES_USER'"
+        psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
+          -c "CREATE DATABASE \"$$db\" WITH OWNER = \"$$POSTGRES_USER\" ENCODING = 'UTF8' TEMPLATE = template0;"
+      done
+
+volumes:
+  pgsql_data:
+
+networks:
+  intranet:
+    driver: bridge
+    enable_ipv6: false

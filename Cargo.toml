@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/riipandi/kiseri"
+authors = ["Aris Ripandi"]
+keywords = ["sql", "query-builder", "database", "postgres", "sqlite"]
+categories = ["database"]
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unreachable_pub = "deny"
+private_interfaces = "deny"
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+[workspace.dependencies]
+
+# Line tables keep backtraces readable while cutting debug info, so dev builds link faster and cache smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+# Release archives for the CLI (Homebrew, cargo-binstall).
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

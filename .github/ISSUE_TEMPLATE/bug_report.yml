@@ -1,0 +1,112 @@
+name: Bug report
+description: Something does not work as expected or as documented.
+title: '[Bug]: '
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. A report with a minimal reproduction gets fixed first.
+        Security problems go through the private advisory form, never a public issue (see `SECURITY.md`).
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched the open and closed issues and found no report of this.
+          required: true
+        - label: I can reproduce it on the latest release or on `main`.
+          required: true
+
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: The crate and the part of it this is about.
+      placeholder: e.g. kiseri's select builder, the Postgres driver, the migrator, `kiseri migrate`
+    validations:
+      required: true
+
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - Blocker — no workaround, data loss, or a crash
+        - Major — a feature does not work, with a workaround
+        - Minor — cosmetic, or an edge case
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release tag or commit you are on.
+      placeholder: v0.9.0 or 5447208e
+    validations:
+      required: true
+
+  - type: input
+    id: regression
+    attributes:
+      label: Last version that worked
+      description: Leave empty if it never worked or you do not know.
+      placeholder: v0.8.0
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: What you saw. Include the exact error message.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: |
+        The smallest builder code or a failing test that shows it. For wrong SQL, include the
+        compiled SQL and parameters (`.compile()`) next to the SQL you expected.
+      placeholder: |
+        let query = db.select_from("wizard").select(["name"]).compile();
+        // got:      ...
+        // expected: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Fill in what applies.
+      value: |
+        - OS:
+        - Rust (`rustc --version`):
+        - kiseri crates and versions:
+        - Dialect: SQLite / Postgres
+        - Database server version (`select version()` or `select sqlite_version()`):
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Terminal output, a panic backtrace, or the database log. It is rendered as code, so no backticks are needed.
+      render: shell
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: A suspected cause, a workaround you found, or related issues.

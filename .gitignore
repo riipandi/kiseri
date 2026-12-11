@@ -1,0 +1,44 @@
+/.idea
+.DS_Store
+.DS_Store?
+/coverage
+/[Tt]emp/
+/[Tt]mp/
+/target/
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.rumdl_cache/
+*.log
+coverage.*
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+*.bak
+*.pid
+*~
+*.profraw
+*.profdata
+lcov.info
+
+# Claude Code
+.claude/settings.local.json
+/.claude/worktrees/
+
+# SQLite databases (test fixtures are committed on purpose)
+*.sqlite*
+*.sqlite3*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+!tests/fixtures/**
+!crates/*/tests/fixtures/**
+
+# Envars
+.env
+.env.*
+!.env.example

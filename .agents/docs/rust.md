@@ -1,0 +1,37 @@
+# Rust
+
+updated: 2026-12-11T20:00:00+07:00
+
+Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
+
+## Dependency direction
+
+- `kiseri` depends on no kiseri crate and no database driver. Driver crates (`kiseri-sqlite`, `kiseri-turso`, `kiseri-postgres`) depend on `kiseri`. `kiseri-cli` may depend on all of them.
+- Every compiler, adapter, and introspector lives in `kiseri`, as in Kysely (`dialect/sqlite/`, `dialect/postgres/` hold both compiler and driver there; kiseri splits off only the driver). Shared SQL goes into the default compiler, and a dialect overrides a hook. A driver crate never depends on another driver crate.
+
+## Rust code
+
+- Every member inherits `[workspace.package]` and sets `[lints] workspace = true`. Lints: `missing_docs` (warn, an error under `-D warnings`), `unreachable_pub`, `private_interfaces`, and `unsafe_code` denied.
+- Dependencies are declared once in `[workspace.dependencies]` with the full `"x.y.z"` and only the features used; a member writes `name.workspace = true`.
+- No `.unwrap()` / `.expect()` outside tests unless the panic is a true invariant, marked `// INVARIANT: …`.
+- Builders take `self` by value and return a new builder, as Kysely's immutable builders do. A builder never executes on drop.
+- Async traits that the CLI needs behind `dyn` (dialect, driver, connection) stay object-safe: boxed futures, no generic methods.
+
+## SQL safety
+
+- A value always becomes a bound parameter; only `sql`-style raw helpers put caller text into SQL, and their names and docs say so.
+- An identifier always passes through the dialect's quoting and escaping (`"` doubled for both SQLite and Postgres).
+- The compiler emits SQL text and a parameter list together; a test asserts both.
+
+## Tests
+
+- Compiler and builder tests are SQL snapshots: the builder call, then the expected SQL and parameters for each dialect. Port Kysely's own test cases where they exist (`kysely/test/node/src/`), with names from the sample-data rule.
+- Postgres integration tests are `#[ignore]` by default and run with `--include-ignored` when `DATABASE_URL` is set (`just test-pg`, CI's Postgres job). SQLite tests use an in-memory database or a file under a temp dir.
+- An async test waits for the final state it asserts.
+
+## Traps
+
+- Clippy runs with `-D warnings`, so an undocumented `pub` item fails the gate; document it rather than allow the lint.
+- `rusqlite` is synchronous; never call it on the async executor. The SQLite driver owns its connection on a dedicated thread and takes commands over a channel (SQLx's model, `research/sqlx.md`). Kysely's SQLite adapter reports one connection, serialized by a mutex; keep that model for SQLite and Turso.
+- The binary `kiseri` and the library `kiseri` share a name, so the bin target sets `doc = false`; otherwise `cargo doc` writes both to `target/doc/kiseri/` and fails at random.
+- A path dependency between workspace crates needs a `version` before `cargo publish`; `[workspace.dependencies]` carries both.

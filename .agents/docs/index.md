@@ -1,0 +1,50 @@
+# Agents Documentation Index
+
+updated: 2026-12-11T20:00:00+07:00
+
+Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
+
+## Core documents
+
+| Path | Read it for |
+| --- | --- |
+| `/AGENTS.md` | Always-on rules: ambiguity protocol, workflow, subagents, skills, git. |
+| `/crates/AGENTS.md` | Must-knows of every crate: dependency direction, SQL safety, lints, publish order. |
+| `.agents/docs/index.md` | This map. |
+| `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
+| `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
+| `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
+| `.agents/docs/architecture.md` | Target shape, decision records with rejected alternatives, and open decisions. |
+
+## Research
+
+| Path | What it holds |
+| --- | --- |
+| `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
+| `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |
+| `research/laravel-rust-migrations.md` | Laravel for Rust's compile-time migration discovery, batches, and CLI, with a verdict per idea. |
+
+## Ledger
+
+| Path | What it holds |
+| --- | --- |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer). |
+
+`plans/`, `issues/`, `handover/`, `audit/`, and `archive/` appear with their first file (`agent-docs` skill).
+
+## Terms
+
+- **Agent docs**: `.agents/docs/`, `AGENTS.md` (root and `crates/`), and the project skills in `.agents/skills/`. English, `file:line` evidence.
+- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`, and rustdoc.
+
+## Project skills (`.agents/skills/`)
+
+| Skill | Use it for |
+| --- | --- |
+| `agent-docs` | Every ledger or docs change: plans, issues, roadmap, handovers, research, index, archive, `docs/`. |
+| `handoff` | Writing a handover on the owner's request. |
+| `deep-audit` | Evidence-based audit of a feature or the crate set; report in `audit/`. |
+| `rust-verify-harden` | The gates plus a SQL-safety, leak, deadlock, and performance pass before a Rust change claims done. |
+| `rebase` | Sync the branch onto the default branch without a stash. |
+| `ship` | Commit, push, PR, merge, release, and the crates.io publish. |
+| `triage-issue` | Turn a GitHub issue into verified, classified work. |
