@@ -14,6 +14,8 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only. |
 | `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres`. Scaffold only. |
 | `crates/kiseri-cli/` | The `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`). Prints its version; no commands yet. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
+| `crates/*/README.md` | Each crate's crates.io page (`readme = "README.md"`). Links are absolute (crates.io, GitHub) because crates.io does not resolve paths outside the package. |
+| `examples/` | Runnable examples, one crate each (`example-<folder>`, `publish = false`). None yet; `examples/README.md` holds the convention. The first example adds `"examples/*"` to the workspace `members`: Cargo fails on a member glob that matches nothing. |
 | `container/compose.yaml` | Local test databases: Postgres (`kiseri`/`kiseri`, databases `kiseri_test` and `kiseri_dev`, port `${PGSQL_PORT:-5432}`). Adapted from saka's `compose-dev.yaml`, Postgres only. |
 | `packaging/homebrew/kiseri.rb` | Formula template; the release workflow fills it and pushes it to `riipandi/homebrew-tap`. |
 | `crates/AGENTS.md` | Must-knows for every crate. |
