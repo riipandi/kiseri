@@ -27,13 +27,13 @@ The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the 
 
 - status: waiting on Phase 1
 
-Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` (`kiseri_migration` table, batches, per-migration transactions, SHA-256 checksums, Postgres advisory lock), and two providers: single-file SQL migrations with `-- +kiseri Up`/`Down` markers, and Rust migrations embedded by `kiseri::migrations!`. Callable from the user's application and from the CLI.
+Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` (`kiseri_migration` table, batches, per-migration transactions, SHA-256 checksums, Postgres advisory lock), and two providers: single-file SQL migrations with `-- +kiseri Up`/`Down` markers, and Rust migrations embedded by `kiseri::migrations!`. Callable from the user's application and from the CLI, with hooks around each migration (D33).
 
 ## Phase 3: CLI
 
 - status: waiting on Phase 2
 
-The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app discovery for monorepos (D32), the destructive-command guard (D31), and `completions`. The binary runs SQL migrations itself; for Rust migrations it delegates to the user's binary that calls `kiseri_cli::run`. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
+The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app discovery for monorepos (D32), the destructive-command guard (D31), and `completions`; `kiseri-cli` also ships as a library whose clap commands, `Context`, and `execute` users embed in their own CLI (D33). The binary runs SQL migrations itself; for Rust migrations it delegates to the user's binary that calls `kiseri_cli::run`. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
 
 ## Phase 4: surface parity
 

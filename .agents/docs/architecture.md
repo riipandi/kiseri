@@ -276,6 +276,15 @@ A Cargo workspace may hold several apps, each with its own database, migrations,
 
 Rejected: one root `kiseri.toml` with `[apps.<name>]` tables and `--app` (the root file grows with every app); both forms (two discovery rules to document and test).
 
+### D33. Migrations are a library first; the CLI's commands are reusable building blocks (owner, 2026-12-11)
+
+- `kiseri::Migrator` carries every operation (`migrate_to_latest`, `migrate_up`, `migrate_down(n)`, `migrate_to(name)`, `rollback_batch`, `reset`, `status`) and returns results instead of printing. It takes hooks that run before and after each migration (`on_migrating`, `on_migrated`, `on_failed`), for logging, notifications, or metrics.
+- `kiseri-cli` is a library as well as the `kiseri` binary. It exports the clap command types (`MigrationCommand`, `SeedCommand`, the `database:` group) that a user can `#[command(flatten)]` into their own clap CLI beside their own commands, a `Context` (config discovery per D32, the connection, the embedded migrations, the hooks), and `execute(cmd, &ctx)`, which runs a command with the same output, confirmation guard (D31), and exit codes as `kiseri`.
+- `kiseri_cli::run(migrations)` is a thin wrapper over those pieces for a user binary that wants exactly kiseri's commands.
+- The binary target keeps `doc = false`; the library documents as `kiseri_cli`.
+
+Rejected: the `Migrator` API alone (every user rewrites flags, output, and the guard); exported commands without hooks (users wrap `execute` to observe single migrations).
+
 ## Open decisions
 
 None. A new question goes here with its options before it is decided.
