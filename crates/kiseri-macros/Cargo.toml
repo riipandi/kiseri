@@ -1,0 +1,18 @@
+[package]
+name = "kiseri-macros"
+description = "Procedural macros for the kiseri SQL query builder"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true

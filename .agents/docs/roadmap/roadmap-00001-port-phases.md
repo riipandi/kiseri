@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-11T23:30:00+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -21,19 +21,19 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 
 - status: waiting on Phase 0
 
-The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the rusqlite driver (dedicated thread, one connection, mutex), the turso driver, and the tokio-postgres driver (pool); `execute`, `execute_take_first`, `execute_take_first_or_throw`; row decoding; RAII transactions and savepoints.
+The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the rusqlite driver (dedicated thread, one connection, runtime-neutral channels) and the tokio-postgres driver (deadpool pool); query cancellation with Kysely's strategies on both; `execute`, `execute_take_first`, `execute_take_first_or_throw`; `Row` and `#[derive(FromRow)]` (which brings `kiseri-macros` online); `stream` as `futures_core::Stream`; RAII transactions and savepoints. The Turso and libSQL drivers wait until SQLite and Postgres are done.
 
 ## Phase 2: schema and migrations
 
-- status: waiting on Phase 1 (and the open migration decisions 1 to 3 in `architecture.md`)
+- status: waiting on Phase 1
 
-Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` with its lock (Postgres advisory lock, SQLite single connection), and two migration providers: SQL files (`.up.sql`/`.down.sql`) and Rust migrations embedded by a `kiseri::migrations!` directory macro.
+Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` (`kiseri_migration` table, batches, per-migration transactions, SHA-256 checksums, Postgres advisory lock), and two providers: single-file SQL migrations with `-- +kiseri Up`/`Down` markers, and Rust migrations embedded by `kiseri::migrations!`. Callable from the user's application and from the CLI, with hooks around each migration (D33).
 
 ## Phase 3: CLI
 
 - status: waiting on Phase 2
 
-`kiseri init`, `migration:create` and the rest of the `migration:` group, the `seed:` and `database:` groups, `sql` (verbs: `architecture.md`, open decision 7), and the config file. The binary runs SQL-file migrations itself; Rust migrations run through a `kiseri_cli::run` entry point in the user's binary. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
+The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app discovery for monorepos (D32), the destructive-command guard (D31), and `completions`; `kiseri-cli` also ships as a library whose clap commands, `Context`, and `execute` users embed in their own CLI (D33). The binary runs SQL migrations itself; for Rust migrations it delegates to the user's binary that calls `kiseri_cli::run`. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
 
 ## Phase 4: surface parity
 

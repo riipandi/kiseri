@@ -43,10 +43,10 @@ Kysely speaks on table shape, ordering, locking, and transaction scope; it is si
 
 | Laravel idea | Verdict | Why |
 | --- | --- | --- |
-| Batches with rollback by last batch, `--step`, `--batch` | adopt (owner call) | kysely-ctl's own comment expects batches; needs a `batch` column (open decision 3) |
+| Batches with rollback by last batch, `--step`, `--batch` | adopt (`architecture.md`, D25) | kysely-ctl's own comment expects batches; `--to` replaces `--batch` |
 | Permissive out-of-order runs | reject | Kysely errors by default and wins |
 | Row logged outside the transaction | reject | crash window; keep the row inside |
-| `fresh` drop-all and `reset`/`refresh` | adopt later (owner call) | new CLI surface; confirm unless `--force` |
+| `fresh` drop-all and `reset`/`refresh` | adopt (D12, D31) | `migration:fresh` and `migration:reset`; confirm unless local or `--force` |
 | `--pretend` recording executor | defer | list-only dry run first; reads inside migrations return empties |
 | `--isolated` cache mutex | reject | Kysely's database lock covers every host |
 | `schema:dump` with external tools | reject for v1 | a `baseline` command (SQLx `skip`) is the cheap alternative |

@@ -39,6 +39,6 @@ Read from `transact-rs/sqlx` commit `8d44fea7e6dc80c91b4b7811f269bd38818b19e3` (
 | Postgres advisory lock | adopt | Kysely does the same on Postgres |
 | `database create|drop|reset` CLI commands | adopt | kysely-ctl lacks them |
 | One `#[non_exhaustive]` error enum with a `DatabaseError` trait (`code`, `constraint`, `kind`) | adopt | Kysely passes driver errors through; users need to match a unique violation |
-| `SqlSafeStr` / `AssertSqlSafe` for raw SQL | owner call | stricter than Kysely's `sql.raw`; an API difference |
+| `SqlSafeStr` / `AssertSqlSafe` for raw SQL | adopt (`architecture.md`, D15) | stricter than Kysely's `sql.raw` |
 | `Any`'s whole-row decode failure | reject | decode per column |
 | `query!` and offline mode | reject the mechanism | Typed layer comes from introspection codegen; keep the "committed artifact plus `--check` in CI" habit |

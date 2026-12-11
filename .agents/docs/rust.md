@@ -6,7 +6,8 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
 ## Dependency direction
 
-- `kiseri` depends on no kiseri crate and no database driver. Driver crates (`kiseri-sqlite`, `kiseri-turso`, `kiseri-postgres`) depend on `kiseri`. `kiseri-cli` may depend on all of them.
+- `kiseri` depends on no database driver and on one kiseri crate: `kiseri-macros`, optionally, behind its `derive` feature. `kiseri-macros` depends on no kiseri crate. Driver crates (`kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql`) depend on `kiseri`. `kiseri-cli` may depend on all of them.
+- Runtime: `kiseri`, `kiseri-sqlite`, `kiseri-turso`, and `kiseri-macros` never depend on an async runtime (no `tokio::spawn`, no tokio types in public signatures). Only `kiseri-postgres` and `kiseri-cli` use tokio.
 - Every compiler, adapter, and introspector lives in `kiseri`, as in Kysely (`dialect/sqlite/`, `dialect/postgres/` hold both compiler and driver there; kiseri splits off only the driver). Shared SQL goes into the default compiler, and a dialect overrides a hook. A driver crate never depends on another driver crate.
 
 ## Rust code
@@ -14,7 +15,7 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 - Every member inherits `[workspace.package]` and sets `[lints] workspace = true`. Lints: `missing_docs` (warn, an error under `-D warnings`), `unreachable_pub`, `private_interfaces`, and `unsafe_code` denied.
 - Dependencies are declared once in `[workspace.dependencies]` with the full `"x.y.z"` and only the features used; a member writes `name.workspace = true`.
 - No `.unwrap()` / `.expect()` outside tests unless the panic is a true invariant, marked `// INVARIANT: …`.
-- Builders take `self` by value and return a new builder, as Kysely's immutable builders do. A builder never executes on drop.
+- Builders take `self` by value and return a new builder, as Kysely's immutable builders do. A builder never executes on drop and never returns a `Result`: input errors surface from `compile()`.
 - Async traits that the CLI needs behind `dyn` (dialect, driver, connection) stay object-safe: boxed futures, no generic methods.
 
 ## SQL safety
@@ -32,6 +33,7 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 ## Traps
 
 - Clippy runs with `-D warnings`, so an undocumented `pub` item fails the gate; document it rather than allow the lint.
-- `rusqlite` is synchronous; never call it on the async executor. The SQLite driver owns its connection on a dedicated thread and takes commands over a channel (SQLx's model, `research/sqlx.md`). Kysely's SQLite adapter reports one connection, serialized by a mutex; keep that model for SQLite and Turso.
+- `rusqlite` is synchronous; never call it on the async executor. The SQLite driver owns its connection on a dedicated thread and takes commands over a channel (SQLx's model, `research/sqlx.md`). Kysely's SQLite adapter reports one connection, serialized by a mutex; keep that model for SQLite and Turso. The worker uses runtime-neutral channels (std, `futures-core`-compatible), never tokio.
+- `turso` stays at an exact version with `default-features = false`: its default build fails on Rust 1.100 and installs a `mimalloc` global allocator into the user's binary.
 - The binary `kiseri` and the library `kiseri` share a name, so the bin target sets `doc = false`; otherwise `cargo doc` writes both to `target/doc/kiseri/` and fails at random.
 - A path dependency between workspace crates needs a `version` before `cargo publish`; `[workspace.dependencies]` carries both.

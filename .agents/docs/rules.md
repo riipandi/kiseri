@@ -23,7 +23,12 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 ## Dependencies
 
 - A new dependency needs the owner's approval. Declared once in `[workspace.dependencies]` with the full version and only the features used (`rust.md`, "Rust code").
-- Approved so far (owner, 2026-12-11): `tokio-postgres` for `kiseri-postgres`, `rusqlite` for `kiseri-sqlite`, `turso` for `kiseri-turso`, and `tokio` as the async runtime; `clap` (derive) for `kiseri-cli` (owner, 2026-12-11). Each lands with the first code that uses it.
+- Approved so far (owner, 2026-12-11), each landing with the first code that uses it:
+  - Drivers: `tokio-postgres` and `deadpool-postgres` (`kiseri-postgres`), `rusqlite` (`kiseri-sqlite`), `turso` (`kiseri-turso`), `libsql` (`kiseri-libsql`); `tokio` for `kiseri-postgres` and `kiseri-cli` only.
+  - Core: `thiserror`, `futures-core`; feature-gated `jiff`, `uuid`, `serde_json`, `tracing`; `sha2` for migration checksums.
+  - Macros: `syn` 3, `quote`, `proc-macro2` (`kiseri-macros`).
+  - CLI: `clap` (derive), `clap_complete`, `toml`, `serde`. `.env` files are read by kiseri's own parser, not `dotenvy`.
+  - Tests: `insta` for SQL snapshots.
 - No backward compatibility (early-stage project): a replaced name or shape is removed, not aliased.
 - Supply chain: `cargo deny check` (advisories, bans, licenses, sources; `deny.toml`) is part of `just verify`. `.github/dependabot.yml` opens one weekly pull request for cargo and one for GitHub Actions, minor and patch grouped, after a three-day cooldown.
 

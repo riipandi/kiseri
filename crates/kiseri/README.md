@@ -17,7 +17,8 @@ Add one driver crate next to `kiseri`:
 | Database | Crate |
 | --- | --- |
 | SQLite | [`kiseri-sqlite`](https://crates.io/crates/kiseri-sqlite) |
-| Turso | [`kiseri-turso`](https://crates.io/crates/kiseri-turso) |
+| Turso (embedded) | [`kiseri-turso`](https://crates.io/crates/kiseri-turso) |
+| Turso Cloud (remote) | [`kiseri-libsql`](https://crates.io/crates/kiseri-libsql) |
 | PostgreSQL | [`kiseri-postgres`](https://crates.io/crates/kiseri-postgres) |
 
 ## License

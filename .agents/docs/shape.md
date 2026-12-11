@@ -11,9 +11,11 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
 | `crates/kiseri/` | Core library: the AST, query and schema builders, the default compiler and the SQLite and Postgres compilers, adapters, and introspectors, the dialect, driver, and connection traits, the executor, plugins, the migrator. Scaffold only: `src/lib.rs` holds the crate doc. |
 | `crates/kiseri-sqlite/` | SQLite driver on `rusqlite`. Scaffold only. |
-| `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only. |
+| `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `FromRow`, `migrations!`. Scaffold only. |
+| `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
+| `crates/kiseri-libsql/` | libSQL driver on `libsql` (remote Turso Cloud). Scaffold only; deferred. |
 | `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres`. Scaffold only. |
-| `crates/kiseri-cli/` | The `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`). Prints its version; no commands yet. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
+| `crates/kiseri-cli/` | The `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`); a `kiseri_cli` library target is planned (reusable commands). Prints its version; no commands yet. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
 | `crates/*/README.md` | Each crate's crates.io page (`readme = "README.md"`). Links are absolute (crates.io, GitHub) because crates.io does not resolve paths outside the package. |
 | `examples/` | Runnable examples, one crate each (`example-<folder>`, `publish = false`). None yet; `examples/README.md` holds the convention. The first example adds `"examples/*"` to the workspace `members`: Cargo fails on a member glob that matches nothing. |
 | `container/compose.yaml` | Local test databases: Postgres (`kiseri`/`kiseri`, databases `kiseri_test` and `kiseri_dev`, port `${PGSQL_PORT:-5432}`). Adapted from saka's `compose-dev.yaml`, Postgres only. |

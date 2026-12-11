@@ -16,7 +16,7 @@ Every channel installs the same binary, `kiseri`.
 
 ## Planned commands
 
-Commands are grouped as `<group>:<verb>`. The first is `kiseri migration:create <name>`, which writes the next migration file (`000001_create_wizard_table.up.sql`). The rest of the `migration:`, `seed:`, and `database:` groups follow.
+Commands are grouped as `<group>:<verb>`. The first is `kiseri migration:create <name>`, which writes the next migration file (`000001_create_wizard_table.sql`, holding both the up and down SQL). The rest of the `migration:`, `seed:`, and `database:` groups follow.
 
 ## License
 
