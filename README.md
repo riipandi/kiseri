@@ -10,7 +10,9 @@ A SQL query builder for Rust. You build queries with method chains, kiseri turns
 | --- | --- |
 | `kiseri` | The query and schema builders, the compiler for each dialect (SQLite, Postgres), plugins, and the migrator |
 | `kiseri-sqlite` | SQLite driver, on `rusqlite` |
-| `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite) |
+| `kiseri-macros` | `#[derive(FromRow)]` and the `migrations!` macro, re-exported by `kiseri` |
+| `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases |
+| `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases |
 | `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
 

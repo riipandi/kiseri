@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `kiseri-macros` (procedural macros, re-exported by `kiseri`) and `kiseri-libsql` (remote Turso Cloud driver). Names reserved, no API yet.
+
 ## [0.0.0] - 2026-12-11
 
 Reserves the crate names on crates.io and the `kiseri` formula in the Homebrew tap. No API yet.

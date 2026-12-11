@@ -11,6 +11,14 @@ name = "kiseri-cli"
 version = "0.0.0"
 
 [[package]]
+name = "kiseri-libsql"
+version = "0.0.0"
+
+[[package]]
+name = "kiseri-macros"
+version = "0.0.0"
+
+[[package]]
 name = "kiseri-postgres"
 version = "0.0.0"
 
