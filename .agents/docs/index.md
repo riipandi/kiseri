@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-11T23:00:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -21,7 +21,9 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
+| `research/rust-drivers.md` | tokio-postgres, pools, rusqlite, turso and libsql, support crates, runtime features; versions and traps. |
 | `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |
+| `research/laravel-migrations.md` | Laravel (PHP) migrator: batches, rollback modes, transactions, locking, squash, seeds; compared with Kysely, SQLx, and Laravel for Rust. |
 | `research/laravel-rust-migrations.md` | Laravel for Rust's compile-time migration discovery, batches, and CLI, with a verdict per idea. |
 
 ## Ledger

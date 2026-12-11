@@ -1,7 +1,7 @@
 [package]
 name = "kiseri"
 description = "A dialect-aware SQL query builder for Rust"
-readme = "../../README.md"
+readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

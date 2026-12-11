@@ -1,7 +1,7 @@
 [package]
 name = "kiseri-postgres"
 description = "PostgreSQL dialect for the kiseri SQL query builder"
-readme = "../../README.md"
+readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

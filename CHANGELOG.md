@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.0] - 2026-12-11
+
+Reserves the crate names on crates.io and the `kiseri` formula in the Homebrew tap. No API yet.
+
 ### Added
 
 - The workspace: `kiseri`, `kiseri-sqlite`, `kiseri-turso`, `kiseri-postgres`, and `kiseri-cli`, which builds the `kiseri` binary. No API yet.
 
-[Unreleased]: https://github.com/riipandi/kiseri/commits/main
+[Unreleased]: https://github.com/riipandi/kiseri/compare/v0.0.0...HEAD
+[0.0.0]: https://github.com/riipandi/kiseri/releases/tag/v0.0.0
