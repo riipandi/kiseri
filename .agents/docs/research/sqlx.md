@@ -1,6 +1,6 @@
 # SQLx: what kiseri borrows
 
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-11T23:00:00+07:00
 
 Read from `transact-rs/sqlx` commit `8d44fea7e6dc80c91b4b7811f269bd38818b19e3` (2026-12-04), version 0.9.1. The owner's direction (2026-12-11): learn from SQLx, but stay closer to Kysely. Where the two conflict, Kysely wins; SQLx wins only where Kysely is silent or weaker.
 
@@ -16,6 +16,10 @@ Read from `transact-rs/sqlx` commit `8d44fea7e6dc80c91b4b7811f269bd38818b19e3` (
 - **Migrations.** `migrate!` embeds files with `include_str!` (`sqlx-macros-core/src/migrate.rs:91-138`); `sqlx migrate build-script` adds `rerun-if-changed`. Files `<version>_<desc>.sql` or `.up.sql`/`.down.sql`; `-- no-transaction` opts out of the transaction. Table `_sqlx_migrations(version, description, installed_on, success, checksum, execution_time)`; SHA-384 checksums; a row with `success = false` makes the database dirty; a changed checksum fails the run (`migrate/migrator.rs:227-290`). Postgres takes an advisory lock keyed on the database name; SQLite takes none.
 - **CLI.** `database create|drop|reset|setup`, `migrate add|run|revert|info|build-script|skip`, `prepare [--check]`. Config: `DATABASE_URL` from the environment or `.env`, optional `sqlx.toml`.
 - **`query!`** describes literal SQL against a live database (or the `.sqlx/` offline cache). A builder chain is not literal SQL, so the mechanism does not fit kiseri.
+- **Errors.** `#[non_exhaustive] Error` (`error.rs:32-132`): `Database(Box<dyn DatabaseError>)`, `RowNotFound`, `ColumnNotFound`, `ColumnDecode`, `PoolTimedOut`, `Migrate(Box<MigrateError>)`, and more. `DatabaseError` has `message`, `code` (SQLSTATE), `constraint`, `table`, `kind()` (unique, foreign key, not null, check), and downcasting (`error.rs:213-273`).
+- **Rows.** `try_get` by `usize` or `&str` checks the type and fails per column; `try_get_unchecked` skips the check (`row.rs:112-160`). `Any` fails the whole row on one unsupported column, which covers uuid, timestamps, json, numeric, and arrays (`sqlx-postgres/src/any.rs:187-211`).
+- **Pool defaults.** 10 connections, 30 s acquire timeout, 10 min idle, 30 min lifetime, test before acquire (`pool/options.rs:143-166`). Dropping a pooled connection spawns a task, which needs a live runtime.
+- **SQL safety.** Queries take `SqlSafeStr`, implemented for `&'static str`; a dynamic string needs `AssertSqlSafe(...)` (`sql_str.rs:47-74`).
 
 ## Verdicts
 
@@ -34,4 +38,7 @@ Read from `transact-rs/sqlx` commit `8d44fea7e6dc80c91b4b7811f269bd38818b19e3` (
 | Checksums, dirty detection, `no-transaction` directive | adopt | Kysely has none; they add integrity without changing Kysely's API |
 | Postgres advisory lock | adopt | Kysely does the same on Postgres |
 | `database create|drop|reset` CLI commands | adopt | kysely-ctl lacks them |
+| One `#[non_exhaustive]` error enum with a `DatabaseError` trait (`code`, `constraint`, `kind`) | adopt | Kysely passes driver errors through; users need to match a unique violation |
+| `SqlSafeStr` / `AssertSqlSafe` for raw SQL | owner call | stricter than Kysely's `sql.raw`; an API difference |
+| `Any`'s whole-row decode failure | reject | decode per column |
 | `query!` and offline mode | reject the mechanism | Typed layer comes from introspection codegen; keep the "committed artifact plus `--check` in CI" habit |

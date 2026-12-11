@@ -33,7 +33,7 @@ Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both 
 
 - status: waiting on Phase 2
 
-`kiseri init`, `migrate make|latest|up|down|to|list`, `seed`, `sql`, `database create|drop|reset`, and the config file. The binary runs SQL-file migrations itself; Rust migrations run through a `kiseri_cli::run` entry point in the user's binary. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
+`kiseri init`, `migration:create` and the rest of the `migration:` group, the `seed:` and `database:` groups, `sql` (verbs: `architecture.md`, open decision 7), and the config file. The binary runs SQL-file migrations itself; Rust migrations run through a `kiseri_cli::run` entry point in the user's binary. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
 
 ## Phase 4: surface parity
 

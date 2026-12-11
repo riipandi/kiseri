@@ -45,7 +45,9 @@ Rejected: a `kiseri-core` plus `kiseri` facade crate (an extra crate before ther
 
 Closest to Kysely's driver model: cursors for `stream`, a cancel token for `cancelQuery`, and SQLite as one connection behind a mutex (`dialect/sqlite/sqlite-adapter.ts`). `rusqlite` is synchronous, so the SQLite driver runs it on a dedicated blocking thread.
 
-Turso uses the `turso` crate, Turso's Rust rewrite of SQLite (async, embedded; still beta, remote Turso Cloud support limited). Rejected for Turso: `libsql` (today's Turso Cloud client, stable, remote and embedded replicas), and both behind features (two drivers from the start).
+Turso uses the `turso` crate, Turso's Rust rewrite of SQLite (async, embedded, runtime-neutral; not yet 1.0). Its `sync` feature replicates a local file to Turso Cloud but runs no SQL remotely (`research/rust-drivers.md`). Rejected for Turso: `libsql` (today's Turso Cloud client, stable, remote and embedded replicas), and both behind features (two drivers from the start).
+
+Whether tokio stays mandatory or becomes a feature is open decision 6.
 
 Rejected: `sqlx` for both (fast MVP, but heavy, its own `Encode`/`Arguments` model to map `Value` onto, and its `query!` pulls users away from the builder); no driver at all in the first phases (the `Driver` trait still lands first, so this stays possible).
 
@@ -89,6 +91,32 @@ A `vX.Y.Z` tag runs `release.yml`: four archives (macOS arm64 and x86_64, Linux 
 
 Rejected: pushing the tap by hand from the `ship` skill, as fmc does (a manual step every release).
 
+### D10. The CLI parses arguments with `clap` (owner, 2026-12-11)
+
+`kiseri-cli` uses `clap` with the derive API: nested subcommands (`migrate make|latest|…`, `database create|drop|reset`), generated `--help`, and shell completions are what kysely-ctl and `sqlx-cli` offer.
+
+Rejected: hand-rolled parsing, as the scaffold does today (does not scale to nested subcommands).
+
+### D11. Migration file names: a sequential prefix by default, a timestamp on request (owner, 2026-12-11)
+
+Modeled on goose (`pressly/goose` v3.30.2). `<version>_<snake_name>`, then `.rs`, or `.up.sql` and `.down.sql`.
+
+- **Sequential (default):** six digits, `000001_create_wizard_table.rs`; the next number is the highest sequential version on disk plus one, gaps are not filled (goose: `create.go:31-48`, which pads to five).
+- **Timestamp (opt-in):** UTC `YYYYMMDDHHMMSS`, `20261211120000_add_house_id_to_wizard.up.sql` (goose layout `20060102150405`, `create.go:29`). The CLI flag and config key are part of open decision 7.
+- **Version:** the digits before the first `_`, parsed as an integer of at least 1, and migrations sort by it numerically, so sequential files sort before every timestamp (goose: `migration.go:363-380`, `provider_collect.go:167-169`). Both forms may share a folder.
+- **Duplicates:** two files with the same version fail discovery, naming both files (goose: `provider_collect.go:72-77`). Two branches that each add `000007_…` are caught before they run, not in production.
+- The migration table still records the full file stem as the name (Kysely's `name` key); its shape is open decision 3.
+
+Trap: a sequential file created after timestamp files have run sorts below them and counts as out of order (goose calls it missing, `up.go:206-216`). goose's `fix` renumbers timestamp files into the sequence before release (`fix.go:25-51`); whether kiseri ships `migration:fix` is open decision 7.
+
+Rejected: timestamp as the default (goose's and Laravel's choice; the owner prefers a readable sequence); kysely-ctl's millisecond prefix; ordering by byte-wise name (a five- or six-digit sequence and a fourteen-digit timestamp then interleave by accident).
+
+### D12. CLI commands are `<group>:<verb>`, starting with `kiseri migration:create <name>` (owner, 2026-12-11)
+
+Namespaced like Laravel's artisan (`make:migration`, `migrate:rollback`), grouped by noun: `migration:create`, then the rest of the `migration:` group, and `seed:` and `database:` groups beside it. clap takes the colon form as the subcommand name. No alias for kysely-ctl's `migrate make`. `migration:create` writes the next file name (D11) and picks a create or alter template from the name (`create_wizard_table`, `add_house_id_to_wizard`). The verbs of each group are open decision 7.
+
+Rejected: kysely-ctl's nested subcommands (`migrate make`, `migrate latest`) and flat hyphenated verbs (`create-migration`).
+
 ## Open decisions
 
 Nothing below is settled; ask the owner before Phase 2.
@@ -98,3 +126,5 @@ Nothing below is settled; ask the owner before Phase 2.
 3. **Migration table shape.** Kysely's `kysely_migration(name, timestamp)` as is (existing Kysely databases work), or `kiseri_migration` keyed by name with `batch`, `checksum`, `success`, and `execution_time_ms` added (SQLx's integrity checks; breaks exact Kysely compatibility).
 4. **CLI config format.** `kiseri.toml` with environments plus `DATABASE_URL` from `.env`, or environment variables only.
 5. **Turso remote access.** The `turso` crate is embedded-first; if Turso Cloud (`libsql://`) is needed, add a `libsql` feature to `kiseri-turso` later.
+6. **Scope of tokio as a feature** (owner direction, 2026-12-11: tokio can be a feature). `kiseri` core needs no runtime (D5 returns boxed futures), and `tokio-postgres` requires tokio regardless. Open: whether the SQLite worker and `kiseri-turso` gate tokio behind a default `tokio` feature with a runtime-neutral fallback (std thread plus `futures` channels), and whether other runtimes are a goal at all.
+7. **CLI verbs and flags** (D11, D12). Which verbs `migration:` carries (`run` or `latest`, `up`, `down`, `to`, `rollback`, `reset`, `fresh`, `status`), and the `seed:` and `database:` verbs. Also: `migration:fix` (renumber timestamp files into the sequence, as goose's `fix`), and the flag and config key that pick timestamp names.
