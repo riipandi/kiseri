@@ -1,130 +1,269 @@
 # Architecture
 
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-11T23:30:00+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
 ## Target shape
 
 ```text
-kiseri (core)
+kiseri (core, no async runtime)
   builders ── select_from / insert_into / update_table / delete_from / schema
-     │            closures take an ExpressionBuilder (`|eb| eb.cmp("w.house_id", "=", 1)`)
+     │            take `self`, return `Self`; closures take an ExpressionBuilder
      ▼
   Node (AST)    one enum family, owned and `Clone`
      ▼
-  plugins       Transformer trait over Node, then a result transform
+  plugins       Transformer over Node by value, then a result transform
      ▼
-  QueryCompiler trait + DefaultQueryCompiler (hooks: placeholder, quote_ident, auto_increment, …)
+  QueryCompiler trait + DefaultQueryCompiler (hooks: placeholder, quote_ident, …)
+     │            every input error surfaces here: compile() -> Result
      ▼
   CompiledQuery { sql, parameters: Vec<Value> }
      ▼
   QueryExecutor ── Dialect { driver, compiler, adapter, introspector }
                        Driver ── Connection ── QueryResult { rows, rows_affected, last_insert_id }
-  Migrator      lock, batches, results returned as MigrationResultSet
-
+  Row           per-column `get::<T>(index | name)`, `FromRow`
+  Migrator      per-migration transactions, batches, checksums, advisory lock
   dialects      every compiler, adapter, and introspector: SQLite (`?`), Postgres (`$n`)
 
-kiseri-sqlite    driver: rusqlite on a dedicated thread, one connection + mutex
-kiseri-turso     driver: turso (Turso's Rust SQLite), SQLite compiler
-kiseri-postgres  driver: tokio-postgres pool, advisory-lock migrations
-kiseri-cli       the `kiseri` binary (Homebrew tap, cargo-binstall, crates.io)
+kiseri-macros    #[derive(FromRow)], migrations!(dir), later #[derive(Table)]
+kiseri-sqlite    rusqlite on a dedicated std thread, runtime-neutral channels
+kiseri-postgres  tokio-postgres + deadpool-postgres (tokio), cancel via control connection
+kiseri-turso     turso, SQLite compiler (deferred)
+kiseri-libsql    libsql, remote Turso Cloud (deferred)
+kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
 This is the plan, not the tree: only the crate scaffolds exist (`shape.md`).
 
 ## Decisions
 
-### D1. Five crates: `kiseri`, `kiseri-sqlite`, `kiseri-turso`, `kiseri-postgres`, `kiseri-cli` (owner, 2026-12-11)
+### D1. Seven crates (owner, 2026-12-11)
 
-Folders match package names under `crates/`. The binary is `kiseri`; `cargo install kiseri-cli` installs it under that name.
+`kiseri`, `kiseri-macros`, `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql`, `kiseri-cli`. Folders match package names under `crates/`. The binary is `kiseri`; `cargo install kiseri-cli` installs it under that name. `kiseri-macros` exists because a proc-macro must live in its own crate; `kiseri` re-exports it behind a `derive` feature, as serde and sqlx do. `kiseri-libsql` is the remote Turso Cloud driver, kept apart from `kiseri-turso` so each crate wraps one library.
 
-Rejected: a `kiseri-core` plus `kiseri` facade crate (an extra crate before there is anything to re-export); short folder names (`crates/core`) that differ from the package names.
+Rejected: a `kiseri-core` plus facade crate (nothing to re-export yet); remote Turso as a `libsql` feature of `kiseri-turso` (two libraries, and possibly two bundled SQLite builds, behind one crate).
 
-### D2. Drivers: `tokio-postgres`, `rusqlite`, and `turso`; runtime `tokio` (owner, 2026-12-11)
+### D2. Drivers and runtime (owner, 2026-12-11)
 
-Closest to Kysely's driver model: cursors for `stream`, a cancel token for `cancelQuery`, and SQLite as one connection behind a mutex (`dialect/sqlite/sqlite-adapter.ts`). `rusqlite` is synchronous, so the SQLite driver runs it on a dedicated blocking thread.
+- **Postgres:** `tokio-postgres` with `default-features = false` plus the features used, pooled by `deadpool-postgres`. Requires tokio: every maintained Postgres pool does. kiseri binds `Value` through its own `ToSql` that matches the server's parameter type, because `i64` binds only to `INT8` (`research/rust-drivers.md`).
+- **SQLite:** `rusqlite`, synchronous, owned by a dedicated `std::thread` that takes commands over a channel and streams rows through a bounded channel; runtime-neutral. `Value` converts to `rusqlite::types::Value` and binds with `params_from_iter` (rusqlite 0.44 changed `ToSql`).
+- **Turso:** `turso` pinned `=0.8.4` with `default-features = false`: the default build fails on Rust 1.100 and installs a `mimalloc` global allocator. Runtime-neutral.
+- **libSQL:** `libsql`, for SQL against a remote Turso Cloud database.
+- **Runtime:** `kiseri`, `kiseri-sqlite`, and `kiseri-turso` depend on no async runtime; `kiseri-postgres` requires tokio; `kiseri-cli` runs on tokio.
+- **Order:** SQLite and Postgres first. The Turso and libSQL drivers are deferred until both are done (owner, 2026-12-11).
 
-Turso uses the `turso` crate, Turso's Rust rewrite of SQLite (async, embedded, runtime-neutral; not yet 1.0). Its `sync` feature replicates a local file to Turso Cloud but runs no SQL remotely (`research/rust-drivers.md`). Rejected for Turso: `libsql` (today's Turso Cloud client, stable, remote and embedded replicas), and both behind features (two drivers from the start).
-
-Whether tokio stays mandatory or becomes a feature is open decision 6.
-
-Rejected: `sqlx` for both (fast MVP, but heavy, its own `Encode`/`Arguments` model to map `Value` onto, and its `query!` pulls users away from the builder); no driver at all in the first phases (the `Driver` trait still lands first, so this stays possible).
+Rejected: `sqlx` (its `Encode` model, and `query!` pulls users from the builder); tokio optional in every crate (a hand-rolled Postgres pool and a feature matrix to test); tokio mandatory in every driver (shuts out other runtimes for no gain on SQLite and Turso); `bb8-postgres` (adapter unreleased for a year).
 
 ### D3. Untyped builder first, typed layer opt-in later (owner, 2026-12-11)
 
-The builder takes strings (`"wizard as w"`, `"w.first_name"`) and produces the same nodes Kysely does; rows decode into a user type through a `FromRow`-style trait or into a dynamic row. Kysely's own core is untyped at runtime, and migrations use `Kysely<any>`, so this layer is never throwaway. A later typed layer (`#[derive(Table)]` column types and expressions, plus `kiseri codegen` from the introspector) produces the same nodes.
+The builder takes strings (`"wizard as w"`, `"w.first_name"`) and produces the same nodes Kysely does. Kysely's own core is untyped at runtime, and migrations use `Kysely<any>`, so this layer is never throwaway. A later typed layer (`#[derive(Table)]` plus `kiseri codegen` from the introspector) produces the same nodes.
 
-Rejected: typed-first in Diesel's style (heavy compile times and error messages, the slowest path to an MVP); dynamic only (gives up the main reason people pick Kysely).
+Rejected: typed-first in Diesel's style (compile times, error messages, slowest path to an MVP); dynamic only.
 
 ### D4. A closed `Value` enum for parameters
 
-`Null`, `Bool`, `I64`, `F64`, `Text`, `Bytes`, `Json`, and feature-gated date, time, and UUID variants. Plugins, the CLI, and `dyn Dialect` all need one parameter type; each driver maps it to its own binding.
+`Null`, `Bool`, `I64`, `F64`, `Text`, `Bytes`, and feature-gated `Json` (`serde_json`), `Uuid` (`uuid`), and date and time variants on `jiff` (owner, 2026-12-11). Plugins, the CLI, and `dyn Dialect` need one parameter type; each driver maps it to its own binding.
 
-Rejected: generic `T: Encode` binding (driver-specific, breaks object safety).
+Rejected: generic `T: Encode` binding (driver-specific, breaks object safety); `chrono` (deprecated in rusqlite 0.44); `time` or both (two sets of conversions).
 
 ### D5. Object-safe async traits
 
-The CLI picks the dialect at runtime, so `Dialect`, `Driver`, and `Connection` are usable as `Box<dyn …>`: methods return boxed futures and take no generic parameters. A generic `Kysely<D>`-style front can still wrap them.
+The CLI picks the dialect at runtime, so `Dialect`, `Driver`, and `Connection` are usable as `Box<dyn …>`: methods return boxed futures and take no generic parameters.
 
-### D6. Transactions: Kysely's two forms over one RAII guard
+### D6. Transactions: Kysely's two forms over one RAII guard; the callback takes `&mut Transaction` (owner, 2026-12-11)
 
-Kysely has both `db.transaction().execute(|trx| …)` and `db.startTransaction()` (a `ControlledTransaction` with `commit`, `rollback`, and savepoints); kiseri keeps both names. Underneath is one guard that rolls back on drop. `Drop` cannot await, so the guard marks the connection and the rollback runs before its next use, as SQLx does (`research/sqlx.md`).
+`db.transaction(async |trx| …)` commits on `Ok` and rolls back on `Err`; `db.start_transaction()` returns a controlled transaction with `commit`, `rollback`, and savepoints. The callback receives `&mut Transaction`, so two queries cannot run concurrently on one transaction: Kysely silently serialises them. Underneath is one guard that rolls back on drop; `Drop` cannot await, so the guard marks the connection and the rollback runs before its next use, as SQLx does. Waiting for the single SQLite connection times out with `Error::ConnectionBusy`: in Kysely, using the outer `db` inside a SQLite transaction callback hangs forever.
 
-Rejected: the guard alone (drops Kysely's main form); SQLx's `Executor<'c>` over connection, pool, and transaction (lifetime-heavy; Kysely routes all three through one executor).
+Rejected: a clonable `trx` handle as in Kysely (keeps the deadlock); the guard alone (drops Kysely's main form); SQLx's `Executor<'c>`.
 
 ### D7. Compilers, adapters, and introspectors live in `kiseri`; driver crates hold drivers only (owner, 2026-12-11)
 
-Kysely ships every dialect's compiler in the `kysely` package, and third-party dialects (libSQL among them) add only a driver. kiseri does the same: `kiseri` holds `DefaultQueryCompiler`, the SQLite and Postgres overrides, both adapters, and both introspectors; `kiseri-sqlite` and `kiseri-turso` both use the SQLite compiler with no copy and no dependency between them.
+As Kysely ships every dialect's compiler in `kysely`. `kiseri-sqlite`, `kiseri-turso`, and `kiseri-libsql` share the SQLite compiler with no dependency between them.
 
-Rejected: `kiseri-turso` depending on `kiseri-sqlite` (pulls rusqlite into Turso users, breaks the "no driver depends on another" rule); a separate `kiseri-sqlite-core` crate (one more published crate for no gain over Kysely's layout).
+Rejected: a driver crate depending on another; a `kiseri-sqlite-core` crate.
 
-### D8. Migrations: SQL files and Rust code behind Kysely's `MigrationProvider` (owner, 2026-12-11)
+### D8. Migrations: SQL files and Rust code, run from the CLI or from the user's application (owner, 2026-12-11)
 
-Two providers. SQL files (`<name>.up.sql`, `<name>.down.sql`) run from the standalone `kiseri` binary. Rust migrations (`up`/`down` with the schema builder, as Kysely writes them) are embedded at compile time by a `kiseri::migrations!("migrations")` directory macro (Laravel for Rust's `#[path]` mounting plus `rerun-if-changed`) and run from the user's own binary through a `kiseri_cli::run` entry point, because a Rust CLI cannot load compiled code at runtime. Integrity from SQLx (checksums, dirty state, a `no-transaction` marker) is planned; the exact table shape is open decision 3.
+- **SQL migrations** are one file per migration holding both directions, marked as goose does: `-- +kiseri Up`, `-- +kiseri Down`, `-- +kiseri NO TRANSACTION`, and `-- +kiseri StatementBegin` / `StatementEnd` around a block with inner semicolons (a Postgres function). The `kiseri` binary runs them directly.
+- **Rust migrations** (`up`/`down` with the schema builder) are embedded at compile time by `kiseri::migrations!("migrations")`, which mounts each file with `#[path]` and needs `rerun-if-changed`, because a Rust binary cannot load code at runtime.
+- **Two ways to run them**, both through the same `Migrator`: from the user's application (`Migrator::new(&db, kiseri::migrations!("migrations")).migrate_to_latest().await`, for example at startup), or from the CLI. For `.rs` migrations the CLI delegates to the user's binary that calls `kiseri_cli::run(...)`, through a configured runner (`runner = "cargo run --bin migrate --"`).
 
-Rejected: SQL files only (the schema builder goes unused for migrations); Rust only (the standalone binary could not run migrations).
+Rejected: SQL only; Rust only; `.up.sql` and `.down.sql` pairs (two files per migration; the owner prefers goose's single file); goose's own `-- +goose` markers (ties kiseri to goose's meaning of each marker).
 
 ### D9. Distribution: Homebrew tap, cargo-binstall, crates.io from one tag (owner, 2026-12-11)
 
-A `vX.Y.Z` tag runs `release.yml`: four archives (macOS arm64 and x86_64, Linux arm64 and x86_64 at glibc 2.17), a GitHub Release, the filled formula pushed to `riipandi/homebrew-tap` with `HOMEBREW_TAP_TOKEN`, and `cargo publish --workspace`. `[package.metadata.binstall]` in `kiseri-cli` points cargo-binstall at the same archives.
+A `vX.Y.Z` tag runs `release.yml`: four archives, a GitHub Release, the formula pushed to `riipandi/homebrew-tap` with `HOMEBREW_TAP_TOKEN`, and `cargo publish --workspace` with `CARGO_REGISTRY_TOKEN` (both repository secrets, set 2026-12-11). `[package.metadata.binstall]` points cargo-binstall at the same archives.
 
-Rejected: pushing the tap by hand from the `ship` skill, as fmc does (a manual step every release).
+Rejected: pushing the tap by hand from the `ship` skill (a manual step every release).
 
-### D10. The CLI parses arguments with `clap` (owner, 2026-12-11)
+### D10. The CLI parses arguments with `clap`, with shell completions (owner, 2026-12-11)
 
-`kiseri-cli` uses `clap` with the derive API: nested subcommands (`migrate make|latest|…`, `database create|drop|reset`), generated `--help`, and shell completions are what kysely-ctl and `sqlx-cli` offer.
+clap's derive API takes the colon command names (D12) as subcommand names. `clap_complete` backs `kiseri completions <shell>`, and the Homebrew formula calls it to install completions.
 
-Rejected: hand-rolled parsing, as the scaffold does today (does not scale to nested subcommands).
+Rejected: hand-rolled parsing (does not scale to the command set); no completions.
 
 ### D11. Migration file names: a sequential prefix by default, a timestamp on request (owner, 2026-12-11)
 
-Modeled on goose (`pressly/goose` v3.30.2). `<version>_<snake_name>`, then `.rs`, or `.up.sql` and `.down.sql`.
+Modeled on goose (`pressly/goose` v3.30.2). `<version>_<snake_name>.sql` or `.rs`.
 
-- **Sequential (default):** six digits, `000001_create_wizard_table.rs`; the next number is the highest sequential version on disk plus one, gaps are not filled (goose: `create.go:31-48`, which pads to five).
-- **Timestamp (opt-in):** UTC `YYYYMMDDHHMMSS`, `20261211120000_add_house_id_to_wizard.up.sql` (goose layout `20060102150405`, `create.go:29`). The CLI flag and config key are part of open decision 7.
-- **Version:** the digits before the first `_`, parsed as an integer of at least 1, and migrations sort by it numerically, so sequential files sort before every timestamp (goose: `migration.go:363-380`, `provider_collect.go:167-169`). Both forms may share a folder.
-- **Duplicates:** two files with the same version fail discovery, naming both files (goose: `provider_collect.go:72-77`). Two branches that each add `000007_…` are caught before they run, not in production.
-- The migration table still records the full file stem as the name (Kysely's `name` key); its shape is open decision 3.
+- **Sequential (default):** six digits, `000001_create_wizard_table.sql`; the next number is the highest sequential version on disk plus one, gaps are not filled (goose: `create.go:31-48`, which pads to five).
+- **Timestamp:** UTC `YYYYMMDDHHMMSS` (goose layout `20060102150405`, `create.go:29`), picked by `migration:create --timestamp` or `[migrations] naming = "timestamp"`.
+- **Version:** the digits before the first `_`, parsed as an integer of at least 1; migrations sort by it numerically, so sequential files sort before every timestamp (goose: `migration.go:363-380`). Both forms may share a folder.
+- **Duplicates:** two files with the same version fail discovery, naming both files (goose: `provider_collect.go:72-77`).
+- `migration:fix` renumbers timestamp files into the sequence, as goose's `fix` does (`fix.go:25-51`): a sequential file created after timestamp files have run would otherwise sort below them and count as out of order.
 
-Trap: a sequential file created after timestamp files have run sorts below them and counts as out of order (goose calls it missing, `up.go:206-216`). goose's `fix` renumbers timestamp files into the sequence before release (`fix.go:25-51`); whether kiseri ships `migration:fix` is open decision 7.
+Rejected: timestamp as the default (goose's and Laravel's choice); kysely-ctl's millisecond prefix; ordering by byte-wise name.
 
-Rejected: timestamp as the default (goose's and Laravel's choice; the owner prefers a readable sequence); kysely-ctl's millisecond prefix; ordering by byte-wise name (a five- or six-digit sequence and a fourteen-digit timestamp then interleave by accident).
+### D12. CLI commands are `<group>:<verb>` (owner, 2026-12-11)
 
-### D12. CLI commands are `<group>:<verb>`, starting with `kiseri migration:create <name>` (owner, 2026-12-11)
+Namespaced like Laravel's artisan. No alias for kysely-ctl's `migrate make`. `migration:create` picks a create or alter template from the name (`create_wizard_table`, `add_house_id_to_wizard`).
 
-Namespaced like Laravel's artisan (`make:migration`, `migrate:rollback`), grouped by noun: `migration:create`, then the rest of the `migration:` group, and `seed:` and `database:` groups beside it. clap takes the colon form as the subcommand name. No alias for kysely-ctl's `migrate make`. `migration:create` writes the next file name (D11) and picks a create or alter template from the name (`create_wizard_table`, `add_house_id_to_wizard`). The verbs of each group are open decision 7.
+```text
+kiseri init
+kiseri migration:create <name> [--timestamp] [--rust]
+kiseri migration:run [--seed] [--allow-unordered]
+kiseri migration:rollback [--step N | --to <name>]
+kiseri migration:reset
+kiseri migration:fresh [--seed]
+kiseri migration:status
+kiseri migration:fix
+kiseri seed:create <name> [--rust]
+kiseri seed:run [--only <name>]
+kiseri database:create
+kiseri database:drop
+kiseri database:reset
+kiseri sql "<query>"
+kiseri completions <shell>
+```
 
-Rejected: kysely-ctl's nested subcommands (`migrate make`, `migrate latest`) and flat hyphenated verbs (`create-migration`).
+Rejected: kysely-ctl's nested subcommands (`migrate make`); flat hyphenated verbs (`create-migration`); a core-only first command set.
+
+### D13. Builders take `self` by value (owner, 2026-12-11)
+
+Each method consumes the builder and returns `Self`: no copy along a chain, and `.clone()` where a user branches a base query. Plugins take and return `Node` by value; each `compile` uses fresh compiler state. Kysely's frozen objects share subtrees instead (`research/kysely.md`, "Builder cost").
+
+Rejected: `Arc`-shared nodes (an allocation per node for cheaper branching only); `&mut self` builders (break closures and sub-builders).
+
+### D14. Builders never fail; `compile()` reports every input error (owner, 2026-12-11)
+
+Unknown operators, malformed references, invalid data types, and empty shapes (an insert with no values, an update with no `set`) are collected and returned by `compile()` (and so by `execute()`). Kysely throws some at call time, some at compile time, and never checks shapes.
+
+Rejected: `Result` from every builder method (noisy chains); Kysely's mix (Rust would need panics).
+
+### D15. Raw SQL takes a `&'static str` or an explicit `AssertSqlSafe` (owner, 2026-12-11)
+
+`sql::raw("now()")` accepts a string literal; a dynamic string compiles only as `sql::raw(AssertSqlSafe(s))`, as SQLx 0.9's `SqlSafeStr` does. Values still bind as parameters and identifiers still pass through quoting. Kysely's `sql.raw` takes any string and is its one injection path.
+
+Rejected: any `impl Into<String>`, as in Kysely.
+
+### D16. String references parse strictly (owner, 2026-12-11)
+
+`"t as a"` (any case of `as`), `"t.c"`, and `"s.t.c"` parse into typed nodes; ambiguous input (`"a.b.c"` as a table, `"a as b as c"`) is a `compile()` error. Kysely silently drops the extra part and treats `"a AS b"` as one identifier (`table-parser.ts:132-153`). A name containing a dot goes through `sql::id`.
+
+Rejected: Kysely's exact behavior.
+
+### D17. Operators are an `Op` enum that also parses from a string (owner, 2026-12-11)
+
+`Op::Gte` or `">="`; strings parse at compile time against Kysely's operator list (`operator-node.ts:135`); `Op::Custom(raw)` covers the rest.
+
+Rejected: `&str` validated at runtime only.
+
+### D18. Empty `in` lists and `= None` are rewritten by the compiler (owner, 2026-12-11)
+
+`in ()` compiles to `1 = 0` and `not in ()` to `1 = 1`; `= None` compiles to `is null` and `<> None` to `is not null`. Kysely emits `in ()` (invalid on Postgres) and binds `= NULL` (never true) unless the user installs `HandleEmptyInListsPlugin` or `SafeNullComparisonPlugin`.
+
+Rejected: Kysely's output with opt-in plugins; rewriting `in ()` only.
+
+### D19. Streams are `futures_core::Stream` (owner, 2026-12-11)
+
+`.stream()` returns `impl Stream<Item = Result<Row>>`: runtime-neutral and usable with any combinator crate.
+
+Rejected: a tokio `mpsc::Receiver` (ties a public type to tokio); a kiseri-only `next_chunk()` handle.
+
+### D20. Query cancellation follows Kysely in full on SQLite and Postgres (owner, 2026-12-11)
+
+Dropping a future cancels on the client side. Kysely's `inflightQueryAbortStrategy` (`ignore query`, `cancel query`, `kill session`) is supported from the first execution phase: Postgres through `pg_cancel_backend` and `pg_terminate_backend` on a control connection, SQLite through rusqlite's `InterruptHandle`. Turso and libSQL get it with their drivers (turso 0.8.4 has no interrupt).
+
+Rejected: drop-only first, strategies later.
+
+### D21. One `Error` enum and a `DatabaseError` trait, written with `thiserror` (owner, 2026-12-11)
+
+`kiseri::Error` is `#[non_exhaustive]`: `NoResult`, the compile errors (D14), `Database(Box<dyn DatabaseError>)`, transaction aborted or committed, `ConnectionBusy`, and migration errors. `DatabaseError` exposes `message`, `code` (SQLSTATE), `constraint`, `table`, and `kind()` (unique, foreign key, not null, check), as SQLx's does. Kysely passes driver errors through with no code abstraction.
+
+Rejected: hand-written impls (same API, more code); error types per crate.
+
+### D22. Query logging through `tracing`, behind an optional feature (owner, 2026-12-11)
+
+An event per query with the SQL, duration, and row count; parameter values only when enabled explicitly, because they can carry personal data. Kysely takes a `log` callback instead.
+
+Rejected: a Kysely-style callback; the `log` crate.
+
+### D23. Rows decode per column; `#[derive(FromRow)]` maps them to structs (owner, 2026-12-11)
+
+`row.get::<T>(index | "name")` returns a `Result` per column, naming the column that failed; `FromRow` takes SQLx's attributes (`rename`, `rename_all`, `default`, `flatten`, `json`). SQLx's `Any` fails the whole row on one unsupported column.
+
+Rejected: `Vec<Value>` plus a name map.
+
+### D24. The migration table is `kiseri_migration`, with no lock table (owner, 2026-12-11)
+
+```sql
+create table kiseri_migration (
+  name              varchar(255) primary key,
+  version           bigint not null,
+  batch             integer not null,
+  checksum          varchar(64) not null,
+  executed_at       timestamp not null,
+  execution_time_ms integer not null
+);
+```
+
+Locking: Postgres `pg_advisory_lock`, SQLite its single connection. Kysely creates `kysely_migration_lock` but neither adapter reads it (`research/kysely.md`, "Migrator details"). A database migrated by Kysely needs a one-time conversion.
+
+Rejected: Kysely's tables as they are (no batches or checksums); SQLx's table (no batches, keyed by version).
+
+### D25. Rollback undoes the last batch (owner, 2026-12-11)
+
+A batch is every migration one run applied. `migration:rollback` undoes the last batch, `--step N` the last N migrations, `--to <name>` back to a migration (Kysely's `migrateTo`), and `migration:reset` all. The `Migrator` API has the same operations. Kysely has no batches; kysely-ctl requires `rollback --all` and its source expects batches.
+
+Rejected: one migration per command (SQLx `revert`); all at once (kysely-ctl).
+
+### D26. One transaction per migration, recorded inside it (owner, 2026-12-11)
+
+Each migration and its `kiseri_migration` row commit together, so a crash never leaves applied, unrecorded DDL (Laravel's gap). `-- +kiseri NO TRANSACTION` or the Rust equivalent opts a migration out (`CREATE INDEX CONCURRENTLY`). Kysely 0.29 wraps the whole run; 0.30-beta adds a `per-migration` mode.
+
+Rejected: one transaction for the whole run (one `CONCURRENTLY` turns transactions off for all); a configurable `transaction_mode`.
+
+### D27. Out-of-order and missing migrations are errors (owner, 2026-12-11)
+
+A pending migration below the latest applied one fails the run, naming the file, unless `--allow-unordered` or `allow_unordered = true`; an applied migration whose file is gone fails too. Matches Kysely and goose.
+
+Rejected: running it silently in the next batch (Laravel).
+
+### D28. Checksums for SQL and Rust migrations (owner, 2026-12-11)
+
+SHA-256 of the file text, stored in `checksum`; for `.rs` files the macro reads the source text at compile time. A changed applied migration fails the run; `--ignore-checksum` overrides it for an emergency fix. Kysely and goose have no check; SQLx uses SHA-384.
+
+Rejected: SQL files only; no checksums.
+
+### D29. Seeds are untracked and run in name order (owner, 2026-12-11)
+
+`seeds/` holds `.sql` or `.rs` files; `seed:run` runs all of them in name order, each in a transaction, stopping at the first error, so a seed must be safe to repeat. `--only <name>` runs one; `migration:run --seed` and `migration:fresh --seed` chain them. kysely-ctl runs seeds in directory order.
+
+Rejected: a `kiseri_seed` table that runs each seed once (turns seeds into data migrations).
+
+### D30. Configuration: an optional `kiseri.toml` plus the environment (owner, 2026-12-11)
+
+`kiseri.toml` is found by walking up from the working directory; every key has a default except the connection URL, which comes from `DATABASE_URL` (the environment or a `.env` file read by kiseri's own parser) or `--database-url`. Values may reference `${VAR}`. Keys: `database_url`, `[migrations] dir, table, naming, allow_unordered, runner`, `[seeds] dir`. kysely-ctl loads a TypeScript module, which a Rust binary cannot.
+
+Rejected: environment variables only; `kiseri.config.json` (no comments, unusual in Rust); `dotenvy` (last release March 2023).
+
+### D31. Destructive commands confirm unless the database is local (owner, 2026-12-11)
+
+`migration:fresh`, `migration:reset`, `database:drop`, and `database:reset` run at once against `localhost`, `127.0.0.1`, a Unix socket, or a SQLite file. Against any other host they print the host and database and ask the user to type the database name; `--force` skips the prompt, and a non-interactive run without `--force` fails. Laravel keys the prompt on `APP_ENV=production`, which kiseri does not have.
+
+Rejected: always confirm; never confirm.
 
 ## Open decisions
 
-Nothing below is settled; ask the owner before Phase 2.
-
-1. **Who runs Rust migrations.** A `kiseri_cli::run(migrations)` library entry point in the user's binary (the plan in D8), or a generated `[[bin]]` the user adds.
-2. **Rollback granularity.** Kysely has none (rollback means all). Options: a `batch` column and "roll back the last batch", plus `--step N`.
-3. **Migration table shape.** Kysely's `kysely_migration(name, timestamp)` as is (existing Kysely databases work), or `kiseri_migration` keyed by name with `batch`, `checksum`, `success`, and `execution_time_ms` added (SQLx's integrity checks; breaks exact Kysely compatibility).
-4. **CLI config format.** `kiseri.toml` with environments plus `DATABASE_URL` from `.env`, or environment variables only.
-5. **Turso remote access.** The `turso` crate is embedded-first; if Turso Cloud (`libsql://`) is needed, add a `libsql` feature to `kiseri-turso` later.
-6. **Scope of tokio as a feature** (owner direction, 2026-12-11: tokio can be a feature). `kiseri` core needs no runtime (D5 returns boxed futures), and `tokio-postgres` requires tokio regardless. Open: whether the SQLite worker and `kiseri-turso` gate tokio behind a default `tokio` feature with a runtime-neutral fallback (std thread plus `futures` channels), and whether other runtimes are a goal at all.
-7. **CLI verbs and flags** (D11, D12). Which verbs `migration:` carries (`run` or `latest`, `up`, `down`, `to`, `rollback`, `reset`, `fresh`, `status`), and the `seed:` and `database:` verbs. Also: `migration:fix` (renumber timestamp files into the sequence, as goose's `fix`), and the flag and config key that pick timestamp names.
+None. A new question goes here with its options before it is decided.

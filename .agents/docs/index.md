@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, decision records with rejected alternatives, and open decisions. |
+| `.agents/docs/architecture.md` | Target shape, decision records (D1 to D31) with rejected alternatives, and open decisions. |
 
 ## Research
 

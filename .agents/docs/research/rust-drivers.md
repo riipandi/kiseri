@@ -80,10 +80,10 @@ Traps:
 | --- | --- | --- |
 | `tokio-postgres` with `default-features = false` plus explicit features | adopt | keeps the runtime choice open and avoids dragging `net`/`time` |
 | Own `ToSql for Value` matching the server type | adopt | `i64` binds only to `INT8` |
-| `deadpool-postgres` | owner call | maintained; ties Postgres to tokio |
+| `deadpool-postgres` | adopt (`architecture.md`, D2) | maintained; ties Postgres to tokio |
 | Hand-rolled SQLite worker over a wrapper crate | adopt | wrappers trail rusqlite and do not stream |
 | `turso` with `default-features = false`, exact pin | adopt | the default build is broken and installs a global allocator |
-| `libsql` | defer | only for remote SQL (open decision 5) |
+| `libsql` | adopt in its own crate, deferred (D1, D2) | only for remote SQL |
 | `syn` 3 for the macro crate | adopt | shared with clap |
 | `chrono` as the date type | reject | deprecated in rusqlite 0.44 |
 | `testcontainers` | reject | compose and the CI service already cover it |
