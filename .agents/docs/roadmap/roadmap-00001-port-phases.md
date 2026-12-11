@@ -33,7 +33,7 @@ Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both 
 
 - status: waiting on Phase 2
 
-The command set in `architecture.md` D12, `kiseri.toml` (D30), the destructive-command guard (D31), and `completions`. The binary runs SQL migrations itself; for Rust migrations it delegates to the user's binary that calls `kiseri_cli::run`. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
+The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app discovery for monorepos (D32), the destructive-command guard (D31), and `completions`. The binary runs SQL migrations itself; for Rust migrations it delegates to the user's binary that calls `kiseri_cli::run`. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
 
 ## Phase 4: surface parity
 

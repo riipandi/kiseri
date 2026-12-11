@@ -264,6 +264,18 @@ Rejected: environment variables only; `kiseri.config.json` (no comments, unusual
 
 Rejected: always confirm; never confirm.
 
+### D32. The CLI is path-aware for monorepos: one `kiseri.toml` per app (owner, 2026-12-11)
+
+A Cargo workspace may hold several apps, each with its own database, migrations, and migrate binary. Each app keeps its own `kiseri.toml`; the CLI uses the nearest one found walking up from the working directory, as rustfmt and SQLx do.
+
+- `-c, --config <file>` names a config file; `-C <dir>` runs as if started in `<dir>`. Both are global flags.
+- Every path in a config (`[migrations] dir`, `[seeds] dir`, the `.env` file) resolves against the directory holding that `kiseri.toml`, never the working directory. The `.env` beside the config wins over one higher up.
+- The Rust migration runner runs with that directory as its working directory; in a workspace it names the package (`runner = "cargo run -p hogwarts-api --bin migrate --"`).
+- `kiseri::migrations!("migrations")` resolves its path against the calling crate's `CARGO_MANIFEST_DIR`, so the same folder works from the app's binary and from the CLI.
+- `kiseri init` writes `kiseri.toml` into the working directory (or `-C`), so each app is initialised in its own folder.
+
+Rejected: one root `kiseri.toml` with `[apps.<name>]` tables and `--app` (the root file grows with every app); both forms (two discovery rules to document and test).
+
 ## Open decisions
 
 None. A new question goes here with its options before it is decided.
