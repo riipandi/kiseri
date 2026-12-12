@@ -90,10 +90,7 @@ fn and(left: ExpressionNode, right: ExpressionNode) -> ExpressionNode {
 }
 
 fn raw(fragments: &[&str], parameters: Vec<ExpressionNode>) -> RawNode {
-    RawNode {
-        sql_fragments: fragments.iter().map(|f| (*f).to_owned()).collect(),
-        parameters,
-    }
+    RawNode::from_fragments(fragments.iter().map(|f| (*f).to_owned()).collect(), parameters)
 }
 
 fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {

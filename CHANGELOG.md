@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `kiseri`: the SQLite and Postgres compilers, with compile-only dialects (`SqliteDialect::compile_only()`, `PostgresDialect::compile_only()`). Values bind as parameters, identifiers are quoted, `in ()` with an empty list compiles to `1 = 0`, and `= None` compiles to `is null`. No driver yet, so queries are built and compiled but not run.
 - `kiseri`: the `Value` and `Error` types, and the operation-node tree with `OperationNodeTransformer` and `OperationNodeVisitor` for rewriting or inspecting a query.
 
+### Changed
+
+- `kiseri`: `RawNode` fields are private, with `sql_fragments()` and `parameters()` readers. `RawNode::new` and the new `Op::custom` take a string literal or `AssertSqlSafe` text, so a dynamic `String` cannot reach the SQL through a custom operator.
+
 ## [0.0.0] - 2026-12-11
 
 Reserves the crate names on crates.io and the `kiseri` formula in the Homebrew tap. No API yet.

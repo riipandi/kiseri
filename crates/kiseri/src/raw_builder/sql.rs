@@ -70,10 +70,7 @@ impl<T: Into<String>> IntoRawSql for AssertSqlSafe<T> {
 ///
 /// Since v0.1.0.
 pub fn raw(sql: impl IntoRawSql) -> Expression {
-    Expression::new(ExpressionNode::Raw(RawNode {
-        sql_fragments: vec![sql.into_raw_sql()],
-        parameters: Vec::new(),
-    }))
+    Expression::new(ExpressionNode::Raw(RawNode::new(sql, Vec::new())))
 }
 
 /// A quoted identifier; several names are joined with dots, as in `id(["hogwarts", "wizard"])`.
@@ -90,10 +87,7 @@ pub fn id(names: impl IntoNames) -> Expression {
         .into_iter()
         .map(|name| ExpressionNode::Identifier(IdentifierNode { name }))
         .collect();
-    Expression::new(ExpressionNode::Raw(RawNode {
-        sql_fragments: fragments,
-        parameters,
-    }))
+    Expression::new(ExpressionNode::Raw(RawNode::from_fragments(fragments, parameters)))
 }
 
 /// A column reference, quoted: `column`, `table.column`, or `schema.table.column`.
@@ -142,19 +136,14 @@ pub fn join<T: IntoOperand>(items: impl IntoIterator<Item = T>, separator: Expre
             nodes.push(item.into_operand()?);
             Ok(nodes)
         });
-    Expression::from_result(nodes.map(|nodes| {
-        ExpressionNode::Raw(RawNode {
-            sql_fragments: vec![String::new(); nodes.len() + 1],
-            parameters: nodes,
-        })
-    }))
+    Expression::from_result(
+        nodes.map(|nodes| ExpressionNode::Raw(RawNode::from_fragments(vec![String::new(); nodes.len() + 1], nodes))),
+    )
 }
 
 fn with_child(child: Result<ExpressionNode>) -> Expression {
-    Expression::from_result(child.map(|child| {
-        ExpressionNode::Raw(RawNode {
-            sql_fragments: vec![String::new(), String::new()],
-            parameters: vec![child],
-        })
-    }))
+    Expression::from_result(
+        child
+            .map(|child| ExpressionNode::Raw(RawNode::from_fragments(vec![String::new(), String::new()], vec![child]))),
+    )
 }

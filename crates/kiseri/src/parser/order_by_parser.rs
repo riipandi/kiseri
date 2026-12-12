@@ -39,10 +39,7 @@ impl OrderByDirection {
             Self::Asc => "asc",
             Self::Desc => "desc",
         };
-        RawNode {
-            sql_fragments: vec![sql.to_owned()],
-            parameters: vec![],
-        }
+        RawNode::new(sql, vec![])
     }
 }
 
@@ -89,10 +86,7 @@ mod tests {
     #[test]
     fn direction_becomes_raw_sql() {
         let expression = ExpressionNode::Reference(parse_string_reference("w.last_name").expect("valid reference"));
-        let raw = |sql: &str| RawNode {
-            sql_fragments: vec![sql.into()],
-            parameters: vec![],
-        };
+        let raw = |sql: &'static str| RawNode::new(sql, vec![]);
         let cases = [
             (Some(OrderByDirection::Asc), Some(raw("asc"))),
             (Some(OrderByDirection::Desc), Some(raw("desc"))),

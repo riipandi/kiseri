@@ -5,6 +5,7 @@ use std::str::FromStr;
 
 use super::RawNode;
 use crate::error::Error;
+use crate::sql::IntoRawSql;
 
 /// An operator.
 ///
@@ -41,6 +42,29 @@ macro_rules! operators {
         }
 
         impl Op {
+            /// An operator that is not in the list. The text is emitted verbatim, so it takes a
+            /// string literal or an `AssertSqlSafe` text, never a bare `String`.
+            ///
+            /// ```
+            /// use kiseri::operation_node::Op;
+            ///
+            /// assert_eq!(Op::custom("@@").to_string(), "@@");
+            /// ```
+            ///
+            /// A `String` does not compile:
+            ///
+            /// ```compile_fail
+            /// use kiseri::operation_node::Op;
+            ///
+            /// let user_input = String::from("= 1; drop table wizard; --");
+            /// let _ = Op::custom(user_input);
+            /// ```
+            ///
+            /// Since v0.1.0.
+            pub fn custom(sql: impl IntoRawSql) -> Self {
+                Self::Custom(RawNode::new(sql, Vec::new()))
+            }
+
             /// The SQL spelling, or `None` for [`Op::Custom`].
             pub(crate) fn as_str(&self) -> Option<&'static str> {
                 match self {
@@ -194,7 +218,7 @@ impl fmt::Display for Op {
     /// parameters sit.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Custom(raw) => f.write_str(&raw.sql_fragments.join("?")),
+            Self::Custom(raw) => f.write_str(&raw.sql_fragments().join("?")),
             _ => f.write_str(self.as_str().unwrap_or_default()),
         }
     }

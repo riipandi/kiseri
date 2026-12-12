@@ -130,7 +130,7 @@ pub trait OperationNodeVisitor {
 
     /// Visits the children of the `RawNode`.
     fn visit_raw(&mut self, node: &RawNode) {
-        for n in &node.parameters {
+        for n in node.parameters() {
             self.visit_expression(n);
         }
     }

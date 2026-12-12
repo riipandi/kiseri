@@ -1,11 +1,11 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T18:31:01+07:00
+updated: 2026-12-12T18:43:18+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
-      status: pending
+      status: done
       note: closes issue-00001 item 1
     - id: 2
       title: Execution contracts, errors, rows, and results

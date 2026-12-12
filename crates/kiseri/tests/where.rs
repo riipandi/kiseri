@@ -19,7 +19,7 @@
 #[macro_use]
 mod common;
 
-use kiseri::operation_node::{Op, RawNode};
+use kiseri::operation_node::Op;
 use kiseri::sql;
 
 use common::{expected, test_sql};
@@ -177,12 +177,7 @@ fn a_raw_instance_and_a_subquery() {
 #[test]
 fn a_column_name_and_a_raw_instance_with_a_raw_operator() {
     // The operator is raw SQL in an `Op::Custom`; the value is a bound `sql::val`.
-    let equals = || {
-        Op::Custom(RawNode {
-            sql_fragments: vec!["=".to_owned()],
-            parameters: vec![],
-        })
-    };
+    let equals = || Op::custom("=");
     test_sql(
         |db| {
             db.select_from("wizard")

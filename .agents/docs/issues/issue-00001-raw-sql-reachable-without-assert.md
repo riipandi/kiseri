@@ -1,8 +1,8 @@
 ---
-status: open
+status: considering
 created: 2026-12-12T18:17:14+07:00
-updated: 2026-12-12T18:17:14+07:00
-summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode) and two compiler edges reachable only through hand-built nodes; none needs a fix before v0.1.0 except the first, which needs an API decision."
+updated: 2026-12-12T18:43:18+07:00
+summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode), now sealed, and two compiler edges reachable only through hand-built nodes, which stay parked."
 count: 3
 ---
 
@@ -12,11 +12,12 @@ Found by the phase 8 security pass of plan-00001 (identifier quoting, literal es
 
 ## `Op::Custom(RawNode)` takes a `String` into SQL text
 
-- status: open
+- status: resolved
   area: kiseri/operation_node, kiseri/parser
-  summary: `Op::Custom` holds a `RawNode` whose `sql_fragments: Vec<String>` is public (`crates/kiseri/src/operation_node/raw_node.rs:14`, `crates/kiseri/src/operation_node/operator_node.rs:40`), and `where_`, `where_ref`, and `ExpressionBuilder::cmp` accept any `Op` through `TryInto<Op>`. So `where_("a", Op::Custom(RawNode { sql_fragments: vec![user_string], parameters: vec![] }), 1)` compiles to `select * from "wizard" where "a" = 1; drop table wizard; -- $1` (reproduced on Postgres). `sql::raw(String)` is rejected at compile time (`crates/kiseri/src/raw_builder/sql.rs:66`), so this path breaks the promise of the seal. Needs a public API change, so it is not fixed here.
+  summary: `Op::Custom` holds a `RawNode` whose `sql_fragments: Vec<String>` is public (`crates/kiseri/src/operation_node/raw_node.rs:14`, `crates/kiseri/src/operation_node/operator_node.rs:40`), and `where_`, `where_ref`, and `ExpressionBuilder::cmp` accept any `Op` through `TryInto<Op>`. So `where_("a", Op::Custom(RawNode { sql_fragments: vec![user_string], parameters: vec![] }), 1)` compiles to `select * from "wizard" where "a" = 1; drop table wizard; -- $1` (reproduced on Postgres). `sql::raw(String)` is rejected at compile time (`crates/kiseri/src/raw_builder/sql.rs:66`), so this path breaks the promise of the seal. Fixed by plan-00002 phase 1: option 1 below.
   plan: plan-00002 phase 1 (owner chose sealing `RawNode`, 2026-12-12)
-  trigger: the owner picks a design before v0.1.0 is released. Options: (1) keep `RawNode` public for plugins but make its fields private, with `RawNode::new(impl IntoRawSql, parameters)` and `Op::custom(impl IntoRawSql)` as the only constructors, so a dynamic string needs `AssertSqlSafe` (recommended); (2) make the `Op::Custom` payload a new sealed `CustomOp` type, leaving `RawNode` as it is; (3) leave as is and document `RawNode` and `Op::Custom` as the unchecked path, as Kysely's `RawNode.createWithSql` is.
+  evidence: `RawNode`'s fields are private (`crates/kiseri/src/operation_node/raw_node.rs:21`); `RawNode::new` and `Op::custom` take `impl IntoRawSql` (`raw_node.rs:31`, `crates/kiseri/src/operation_node/operator_node.rs:64`); the probe is now a `compile_fail` doc test (`raw_node.rs:12`) and `Op::custom(String)` has another (`operator_node.rs:56`); `just verify` green; snapshot for `Op::custom` on both dialects at `crates/kiseri/tests/where.rs:180`.
+  note (options considered): (1) keep `RawNode` public for plugins but make its fields private, with `RawNode::new(impl IntoRawSql, parameters)` and `Op::custom(impl IntoRawSql)` as the only constructors, so a dynamic string needs `AssertSqlSafe` (recommended); (2) make the `Op::Custom` payload a new sealed `CustomOp` type, leaving `RawNode` as it is; (3) leave as is and document `RawNode` and `Op::Custom` as the unchecked path, as Kysely's `RawNode.createWithSql` is.
   note: the same shape exists in Kysely (`OperatorNode` takes any `Expression`, `RawNode.createWithSql` takes any string); D15 chose to be stricter, so the gap contradicts D15 rather than Kysely.
 
 ## Unary minus before a negative immediate writes a SQL comment

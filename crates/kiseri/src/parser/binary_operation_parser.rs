@@ -130,7 +130,7 @@ pub(crate) fn parse_referential_binary_operation(
 mod tests {
     use super::*;
     use crate::Error;
-    use crate::operation_node::{RawNode, ValueNode};
+    use crate::operation_node::ValueNode;
     use crate::parser::value_parser::parse_value;
 
     #[test]
@@ -250,10 +250,7 @@ mod tests {
 
     #[test]
     fn custom_operator_carries_raw_sql() {
-        let op = Op::Custom(RawNode {
-            sql_fragments: vec!["@@@".into()],
-            parameters: vec![],
-        });
+        let op = Op::custom("@@@");
         assert_eq!(op.to_string(), "@@@");
         assert_eq!(op.as_str(), None);
     }

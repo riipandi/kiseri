@@ -513,9 +513,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn raw(&mut self, node: &RawNode) -> Result<()> {
-        for (i, fragment) in node.sql_fragments.iter().enumerate() {
+        for (i, fragment) in node.sql_fragments().iter().enumerate() {
             self.append(fragment);
-            if let Some(parameter) = node.parameters.get(i) {
+            if let Some(parameter) = node.parameters().get(i) {
                 self.parent = Parent::Raw;
                 self.expression(parameter)?;
             }

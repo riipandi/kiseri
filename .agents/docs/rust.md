@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-12T18:12:15+07:00
+updated: 2026-12-12T18:43:18+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
@@ -26,7 +26,7 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 - A value always becomes a bound parameter; only `sql`-style raw helpers put caller text into SQL, and their names and docs say so.
 - An identifier always passes through the dialect's quoting and escaping (`"` doubled for both SQLite and Postgres).
 - The compiler emits SQL text and a parameter list together; a test asserts both.
-- `sql::raw` takes `impl IntoRawSql`, implemented for `&'static str` and `AssertSqlSafe<T>` only (`crates/kiseri/src/raw_builder/sql.rs:42`); a `compile_fail` doc test proves a `String` is rejected (`crates/kiseri/src/raw_builder/sql.rs:66`). Keep that test when the helpers change, and give any new helper that inlines caller text the same gate.
+- `sql::raw` takes `impl IntoRawSql`, implemented for `&'static str` and `AssertSqlSafe<T>` only (`crates/kiseri/src/raw_builder/sql.rs:42`); a `compile_fail` doc test proves a `String` is rejected (`crates/kiseri/src/raw_builder/sql.rs:66`). Keep that test when the helpers change, and give any new helper that inlines caller text the same gate. `RawNode` fields are private; `RawNode::new` and `Op::custom` take `impl IntoRawSql`, with `compile_fail` doc tests (`crates/kiseri/src/operation_node/raw_node.rs:12`, `crates/kiseri/src/operation_node/operator_node.rs:56`).
 
 ## Tests
 
