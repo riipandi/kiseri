@@ -33,6 +33,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer). |
 | `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reaches SQL text without `AssertSqlSafe` (open), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (both parked). |
 | `handover/handover-00001-query-tree-and-compiler.md` | What plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. done: phase 8 green, plan archived. |
+| `plans/plan-00002-query-execution.md` | Roadmap Phase 1: raw-SQL seal, driver contracts, rows and results, Value features, `FromRow` derive, SQLite and Postgres drivers, transactions, streams, cancellation, tracing. awaiting-approval. |
 | `archive/plan-00001-ast-and-compiler.md` | done: Roadmap Phase 0 (node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations); all eight phases done, test matrix green. |
 
 `audit/` appears with its first file (`agent-docs` skill).

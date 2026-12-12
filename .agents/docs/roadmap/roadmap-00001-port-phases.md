@@ -14,7 +14,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | ID | Entry | Status | Where | Updated |
 | --- | --- | --- | --- | --- |
 | Phase 0 | AST and compiler | landed (plan-00001, 3c9873b) | `archive/plan-00001-ast-and-compiler.md` | 2026-12-12 |
-| Phase 1 | Execution | next | — | 2026-12-12 |
+| Phase 1 | Execution | taken (plan-00002) | `plans/plan-00002-query-execution.md` | 2026-12-12 |
 | Phase 2 | Schema and migrations | waiting on Phase 1 | — | 2026-12-11 |
 | Phase 3 | CLI | waiting on Phase 2 | — | 2026-12-11 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |
@@ -30,7 +30,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 
 ## Phase 1: execution
 
-- status: next · updated 2026-12-12
+- status: taken (plan-00002) · updated 2026-12-12
 
 The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the rusqlite driver (dedicated thread, one connection, runtime-neutral channels) and the tokio-postgres driver (deadpool pool); query cancellation with Kysely's strategies on both; `execute`, `execute_take_first`, `execute_take_first_or_throw`; `Row` and `#[derive(FromRow)]` (which brings `kiseri-macros` online); `stream` as `futures_core::Stream`; RAII transactions and savepoints. The Turso and libSQL drivers wait until SQLite and Postgres are done.
 
