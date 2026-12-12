@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-12T23:11:40+07:00
+updated: 2026-12-12T23:43:57+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -49,7 +49,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `row.rs` | `Row`, `RowIndex`, `FromValue`, `FromRow`, and the `derive` doc tests. With the `derive` feature `lib.rs` re-exports `kiseri_macros::FromRow` and holds the hidden `__private` module. |
 | `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error`, `DatabaseError`, `DatabaseErrorKind`, and `Result`, `QueryId`. |
 
-`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends, and a `block_on` for async tests), `execute.rs` (the executor over a test driver that returns canned rows), `transaction.rs` (transactions, savepoint quoting, streams, and cancel strategy over a driver that records what happens to its connections), `from_row.rs` (`#[derive(FromRow)]`, needs the `derive` feature), and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
+`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends, and a `block_on` for async tests), `execute.rs` (the executor over a test driver that returns canned rows), `transaction.rs` (transactions, savepoint quoting, streams, and cancel strategy over a driver that records what happens to its connections), `from_row.rs` (`#[derive(FromRow)]`, needs the `derive` feature), `feature_operands.rs` (the `json`, `uuid`, and `jiff` types as operands, needs those features), and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
 
 ## Toolchain
 

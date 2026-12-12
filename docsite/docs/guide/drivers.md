@@ -97,7 +97,20 @@ db.insert_into("letter")
     .execute_result()
     .await?;
 
-let letter = db.select_from("letter").select_all().execute_take_first_or_throw().await?;
+let redelivered_at: jiff::Timestamp = "1991-07-31T08:00:00Z".parse().unwrap();
+db.update_table("letter")
+    .set("delivered_at", redelivered_at)
+    .where_("owl", "=", owl)
+    .execute_result()
+    .await?;
+
+let letter = db
+    .select_from("letter")
+    .select_all()
+    .where_("owl", "=", owl)
+    .where_("written_on", "<", date(1991, 8, 1))
+    .execute_take_first_or_throw()
+    .await?;
 println!("{:?}", letter.values());
 println!("{}", letter.get::<serde_json::Value>("body")?["to"]);
 println!("{}", letter.get::<Uuid>("owl")?);
@@ -107,13 +120,15 @@ println!("{}", letter.get::<bool>("read")?);
 ```
 
 ```text
-[I64(1), Text("{\"from\":\"Hogwarts\",\"to\":\"Harry Potter\"}"), Bytes([111, 27, 156, 62, 42, 77, 76, 142, 155, 26, 93, 126, 143, 10, 27, 44]), Text("1991-07-30"), Text("1991-07-31T07:30:05Z"), I64(1)]
+[I64(1), Text("{\"from\":\"Hogwarts\",\"to\":\"Harry Potter\"}"), Bytes([111, 27, 156, 62, 42, 77, 76, 142, 155, 26, 93, 126, 143, 10, 27, 44]), Text("1991-07-30"), Text("1991-07-31T08:00:00Z"), I64(1)]
 "Harry Potter"
 6f1b9c3e-2a4d-4c8e-9b1a-5d7e8f0a1b2c
 1991-07-30
-1991-07-31T07:30:05Z
+1991-07-31T08:00:00Z
 true
 ```
+
+The feature types also work as operands of `where_`, `having`, `set`, and `sql::val`, as the update and the select above show: `.where_("owl", "=", owl)` binds the UUID as a parameter. `values` takes `Value`s, which is why the insert converts with `.into()`.
 
 This snippet needs the `json`, `uuid`, and `jiff` features of `kiseri` and of `kiseri-sqlite`, plus the `serde_json`, `uuid`, and `jiff` crates. [Installation](/guide/installation#features) lists the features. Without a feature, the matching `Value` variant does not exist.
 
@@ -300,14 +315,27 @@ db.insert_into("letter")
     .execute_result()
     .await?;
 
-let letter = db.select_from("letter").select_all().execute_take_first_or_throw().await?;
+let redelivered_at: jiff::Timestamp = "1991-07-31T08:00:00Z".parse().unwrap();
+db.update_table("letter")
+    .set("delivered_at", redelivered_at)
+    .where_("owl", "=", owl)
+    .execute_result()
+    .await?;
+
+let letter = db
+    .select_from("letter")
+    .select_all()
+    .where_("owl", "=", owl)
+    .where_("written_on", "<", date(1991, 8, 1))
+    .execute_take_first_or_throw()
+    .await?;
 println!("{:?}", letter.values());
 println!("{}", letter.get::<jiff::Timestamp>("delivered_at")?);
 ```
 
 ```text
-[I64(1), Json(Object {"from": String("Hogwarts"), "to": String("Harry Potter")}), Uuid(6f1b9c3e-2a4d-4c8e-9b1a-5d7e8f0a1b2c), Date(1991-07-30), Timestamp(1991-07-31T07:30:05Z), Bool(true)]
-1991-07-31T07:30:05Z
+[I64(1), Json(Object {"from": String("Hogwarts"), "to": String("Harry Potter")}), Uuid(6f1b9c3e-2a4d-4c8e-9b1a-5d7e8f0a1b2c), Date(1991-07-30), Timestamp(1991-07-31T08:00:00Z), Bool(true)]
+1991-07-31T08:00:00Z
 ```
 
 ### Transactions and cancellation on Postgres

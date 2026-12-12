@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T23:24:42+07:00
+updated: 2026-12-12T23:44:09+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -309,7 +309,7 @@ Rejected: a struct with a hook trait object (a second public trait for the same 
 
 Kysely's builders take a string, an array, an object, an expression, or a callback in the same argument. Rust has no overloads, so each such argument takes a small public trait, and a value stays a bound parameter whichever carrier brings it:
 
-- `IntoOperand` (`rhs` of `where_`, `having`, `eb.cmp`, `set`): a scalar, `Value`, `Option<T>` (`None` binds null), a list (`Vec<T>`, `[T; N]`, `&[T]`), an `Expression`, a `Vec<Expression>`, or a `SelectQueryBuilder`. A `Vec<u8>` is a list of integers; bytes are `Value::Bytes`.
+- `IntoOperand` (`rhs` of `where_`, `having`, `eb.cmp`, `set`): a scalar, `Value`, `Option<T>` (`None` binds null), a list (`Vec<T>`, `[T; N]`, `&[T]`), an `Expression`, a `Vec<Expression>`, or a `SelectQueryBuilder`. A `Vec<u8>` is a list of integers; bytes are `Value::Bytes`. The feature types are scalars too, each behind its feature: `serde_json::Value` (`json`), `uuid::Uuid` (`uuid`), and `jiff::civil::Date`, `Time`, `DateTime`, and `jiff::Timestamp` (`jiff`) (`crates/kiseri/src/parser/value_parser.rs:70`; owner, 2026-12-12). They add no ambiguity: none is an `Option`, a list, or an `Expression`. A `serde_json::Value::Null` binds the JSON document `null`, not SQL `null`; `None` is the SQL `null`.
 - `IntoReference` (`lhs`, `not`, `exists`, `order_by`, `set` column): a `column`, `table.column`, or `schema.table.column` string, an `Expression`, or a subquery.
 - `IntoNames` (`select`, `returning`, `group_by`, `columns`, `sql::id`): one name or a list.
 - `IntoRows` (`insert_into(..).values(..)`): one row or several, a row being `[(column, value.into())]` or a `Vec` of such pairs. The columns are those named in any row in order of first appearance; a row that omits one writes `default` (`null` on SQLite, as Kysely's SQLite compiler does), and a repeated column keeps its last value.
@@ -476,6 +476,5 @@ Each item is open, owner to decide. The tree holds the behavior named here until
 1. **`transaction_with`.** `Kiseri::transaction` always starts with the default settings (`crates/kiseri/src/transaction.rs:106`); the isolation level and access mode need `start_transaction().set_isolation_level(..).execute()` and an explicit `commit`. Whether the closure form also takes settings (a second method, a builder in front of the closure) is not decided; Kysely's `transaction()` returns a builder that has `execute(callback)`.
 2. **`connect_with`.** `PostgresDriver::connect(url)` has fixed 5 s pool timeouts, no TLS, and the pool's default size (`crates/kiseri-postgres/src/driver.rs:27`, `driver.rs:104`); anything else needs `from_pool` and a `deadpool_postgres::Pool` built by hand. Whether a `connect_with(url, options)` exists, and what its options type holds, is not decided.
 3. **`SqliteError` public.** `SqliteError` is crate-private (`crates/kiseri-sqlite/src/error.rs:12`), so a caller cannot downcast `DatabaseError::as_any` to it, while `PostgresError` is public (`crates/kiseri-postgres/src/lib.rs:38`). Making it public adds a public type and its fields to the API surface.
-4. **`IntoOperand` for `uuid` and `jiff` types.** The scalar operands are `bool`, the integer and float types up to `i64` and `u32`, `&str`, `String`, and `Value` (`crates/kiseri/src/parser/value_parser.rs:67`), so `where_("id", "=", some_uuid)` does not compile and the caller writes `Value::from(some_uuid)`. Whether the feature-gated types implement `IntoOperand` directly is not decided.
-5. **`Display` for `QueryId`.** `QueryId` has no `Display` (`crates/kiseri/src/query_id.rs:13`), so the `tracing` event writes its inner `u64` (`crates/kiseri/src/query_log.rs:73`). Whether it gains one, and what it prints, is not decided.
-6. **A dropped stream emitting `cancelled`.** A stream dropped before its end emits no `tracing` event (`drive`, `crates/kiseri/src/executor.rs:391`; D22). Whether it emits one with `outcome = "cancelled"` is not decided; the cost is that a `Drop` path would then run instrumentation.
+4. **`Display` for `QueryId`.** `QueryId` has no `Display` (`crates/kiseri/src/query_id.rs:13`), so the `tracing` event writes its inner `u64` (`crates/kiseri/src/query_log.rs:73`). Whether it gains one, and what it prints, is not decided.
+5. **A dropped stream emitting `cancelled`.** A stream dropped before its end emits no `tracing` event (`drive`, `crates/kiseri/src/executor.rs:391`; D22). Whether it emits one with `outcome = "cancelled"` is not decided; the cost is that a `Drop` path would then run instrumentation.
