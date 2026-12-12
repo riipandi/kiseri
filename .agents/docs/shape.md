@@ -9,7 +9,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Path | What it is |
 | --- | --- |
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
-| `crates/kiseri/` | Core library: the AST, query and schema builders, the default compiler and the SQLite and Postgres compilers, adapters, and introspectors, the dialect, driver, and connection traits, the executor, plugins, the migrator. Scaffold only: `src/lib.rs` holds the crate doc. |
+| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). Not written yet: schema builders, introspectors, the driver, connection, and executor, plugins, the migrator. `tests/` holds the SQL expectations. |
 | `crates/kiseri-sqlite/` | SQLite driver on `rusqlite`. Scaffold only. |
 | `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `FromRow`, `migrations!`. Scaffold only. |
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
@@ -25,6 +25,26 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `crates/AGENTS.md` | Must-knows for every crate. |
 | `.agents/docs/` | Agent docs (this ledger). `.agents/skills/` holds the project skills; `.claude/skills` links there. |
 | `.github/workflows/` | `ci-rust.yml` (gate job, Postgres job), `release.yml` (archives, GitHub Release, Homebrew tap, crates.io), `ci-markdown.yml` (rumdl), `docsite.yml` (docsite build and Pages deploy), `cleanup.yml` (PR caches). `.github/actions/setup-sdk-rust` installs the toolchain and restores both caches. |
+
+## The `kiseri` crate
+
+`crates/kiseri/src/`:
+
+| Path | What it holds |
+| --- | --- |
+| `lib.rs` | Crate doc, module declarations, and the re-exports that form the public surface. |
+| `kiseri.rs` | `Kiseri`: `new(impl Dialect)`, `Deref` to `QueryCreator`; the front page doc test. |
+| `query_creator.rs` | `QueryCreator`: `select_from`, `insert_into`, `update_table`, `delete_from`. |
+| `query_builder/` | `SelectQueryBuilder`, `InsertQueryBuilder`, `UpdateQueryBuilder`, `DeleteQueryBuilder`, the `where_` macro, `QueryContext` (shared compiler and adapter), `keep` (first stored error). |
+| `expression/` | `Expression` and `ExpressionBuilder` (the argument of `where_expr` and `having_expr`). |
+| `raw_builder/` | The `sql` module: `raw`, `id`, `ref_`, `table`, `lit`, `val`, `join`, `AssertSqlSafe`, `IntoRawSql`. |
+| `parser/` | Strings and Rust values into nodes: tables and aliases, references, select items, binary operations, values, `IntoOperand`, `IntoReference`, `IntoNames`, `IntoRows`, `IntoOrderBy`. |
+| `operation_node/` | One file per node kind, `RootNode`, `ExpressionNode`, `OperationNodeTransformer`, `OperationNodeVisitor`, `Op`. |
+| `query_compiler/` | `QueryCompiler`, `DefaultQueryCompiler` (the hooks), `CompiledQuery`. |
+| `dialect/` | The `Dialect` and `DialectAdapter` traits; `postgres/` and `sqlite/` each hold the dialect, adapter, and compiler. |
+| `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error` and `Result`, `QueryId`. |
+
+`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends) and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
 
 ## Toolchain
 

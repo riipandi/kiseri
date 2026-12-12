@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `kiseri-macros` (procedural macros, re-exported by `kiseri`) and `kiseri-libsql` (remote Turso Cloud driver). Names reserved, no API yet.
+- `kiseri`: `Kiseri`, the entry point, and the select, insert, update, and delete builders (`select_from`, `insert_into`, `update_table`, `delete_from`), with `where_`, joins, `group_by`, `having`, `order_by`, `limit`, `offset`, and `returning`. Input errors surface from `compile()`, which returns a `CompiledQuery` with the SQL and its parameters.
+- `kiseri`: `ExpressionBuilder` (`where_expr`, `having_expr`) and the `sql` helpers (`raw`, `id`, `ref_`, `table`, `lit`, `val`, `join`). `sql::raw` takes a string literal or text wrapped in `AssertSqlSafe`, so a dynamic string cannot reach the SQL unmarked.
+- `kiseri`: the SQLite and Postgres compilers, with compile-only dialects (`SqliteDialect::compile_only()`, `PostgresDialect::compile_only()`). Values bind as parameters, identifiers are quoted, `in ()` with an empty list compiles to `1 = 0`, and `= None` compiles to `is null`. No driver yet, so queries are built and compiled but not run.
+- `kiseri`: the `Value` and `Error` types, and the operation-node tree with `OperationNodeTransformer` and `OperationNodeVisitor` for rewriting or inspecting a query.
 
 ## [0.0.0] - 2026-12-11
 

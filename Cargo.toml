@@ -23,6 +23,7 @@ dbg_macro = "warn"
 todo = "warn"
 
 [workspace.dependencies]
+thiserror = "2.0.21"
 
 # Line tables keep backtraces readable while cutting debug info, so dev builds link faster and cache smaller.
 [profile.dev]

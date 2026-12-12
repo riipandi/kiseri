@@ -1,0 +1,22 @@
+//! Mirrors Kysely's `dialect/dialect.ts`, without the driver and the introspector.
+
+use std::sync::Arc;
+
+use super::DialectAdapter;
+use crate::query_compiler::QueryCompiler;
+
+/// A database flavor: the compiler that writes its SQL and the adapter that states what it
+/// supports (Kysely's `Dialect`).
+///
+/// The trait is object-safe, so a program can pick a dialect at run time and hold a
+/// `Box<dyn Dialect>`. A dialect that can run queries also creates a driver; that method arrives
+/// with the drivers, and a dialect without one stays compile-only.
+///
+/// Since v0.1.0.
+pub trait Dialect: Send + Sync {
+    /// Creates the compiler every query of one [`Kiseri`](crate::Kiseri) instance shares.
+    fn create_query_compiler(&self) -> Arc<dyn QueryCompiler>;
+
+    /// Creates the adapter every query of one [`Kiseri`](crate::Kiseri) instance shares.
+    fn create_adapter(&self) -> Arc<dyn DialectAdapter>;
+}

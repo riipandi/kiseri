@@ -5,4 +5,33 @@
 //! adapter, and introspector (SQLite, Postgres); the drivers live in their own crates:
 //! `kiseri-sqlite`, `kiseri-turso`, and `kiseri-postgres`.
 //!
-//! The crate is at its first scaffold and exposes no API yet.
+//! The crate is at an early stage: it has the query tree, values, errors, the SQLite and Postgres
+//! compilers, and [`Kiseri`] with select, insert, update, and delete builders that compile what
+//! they build. Nothing runs against a database yet.
+
+pub mod dialect;
+mod error;
+pub mod expression;
+mod kiseri;
+pub mod operation_node;
+mod parser;
+pub mod query_builder;
+pub mod query_compiler;
+mod query_creator;
+mod query_id;
+mod raw_builder;
+mod value;
+
+pub use error::{Error, Result};
+pub use expression::{Expression, ExpressionBuilder};
+pub use kiseri::Kiseri;
+pub use operation_node::Op;
+pub use parser::insert_values_parser::IntoRows;
+pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
+pub use parser::reference_parser::{IntoNames, IntoReference};
+pub use parser::value_parser::IntoOperand;
+pub use query_compiler::{CompiledQuery, DefaultQueryCompiler, QueryCompiler};
+pub use query_creator::QueryCreator;
+pub use query_id::QueryId;
+pub use raw_builder::sql;
+pub use value::Value;

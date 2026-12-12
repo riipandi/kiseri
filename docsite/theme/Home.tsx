@@ -152,7 +152,7 @@ export function Home() {
               {a.theme === 'brand' ? <Arrow /> : null}
             </Link>
           ))}
-          <span className="k-hero__status">Early scaffold: there is no API to use yet.</span>
+          <span className="k-hero__status">Compile-only, unreleased: queries compile to SQL; nothing runs yet.</span>
         </div>
         </div>
         <QueryTree />
@@ -164,8 +164,8 @@ export function Home() {
         </h2>
         <div className="k-demo__frame">
           <div className="k-demo__bar">
-            <span className="k-tag k-tag--planned">Planned API</span>
-            <span className="k-demo__note">Not released. Names and signatures can change.</span>
+            <span className="k-tag k-tag--live">Compile-only</span>
+            <span className="k-demo__note">This is the compiler's real output. The API is unreleased and can change.</span>
           </div>
           <div className="k-demo__panes">
             <div className="k-pane">

@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-11T23:00:00+07:00
+updated: 2026-12-12T18:17:50+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, decision records (D1 to D33) with rejected alternatives, and open decisions. |
+| `.agents/docs/architecture.md` | Target shape, decision records (D1 to D37) with rejected alternatives, and open decisions. |
 
 ## Research
 
@@ -31,8 +31,11 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer). |
+| `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reaches SQL text without `AssertSqlSafe` (open), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (both parked). |
+| `handover/handover-00001-query-tree-and-compiler.md` | What plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. done: phase 8 green, plan archived. |
+| `archive/plan-00001-ast-and-compiler.md` | done: Roadmap Phase 0 (node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations); all eight phases done, test matrix green. |
 
-`plans/`, `issues/`, `handover/`, `audit/`, and `archive/` appear with their first file (`agent-docs` skill).
+`audit/` appears with its first file (`agent-docs` skill).
 
 ## Terms
 
