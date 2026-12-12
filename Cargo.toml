@@ -32,7 +32,11 @@ uuid = { version = "1.29.3", default-features = false }
 syn = { version = "3.0.10", default-features = false, features = ["derive", "parsing", "printing", "proc-macro"] }
 quote = "1.0.47"
 proc-macro2 = "1.0.107"
+kiseri = { version = "0.0.0", path = "crates/kiseri" }
 kiseri-macros = { version = "0.0.0", path = "crates/kiseri-macros" }
+tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
+deadpool-postgres = { version = "0.15.0", default-features = false, features = ["rt_tokio_1"] }
+tokio = { version = "1.54.2", default-features = false, features = ["macros", "rt"] }
 
 # Line tables keep backtraces readable while cutting debug info, so dev builds link faster and cache smaller.
 [profile.dev]

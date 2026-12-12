@@ -9,12 +9,12 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Path | What it is |
 | --- | --- |
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
-| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). The driver contracts and the executor are in; no driver crate runs queries yet. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
+| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). The driver contracts and the executor are in; `kiseri-sqlite` and `kiseri-postgres` run queries. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
 | `crates/kiseri-sqlite/` | SQLite driver on `rusqlite` (bundled). `driver.rs` (`SqliteDriver`, the single-connection gate, the acquire timer, the chunk stream), `worker.rs` (binding, decoding, `run_query`, `run_stream`; runs on the worker thread), `oneshot.rs` and `channel.rs` (waker-based reply and bounded row channels), `error.rs` (`SqliteError`, extended-code mapping), `sync.rs`. `tests/` holds `execute.rs`, `connection.rs`, `stream.rs`, and `values.rs` over a wizard, house, and spell seed in `common/mod.rs`. Features `json`, `uuid`, `jiff` forward to `kiseri`. |
 | `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `#[derive(FromRow)]` (`src/from_row.rs`) is in; `migrations!` is not written yet. On `syn` 3, `quote`, and `proc-macro2`; depends on no kiseri crate. |
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
 | `crates/kiseri-libsql/` | libSQL driver on `libsql` (remote Turso Cloud). Scaffold only; deferred. |
-| `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres`. Scaffold only. |
+| `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres` and `deadpool-postgres`: `driver.rs` (`PostgresDriver`, the pooled connection, the portal stream), `bind.rs` (`ToSql for Value` by server type), `decode.rs` (binary rows into `Value`s), `error.rs` (`PostgresError`, SQLSTATE kinds). Features `json`, `uuid`, `jiff` forward to `kiseri` and to the native `tokio-postgres` types. `tests/postgres.rs` runs against `DATABASE_URL` (ignored by default; `just test-pg` runs it with `--all-features`). |
 | `crates/kiseri-cli/` | The `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`); a `kiseri_cli` library target is planned (reusable commands). Prints its version; no commands yet. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
 | `crates/*/README.md` | Each crate's crates.io page (`readme = "README.md"`). Links are absolute (crates.io, GitHub) because crates.io does not resolve paths outside the package. |
 | `examples/` | Runnable examples, one crate each (`example-<folder>`, `publish = false`). None yet; `examples/README.md` holds the convention. The first example adds `"examples/*"` to the workspace `members`: Cargo fails on a member glob that matches nothing. |
@@ -64,7 +64,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Lint | `just lint` | clippy, `-D warnings` (so `missing_docs` fails) |
 | Test | `just test` | unit, SQL snapshots, SQLite (bundled) |
 | SQLite and Turso | `just test-sqlite` | `kiseri-sqlite` and `kiseri-turso` suites |
-| Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`); runs ignored tests too |
+| Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`); runs ignored tests too, with `--all-features` so the `json`, `uuid`, and `jiff` tests run |
 | Docs | `just doc` | rustdoc, `-D warnings` |
 | Supply chain | `just deny` | `cargo deny check` |
 | Features | `just hack` | `cargo hack --each-feature`, once crates have features |

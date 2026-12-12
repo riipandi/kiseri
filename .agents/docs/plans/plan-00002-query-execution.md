@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T22:05:46+07:00
+updated: 2026-12-12T22:08:50+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -25,8 +25,8 @@ phases:
       note: acquire timeout via a lazily started std timer thread; no storage-class hints from decltype (FromValue already parses text and blobs); SqliteError stays crate-private
     - id: 6
       title: Postgres driver
-      status: pending
-      note: —
+      status: done
+      note: statements prepared without deadpool's unbounded cache; pool wait timeout maps to ConnectionBusy, create or recycle timeouts to Driver; num_affected_rows from the root node (raw SQL counts only when it returns no columns); numeric binds in text format and decodes to Value::Text; record in D38+ (phase 10)
     - id: 7
       title: Transactions, connections, streams, and cancellation
       status: pending

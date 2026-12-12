@@ -11,5 +11,26 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[dependencies]
+kiseri.workspace = true
+futures-core.workspace = true
+tokio-postgres.workspace = true
+deadpool-postgres.workspace = true
+
+[dev-dependencies]
+# `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
+kiseri = { workspace = true, features = ["derive"] }
+tokio.workspace = true
+serde_json.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+jiff.workspace = true
+
+[features]
+# No feature is on by default; each forwards to the core feature of the same name and enables the
+# matching native Postgres type in `tokio-postgres`.
+json = ["kiseri/json", "tokio-postgres/with-serde_json-1"]
+uuid = ["kiseri/uuid", "tokio-postgres/with-uuid-1"]
+jiff = ["kiseri/jiff", "tokio-postgres/with-jiff-1"]
+
 [lints]
 workspace = true
