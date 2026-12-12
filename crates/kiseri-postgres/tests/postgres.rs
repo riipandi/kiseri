@@ -33,6 +33,19 @@ struct Wizard {
     age: Option<i16>,
 }
 
+#[test]
+fn debug_output_leaves_the_password_out() {
+    let driver = PostgresDriver::connect("postgres://hermione:crookshanks@db.example.com:5432/hogwarts").unwrap();
+    let printed = format!("{driver:?}");
+    assert!(printed.contains("hermione"), "{printed}");
+    assert!(!printed.contains("crookshanks"), "{printed}");
+
+    let error =
+        PostgresDriver::connect("postgres://hermione:crookshanks@db.example.com:notaport/hogwarts").unwrap_err();
+    let printed = format!("{error} {error:?}");
+    assert!(!printed.contains("crookshanks"), "{printed}");
+}
+
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
 async fn connect_runs_a_query_through_the_default_pool() {
@@ -387,6 +400,17 @@ async fn constraint_violations_map_to_database_error_kinds() {
     assert_eq!(database.table(), Some("house"));
     let postgres = database.as_any().downcast_ref::<PostgresError>().unwrap();
     assert_eq!(postgres.db_error().schema(), Some(fixture.schema.as_str()));
+    // The server's detail names the duplicate row (`Key (name)=(Gryffindor)`); the error keeps it
+    // out of its text and its source chain, and `db_error()` still has it.
+    assert!(
+        postgres
+            .db_error()
+            .detail()
+            .is_some_and(|detail| detail.contains("Gryffindor"))
+    );
+    assert!(!format!("{unique}").contains("Gryffindor"), "{unique}");
+    assert!(!format!("{unique:?}").contains("Gryffindor"), "{unique:?}");
+    assert!(std::error::Error::source(postgres).is_none());
 
     let foreign_key = db
         .insert_into("wizard")

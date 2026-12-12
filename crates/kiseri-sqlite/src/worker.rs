@@ -41,12 +41,13 @@ pub(crate) fn to_sql(value: &Value) -> Result<SqlValue> {
         #[cfg(feature = "jiff")]
         Value::Timestamp(timestamp) => SqlValue::Text(timestamp.to_string()),
         // Another crate can switch on a `kiseri` feature that this crate's own feature did not
-        // forward; that value has no binding here, so it fails instead of binding wrongly.
+        // forward; that value has no binding here, so it fails instead of binding wrongly. The
+        // message leaves the value out: it is a parameter, and a parameter may be a secret.
         #[allow(unreachable_patterns)]
-        other => {
+        _ => {
             return Err(Error::Driver(Arc::new(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!("cannot bind {other:?}: enable the matching `kiseri-sqlite` feature (json, uuid, or jiff)"),
+                "cannot bind a parameter: enable the matching `kiseri-sqlite` feature (json, uuid, or jiff)",
             ))));
         }
     })

@@ -52,6 +52,18 @@ fn a_zero_timeout_fails_at_once_when_busy() {
 }
 
 #[test]
+fn the_largest_timeout_does_not_overflow() {
+    let driver = SqliteDriver::in_memory().unwrap().acquire_timeout(Duration::MAX);
+    let held = block_on(driver.acquire_connection()).unwrap();
+    // A waiter registers against the far deadline without panicking in its timer.
+    let contender = driver.clone();
+    let waiter = std::thread::spawn(move || block_on(contender.acquire_connection()).map(drop));
+    std::thread::sleep(Duration::from_millis(100));
+    drop(held);
+    waiter.join().unwrap().unwrap();
+}
+
+#[test]
 fn a_dropped_acquire_future_leaves_the_connection_free() {
     let driver = SqliteDriver::in_memory()
         .unwrap()

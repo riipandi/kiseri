@@ -133,7 +133,7 @@ database error: no such table: owl (code 1)
 What each driver fills in differs:
 
 - **SQLite** reads the table of a unique or `not null` failure, and the constraint name of a `check` failure, from the message, because SQLite reports no more than that. A unique failure has no constraint name. The code is the extended result code, as text (`2067` above). SQLite's own error type is not public, so there is nothing to downcast to.
-- **Postgres** takes the code, constraint, and table from the server's error response. `as_any()` downcasts to `kiseri_postgres::PostgresError`, and its `db_error()` gives the rest of the server's fields: the detail, the hint, the column, and the schema.
+- **Postgres** takes the code, constraint, and table from the server's error response. `as_any()` downcasts to `kiseri_postgres::PostgresError`, and its `db_error()` gives the rest of the server's fields: the detail, the hint, the column, and the schema. The error's own text (`Display` and `Debug`) leaves out the detail and the hint, because for a unique or foreign key violation the detail names the row's values (`Key (name)=(Gryffindor) already exists`). The message itself can still quote a value the server failed to parse, so treat database error text as sensitive when you log it or return it to a client.
 
 ```rust
 use kiseri::dialect::postgres::PostgresDialect;

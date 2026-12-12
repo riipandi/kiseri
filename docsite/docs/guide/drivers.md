@@ -42,7 +42,7 @@ let scratch = Kiseri::new(SqliteDialect::new(memory));
 | --- | --- |
 | `SqliteDriver::open(path)` | Opens the database file at `path` and creates it when it does not exist |
 | `SqliteDriver::in_memory()` | Opens a private in-memory database. It lives as long as the driver and its clones |
-| `.acquire_timeout(duration)` | How long a caller waits for the connection before getting `Error::ConnectionBusy`. The default is 5 seconds |
+| `.acquire_timeout(duration)` | How long a caller waits for the connection before getting `Error::ConnectionBusy`. The default is 5 seconds; `Duration::MAX` waits as long as the clock can count |
 
 ### One connection on its own thread
 

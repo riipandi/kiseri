@@ -83,7 +83,8 @@ impl SqliteDriver {
     }
 
     /// Sets how long a caller waits for the connection before getting
-    /// [`Error::ConnectionBusy`]. The default is 5 seconds.
+    /// [`Error::ConnectionBusy`]. The default is 5 seconds; `Duration::MAX` waits for as long as
+    /// `Instant` can count.
     ///
     /// Since v0.1.0.
     pub fn acquire_timeout(mut self, timeout: Duration) -> Self {
@@ -131,7 +132,7 @@ impl Driver for SqliteDriver {
     fn acquire_connection(&self) -> BoxFuture<'_, Result<Box<dyn DatabaseConnection>>> {
         Box::pin(Acquire {
             inner: Arc::clone(&self.inner),
-            deadline: Instant::now() + self.acquire_timeout,
+            deadline: deadline_after(self.acquire_timeout),
             id: None,
             timer: None,
         })
@@ -142,6 +143,14 @@ impl Driver for SqliteDriver {
         drop(connection);
         Box::pin(async { Ok(()) })
     }
+}
+
+/// `timeout` from now. A timeout too large for `Instant` (`Duration::MAX`, for "no limit") becomes
+/// thirty years instead of an overflow panic.
+fn deadline_after(timeout: Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_add(timeout)
+        .unwrap_or_else(|| now + Duration::from_secs(30 * 365 * 24 * 3600))
 }
 
 /// What the driver and its connections share.

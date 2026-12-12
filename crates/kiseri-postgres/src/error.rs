@@ -13,13 +13,20 @@ use kiseri::{DatabaseError, DatabaseErrorKind, Error};
 /// and table involved. [`Error::Database`] holds it, and [`DatabaseError::as_any`] downcasts to
 /// this type for the rest of the server's fields.
 ///
+/// `Display` and `Debug` print the severity, code, and message, and leave out the server's
+/// `DETAIL` and `HINT`: for a unique, foreign key, or check violation the detail names the row's
+/// values (`Key (email)=(hermione.granger@example.com) already exists`), and an error that is
+/// logged or sent to a client must not carry them. The message can still quote a value the server
+/// failed to parse (`invalid input syntax for type integer: "abc"`). [`db_error`](Self::db_error)
+/// returns everything, detail included, for a caller that wants it.
+///
 /// Since v0.1.0.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PostgresError(DbError);
 
 impl PostgresError {
     /// The error as `tokio-postgres` reports it: severity, detail, hint, schema, column, and the
-    /// other fields of the server's error response.
+    /// other fields of the server's error response. The detail and hint can hold row values.
     ///
     /// Since v0.1.0.
     pub fn db_error(&self) -> &DbError {
@@ -29,15 +36,24 @@ impl PostgresError {
 
 impl fmt::Display for PostgresError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.0, f)
+        write!(f, "{}: {}", self.0.severity(), self.0.message())
     }
 }
 
-impl std::error::Error for PostgresError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.0)
+impl fmt::Debug for PostgresError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PostgresError")
+            .field("severity", &self.0.severity())
+            .field("code", &self.0.code().code())
+            .field("message", &self.0.message())
+            .field("constraint", &self.0.constraint())
+            .field("table", &self.0.table())
+            .finish()
     }
 }
+
+// No `source`: the `DbError` underneath prints its detail, and an error-chain printer walks sources.
+impl std::error::Error for PostgresError {}
 
 impl DatabaseError for PostgresError {
     fn message(&self) -> &str {

@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T23:11:40+07:00
+updated: 2026-12-12T23:24:42+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -432,7 +432,7 @@ Rejected: `tokio-rusqlite` and `async-sqlite` (pinned to an older `rusqlite`, no
 - No statement cache: the driver prepares with `Client::prepare` (`driver.rs:410`), not deadpool's `prepare_cached`, whose cache grows without bound for builder-made SQL and breaks on a changed column type. A bounded cache is a later change.
 - `num_affected_rows` comes from the root node (`counts_as_write`, `driver.rs:401`): `tokio-postgres` exposes the count but not the command tag Kysely reads, so insert, update, and delete count, and raw SQL counts when it returns no columns.
 - Pool errors: a wait timeout is `Error::ConnectionBusy`; a create or recycle timeout and every other pool failure is `Error::Driver` (`crates/kiseri-postgres/src/error.rs:92`). A server error maps to a `DatabaseErrorKind` by SQLSTATE; 57014 is `Error::Cancelled`, whoever cancelled.
-- `PostgresError` is public (`crates/kiseri-postgres/src/lib.rs:38`, `error.rs:18`) and exposes `db_error()`, the server's own fields, behind `DatabaseError::as_any`. `SqliteError` is not (D45).
+- `PostgresError` is public (`crates/kiseri-postgres/src/lib.rs:38`, `error.rs:18`) and exposes `db_error()`, the server's own fields, behind `DatabaseError::as_any`. Its `Display`, `Debug`, and `source()` leave out the server's `DETAIL` and `HINT` (`error.rs:37`): the detail of a unique, foreign key, or check violation holds the row's values, and an error is logged or returned to clients. The `tracing` event leaves the message out for the same reason (D22); only `db_error()` returns the detail. `SqliteError` is not (D45).
 - Streaming reads a portal, which lives only inside a transaction; the traps are in `rust.md`.
 
 Rejected: `tokio-postgres-rustls` now (not approved); `bb8-postgres` (D2); deadpool's statement cache.
