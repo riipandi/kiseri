@@ -38,11 +38,11 @@ Open threads:
 
 1. Final validation ran (phase 11): the test matrix is green, `rust-verify-harden` and `security-review` found no medium or higher defect, and the low leftovers are in `issues/issue-00002-execution-audit-leftovers.md` (four items `considering`, with triggers).
 2. The pull request for `feat/query-execution` (release target v0.1.0); no agent pushed anything. Cutting v0.1.0 is the owner's call. `cargo package -p kiseri-sqlite` alone fails while crates.io holds only the placeholder `kiseri 0.0.0` (no `jiff` feature); `cargo package --workspace`, which the release workflow runs, resolves the workspace crates against each other and passes.
-3. Six decisions wait for the owner, listed under "Open decisions" in `architecture.md`: `transaction_with` (settings for the closure form), `connect_with` for Postgres, a public `SqliteError`, `IntoOperand` for the `uuid` and `jiff` types, `Display` for `QueryId`, and whether a dropped stream emits a `cancelled` event.
+3. The owner decided the six open items on 2026-12-12 (recorded in `architecture.md` D22, D35, D45, D46, D47; deferred ones are roadmap RI-1 to RI-5). `IntoOperand` for the `uuid`, `jiff`, and `json` types shipped.
 4. `issue-00001` items 2 and 3 (unary minus before a negative immediate, text immediates) stay `considering` with their triggers.
-5. A dev-dependency on `tokio` in `kiseri-sqlite` runs the README doc test. The dependency list in `rules.md` says tokio is for `kiseri-postgres` and `kiseri-cli` only; the plan allowed it for tests, but the owner may prefer a different mechanism.
+5. A dev-dependency on `tokio` in `kiseri-sqlite` runs the README doc test; the owner accepted it (`rules.md`, "Dependencies").
 
-Follow-ups, not in this plan: a bounded statement cache for Postgres; TLS in `PostgresDriver::connect` (needs a TLS crate); Turso and libSQL drivers; selecting an expression (an aliased expression in `select`), which would let a user cast an unsupported Postgres column; roadmap Phase 2 (schema builders and the migrator) is next.
+Follow-ups, not in this plan: a bounded statement cache for Postgres; TLS in `PostgresDriver::connect` (roadmap RI-4); Turso and libSQL drivers; selecting an expression (an aliased expression in `select`), which would let a user cast an unsupported Postgres column; roadmap Phase 2 (schema builders and the migrator) is next.
 
 The traps:
 

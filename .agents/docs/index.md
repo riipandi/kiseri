@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-12T23:25:55+07:00
+updated: 2026-12-12T23:45:59+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, decision records (D1 to D49) with rejected alternatives, and open decisions (six wait for the owner). |
+| `.agents/docs/architecture.md` | Target shape, decision records (D1 to D49) with rejected alternatives, and the owner's decisions on the open items of plan-00002. |
 
 ## Research
 
@@ -30,10 +30,10 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer). Phases 0 and 1 landed; Phase 2 is next. |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1. Phases 0 and 1 landed; Phase 2 is next. |
 | `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reached SQL text without `AssertSqlSafe` (resolved by plan-00002 phase 1, `3bbb94f`), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (both parked). |
 | `issues/issue-00002-execution-audit-leftovers.md` | The final audit of plan-00002: three low findings fixed (`b3f3782`), four low or informational items open with triggers (Postgres cleanup deadline, a dead SQLite worker, hot-path copies, integers in decode errors). |
-| `handover/handover-00002-query-execution.md` | What plan-00002 landed per commit, decisions D38 to D49, the six open owner decisions, follow-ups, traps. done: the pull request and the owner's open decisions remain. |
+| `handover/handover-00002-query-execution.md` | What plan-00002 landed per commit, decisions D38 to D49, follow-ups, traps. done: the pull request and the owner's open decisions remain. |
 | `archive/plan-00002-query-execution.md` | done: Roadmap Phase 1 (raw-SQL seal, driver contracts, rows and results, Value features, `FromRow` derive, SQLite and Postgres drivers, transactions, streams, cancellation, tracing); all eleven phases done, test matrix green. |
 | `archive/handover-00001-query-tree-and-compiler.md` | done: what plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. |
 | `archive/plan-00001-ast-and-compiler.md` | done: Roadmap Phase 0 (node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations); all eight phases done, test matrix green. |

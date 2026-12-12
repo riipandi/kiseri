@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-12T23:25:55+07:00
+updated: 2026-12-12T23:45:59+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -19,6 +19,11 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 3 | CLI | waiting on Phase 2 | — | 2026-12-11 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
+| RI-1 | `transaction_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D47 | 2026-12-12 |
+| RI-2 | A dropped stream emits `cancelled` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
+| RI-3 | `PostgresDriver::connect_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D46 | 2026-12-12 |
+| RI-4 | Postgres TLS in `connect` | parked (owner-deferred 2026-12-12) | `architecture.md` D46 | 2026-12-12 |
+| RI-5 | `Display` for `QueryId` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
 
 ## Phase 0: AST and compiler (no I/O)
 
@@ -57,3 +62,47 @@ The join callback form (`inner_join` and friends taking a closure over a `JoinBu
 - status: parked (unlock: Phase 1 ships and the untyped API settles)
 
 `#[derive(Table)]` typed columns and expressions producing the same nodes, then `kiseri codegen` from the introspector.
+
+## Parked from Phase 1
+
+Each entry was an open decision in `architecture.md`; the owner deferred it on 2026-12-12 and the tree keeps the behavior described.
+
+### RI-1: `transaction_with`
+
+- status: parked (owner-deferred 2026-12-12; unlock: a user needs an isolation level or access mode on the closure form) · updated 2026-12-12
+
+`Kiseri::transaction` starts with the default settings (`crates/kiseri/src/transaction.rs:106`). Settings need `start_transaction().set_isolation_level(..).execute()` and an explicit `commit`. Kysely's `transaction()` returns a builder with `execute(callback)`.
+
+**Unlock:** a request for settings on the closure form. **First move:** a builder in front of the closure, or a second method; settle the name with the owner.
+
+### RI-2: A dropped stream emits `cancelled`
+
+- status: parked (owner-deferred 2026-12-12; unlock: a `tracing` user needs to see abandoned streams) · updated 2026-12-12
+
+A stream dropped before its end emits no event (`drive`, `crates/kiseri/src/executor.rs:391`). The cost of an event with `outcome = "cancelled"` is instrumentation in a `Drop` path.
+
+**Unlock:** a request from a logging user. **First move:** emit from the stream's drop guard with the rows read so far.
+
+### RI-3: `PostgresDriver::connect_with`
+
+- status: parked (owner-deferred 2026-12-12; unlock: an option that `from_pool` does not cover cheaply) · updated 2026-12-12
+
+`connect(url)` fixes the pool timeouts at 5 s and takes the pool's default size (`crates/kiseri-postgres/src/driver.rs:27`, `driver.rs:104`). `from_pool` takes a pool built by hand, which covers a custom size, timeouts, and connector.
+
+**Unlock:** repeated requests for the same option. **First move:** an options type with the pool size and timeouts.
+
+### RI-4: Postgres TLS in `connect`
+
+- status: parked (owner-deferred 2026-12-12; unlock: the owner approves a TLS crate) · updated 2026-12-12
+
+`connect` builds the pool with `NoTls` (`driver.rs:106`). A later plan adds TLS behind a `tls` feature, which needs an approved crate (`rules.md`, "Dependencies").
+
+**Unlock:** the owner picks the TLS crate. **First move:** a plan that adds the `tls` feature to `kiseri-postgres` and makes `connect` use it.
+
+### RI-5: `Display` for `QueryId`
+
+- status: parked (owner-deferred 2026-12-12; unlock: a consumer needs the id as text) · updated 2026-12-12
+
+`QueryId` has no `Display` (`crates/kiseri/src/query_id.rs:13`), so the `tracing` event writes the inner `u64` (`crates/kiseri/src/query_log.rs:73`).
+
+**Unlock:** a request for the id in a log line or an error. **First move:** a `Display` that prints the number.
