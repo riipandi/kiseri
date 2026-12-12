@@ -37,6 +37,7 @@ Unclear: <decision>. A wrong pick means <cost>.
 ## Workflow
 
 - **Docs sync.** A change lands its documentation in the same commit; `rules.md` ("Where a fact lives") says which file. Outdated prose is a defect of the change. The `agent-docs` skill carries the closing sweep.
+- **Docsite sync.** Every feature, bug fix, or other change a user can see updates `docsite/docs/` (and `docsite/theme/` when the homepage states it) in the same change, so the site always matches `main`: status labels, examples, and the comparison page. Run every Rust snippet you add or change before committing it; a page that describes behavior the tree no longer has is a defect. Every plan carries a docsite sync phase.
 - **Findings.** A finding that outlives the turn goes to `.agents/docs/issues/` when found (`agent-docs`).
 - **Plans.** A plan in `.agents/docs/plans/` is a contract; it runs only on the owner's explicit go-ahead, phase by phase.
 - **Validation.** Run the gates in `shape.md` ("Commands") before claiming a change works. A compiler or builder change carries SQL snapshot tests (SQL text and parameters) for each dialect it touches. A driver, executor, or migrator change also runs against real databases (`just test-sqlite` for SQLite and Turso, `just test-pg`). A CLI change gets a live run against a scratch database under `/tmp`.
