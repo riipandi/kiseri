@@ -1,0 +1,169 @@
+---
+title: Errors
+description: The kiseri Error type, how to tell a constraint failure from other database errors, and where each error comes from.
+---
+
+# Errors
+
+:::warning Unreleased
+The error types exist in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
+:::
+
+Every fallible call returns `kiseri::Result<T>`, which is `Result<T, kiseri::Error>`. `Error` is an enum with a `#[non_exhaustive]` marker, so a `match` on it needs a catch-all arm. It is `Clone`, because a builder returns its stored input error from each `compile()`, but it is not `PartialEq`: match on a variant instead.
+
+## Where an error comes from
+
+The builder methods never fail. A mistake in the input is kept and returned by `compile()`, and by every execute method, since they compile first. The first mistake wins.
+
+| Variant | Meaning |
+| --- | --- |
+| `InvalidOperator { operator }` | A comparison used an operator outside the known list |
+| `InvalidReference { reference }` | A table or column reference could not be parsed |
+| `InvalidAlias { alias }` | An `as` alias could not be parsed |
+| `InvalidOrderDirection { direction }` | An order direction that is neither `asc` nor `desc` |
+| `EmptySelection { table }` | A `select` selects nothing |
+| `EmptyInsert { table }` | An `insert` has neither rows nor `default values` |
+| `EmptyUpdate { table }` | An `update` assigns no column |
+| `InvalidImmediateValue { value }` | A value cannot be written into SQL text: bytes, a float that is not finite, or text given to a helper that takes numbers, booleans, and `null` only |
+
+A query that compiles can still fail to run or to decode:
+
+| Variant | Meaning |
+| --- | --- |
+| `Database(Arc<dyn DatabaseError>)` | The database rejected the query: a constraint failed, the SQL was invalid, a table does not exist. See [below](#databaseerror) |
+| `NoResult` | A query that must return a row returned none (`execute_take_first_or_throw` and its `_as` form) |
+| `NoDriver` | The dialect has no driver, as with `compile_only()` |
+| `ConnectionBusy` | The driver's connection, or its pool, stayed busy past the driver's timeout |
+| `TransactionAborted` | The transaction was rolled back, or the database ended it after an earlier error, so it takes no more queries. `commit` returns it when the database rolled back instead of committing |
+| `TransactionCommitted` | The transaction was already committed |
+| `Cancelled` | The database cancelled the query before it finished, whether this client asked (a dropped future that cancels) or another session did |
+| `ColumnNotFound { column }` | A row has no column with this name or position |
+| `Decode { column, message }` | A column value does not convert to the type you asked for. The message names the types, not the value |
+| `Driver(Arc<dyn Error + Send + Sync>)` | A failure that is not the database rejecting a query: I/O, a closed connection, a pool error, a value that cannot be bound. Walk `source()` for the reason |
+
+```rust
+use kiseri::dialect::postgres::PostgresDialect;
+use kiseri::dialect::sqlite::SqliteDialect;
+use kiseri::{Error, Kiseri};
+use kiseri_sqlite::SqliteDriver;
+
+let driver = SqliteDriver::in_memory()?;
+run_statement(&driver, "create table house (id integer primary key, name text not null unique)").await?;
+let db = Kiseri::new(SqliteDialect::new(driver.clone()));
+
+println!("{}", db.select_from("house").select_all().where_("id", "~~", 1).compile().unwrap_err());
+println!("{}", db.select_from("house").select_all().where_("id", "~~", 1).execute().await.unwrap_err());
+
+let no_driver = Kiseri::new(PostgresDialect::compile_only());
+println!("{}", no_driver.select_from("house").select_all().execute().await.unwrap_err());
+println!("{}", db.select_from("house").select_all().execute_take_first_or_throw().await.unwrap_err());
+println!("{}", Error::TransactionAborted);
+```
+
+```text
+invalid operator `~~`
+invalid operator `~~`
+the dialect has no driver; it can compile queries but not run them
+the query returned no row
+the transaction was aborted
+```
+
+## DatabaseError
+
+`Error::Database` holds a `dyn DatabaseError`, the part of a database error that is the same for every database:
+
+| Method | Returns |
+| --- | --- |
+| `message()` | The message the database gave |
+| `code()` | The database's code: a SQLSTATE on Postgres, the extended result code on SQLite |
+| `constraint()` | The name of the constraint that failed, when the database reports it |
+| `table()` | The table the error concerns, when the database reports it |
+| `kind()` | A `DatabaseErrorKind` to match on |
+| `as_any()` | The error as `Any`, to downcast to the driver's own type |
+
+`DatabaseErrorKind` is `UniqueViolation` (a unique or primary key constraint), `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, or `Other` for everything else. It is `#[non_exhaustive]` too.
+
+```rust
+use kiseri::DatabaseErrorKind;
+
+run_statement(
+    &driver,
+    "create table wizard (id integer primary key, first_name text not null, house_id integer references house (id), year integer check (year > 0))",
+)
+.await?;
+
+db.insert_into("house").values([("name", "Gryffindor".into())]).execute_result().await?;
+
+let result = db.insert_into("house").values([("name", "Gryffindor".into())]).execute_result().await;
+match result {
+    Ok(_) => println!("inserted"),
+    Err(Error::Database(error)) if error.kind() == DatabaseErrorKind::UniqueViolation => {
+        println!("already there: {}", error.message());
+        println!("{:?} {:?} {:?}", error.code(), error.constraint(), error.table());
+    }
+    Err(other) => return Err(other),
+}
+
+let kind = |result: kiseri::Result<_>| match result {
+    Err(Error::Database(error)) => Some(error.kind()),
+    _ => None,
+};
+println!(
+    "{:?}",
+    kind(db.insert_into("wizard").values([("first_name", "Draco".into()), ("house_id", 9.into())]).execute_result().await)
+);
+println!("{:?}", kind(db.insert_into("wizard").values([("house_id", 1.into())]).execute_result().await));
+println!(
+    "{:?}",
+    kind(db.insert_into("wizard").values([("first_name", "Luna".into()), ("year", 0.into())]).execute_result().await)
+);
+let error = db.select_from("owl").select_all().execute().await.unwrap_err();
+println!("{error}");
+```
+
+```text
+already there: UNIQUE constraint failed: house.name
+Some("2067") None Some("house")
+Some(ForeignKeyViolation)
+Some(NotNullViolation)
+Some(CheckViolation)
+database error: no such table: owl (code 1)
+```
+
+What each driver fills in differs:
+
+- **SQLite** reads the table of a unique or `not null` failure, and the constraint name of a `check` failure, from the message, because SQLite reports no more than that. A unique failure has no constraint name. The code is the extended result code, as text (`2067` above). SQLite's own error type is not public, so there is nothing to downcast to.
+- **Postgres** takes the code, constraint, and table from the server's error response. `as_any()` downcasts to `kiseri_postgres::PostgresError`, and its `db_error()` gives the rest of the server's fields: the detail, the hint, the column, and the schema.
+
+```rust
+use kiseri::dialect::postgres::PostgresDialect;
+use kiseri::{DatabaseErrorKind, Error, Kiseri};
+use kiseri_postgres::{PostgresDriver, PostgresError};
+
+let driver = PostgresDriver::connect("postgres://hermione:crookshanks@db.example.com:5432/hogwarts")?;
+run_statement(&driver, "create table house (id int4 primary key, name text not null unique)").await?;
+let db = Kiseri::new(PostgresDialect::new(driver));
+
+db.insert_into("house").values([("id", 1.into()), ("name", "Gryffindor".into())]).execute_result().await?;
+let error = db
+    .insert_into("house")
+    .values([("id", 2.into()), ("name", "Gryffindor".into())])
+    .execute_result()
+    .await
+    .unwrap_err();
+if let Error::Database(error) = &error {
+    assert_eq!(error.kind(), DatabaseErrorKind::UniqueViolation);
+    println!("{:?} {:?} {:?}", error.code(), error.constraint(), error.table());
+    println!("{}", error.message());
+    let server = error.as_any().downcast_ref::<PostgresError>().unwrap();
+    println!("{:?}", server.db_error().detail());
+}
+```
+
+```text
+Some("23505") Some("house_name_key") Some("house")
+duplicate key value violates unique constraint "house_name_key"
+Some("Key (name)=(Gryffindor) already exists.")
+```
+
+A query that Postgres cancels (SQLSTATE `57014`) is `Error::Cancelled`, not `Error::Database`, whoever asked for the cancel.

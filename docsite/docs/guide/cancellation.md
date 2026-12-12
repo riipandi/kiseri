@@ -1,0 +1,110 @@
+---
+title: Cancellation
+description: What happens to a running query when its future or stream is dropped, and how to choose a CancelStrategy.
+---
+
+# Cancellation
+
+:::warning Unreleased
+Cancellation works in the repository on SQLite and Postgres. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
+:::
+
+In Rust, dropping a future is how you cancel it: a `tokio::time::timeout` that expires, a `select!` branch that loses, or a client that disconnects from your server all drop the future of the query that was running. The database does not know that. Left alone, it keeps working on a query that nobody waits for, and the connection comes back to the pool in an unknown state.
+
+A `CancelStrategy` says what kiseri does about it. It applies when the future of an execute method, or a [stream](/guide/running-queries#streams), is dropped before the query finishes.
+
+| Strategy | What it does |
+| --- | --- |
+| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `sqlite3_interrupt` on SQLite. The connection is kept. Cancellation is best effort, so a write may still commit |
+| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres. The connection does not return to the pool. SQLite has no session to kill, so it behaves like `CancelQuery` |
+| `IgnoreQuery` | Stops waiting and lets the query finish on the server. The connection is not reused until it has finished |
+
+## Choosing a strategy
+
+Set the default for every query of an instance on the dialect, and override it for one query with `cancel_strategy` on the builder:
+
+```rust
+use kiseri::dialect::postgres::PostgresDialect;
+use kiseri::{CancelStrategy, Kiseri};
+use kiseri_postgres::PostgresDriver;
+
+let driver = PostgresDriver::connect("postgres://hermione:crookshanks@db.example.com:5432/hogwarts")?;
+let db = Kiseri::new(PostgresDialect::new(driver).cancel_strategy(CancelStrategy::KillSession));
+
+let query = db
+    .select_from("house")
+    .select(["name"])
+    .cancel_strategy(CancelStrategy::IgnoreQuery);
+```
+
+`SqliteDialect` has the same `cancel_strategy` method.
+
+## Postgres
+
+A timeout is the usual way to cancel. This query sleeps for thirty seconds on the server. The timeout drops its future after 300 milliseconds, and `CancelQuery` stops the query on the server:
+
+```rust
+use std::time::Duration;
+
+use kiseri::dialect::postgres::PostgresDialect;
+use kiseri::{CancelStrategy, Kiseri, sql};
+use kiseri_postgres::PostgresDriver;
+
+let driver = PostgresDriver::connect("postgres://hermione:crookshanks@db.example.com:5432/hogwarts")?;
+run_statement(&driver, "create table house (id int4 primary key, name text not null)").await?;
+let db = Kiseri::new(PostgresDialect::new(driver));
+
+let slow = db
+    .select_from("house")
+    .select(["name"])
+    .where_("id", ">", sql::raw("(select 0 from pg_sleep(30))"))
+    .cancel_strategy(CancelStrategy::CancelQuery);
+
+let outcome = tokio::time::timeout(Duration::from_millis(300), slow.execute()).await;
+println!("timed out: {}", outcome.is_err());
+
+let houses = db.select_from("house").select(["name"]).execute().await?;
+println!("the next query ran: {} houses", houses.len());
+```
+
+```text
+timed out: true
+the next query ran: 0 houses
+```
+
+On a local server the cancelled query is gone from `pg_stat_activity` a moment after the timeout. The same check with `IgnoreQuery` shows the query still running until its sleep ends, and with `KillSession` shows the session gone.
+
+How Postgres carries each strategy out:
+
+- `CancelQuery` and `KillSession` run their `pg_*` call on a second connection from the same pool. The call has been delivered when it returns, and the cancelled connection is held until its query is over, so a late cancel cannot hit the next caller's query.
+- A pool with room for only one connection has no second connection to use. The driver then sends a cancel request the `tokio-postgres` way instead, which opens a connection **without TLS** and gets no acknowledgement. Because it cannot say when the cancel took effect, the connection is closed rather than reused. Size the pool above one if that matters to you.
+- The backend process id that the call needs is read once per connection, before the first query that may need it.
+- A query that the server cancels, whoever asked, returns `Error::Cancelled` to a caller that is still waiting.
+
+## SQLite
+
+SQLite has one connection, so a cancelled query keeps everyone else waiting until it is dealt with. `CancelQuery` and `KillSession` call `InterruptHandle::interrupt` until the worker thread is done with the statement, and keep the connection busy meanwhile. `IgnoreQuery` lets the statement finish. SQLite rolls back an interrupted write, and the whole transaction when the write ran inside one.
+
+## Cancelling inside a transaction
+
+A query future that is dropped in the middle of a [transaction](/guide/transactions#what-happens-when-a-transaction-is-dropped) aborts the transaction, whatever the strategy. The connection goes with the query, because nobody knows what state the transaction is in. Later queries on it return `Error::TransactionAborted`.
+
+## Streams
+
+Dropping a stream before its last row cancels the query the same way. The stream holds its connection until it ends or is dropped, so dropping it is also how you give the connection back:
+
+```rust
+use futures_util::StreamExt;
+
+db.insert_into("house").values([("id", 1.into()), ("name", "Gryffindor".into())]).execute_result().await?;
+let mut names = db.select_from("house").select(["name"]).stream(100);
+let first = names.next().await;
+println!("got a row: {}", first.is_some());
+drop(names);
+println!("{} house after the drop", db.select_from("house").select_all().execute().await?.len());
+```
+
+```text
+got a row: true
+1 house after the drop
+```

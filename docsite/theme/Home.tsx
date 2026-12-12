@@ -152,7 +152,7 @@ export function Home() {
               {a.theme === 'brand' ? <Arrow /> : null}
             </Link>
           ))}
-          <span className="k-hero__status">Compile-only, unreleased: queries compile to SQL; nothing runs yet.</span>
+          <span className="k-hero__status">Unreleased: queries run on SQLite and Postgres. The first release is v0.1.0.</span>
         </div>
         </div>
         <QueryTree />
@@ -164,7 +164,7 @@ export function Home() {
         </h2>
         <div className="k-demo__frame">
           <div className="k-demo__bar">
-            <span className="k-tag k-tag--live">Compile-only</span>
+            <span className="k-tag k-tag--live">Unreleased</span>
             <span className="k-demo__note">This is the compiler's real output. The API is unreleased and can change.</span>
           </div>
           <div className="k-demo__panes">

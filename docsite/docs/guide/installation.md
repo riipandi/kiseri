@@ -1,11 +1,11 @@
 ---
 title: Installation
-description: Install the kiseri command and see which crates make up the library.
+description: Install the kiseri command, see which crates make up the library, and add kiseri and a driver to a project as a git dependency.
 ---
 
 # Installation
 
-Kiseri is unreleased. The published crates (0.0.0) have no API, and the binary prints its version and nothing else. The query builder exists in the repository and compiles queries without running them; [below](#try-the-query-builder) is how to try it. This page lists what exists so you can follow the project.
+Kiseri is unreleased. The published crates (0.0.0) have no API, and the binary prints its version and nothing else. The library exists in the repository: the query builder, the SQLite and Postgres compilers, and drivers that run queries on both. [Below](#try-the-library) is how to use it before the first release (v0.1.0).
 
 ## The CLI
 
@@ -27,25 +27,54 @@ The command has no subcommands yet. Migrations, seeds, and one-off queries are o
 
 ## The crates
 
-The library is split by job. Each name is reserved on crates.io at 0.0.0, which has no API. In the repository, `kiseri` has the query builder and the compilers; the other crates have no API yet.
+The library is split by job. Each name is reserved on crates.io at 0.0.0, which has no API. In the repository, the crates marked "Works" run queries today.
 
-| Crate | What it is |
-| --- | --- |
-| `kiseri` | The query and schema builders, the compiler for each dialect (SQLite, Postgres), plugins, and the migrator |
-| `kiseri-sqlite` | SQLite driver, on `rusqlite` |
-| `kiseri-macros` | `#[derive(FromRow)]` and the `migrations!` macro, re-exported by `kiseri` |
-| `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases |
-| `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases |
-| `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` |
-| `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
+| Crate | What it is | In the repository |
+| --- | --- | --- |
+| `kiseri` | The query builders, the compiler for each dialect (SQLite, Postgres), rows, transactions, and the driver traits. The schema builders, plugins, and migrator are planned | Works |
+| `kiseri-sqlite` | SQLite driver, on `rusqlite` | Works |
+| `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` | Works |
+| `kiseri-macros` | `#[derive(FromRow)]`, re-exported by `kiseri` with the `derive` feature. The `migrations!` macro is planned | `FromRow` works |
+| `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases | No API yet |
+| `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | No API yet |
+| `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries | Prints its version |
 
-## Try the query builder
+## Try the library
 
-`cargo add kiseri` gets 0.0.0 from crates.io, which has no API. To try the builder, depend on the repository instead:
+`cargo add kiseri` gets 0.0.0 from crates.io, which has no API. Depend on the repository instead. Add `kiseri` and the driver for your database; pin a revision (`rev = "..."`) if you do not want a moving target, because names and signatures can change:
 
 ```toml
 [dependencies]
-kiseri = { git = "https://github.com/riipandi/kiseri" }
+kiseri = { git = "https://github.com/riipandi/kiseri", features = ["derive", "json", "uuid", "jiff"] }
+kiseri-sqlite = { git = "https://github.com/riipandi/kiseri", features = ["json", "uuid", "jiff"] }
 ```
 
-Or point at a local checkout with `kiseri = { path = "../kiseri/crates/kiseri" }`. This is compile-only: you can build queries and read their SQL and parameters, and nothing runs against a database until the drivers land. The [query builder](/guide/query-builder) page shows what compiles. Names and signatures can change, so pin a revision (`rev = "..."`) if you do not want a moving target. Watch the [releases](https://github.com/riipandi/kiseri/releases) for the first one that ships the API.
+For Postgres, swap the driver and add tokio, which the Postgres driver needs. The SQLite driver runs on a thread of its own and needs no async runtime:
+
+```toml
+[dependencies]
+kiseri = { git = "https://github.com/riipandi/kiseri", features = ["derive", "json", "uuid", "jiff"] }
+kiseri-postgres = { git = "https://github.com/riipandi/kiseri", features = ["json", "uuid", "jiff"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
+
+Or point at a local checkout with `kiseri = { path = "../kiseri/crates/kiseri" }`. Kiseri needs Rust 1.100 or later. Watch the [releases](https://github.com/riipandi/kiseri/releases) for the first one that ships the API.
+
+### Features
+
+No feature is on by default. Each one adds a conversion or a derive:
+
+| Crate | Feature | Adds |
+| --- | --- | --- |
+| `kiseri` | `json` | `Value::Json`, on `serde_json` |
+| `kiseri` | `uuid` | `Value::Uuid`, on `uuid` |
+| `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, on `jiff` |
+| `kiseri` | `derive` | `#[derive(FromRow)]`. Its `#[kiseri(json)]` field attribute also needs `json` |
+| `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
+
+Turn on the same features on `kiseri` and on the driver you use. Without one, its `Value` variant does not exist.
+
+### Where to go next
+
+- [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
+- [Running queries](/guide/running-queries) connects a driver and runs them.
