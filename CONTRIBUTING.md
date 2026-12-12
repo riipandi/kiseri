@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Kiseri is early, so the most useful contributions right now are ports of Kysely behavior with tests, and bug reports about the SQL it generates.
+Thanks for helping. Kiseri is early, so the most useful contributions right now are new query behavior with tests, and bug reports about the SQL it generates.
 
 ## Quick start
 

@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-12T20:00:00+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -19,7 +19,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `crates/*/README.md` | Each crate's crates.io page (`readme = "README.md"`). Links are absolute (crates.io, GitHub) because crates.io does not resolve paths outside the package. |
 | `examples/` | Runnable examples, one crate each (`example-<folder>`, `publish = false`). None yet; `examples/README.md` holds the convention. The first example adds `"examples/*"` to the workspace `members`: Cargo fails on a member glob that matches nothing. |
 | `container/compose.yaml` | Local test databases: Postgres (`kiseri`/`kiseri`, databases `kiseri_test` and `kiseri_dev`, port `${PGSQL_PORT:-5432}`). Adapted from saka's `compose-dev.yaml`, Postgres only. |
-| `docsite/` | The website: an Rspress 2 project (`rspress.config.ts`, `package.json` with a committed `pnpm-lock.yaml`, `docs/` for the pages). `base` is `/kiseri/` (GitHub Pages project site, no custom domain); `pnpm build` writes `docsite/doc_build/`. Human docs live in `docsite/docs/`: the landing page and `guide/`. Pages mark unbuilt API "Planned". |
+| `docsite/` | The website: an Rspress 2 project (`rspress.config.ts`, `package.json` with a committed `pnpm-lock.yaml`, `docs/` for the pages). `base` is `/kiseri/` (GitHub Pages project site, no custom domain); `pnpm build` writes `docsite/doc_build/`. Human docs live in `docsite/docs/`: the landing page and `guide/`. Pages mark unbuilt API "Planned". Theme: `docsite/theme/` (`index.tsx` wraps Rspress's `Layout` with a custom home page in `Home.tsx`; `index.css` maps the brand tokens onto the `--rp-*` variables and styles the docs; `home.css` styles the home page). Fonts are self-hosted from `@fontsource-variable/geom` (text) and `@fontsource-variable/jetbrains-mono` (code), both pinned exactly. `theme/` is not type-checked (`tsconfig.json` covers `docs/` and the config; checking it needs `@types/react`). Brand assets: `docsite/brand/` holds the source SVGs and `README.md` (mark, colors, clear space, do and don't); `docsite/docs/public/` serves the logo, favicons, web manifest, app icons, and the Open Graph image, and `rspress.config.ts` wires them (`icon`, `logo`, `head`). |
 | `packaging/homebrew/kiseri.rb` | Formula template; the release workflow fills it and pushes it to `riipandi/homebrew-tap`. |
 | `crates/AGENTS.md` | Must-knows for every crate. |
 | `.agents/docs/` | Agent docs (this ledger). `.agents/skills/` holds the project skills; `.claude/skills` links there. |

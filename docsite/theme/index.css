@@ -1,0 +1,343 @@
+@import '@fontsource-variable/geom/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+
+/* Brand tokens. Teal scale from #14b8a6 (500); text on white uses 700, text on the dark
+   background uses 400. Contrast is checked in docsite/brand/README.md. */
+:root {
+  --k-teal-300: #5eead4;
+  --k-teal-400: #2dd4bf;
+  --k-teal-500: #14b8a6;
+  --k-teal-600: #0d9488;
+  --k-teal-700: #0f766e;
+  --k-teal-800: #115e59;
+  --k-ink: #0b0f14;
+  /* Fill and text for the primary button: dark ink on teal 500 reads 7.7:1 in both themes. */
+  --k-accent: var(--k-teal-500);
+  --k-on-accent: #04110f;
+
+  --rp-font-family-base: 'Geom Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --rp-font-family-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --rp-radius: 6px;
+  --rp-radius-small: 4px;
+  --rp-radius-large: 10px;
+  --rp-code-font-size: 0.875rem;
+}
+
+:root,
+html:not(.rp-dark):not(.dark) {
+  --k-focus: var(--k-teal-700);
+  --rp-c-brand: #0f766e;
+  --rp-c-brand-light: #0d9488;
+  --rp-c-brand-lighter: #99f6e4;
+  --rp-c-brand-dark: #115e59;
+  --rp-c-brand-darker: #134e4a;
+  --rp-c-brand-tint: #14b8a61f;
+
+  --rp-c-bg: #ffffff;
+  --rp-c-bg-soft: #f6f8fa;
+  --rp-c-bg-mute: #edf0f3;
+  --rp-c-bg-alt: #ffffff;
+  --rp-c-divider: #cdd4dc;
+  --rp-c-divider-light: #e1e6eb;
+  --rp-c-text-0: #0b0f14;
+  --rp-c-text-1: #0f1720;
+  --rp-c-text-2: #4b5866;
+  --rp-c-text-3: #5f6b7a;
+  --rp-c-text-4: #0f17201f;
+  --rp-c-text-code: #115e59;
+  --rp-c-text-code-bg: #0f766e12;
+  --rp-c-text-code-border: #0f766e1f;
+  --rp-c-link: #0f766e;
+
+  --rp-code-block-color: #1e2733;
+  --rp-code-block-bg: #f6f8fa;
+  --rp-code-title-bg: #edf0f3;
+
+  --shiki-token-keyword: #0f766e;
+  --shiki-token-string: #9a3412;
+  --shiki-token-string-expression: #9a3412;
+  --shiki-token-function: #1e40af;
+  --shiki-token-constant: #6d28d9;
+  --shiki-token-parameter: #92400e;
+  --shiki-token-comment: #5f6b7a;
+  --shiki-token-punctuation: #3b4654;
+  --shiki-token-link: #0f766e;
+
+  --rp-container-tip-text: #0f766e;
+  --rp-container-tip-bg: #14b8a614;
+  --rp-container-tip-border: #14b8a64d;
+  --rp-container-tip-code-bg: #14b8a61f;
+  --rp-container-info-text: #1d4ed8;
+  --rp-container-info-bg: #3b82f60f;
+  --rp-container-info-border: #3b82f640;
+  --rp-container-info-code-bg: #3b82f61a;
+  --rp-container-warning-text: #854d0e;
+  --rp-container-warning-bg: #f59e0b14;
+  --rp-container-warning-border: #d9770659;
+  --rp-container-warning-code-bg: #f59e0b24;
+  --rp-container-danger-text: #b91c1c;
+  --rp-container-danger-bg: #ef44440f;
+  --rp-container-danger-border: #ef444440;
+  --rp-container-danger-code-bg: #ef44441a;
+}
+
+html.rp-dark,
+html.dark {
+  --k-focus: var(--k-teal-400);
+  --rp-c-brand: #2dd4bf;
+  --rp-c-brand-light: #5eead4;
+  --rp-c-brand-lighter: #99f6e4;
+  --rp-c-brand-dark: #14b8a6;
+  --rp-c-brand-darker: #0d9488;
+  --rp-c-brand-tint: #2dd4bf1f;
+
+  --rp-c-bg: #0b0f14;
+  --rp-c-bg-soft: #11171e;
+  --rp-c-bg-mute: #18202a;
+  --rp-c-bg-alt: #080b0f;
+  --rp-c-divider: #2a3441;
+  --rp-c-divider-light: #1d2631;
+  --rp-c-text-0: #ffffff;
+  --rp-c-text-1: #e6edf3;
+  --rp-c-text-2: #9aa7b4;
+  --rp-c-text-3: #7d8a98;
+  --rp-c-text-4: #ffffff1f;
+  --rp-c-text-code: #99f6e4;
+  --rp-c-text-code-bg: #2dd4bf14;
+  --rp-c-text-code-border: #2dd4bf24;
+  --rp-c-link: #2dd4bf;
+
+  --rp-code-block-color: #dbe4ec;
+  --rp-code-block-bg: #0f151c;
+  --rp-code-title-bg: #141c25;
+
+  --shiki-token-keyword: #5eead4;
+  --shiki-token-string: #fdba74;
+  --shiki-token-string-expression: #fdba74;
+  --shiki-token-function: #93c5fd;
+  --shiki-token-constant: #c4b5fd;
+  --shiki-token-parameter: #fcd34d;
+  --shiki-token-comment: #7d8a98;
+  --shiki-token-punctuation: #9aa7b4;
+  --shiki-token-link: #5eead4;
+
+  --rp-container-tip-text: #5eead4;
+  --rp-container-tip-bg: #14b8a61a;
+  --rp-container-tip-border: #14b8a64d;
+  --rp-container-tip-code-bg: #14b8a626;
+  --rp-container-info-text: #93c5fd;
+  --rp-container-info-bg: #3b82f61a;
+  --rp-container-info-border: #3b82f64d;
+  --rp-container-info-code-bg: #3b82f626;
+  --rp-container-warning-text: #fcd34d;
+  --rp-container-warning-bg: #f59e0b1a;
+  --rp-container-warning-border: #f59e0b4d;
+  --rp-container-warning-code-bg: #f59e0b26;
+  --rp-container-danger-text: #fca5a5;
+  --rp-container-danger-bg: #ef44441a;
+  --rp-container-danger-border: #ef44444d;
+  --rp-container-danger-code-bg: #ef444426;
+}
+
+/* Browser surfaces that would otherwise keep default styling. */
+::selection {
+  background: #2dd4bf40;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  caret-color: var(--rp-c-brand);
+}
+
+html {
+  scrollbar-color: var(--rp-c-divider) transparent;
+}
+
+/* Docs pages */
+.rp-doc h1,
+.rp-doc h2,
+.rp-doc h3,
+.rp-doc h4 {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.rp-doc h1 {
+  font-size: clamp(2rem, 1.4rem + 2vw, 2.75rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  margin-bottom: 1.5rem;
+}
+
+.rp-doc h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  margin-top: 3.25rem;
+  margin-bottom: 1rem;
+}
+
+.rp-doc h3 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.rp-doc p,
+.rp-doc li {
+  max-width: 72ch;
+}
+
+.rp-doc a.rp-link:not(.rp-header-anchor) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rp-c-link) 40%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+
+.rp-doc a.rp-link:not(.rp-header-anchor):hover {
+  text-decoration-color: currentColor;
+}
+
+.rp-doc a.rp-link[target='_blank']::after {
+  content: none;
+}
+
+.rp-doc ul > li::marker {
+  color: var(--k-teal-500);
+}
+
+.rp-doc th,
+.rp-doc td {
+  font-size: 0.9375rem;
+}
+
+/* A long identifier in a cell wraps instead of stretching the table past its scroll container. */
+.rp-doc table code {
+  overflow-wrap: anywhere;
+}
+
+/* A table with five or more columns keeps readable columns and scrolls sideways on a narrow screen. */
+.rp-doc table:has(th:nth-child(5)) {
+  min-width: 40rem;
+}
+
+.rp-doc table:has(th:nth-child(5)) th,
+.rp-doc table:has(th:nth-child(5)) td {
+  font-size: 0.875rem;
+  vertical-align: top;
+}
+
+/* Code blocks */
+.rp-codeblock {
+  border-radius: var(--rp-radius);
+  margin: 1.25rem 0;
+}
+
+.rp-codeblock__title {
+  font-size: 0.8125rem;
+  padding: 0.5rem 1rem;
+}
+
+.rp-codeblock__content :where(code) {
+  line-height: 1.65;
+  padding: 1rem 0;
+}
+
+.rp-codeblock__content :where(pre) {
+  padding-inline: 1.125rem;
+}
+
+/* Callouts: hairline box, a node marks the title instead of a side stripe. */
+.rp-callout {
+  border-radius: var(--rp-radius);
+  padding: 16px 20px 8px;
+}
+
+.rp-callout__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rp-callout .rp-callout__title::before {
+  position: static;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.rp-callout--note .rp-callout__title::before {
+  background-color: var(--rp-c-text-3);
+}
+
+/* Navigation */
+.rp-nav {
+  border-bottom: 1px solid var(--rp-c-divider-light);
+}
+
+.rp-nav__title {
+  gap: 10px;
+}
+
+.rp-nav__title__logo-text,
+.rp-nav__title__text {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.rp-nav-menu__item--active .rp-nav-menu__item__container {
+  color: var(--rp-c-link);
+}
+
+/* Sidebar: active item is tinted and marked with a node in the margin, like a node in the tree. */
+.rp-sidebar-item {
+  border-radius: var(--rp-radius-small);
+}
+
+.rp-sidebar-item--active,
+.rp-sidebar-item--active:hover {
+  font-weight: 600;
+}
+
+.rp-sidebar-item--active::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -13px;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--rp-c-brand);
+}
+
+.rp-outline__title {
+  font-weight: 600;
+}
+
+/* Primary buttons that Rspress itself renders (search, prev/next) keep the brand fill. */
+.rp-button--brand {
+  background: var(--k-accent);
+  color: var(--k-on-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

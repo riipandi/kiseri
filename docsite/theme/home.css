@@ -1,0 +1,579 @@
+/* Home page. Hairlines, small radii, teal on near-black: the query-tree look. */
+.k-home {
+  --k-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  padding-bottom: 32px;
+}
+
+.k-wrap {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+.k-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Hero */
+.k-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 48px;
+  padding-top: clamp(48px, 9vw, 104px);
+  padding-bottom: clamp(36px, 5vw, 56px);
+}
+
+.k-hero__copy {
+  min-width: 0;
+}
+
+.k-hero__title {
+  max-width: 17ch;
+  margin: 0;
+  font-size: clamp(2.5rem, 1.2rem + 5.4vw, 4.75rem);
+  font-weight: 650;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.k-hero__tagline {
+  max-width: 58ch;
+  margin: 24px 0 0;
+  color: var(--rp-c-text-2);
+  font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.k-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 12px;
+  margin-top: 32px;
+}
+
+.k-hero__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 8px;
+  color: var(--rp-c-text-3);
+  font-size: 0.875rem;
+}
+
+.k-hero__status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--k-teal-500);
+}
+
+/* The query from the panel below, drawn as the tree kiseri builds. */
+.k-tree {
+  flex: none;
+  display: none;
+  width: min(400px, 36vw);
+  height: auto;
+  overflow: visible;
+}
+
+.k-tree path {
+  fill: none;
+  stroke: var(--rp-c-divider);
+  stroke-width: 1.5;
+  stroke-dasharray: 320;
+  animation: k-draw 0.9s var(--k-ease) 0.25s both;
+}
+
+.k-tree__root {
+  fill: var(--k-teal-500);
+}
+
+.k-tree__node {
+  fill: var(--rp-c-bg);
+  stroke: var(--k-teal-500);
+  stroke-width: 2;
+}
+
+.k-tree__label {
+  fill: var(--rp-c-text-2);
+  font-family: var(--rp-font-family-mono);
+  font-size: 13px;
+}
+
+.k-tree__label--root {
+  fill: var(--rp-c-text-1);
+  font-weight: 600;
+}
+
+@keyframes k-draw {
+  from {
+    stroke-dashoffset: 320;
+  }
+}
+
+@media (min-width: 1040px) {
+  .k-tree {
+    display: block;
+  }
+}
+
+/* Buttons */
+.k-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.k-btn svg {
+  transition: transform 0.2s var(--k-ease);
+}
+
+.k-btn:hover svg {
+  transform: translateX(3px);
+}
+
+.k-btn--brand {
+  background: var(--k-accent);
+  color: var(--k-on-accent);
+}
+
+.k-btn--brand:hover {
+  background: var(--k-teal-400);
+  color: var(--k-on-accent);
+}
+
+.k-btn--alt {
+  border-color: var(--rp-c-divider);
+  color: var(--rp-c-text-1);
+}
+
+.k-btn--alt:hover {
+  border-color: var(--rp-c-text-3);
+  background: var(--rp-c-bg-soft);
+}
+
+.k-btn:active {
+  transform: translateY(1px);
+}
+
+/* Tags */
+.k-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 4px;
+  color: var(--rp-c-text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.k-tag--live {
+  border-color: color-mix(in srgb, var(--k-teal-500) 55%, transparent);
+  background: color-mix(in srgb, var(--k-teal-500) 12%, transparent);
+  color: var(--rp-c-text-code);
+}
+
+/* Demo panel: always dark, so the code reads the same in both themes. */
+.k-demo {
+  --d-bg: #0f151c;
+  --d-bar: #141c25;
+  --d-line: #263241;
+  --d-text: #e6edf3;
+  --d-muted: #93a1af;
+}
+
+.k-demo__frame {
+  overflow: hidden;
+  border: 1px solid var(--d-line);
+  border-radius: var(--rp-radius-large);
+  background: var(--d-bg);
+  color: var(--d-text);
+  box-shadow: 0 1px 2px #0b0f1414, 0 12px 32px -8px #0b0f1433;
+}
+
+.k-demo__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--d-line);
+  background: var(--d-bar);
+}
+
+.k-demo .k-tag {
+  border-color: #3a4757;
+  color: #cbd5df;
+}
+
+.k-demo__note {
+  color: var(--d-muted);
+  font-size: 0.8125rem;
+}
+
+.k-demo__panes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.k-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.k-pane + .k-demo__seam + .k-pane {
+  border-left: 1px solid var(--d-line);
+}
+
+.k-pane__title {
+  padding: 12px 20px 0;
+  color: var(--d-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.k-pane__code {
+  flex: 1;
+  margin: 0;
+  padding: 12px 20px 20px;
+  overflow-x: auto;
+  color: var(--d-text);
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.875rem;
+  line-height: 1.75;
+  tab-size: 4;
+}
+
+.k-pane__code--wrap {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.k-pane__code code,
+.k-pane__params code {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.k-pane__params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--d-line);
+  color: var(--d-muted);
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.8125rem;
+}
+
+.k-tok-kw {
+  color: #5eead4;
+}
+.k-tok-str {
+  color: #fdba74;
+}
+.k-tok-fn {
+  color: #93c5fd;
+}
+.k-tok-param {
+  color: #c4b5fd;
+}
+.k-tok-punct {
+  color: #93a1af;
+}
+
+/* The seam is a node on the divider: the compile step. */
+.k-demo__seam {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border: 1px solid var(--d-line);
+  border-radius: 50%;
+  background: var(--d-bar);
+  color: #5eead4;
+}
+
+.k-pane__code:focus-visible {
+  outline-offset: -2px;
+  outline-color: #5eead4;
+}
+
+/* Sections */
+.k-section {
+  padding-top: clamp(56px, 8vw, 96px);
+}
+
+.k-section__title {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.k-section__lead {
+  max-width: 62ch;
+  margin: 12px 0 0;
+  color: var(--rp-c-text-2);
+}
+
+.k-section__lead code,
+.k-install code {
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.875em;
+}
+
+/* Features: one hairline grid, not a set of cards. */
+.k-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  margin: 32px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: var(--rp-radius-large);
+  background: var(--rp-c-divider-light);
+  list-style: none;
+}
+
+.k-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 28px 28px 32px;
+  background: var(--rp-c-bg);
+}
+
+.k-feature__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.k-feature__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.k-feature__text {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--rp-c-text-2);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+/* Install: three rows, command selects in one click. */
+.k-install {
+  margin: 28px 0 0;
+  overflow: hidden;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: var(--rp-radius-large);
+}
+
+.k-install__row {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  align-items: center;
+  margin: 0;
+}
+
+.k-install__row + .k-install__row {
+  border-top: 1px solid var(--rp-c-divider-light);
+}
+
+.k-install dt {
+  padding: 14px 20px;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.k-install dd {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 20px;
+  overflow-x: auto;
+  background: var(--rp-c-bg-soft);
+}
+
+.k-install dd code {
+  color: var(--rp-c-text-1);
+  white-space: nowrap;
+  user-select: all;
+}
+
+.k-install__row {
+  background: var(--rp-c-bg);
+}
+
+/* Footer */
+.k-footer {
+  width: calc(100% - 48px);
+  max-width: calc(72rem - 48px);
+  padding-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 32px;
+  margin-top: clamp(64px, 9vw, 112px);
+  padding-top: 24px;
+  padding-bottom: 24px;
+  border-top: 1px solid var(--rp-c-divider-light);
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+}
+
+.k-footer p {
+  margin: 0;
+}
+
+.k-footer a {
+  color: var(--rp-c-text-1);
+  text-decoration: underline;
+  text-decoration-color: var(--rp-c-divider);
+  text-underline-offset: 3px;
+}
+
+.k-footer a:hover {
+  text-decoration-color: currentColor;
+}
+
+.k-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+/* Motion: the hero rises once; the panel follows. Nothing loops. */
+@keyframes k-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.k-hero__title,
+.k-hero__tagline,
+.k-hero__actions,
+.k-demo__frame {
+  animation: k-rise 0.7s var(--k-ease) both;
+}
+
+.k-hero__tagline {
+  animation-delay: 70ms;
+}
+.k-hero__actions {
+  animation-delay: 140ms;
+}
+.k-demo__frame {
+  animation-delay: 240ms;
+}
+
+@media (max-width: 960px) {
+  .k-features {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .k-wrap {
+    padding-inline: 20px;
+  }
+
+  .k-footer {
+    width: calc(100% - 40px);
+  }
+
+  .k-demo__panes {
+    grid-template-columns: 1fr;
+  }
+
+  .k-pane + .k-demo__seam + .k-pane {
+    border-top: 1px solid var(--d-line);
+    border-left: 0;
+  }
+
+  /* The seam sits on the border between the stacked panes. */
+  .k-demo__seam {
+    position: relative;
+    top: auto;
+    left: auto;
+    z-index: 1;
+    margin: -16px 0 -16px 20px;
+    transform: rotate(90deg);
+  }
+
+  .k-features {
+    grid-template-columns: 1fr;
+  }
+
+  .k-hero__status {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .k-install__row {
+    grid-template-columns: 1fr;
+  }
+
+  .k-install dt {
+    padding-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-hero__title,
+  .k-hero__tagline,
+  .k-hero__actions,
+  .k-demo__frame,
+  .k-tree path {
+    animation: none;
+  }
+
+  .k-btn svg {
+    transition: none;
+  }
+}
