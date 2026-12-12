@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `query-builder/delete-query-builder.ts`.
 
-use super::{QueryContext, returning_methods, where_methods};
+use super::{DeleteResult, QueryContext, execute_methods, returning_methods, where_methods};
 use crate::operation_node::{DeleteQueryNode, FromNode, RootNode};
 use crate::parser::table_parser::parse_aliased_table;
 use crate::query_id::QueryId;
@@ -60,3 +60,18 @@ impl DeleteQueryBuilder {
 
 where_methods!(DeleteQueryBuilder);
 returning_methods!(DeleteQueryBuilder);
+
+impl DeleteQueryBuilder {
+    /// Runs the query and returns the number of rows deleted (0 when the driver cannot say).
+    /// Rows from a `returning` clause are dropped; use `execute` for them.
+    ///
+    /// Since v0.1.0.
+    pub async fn execute_result(&self) -> Result<DeleteResult> {
+        let result = self.run().await?;
+        Ok(DeleteResult {
+            num_deleted_rows: result.num_affected_rows.unwrap_or(0),
+        })
+    }
+}
+
+execute_methods!(DeleteQueryBuilder);

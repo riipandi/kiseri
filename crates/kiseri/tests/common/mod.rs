@@ -27,6 +27,7 @@ pub(crate) fn lines(parts: &[&str]) -> String {
 }
 
 /// A parameter list: `params!["Harry", 1]`.
+#[allow(unused_macros)]
 macro_rules! params {
     ($($value:expr),* $(,)?) => {
         vec![$(::kiseri::Value::from($value)),*]
@@ -49,15 +50,15 @@ pub(crate) fn test_sql_sqlite(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, 
     check("sqlite", build(&Kiseri::new(SqliteDialect::compile_only())), sqlite);
 }
 
-/// Both dialects fail with the same error.
-pub(crate) fn test_error(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, error: kiseri::Error) {
+/// Both dialects fail with an error that `expected` accepts.
+pub(crate) fn test_error(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, expected: impl Fn(&kiseri::Error) -> bool) {
     for (dialect, db) in [
         ("postgres", Kiseri::new(PostgresDialect::compile_only())),
         ("sqlite", Kiseri::new(SqliteDialect::compile_only())),
     ] {
         match build(&db) {
-            Ok(query) => panic!("{dialect}: expected {error:?}, compiled {:?}", query.sql),
-            Err(actual) => assert_eq!(actual, error, "{dialect}"),
+            Ok(query) => panic!("{dialect}: expected an error, compiled {:?}", query.sql),
+            Err(actual) => assert!(expected(&actual), "{dialect}: unexpected error {actual:?}"),
         }
     }
 }
@@ -66,4 +67,29 @@ fn check(dialect: &str, compiled: Result<CompiledQuery>, expected: Expected) {
     let compiled = compiled.unwrap_or_else(|error| panic!("{dialect}: {error}"));
     assert_eq!(compiled.sql, expected.sql, "{dialect}: sql");
     assert_eq!(compiled.parameters, expected.parameters, "{dialect}: parameters");
+}
+
+/// Runs a future to completion on the current thread. The test driver's futures never wait, so a
+/// parked-thread waker is enough and the tests need no async runtime.
+pub(crate) fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+    use std::thread::{self, Thread};
+
+    struct Unpark(Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let mut context = Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(value) => return value,
+            Poll::Pending => thread::park(),
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-12T18:43:18+07:00
+updated: 2026-12-12T18:50:15+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
@@ -20,6 +20,8 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 - A builder parses its input in the method that takes it and stores the first error in its `error` field (`query_builder::keep`, `crates/kiseri/src/query_builder/mod.rs:47`); `compile()` returns that error before anything else (`QueryContext::compile`, `crates/kiseri/src/query_builder/mod.rs:38`), then the compiler's shape checks run. A builder method never returns a `Result`, and a second error does not replace the first.
 - A node keeps what the caller wrote; a rewrite happens in the compiler's output, so a transformer sees the original tree. The empty `in ()` and `= None` rewrites (`D18`) are in the printer's `binary_operation` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:536`), not in a parser.
 - Async traits that the CLI needs behind `dyn` (dialect, driver, connection) stay object-safe: boxed futures, no generic methods.
+- Running a query is acquire, execute, release (`QueryContext::execute`, `crates/kiseri/src/query_builder/mod.rs`); the release runs after a failed query too. Core has no timer, so the wait for a busy single connection belongs to `Driver::acquire_connection`, which returns `Error::ConnectionBusy` after the driver's own timeout (`crates/kiseri/src/driver/mod.rs`). A connection dropped without `release_connection` (a cancelled query drops its future) must free itself, so a driver ties availability to the connection value.
+- `Error` is `Clone` but not `PartialEq`: tests match on a variant (`matches!` with a guard), never `assert_eq!` on an error or on a `Result` that holds one. A driver builds `Row::new(columns, values)` with one shared `Arc<[String]>` per result, and `QueryResult` fields are plain public ones, so a driver crate builds it with a struct literal.
 
 ## SQL safety
 
@@ -31,7 +33,7 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 ## Tests
 
 - Compiler and builder tests are SQL snapshots: the builder call, then the expected SQL and parameters for each dialect. Port Kysely's own test cases where they exist (`kysely/test/node/src/`), with names from the sample-data rule.
-- Kysely-derived cases live in `crates/kiseri/tests/`, one file per Kysely test file (`select.rs`, `where.rs`, `join.rs`, …). `tests/common/mod.rs` has `test_sql` (one builder, both dialects: SQL and parameters), `test_sql_postgres`, `test_sql_sqlite`, and `test_error`. Each file's module doc opens with a line `ported N / skipped M of K` (K is Kysely's `testSql(` count for that file) and lists every skipped case with the feature it waits for; add a case and move the numbers in the same change. Where a kiseri rule differs from Kysely, the test asserts kiseri's output and the module doc names the difference.
+- Kysely-derived cases live in `crates/kiseri/tests/`, one file per Kysely test file (`select.rs`, `where.rs`, `join.rs`, …). `tests/common/mod.rs` has `test_sql` (one builder, both dialects: SQL and parameters), `test_sql_postgres`, `test_sql_sqlite`, and `test_error` (which takes a predicate on the error). Each file's module doc opens with a line `ported N / skipped M of K` (K is Kysely's `testSql(` count for that file) and lists every skipped case with the feature it waits for; add a case and move the numbers in the same change. Where a kiseri rule differs from Kysely, the test asserts kiseri's output and the module doc names the difference.
 - Unit tests of a module sit in its `tests` submodule or inline `#[cfg(test)]`; a public item's rustdoc example is a doc test, and the README example is the same code as the one on `Kiseri` (`crates/kiseri/src/kiseri.rs`).
 - Postgres integration tests are `#[ignore]` by default and run with `--include-ignored` when `DATABASE_URL` is set (`just test-pg`, CI's Postgres job). SQLite tests use an in-memory database or a file under a temp dir.
 - An async test waits for the final state it asserts.

@@ -60,17 +60,12 @@ mod tests {
 
     #[test]
     fn rejects_malformed_input() {
-        let invalid = |reference: &str| Error::InvalidReference {
-            reference: reference.to_owned(),
-        };
-        assert_eq!(
-            parse_single_on_join(JoinType::InnerJoin, "a.b.c", "x", "y"),
-            Err(invalid("a.b.c"))
-        );
-        assert_eq!(
+        let invalid = |result: Result<_>, bad: &str| matches!(result, Err(Error::InvalidReference { reference }) if reference == bad);
+        assert!(invalid(parse_single_on_join(JoinType::InnerJoin, "a.b.c", "x", "y"), "a.b.c"));
+        assert!(invalid(
             parse_single_on_join(JoinType::InnerJoin, "house", "a.b.c.d", "y"),
-            Err(invalid("a.b.c.d"))
-        );
-        assert_eq!(parse_onless_join(JoinType::CrossJoin, ""), Err(invalid("")));
+            "a.b.c.d"
+        ));
+        assert!(invalid(parse_onless_join(JoinType::CrossJoin, ""), ""));
     }
 }

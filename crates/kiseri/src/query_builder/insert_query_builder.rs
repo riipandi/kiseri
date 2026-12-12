@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `query-builder/insert-query-builder.ts`.
 
-use super::{QueryContext, returning_methods};
+use super::{InsertResult, QueryContext, execute_methods, returning_methods};
 use crate::operation_node::{InsertQueryNode, RootNode};
 use crate::parser::insert_values_parser::{IntoRows, parse_insert_expression};
 use crate::parser::reference_parser::{IntoNames, parse_column_name};
@@ -120,3 +120,20 @@ impl InsertQueryBuilder {
 }
 
 returning_methods!(InsertQueryBuilder);
+
+impl InsertQueryBuilder {
+    /// Runs the query and returns its summary: the id of the last inserted row (SQLite) and the
+    /// number of rows inserted. Rows from a `returning` clause are dropped; use `execute` for
+    /// them.
+    ///
+    /// Since v0.1.0.
+    pub async fn execute_result(&self) -> Result<InsertResult> {
+        let result = self.run().await?;
+        Ok(InsertResult {
+            insert_id: result.insert_id,
+            num_inserted_or_updated_rows: result.num_affected_rows,
+        })
+    }
+}
+
+execute_methods!(InsertQueryBuilder);

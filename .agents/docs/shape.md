@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-12T20:00:00+07:00
+updated: 2026-12-12T18:50:15+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -9,7 +9,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Path | What it is |
 | --- | --- |
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
-| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). Not written yet: schema builders, introspectors, the driver, connection, and executor, plugins, the migrator. `tests/` holds the SQL expectations. |
+| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). The driver contracts and the executor are in; no driver crate runs queries yet. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
 | `crates/kiseri-sqlite/` | SQLite driver on `rusqlite`. Scaffold only. |
 | `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `FromRow`, `migrations!`. Scaffold only. |
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
@@ -35,16 +35,18 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `lib.rs` | Crate doc, module declarations, and the re-exports that form the public surface. |
 | `kiseri.rs` | `Kiseri`: `new(impl Dialect)`, `Deref` to `QueryCreator`; the front page doc test. |
 | `query_creator.rs` | `QueryCreator`: `select_from`, `insert_into`, `update_table`, `delete_from`. |
-| `query_builder/` | `SelectQueryBuilder`, `InsertQueryBuilder`, `UpdateQueryBuilder`, `DeleteQueryBuilder`, the `where_` macro, `QueryContext` (shared compiler and adapter), `keep` (first stored error). |
+| `query_builder/` | `SelectQueryBuilder`, `InsertQueryBuilder`, `UpdateQueryBuilder`, `DeleteQueryBuilder`, the `where_` macro, `QueryContext` (shared compiler, adapter, and driver; runs a compiled query), the execute methods, `InsertResult`, `UpdateResult`, `DeleteResult`, `keep` (first stored error). |
 | `expression/` | `Expression` and `ExpressionBuilder` (the argument of `where_expr` and `having_expr`). |
 | `raw_builder/` | The `sql` module: `raw`, `id`, `ref_`, `table`, `lit`, `val`, `join`, `AssertSqlSafe`, `IntoRawSql`. |
 | `parser/` | Strings and Rust values into nodes: tables and aliases, references, select items, binary operations, values, `IntoOperand`, `IntoReference`, `IntoNames`, `IntoRows`, `IntoOrderBy`. |
 | `operation_node/` | One file per node kind, `RootNode`, `ExpressionNode`, `OperationNodeTransformer`, `OperationNodeVisitor`, `Op`. |
 | `query_compiler/` | `QueryCompiler`, `DefaultQueryCompiler` (the hooks), `CompiledQuery`. |
 | `dialect/` | The `Dialect` and `DialectAdapter` traits; `postgres/` and `sqlite/` each hold the dialect, adapter, and compiler. |
-| `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error` and `Result`, `QueryId`. |
+| `driver/` | `Driver`, `DatabaseConnection`, `QueryResult`, `BoxFuture`, `BoxStream`, and the crate-private `NoDriver` that `compile_only()` dialects use. |
+| `row.rs` | `Row`, `RowIndex`, `FromValue`, `FromRow`. |
+| `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error`, `DatabaseError`, `DatabaseErrorKind`, and `Result`, `QueryId`. |
 
-`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends) and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
+`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends, and a `block_on` for async tests), `execute.rs` (the executor over a test driver that returns canned rows), and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
 
 ## Toolchain
 

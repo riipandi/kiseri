@@ -1,14 +1,22 @@
 //! The error type of the crate.
 //!
 //! Kysely throws plain `Error` strings from its parsers; kiseri's builders never fail, so each
-//! input mistake is stored and returned from `compile()` as one of these variants.
+//! input mistake is stored and returned from `compile()` as one of these variants. Running a
+//! query adds the variants a driver, the executor, and row decoding return.
+
+use std::any::Any;
+use std::sync::Arc;
 
 use thiserror::Error;
 
 /// An error returned by kiseri.
 ///
+/// It is `Clone` so a builder can return its stored input error from each `compile()`; the
+/// variants that wrap another error hold it in an `Arc`. It is not `PartialEq` (a driver error has
+/// no equality): match on a variant instead.
+///
 /// Since v0.1.0.
-#[derive(Clone, Debug, Error, PartialEq, Eq)]
+#[derive(Clone, Debug, Error)]
 #[non_exhaustive]
 pub enum Error {
     /// A comparison used an operator outside the known list.
@@ -60,6 +68,100 @@ pub enum Error {
         /// The value, as `Debug` prints it.
         value: String,
     },
+    /// The database rejected a query: a constraint failed, the SQL was invalid, and so on.
+    #[error("database error: {0}")]
+    Database(#[source] Arc<dyn DatabaseError>),
+    /// A query that must return a row returned none (`execute_take_first_or_throw`).
+    #[error("the query returned no row")]
+    NoResult,
+    /// The dialect has no driver, as with `compile_only()`, so the query cannot run.
+    #[error("the dialect has no driver; it can compile queries but not run them")]
+    NoDriver,
+    /// The driver's single connection (or its pool) stayed busy past the driver's timeout. A
+    /// query that uses the outer `Kiseri` inside a SQLite transaction gets this instead of
+    /// waiting forever.
+    #[error("the connection is busy")]
+    ConnectionBusy,
+    /// The transaction was aborted by an earlier error and accepts no more queries.
+    #[error("the transaction was aborted")]
+    TransactionAborted,
+    /// The transaction was already committed or rolled back.
+    #[error("the transaction is already committed or rolled back")]
+    TransactionCommitted,
+    /// The query was cancelled before it finished.
+    #[error("the query was cancelled")]
+    Cancelled,
+    /// A row has no column with this name or index.
+    #[error("no column `{column}` in the row")]
+    ColumnNotFound {
+        /// The name or index the caller asked for.
+        column: String,
+    },
+    /// A column value cannot be converted to the requested Rust type.
+    #[error("cannot decode column `{column}`: {message}")]
+    Decode {
+        /// The column whose value failed to decode.
+        column: String,
+        /// Why: the value found and the type expected.
+        message: String,
+    },
+    /// A driver failure that is not the database rejecting a query: I/O, a pool, a closed
+    /// connection.
+    #[error("driver error: {0}")]
+    Driver(#[source] Arc<dyn std::error::Error + Send + Sync>),
+}
+
+/// The part of an [`Error::Database`] that is the same for every database: a message, a code,
+/// the constraint and table involved, and a [`kind`](Self::kind) to match on.
+///
+/// A driver implements it for its database error; `as_any` lets a caller downcast to the driver's
+/// own type for anything more.
+///
+/// Since v0.1.0.
+pub trait DatabaseError: std::error::Error + Send + Sync + 'static {
+    /// The message the database gave.
+    fn message(&self) -> &str;
+
+    /// The code the database gave: a SQLSTATE on Postgres, the extended result code on SQLite.
+    fn code(&self) -> Option<&str> {
+        None
+    }
+
+    /// The name of the constraint that failed, when the database reports it.
+    fn constraint(&self) -> Option<&str> {
+        None
+    }
+
+    /// The table the error concerns, when the database reports it.
+    fn table(&self) -> Option<&str> {
+        None
+    }
+
+    /// The category of the failure.
+    fn kind(&self) -> DatabaseErrorKind {
+        DatabaseErrorKind::Other
+    }
+
+    /// The error as `Any`, to downcast to the driver's own error type.
+    fn as_any(&self) -> &dyn Any;
+}
+
+/// The category of a [`DatabaseError`].
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DatabaseErrorKind {
+    /// A unique or primary key constraint failed.
+    UniqueViolation,
+    /// A foreign key constraint failed.
+    ForeignKeyViolation,
+    /// A `not null` constraint failed.
+    NotNullViolation,
+    /// A `check` constraint failed.
+    CheckViolation,
+    /// Any other failure.
+    Other,
 }
 
 /// Lets a builder take an [`Op`](crate::Op) and a string through one `TryInto<Op>` bound.

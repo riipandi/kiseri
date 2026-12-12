@@ -6,10 +6,12 @@
 //! `kiseri-sqlite`, `kiseri-turso`, and `kiseri-postgres`.
 //!
 //! The crate is at an early stage: it has the query tree, values, errors, the SQLite and Postgres
-//! compilers, and [`Kiseri`] with select, insert, update, and delete builders that compile what
-//! they build. Nothing runs against a database yet.
+//! compilers, [`Kiseri`] with select, insert, update, and delete builders that compile what they
+//! build, and the [`driver`] contracts and the execute methods that run a query on a driver.
+//! The driver crates do not run queries yet, so only a driver you write runs one.
 
 pub mod dialect;
+pub mod driver;
 mod error;
 pub mod expression;
 mod kiseri;
@@ -20,9 +22,10 @@ pub mod query_compiler;
 mod query_creator;
 mod query_id;
 mod raw_builder;
+mod row;
 mod value;
 
-pub use error::{Error, Result};
+pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
 pub use expression::{Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
 pub use operation_node::Op;
@@ -34,4 +37,5 @@ pub use query_compiler::{CompiledQuery, DefaultQueryCompiler, QueryCompiler};
 pub use query_creator::QueryCreator;
 pub use query_id::QueryId;
 pub use raw_builder::sql;
+pub use row::{FromRow, FromValue, Row, RowIndex};
 pub use value::Value;

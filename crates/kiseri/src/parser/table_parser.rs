@@ -77,33 +77,25 @@ mod tests {
             ("class", ExpressionNode::Table(table(None, "class"))),
         ];
         for (input, expected) in cases {
-            assert_eq!(parse_aliased_table(input), Ok(expected), "input {input:?}");
+            assert_eq!(parse_aliased_table(input).unwrap(), expected, "input {input:?}");
         }
     }
 
     #[test]
     fn rejects_malformed_tables() {
-        let reference = |input: &str| Error::InvalidReference {
-            reference: input.to_owned(),
-        };
-        let alias = |input: &str| Error::InvalidAlias {
-            alias: input.to_owned(),
-        };
-        let cases = [
-            ("a.b.c", reference("a.b.c")),
-            ("a.b.c as w", reference("a.b.c")),
-            ("", reference("")),
-            (" ", reference("")),
-            ("hogwarts.", reference("hogwarts.")),
-            (".wizard", reference(".wizard")),
-            ("hogwarts..wizard", reference("hogwarts..wizard")),
-            (" as w", reference("")),
-            ("a as b as c", alias("a as b as c")),
-            ("a AS b As c", alias("a AS b As c")),
-            ("wizard as ", alias("wizard as ")),
-        ];
-        for (input, expected) in cases {
-            assert_eq!(parse_aliased_table(input), Err(expected), "input {input:?}");
-        }
+        let reference = |input: &str, bad: &str| matches!(parse_aliased_table(input), Err(Error::InvalidReference { reference }) if reference == bad);
+        let alias =
+            |input: &str| matches!(parse_aliased_table(input), Err(Error::InvalidAlias { alias }) if alias == input);
+        assert!(reference("a.b.c", "a.b.c"));
+        assert!(reference("a.b.c as w", "a.b.c"));
+        assert!(reference("", ""));
+        assert!(reference(" ", ""));
+        assert!(reference("hogwarts.", "hogwarts."));
+        assert!(reference(".wizard", ".wizard"));
+        assert!(reference("hogwarts..wizard", "hogwarts..wizard"));
+        assert!(reference(" as w", ""));
+        assert!(alias("a as b as c"));
+        assert!(alias("a AS b As c"));
+        assert!(alias("wizard as "));
     }
 }

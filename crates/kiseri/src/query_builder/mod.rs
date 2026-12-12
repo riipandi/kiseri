@@ -5,6 +5,7 @@
 
 mod delete_query_builder;
 mod insert_query_builder;
+mod results;
 mod select_query_builder;
 mod update_query_builder;
 
@@ -12,10 +13,12 @@ use std::sync::Arc;
 
 pub use delete_query_builder::DeleteQueryBuilder;
 pub use insert_query_builder::InsertQueryBuilder;
+pub use results::{DeleteResult, InsertResult, UpdateResult};
 pub use select_query_builder::SelectQueryBuilder;
 pub use update_query_builder::UpdateQueryBuilder;
 
 use crate::dialect::DialectAdapter;
+use crate::driver::{Driver, QueryResult};
 use crate::operation_node::{RootNode, SelectionNode};
 use crate::parser::reference_parser::IntoNames;
 use crate::parser::select_parser::parse_select_expression;
@@ -23,14 +26,15 @@ use crate::query_compiler::{CompiledQuery, QueryCompiler};
 use crate::query_id::QueryId;
 use crate::{Error, Result};
 
-/// What a [`Kiseri`](crate::Kiseri) instance hands to each builder it starts: the shared compiler
-/// and adapter, as Kysely's builders reach them through their executor.
+/// What a [`Kiseri`](crate::Kiseri) instance hands to each builder it starts: the shared compiler,
+/// adapter, and driver, as Kysely's builders reach them through their executor.
 #[derive(Clone)]
 pub(crate) struct QueryContext {
     pub(crate) compiler: Arc<dyn QueryCompiler>,
-    // Only running a query reads it, to tell whether rows come back from `returning`.
+    // Nothing reads it yet; plugins and the migrator will ask what the database supports.
     #[allow(dead_code)]
     pub(crate) adapter: Arc<dyn DialectAdapter>,
+    pub(crate) driver: Arc<dyn Driver>,
 }
 
 impl QueryContext {
@@ -40,6 +44,19 @@ impl QueryContext {
             Some(error) => Err(error.clone()),
             None => self.compiler.compile_query(&root, query_id),
         }
+    }
+}
+
+impl QueryContext {
+    /// Runs the query on a connection from the driver: acquire, execute, release. The connection
+    /// goes back even when the query fails; the query's error wins over a release error.
+    pub(crate) async fn execute(&self, query: &CompiledQuery) -> Result<QueryResult> {
+        let mut connection = self.driver.acquire_connection().await?;
+        let result = connection.execute_query(query).await;
+        let released = self.driver.release_connection(connection).await;
+        let result = result?;
+        released?;
+        Ok(result)
     }
 }
 
@@ -156,6 +173,73 @@ macro_rules! returning_methods {
     };
 }
 
+/// Adds the execute methods to a builder with a `context` field and a `compile` method.
+macro_rules! execute_methods {
+    ($builder:ident) => {
+        impl $builder {
+            async fn run(&self) -> $crate::Result<$crate::driver::QueryResult> {
+                let query = self.compile()?;
+                self.context.execute(&query).await
+            }
+
+            /// Compiles and runs the query, and returns its rows: those of a `select`, or of a
+            /// write with `returning`. A write without `returning` returns none; use
+            /// `execute_result` for its summary.
+            ///
+            /// Returns [`Error::NoDriver`](crate::Error::NoDriver) when the dialect is
+            /// `compile_only()`.
+            ///
+            /// Since v0.1.0.
+            pub async fn execute(&self) -> $crate::Result<Vec<$crate::Row>> {
+                Ok(self.run().await?.rows)
+            }
+
+            /// Runs the query and returns the first row, or `None` when it returns no row.
+            ///
+            /// Since v0.1.0.
+            pub async fn execute_take_first(&self) -> $crate::Result<Option<$crate::Row>> {
+                Ok(self.run().await?.rows.into_iter().next())
+            }
+
+            /// Runs the query and returns the first row, or [`Error::NoResult`](crate::Error::NoResult)
+            /// when it returns none.
+            ///
+            /// Since v0.1.0.
+            pub async fn execute_take_first_or_throw(&self) -> $crate::Result<$crate::Row> {
+                self.execute_take_first().await?.ok_or($crate::Error::NoResult)
+            }
+
+            /// Runs the query and decodes each row as `T`.
+            ///
+            /// Since v0.1.0.
+            pub async fn execute_as<T: $crate::FromRow>(&self) -> $crate::Result<Vec<T>> {
+                self.run().await?.rows.iter().map(T::from_row).collect()
+            }
+
+            /// Runs the query and decodes the first row as `T`, or returns `None` when it returns
+            /// no row.
+            ///
+            /// Since v0.1.0.
+            pub async fn execute_take_first_as<T: $crate::FromRow>(&self) -> $crate::Result<Option<T>> {
+                self.execute_take_first()
+                    .await?
+                    .as_ref()
+                    .map(T::from_row)
+                    .transpose()
+            }
+
+            /// Runs the query and decodes the first row as `T`, or returns
+            /// [`Error::NoResult`](crate::Error::NoResult) when it returns no row.
+            ///
+            /// Since v0.1.0.
+            pub async fn execute_take_first_or_throw_as<T: $crate::FromRow>(&self) -> $crate::Result<T> {
+                T::from_row(&self.execute_take_first_or_throw().await?)
+            }
+        }
+    };
+}
+
+pub(crate) use execute_methods;
 pub(crate) use returning_methods;
 pub(crate) use where_methods;
 

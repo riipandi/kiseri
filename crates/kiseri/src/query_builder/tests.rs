@@ -32,20 +32,31 @@ fn check(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, template: &str, param
     assert_eq!(lite.parameters, parameters);
 }
 
-/// Both dialects return the same error.
-fn check_error(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, expected: Error) {
-    assert_eq!(build(&postgres()).unwrap_err(), expected);
-    assert_eq!(build(&sqlite()).unwrap_err(), expected);
+/// Both dialects return an error that `expected` accepts.
+fn check_error(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, expected: impl Fn(&Error) -> bool) {
+    for (dialect, db) in [("postgres", postgres()), ("sqlite", sqlite())] {
+        let error = build(&db).unwrap_err();
+        assert!(expected(&error), "{dialect}: unexpected error {error:?}");
+    }
 }
 
 fn text(value: &str) -> Value {
     Value::Text(value.into())
 }
 
-fn reference_error(reference: &str) -> Error {
-    Error::InvalidReference {
-        reference: reference.into(),
-    }
+fn reference_error(bad: &str) -> impl Fn(&Error) -> bool {
+    let bad = bad.to_owned();
+    move |e| matches!(e, Error::InvalidReference { reference } if *reference == bad)
+}
+
+fn operator_error(bad: &str) -> impl Fn(&Error) -> bool {
+    let bad = bad.to_owned();
+    move |e| matches!(e, Error::InvalidOperator { operator } if *operator == bad)
+}
+
+fn table_error(table: &str, build: fn(&Error) -> Option<&str>) -> impl Fn(&Error) -> bool {
+    let table = table.to_owned();
+    move |e| build(e) == Some(table.as_str())
 }
 
 mod select {
@@ -362,7 +373,10 @@ mod select {
 
     #[test]
     fn literals_reject_text_and_bytes() {
-        let invalid = |value: &str| Error::InvalidImmediateValue { value: value.into() };
+        let invalid = |expected: &str| {
+            let expected = expected.to_owned();
+            move |e: &Error| matches!(e, Error::InvalidImmediateValue { value } if *value == expected)
+        };
         check_error(
             |db| {
                 db.select_from("wizard")
@@ -457,9 +471,7 @@ mod select {
                         .order_by(("id", direction))
                         .compile()
                 },
-                Error::InvalidOrderDirection {
-                    direction: direction.into(),
-                },
+                |e| matches!(e, Error::InvalidOrderDirection { direction: d } if d == direction),
             );
         }
         check_error(
@@ -567,7 +579,7 @@ mod select {
                     .where_("a.b.c.d", "=", 1)
                     .compile()
             },
-            Error::InvalidOperator { operator: "lke".into() },
+            operator_error("lke"),
         );
         check_error(
             |db| db.select_from("wizard").select_all().where_("a..b", "=", 1).compile(),
@@ -593,7 +605,7 @@ mod select {
                     .where_expr(|eb| eb.cmp("a", "~~", 1))
                     .compile()
             },
-            Error::InvalidOperator { operator: "~~".into() },
+            operator_error("~~"),
         );
         check_error(
             |db| {
@@ -610,7 +622,10 @@ mod select {
     fn a_selection_is_required() {
         check_error(
             |db| db.select_from("wizard").compile(),
-            Error::EmptySelection { table: "wizard".into() },
+            table_error("wizard", |e| match e {
+                Error::EmptySelection { table } => Some(table),
+                _ => None,
+            }),
         );
     }
 }
@@ -726,7 +741,12 @@ mod insert {
 
     #[test]
     fn an_insert_needs_rows_or_default_values() {
-        let empty = || Error::EmptyInsert { table: "wizard".into() };
+        let empty = || {
+            table_error("wizard", |e| match e {
+                Error::EmptyInsert { table } => Some(table),
+                _ => None,
+            })
+        };
         check_error(|db| db.insert_into("wizard").compile(), empty());
         check_error(|db| db.insert_into("wizard").columns("id").compile(), empty());
         check_error(
@@ -818,7 +838,10 @@ mod update {
     fn an_update_needs_a_set() {
         check_error(
             |db| db.update_table("wizard").where_("id", "=", 1).compile(),
-            Error::EmptyUpdate { table: "wizard".into() },
+            table_error("wizard", |e| match e {
+                Error::EmptyUpdate { table } => Some(table),
+                _ => None,
+            }),
         );
         check_error(
             |db| db.update_table("wizard").set("a.b.c.d", 1).compile(),
@@ -860,7 +883,7 @@ mod delete {
     fn a_malformed_condition_is_returned() {
         check_error(
             |db| db.delete_from("spell").where_("id", "==>", 1).compile(),
-            Error::InvalidOperator { operator: "==>".into() },
+            operator_error("==>"),
         );
     }
 }

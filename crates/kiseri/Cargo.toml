@@ -13,6 +13,7 @@ categories.workspace = true
 
 [dependencies]
 thiserror.workspace = true
+futures-core.workspace = true
 
 [lints]
 workspace = true

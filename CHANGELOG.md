@@ -14,9 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `kiseri`: `ExpressionBuilder` (`where_expr`, `having_expr`) and the `sql` helpers (`raw`, `id`, `ref_`, `table`, `lit`, `val`, `join`). `sql::raw` takes a string literal or text wrapped in `AssertSqlSafe`, so a dynamic string cannot reach the SQL unmarked.
 - `kiseri`: the SQLite and Postgres compilers, with compile-only dialects (`SqliteDialect::compile_only()`, `PostgresDialect::compile_only()`). Values bind as parameters, identifiers are quoted, `in ()` with an empty list compiles to `1 = 0`, and `= None` compiles to `is null`. No driver yet, so queries are built and compiled but not run.
 - `kiseri`: the `Value` and `Error` types, and the operation-node tree with `OperationNodeTransformer` and `OperationNodeVisitor` for rewriting or inspecting a query.
+- `kiseri`: the driver contracts (`Driver`, `DatabaseConnection`, `QueryResult`, in `kiseri::driver`, object-safe with boxed futures), `SqliteDialect::new(driver)` and `PostgresDialect::new(driver)`, and the execute methods on the four builders: `execute`, `execute_take_first`, `execute_take_first_or_throw`, their `_as` variants for any `FromRow` type, and `execute_result` on the write builders (`InsertResult`, `UpdateResult`, `DeleteResult`). A `compile_only()` dialect returns `Error::NoDriver` when a query runs. No driver crate runs queries yet.
+- `kiseri`: `Row` with `get` by name or position, `FromValue` (integers are range-checked, and a decode error names the column), `FromRow`, and the `DatabaseError` trait with `DatabaseErrorKind`.
+- `kiseri`: `UpdateQueryBuilder::set_expr(column, |eb| ...)` assigns an expression built by the `ExpressionBuilder`.
 
 ### Changed
 
+- `kiseri`: `Error` is no longer `PartialEq` (a driver error has no equality); it stays `Clone`. Match on a variant instead. New variants cover running queries: `Database`, `NoResult`, `NoDriver`, `ConnectionBusy`, `TransactionAborted`, `TransactionCommitted`, `Cancelled`, `ColumnNotFound`, `Decode`, and `Driver`. `SqliteDialect` and `PostgresDialect` are no longer `Copy`.
 - `kiseri`: `RawNode` fields are private, with `sql_fragments()` and `parameters()` readers. `RawNode::new` and the new `Op::custom` take a string literal or `AssertSqlSafe` text, so a dynamic `String` cannot reach the SQL through a custom operator.
 
 ## [0.0.0] - 2026-12-11

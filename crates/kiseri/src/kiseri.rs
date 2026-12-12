@@ -71,6 +71,7 @@ impl Kiseri {
         let context = QueryContext {
             compiler: dialect.create_query_compiler(),
             adapter: dialect.create_adapter(),
+            driver: dialect.create_driver(),
         };
         Self {
             creator: QueryCreator::new(context),
@@ -133,43 +134,36 @@ mod tests {
     #[test]
     fn select_without_selection_is_an_error() {
         for db in both() {
-            assert_eq!(
-                db.select_from("wizard").compile().unwrap_err(),
-                Error::EmptySelection {
-                    table: "wizard".to_owned()
-                }
-            );
+            assert!(matches!(
+                db.select_from("wizard").compile(),
+                Err(Error::EmptySelection { table }) if table == "wizard"
+            ));
         }
     }
 
     #[test]
     fn empty_insert_and_update_are_errors() {
         for db in both() {
-            assert_eq!(
-                db.insert_into("wizard").compile().unwrap_err(),
-                Error::EmptyInsert {
-                    table: "wizard".to_owned()
-                }
-            );
-            assert_eq!(
-                db.update_table("wizard").compile().unwrap_err(),
-                Error::EmptyUpdate {
-                    table: "wizard".to_owned()
-                }
-            );
+            assert!(matches!(
+                db.insert_into("wizard").compile(),
+                Err(Error::EmptyInsert { table }) if table == "wizard"
+            ));
+            assert!(matches!(
+                db.update_table("wizard").compile(),
+                Err(Error::EmptyUpdate { table }) if table == "wizard"
+            ));
         }
     }
 
     #[test]
     fn a_parse_error_is_returned_by_compile() {
-        let invalid = || Error::InvalidReference {
-            reference: "a.b.c".to_owned(),
-        };
+        let invalid =
+            |result: Result<_>| matches!(result, Err(Error::InvalidReference { reference }) if reference == "a.b.c");
         for db in both() {
-            assert_eq!(db.select_from("a.b.c").select_all().compile().unwrap_err(), invalid());
-            assert_eq!(db.insert_into("a.b.c").compile().unwrap_err(), invalid());
-            assert_eq!(db.update_table("a.b.c").compile().unwrap_err(), invalid());
-            assert_eq!(db.delete_from("a.b.c").compile().unwrap_err(), invalid());
+            assert!(invalid(db.select_from("a.b.c").select_all().compile()));
+            assert!(invalid(db.insert_into("a.b.c").compile()));
+            assert!(invalid(db.update_table("a.b.c").compile()));
+            assert!(invalid(db.delete_from("a.b.c").compile()));
         }
     }
 

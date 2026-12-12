@@ -196,11 +196,11 @@ mod tests {
 
     #[test]
     fn named_variants_match_their_spelling() {
-        assert_eq!(">=".parse(), Ok(Op::Gte));
-        assert_eq!("not in".parse(), Ok(Op::NotIn));
-        assert_eq!("is not".parse(), Ok(Op::IsNot));
-        assert_eq!("||".parse(), Ok(Op::Concat));
-        assert_eq!("-".parse(), Ok(Op::Minus));
+        assert_eq!(">=".parse::<Op>().unwrap(), Op::Gte);
+        assert_eq!("not in".parse::<Op>().unwrap(), Op::NotIn);
+        assert_eq!("is not".parse::<Op>().unwrap(), Op::IsNot);
+        assert_eq!("||".parse::<Op>().unwrap(), Op::Concat);
+        assert_eq!("-".parse::<Op>().unwrap(), Op::Minus);
     }
 
     #[test]
@@ -223,11 +223,8 @@ mod tests {
             "between",
         ];
         for input in cases {
-            assert_eq!(
-                input.parse::<Op>(),
-                Err(Error::InvalidOperator {
-                    operator: input.to_owned()
-                }),
+            assert!(
+                matches!(input.parse::<Op>(), Err(Error::InvalidOperator { operator }) if operator == input),
                 "input {input:?}"
             );
         }

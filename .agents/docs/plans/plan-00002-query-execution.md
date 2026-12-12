@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T18:43:18+07:00
+updated: 2026-12-12T18:50:15+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -9,8 +9,8 @@ phases:
       note: closes issue-00001 item 1
     - id: 2
       title: Execution contracts, errors, rows, and results
-      status: pending
-      note: —
+      status: done
+      note: the connection-wait timeout lives in the driver contract, not in core (no timer without a runtime)
     - id: 3
       title: Value variants for JSON, UUID, and dates
       status: pending

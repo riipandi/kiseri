@@ -167,7 +167,7 @@ mod tests {
             ("w.*", reference(None, Some("w"), "*")),
         ];
         for (input, expected) in cases {
-            assert_eq!(parse_string_reference(input), Ok(expected), "input {input:?}");
+            assert_eq!(parse_string_reference(input).unwrap(), expected, "input {input:?}");
         }
     }
 
@@ -183,11 +183,8 @@ mod tests {
     #[test]
     fn rejects_malformed_references() {
         for input in ["", " ", "s.t.c.d", "a.", ".a", "a..b", "wizard.first_name."] {
-            assert_eq!(
-                parse_string_reference(input),
-                Err(Error::InvalidReference {
-                    reference: input.to_owned()
-                }),
+            assert!(
+                matches!(parse_string_reference(input), Err(Error::InvalidReference { reference }) if reference == input),
                 "input {input:?}"
             );
         }
@@ -213,35 +210,17 @@ mod tests {
             ),
         ];
         for (input, expected) in cases {
-            assert_eq!(parse_aliased_string_reference(input), Ok(expected), "input {input:?}");
+            assert_eq!(parse_aliased_string_reference(input).unwrap(), expected, "input {input:?}");
         }
     }
 
     #[test]
     fn rejects_malformed_aliased_references() {
-        let cases = [
-            (
-                "name as a as b",
-                Error::InvalidAlias {
-                    alias: "name as a as b".into(),
-                },
-            ),
-            (
-                "name as ",
-                Error::InvalidAlias {
-                    alias: "name as ".into(),
-                },
-            ),
-            (
-                "s.t.c.d as x",
-                Error::InvalidReference {
-                    reference: "s.t.c.d".into(),
-                },
-            ),
-            ("", Error::InvalidReference { reference: "".into() }),
-        ];
-        for (input, expected) in cases {
-            assert_eq!(parse_aliased_string_reference(input), Err(expected), "input {input:?}");
-        }
+        let alias = |input: &str| matches!(parse_aliased_string_reference(input), Err(Error::InvalidAlias { alias }) if alias == input);
+        let reference = |input: &str, bad: &str| matches!(parse_aliased_string_reference(input), Err(Error::InvalidReference { reference }) if reference == bad);
+        assert!(alias("name as a as b"));
+        assert!(alias("name as "));
+        assert!(reference("s.t.c.d as x", "s.t.c.d"));
+        assert!(reference("", ""));
     }
 }
