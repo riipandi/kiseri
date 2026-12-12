@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-12T20:00:00+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -29,6 +29,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
   - Macros: `syn` 3, `quote`, `proc-macro2` (`kiseri-macros`).
   - CLI: `clap` (derive), `clap_complete`, `toml`, `serde`. `.env` files are read by kiseri's own parser, not `dotenvy`.
   - Tests: `insta` for SQL snapshots.
+  - Docsite (dev dependencies, pinned exactly): `@fontsource-variable/geom` and `@fontsource-variable/jetbrains-mono`, the self-hosted fonts (owner, 2026-12-12).
 - No backward compatibility (early-stage project): a replaced name or shape is removed, not aliased.
 - Supply chain: `cargo deny check` (advisories, bans, licenses, sources; `deny.toml`) is part of `just verify`. `.github/dependabot.yml` opens one weekly pull request for cargo and one for GitHub Actions, minor and patch grouped, after a three-day cooldown.
 
@@ -48,6 +49,7 @@ No emoji in docs or Markdown files (README, `CHANGELOG.md`, `.agents/`, skills, 
 
 - kiseri is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`, `[workspace.package] license`).
 - Kysely is MIT (Copyright (c) 2022 Sami Koskimäki). kiseri follows its structure, not its text; `README.md` credits Kysely in "Acknowledgements". Human docs, rustdoc, and crate descriptions never call kiseri a port of anything (owner, 2026-12-11). Copying a large block verbatim (a test fixture, an introspection query) needs the MIT notice next to it.
+- Human docs (README, the docsite, rustdoc, crate descriptions) may say kiseri feels familiar to Kysely users, and credit Kysely and other reference libraries as inspiration or the source of a concept, in an acknowledgements section. They never call kiseri a port, compare it to another library, or claim parity; reference libraries other than Kysely appear only in the acknowledgements (owner, 2026-12-12).
 
 ## Sample data
 

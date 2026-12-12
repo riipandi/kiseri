@@ -50,11 +50,11 @@ Every channel installs the same binary, `kiseri`.
 
 ## Roadmap
 
-1. The query tree and the SQL compilers, tested against Kysely's own expected SQL.
+1. The query tree and the SQL compilers, tested against a reference set of expected SQL for SQLite and Postgres.
 2. Running queries: drivers, transactions, and decoding rows into your types.
 3. Schema builders and migrations, from SQL files or from Rust code.
 4. The `kiseri` command.
-5. The rest of Kysely's surface: CTEs, `on_conflict`, window functions, JSON helpers, plugins.
+5. Wider query surface: CTEs, `on_conflict`, window functions, JSON helpers, plugins.
 6. An optional typed layer, generated from your database schema.
 
 ## Contributing
