@@ -16,7 +16,7 @@ The `justfile` builds through [kache](https://github.com/kunobi-ninja/kache), a 
 
 ### Postgres tests
 
-The Postgres suite needs a database you can throw away. `container/compose.yaml` starts one with Docker:
+The Postgres suite needs a database you can throw away. `compose.yaml` at the repository root starts one with Docker:
 
 ```sh
 just compose-up         # Postgres on :5432 (PGSQL_PORT changes it)

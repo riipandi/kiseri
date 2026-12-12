@@ -1,0 +1,14 @@
+# Only the sources the CLI build needs reach the Docker build context.
+.git
+.github
+.agents
+.claude
+.vscode
+.zed
+target
+examples
+packaging
+*.md
+!crates/**/README.md
+.env
+.env.*

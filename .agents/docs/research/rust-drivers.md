@@ -66,7 +66,7 @@ Traps:
 | Config | `toml` 1.2.3, `serde` 1.0.230, `dotenvy` 0.15.7 | | dotenvy's last release is 2023-03-22 (repo still active) |
 | Checksums | `sha2` | 0.11.3 | SHA-384 (SQLx) or SHA-256 |
 | Logging | `tracing` 0.1.44, `log` 0.4.35 | | tokio-postgres logs through `log`; turso and deadpool through `tracing` |
-| Tests | `insta` 1.49.0; `testcontainers` 0.28.0 | | the repo already has `container/compose.yaml` and a Postgres CI service, so testcontainers adds nothing |
+| Tests | `insta` 1.49.0; `testcontainers` 0.28.0 | | the repo already has `compose.yaml` and a Postgres CI service, so testcontainers adds nothing |
 
 ## Gating a runtime behind features
 
