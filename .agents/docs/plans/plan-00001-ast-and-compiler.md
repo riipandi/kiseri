@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T17:24:07+07:00
-updated: 2026-12-12T17:49:30+07:00
+updated: 2026-12-12T18:30:00+07:00
 phases:
     - id: 1
       title: Values, errors, compiled query, and the node tree
@@ -21,8 +21,8 @@ phases:
       note: 2bed54e
     - id: 5
       title: Select, insert, update, and delete builders, expression builder, sql helpers
-      status: pending
-      note: —
+      status: committed
+      note: 5b25d00
     - id: 6
       title: Port Kysely's SQL expectations for SQLite and Postgres
       status: pending
