@@ -28,6 +28,17 @@ just test-pg
 
 SQLite and Turso are embedded, so `just test` and `just test-sqlite` need nothing else.
 
+### The website
+
+The site at <https://riipandi.github.io/kiseri/> is an [Rspress](https://rspress.rs) project in `docsite/`, and its pages are Markdown files in `docsite/docs/`. You need Node.js 22.12 or newer and [pnpm](https://pnpm.io).
+
+```sh
+just docsite-dev        # live-reload server
+just docsite-build      # production build into docsite/doc_build
+```
+
+Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
+
 ## Design reference
 
 [Kysely](https://github.com/kysely-org/kysely) is the design reference. When adding a behavior Kysely has, read the file that implements it and its test cases: each compiler or builder change carries the expected SQL and parameters for every dialect it touches. If kiseri has to differ from Kysely, say why in the pull request.

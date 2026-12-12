@@ -1,6 +1,6 @@
 # Reference card — the human-docs tone (from `create-readme`)
 
-The `docs/` tree is written for a reader who wants to use the product, not review the code. The tone rules the good READMEs follow, applied to every human-facing document.
+The `docsite/docs/` tree is written for a reader who wants to use the product, not review the code. The tone rules the good READMEs follow, applied to every human-facing document.
 
 ## The rules
 

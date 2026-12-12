@@ -2,6 +2,8 @@
 
 A SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
+Documentation: <https://riipandi.github.io/kiseri/>.
+
 > **Status:** early scaffold. The crates are published names with no API yet. The [roadmap](#roadmap) lists what comes first.
 
 ## Crates
