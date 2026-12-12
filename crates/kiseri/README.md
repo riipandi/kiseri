@@ -12,13 +12,14 @@ A dialect-aware SQL query builder for Rust. You build queries with method chains
 
 ## Features
 
-None is on by default. Each adds a `Value` variant with `From` and `FromValue` conversions.
+None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant with `From` and `FromValue` conversions; `derive` adds `#[derive(FromRow)]`.
 
 | Feature | Adds | Crate |
 | --- | --- | --- |
 | `json` | `Value::Json` | `serde_json` |
 | `uuid` | `Value::Uuid` | `uuid` |
 | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, `Value::Timestamp` | `jiff` |
+| `derive` | `#[derive(FromRow)]`; its `#[kiseri(json)]` field attribute also needs `json` | `kiseri-macros` |
 
 ## Drivers
 

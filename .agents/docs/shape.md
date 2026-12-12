@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-12T18:50:15+07:00
+updated: 2026-12-12T19:04:32+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -11,7 +11,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
 | `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). The driver contracts and the executor are in; no driver crate runs queries yet. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
 | `crates/kiseri-sqlite/` | SQLite driver on `rusqlite`. Scaffold only. |
-| `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `FromRow`, `migrations!`. Scaffold only. |
+| `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `#[derive(FromRow)]` (`src/from_row.rs`) is in; `migrations!` is not written yet. On `syn` 3, `quote`, and `proc-macro2`; depends on no kiseri crate. |
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
 | `crates/kiseri-libsql/` | libSQL driver on `libsql` (remote Turso Cloud). Scaffold only; deferred. |
 | `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres`. Scaffold only. |
@@ -43,10 +43,10 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `query_compiler/` | `QueryCompiler`, `DefaultQueryCompiler` (the hooks), `CompiledQuery`. |
 | `dialect/` | The `Dialect` and `DialectAdapter` traits; `postgres/` and `sqlite/` each hold the dialect, adapter, and compiler. |
 | `driver/` | `Driver`, `DatabaseConnection`, `QueryResult`, `BoxFuture`, `BoxStream`, and the crate-private `NoDriver` that `compile_only()` dialects use. |
-| `row.rs` | `Row`, `RowIndex`, `FromValue`, `FromRow`. |
+| `row.rs` | `Row`, `RowIndex`, `FromValue`, `FromRow`, and the `derive` doc tests. With the `derive` feature `lib.rs` re-exports `kiseri_macros::FromRow` and holds the hidden `__private` module. |
 | `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error`, `DatabaseError`, `DatabaseErrorKind`, and `Result`, `QueryId`. |
 
-`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends, and a `block_on` for async tests), `execute.rs` (the executor over a test driver that returns canned rows), and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
+`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends, and a `block_on` for async tests), `execute.rs` (the executor over a test driver that returns canned rows), `from_row.rs` (`#[derive(FromRow)]`, needs the `derive` feature), and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
 
 ## Toolchain
 

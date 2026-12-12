@@ -27,7 +27,7 @@ Checked against SQLx 0.9.1, SeaQuery 1.0.2, and Diesel 2.4.1 on 2026-12-12. Each
 | Databases | SQLite and Postgres first, then Turso and libSQL. Planned | PostgreSQL, MySQL, MariaDB, SQLite | MySQL, Postgres, SQLite. SQL Server under SeaORM X | PostgreSQL, MySQL, SQLite, MariaDB |
 | Async and runtime | Async. The core and the SQLite driver need no runtime; the Postgres driver needs tokio. Planned | Async. tokio or async-std, chosen by a feature | None: it builds SQL and parameters and runs nothing | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
 | Drivers | Included as separate crates, on `rusqlite` and `tokio-postgres`. Planned | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
-| Typed results | `row.get::<T>` per column and `#[derive(FromRow)]`. Planned | `FromRow` derive, `query_as`, or anonymous records from `query!` | Not in SeaQuery. SeaORM maps rows to entities | `Queryable`, `Selectable`, and `QueryableByName` derives |
+| Typed results | `row.get::<T>` per column and `#[derive(FromRow)]`. Compile-only (unreleased) | `FromRow` derive, `query_as`, or anonymous records from `query!` | Not in SeaQuery. SeaORM maps rows to entities | `Queryable`, `Selectable`, and `QueryableByName` derives |
 
 ## Migrations and tooling
 

@@ -13,6 +13,7 @@ categories.workspace = true
 
 [dependencies]
 thiserror.workspace = true
+kiseri-macros = { workspace = true, optional = true }
 futures-core.workspace = true
 jiff = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -23,6 +24,8 @@ uuid = { workspace = true, optional = true }
 json = ["dep:serde_json"]
 uuid = ["dep:uuid"]
 jiff = ["dep:jiff"]
+# Re-exports `#[derive(FromRow)]`; its `json` field attribute also needs the `json` feature.
+derive = ["dep:kiseri-macros"]
 
 [lints]
 workspace = true

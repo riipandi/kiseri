@@ -457,3 +457,102 @@ mod tests {
         );
     }
 }
+
+/// Doc tests for `#[derive(FromRow)]`. A `compile_fail` block passes on any compile error, so the
+/// first block is the same shape that compiles, which shows the failing ones fail for their reason.
+#[cfg(all(doctest, feature = "derive"))]
+mod derive_doctests {
+    //! ```
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! #[kiseri(rename_all = "camelCase")]
+    //! struct Wizard {
+    //!     #[kiseri(rename = "name", default)]
+    //!     first_name: String,
+    //!     house_id: Option<i64>,
+    //! }
+    //! ```
+    //!
+    //! An unknown field attribute:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! struct Wizard {
+    //!     #[kiseri(skip)]
+    //!     first_name: String,
+    //! }
+    //! ```
+    //!
+    //! An unknown container attribute:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! #[kiseri(rename = "wizards")]
+    //! struct Wizard {
+    //!     first_name: String,
+    //! }
+    //! ```
+    //!
+    //! An unknown `rename_all` rule:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! #[kiseri(rename_all = "Title Case")]
+    //! struct Wizard {
+    //!     first_name: String,
+    //! }
+    //! ```
+    //!
+    //! Attributes that exclude each other:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! struct Wizard {
+    //!     #[kiseri(json, try_from = "String")]
+    //!     spells: Vec<String>,
+    //! }
+    //! ```
+    //!
+    //! An enum is not supported:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! enum House {
+    //!     Gryffindor,
+    //!     Slytherin,
+    //! }
+    //! ```
+    //!
+    //! A tuple struct is not supported:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! struct Wizard(String, i64);
+    //! ```
+    //!
+    //! A field type that cannot be read from a column (`FromValue` is not implemented):
+    //!
+    //! ```compile_fail,E0277
+    //! use kiseri::FromRow;
+    //!
+    //! struct Wand;
+    //!
+    //! #[derive(FromRow)]
+    //! struct Wizard {
+    //!     wand: Wand,
+    //! }
+    //! ```
+}

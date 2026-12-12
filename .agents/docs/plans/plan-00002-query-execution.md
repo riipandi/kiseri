@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T18:52:06+07:00
+updated: 2026-12-12T19:04:32+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -17,8 +17,8 @@ phases:
       note: FromValue also parses Text (JSON, dates), and Text or 16 Bytes (UUID); storage encoding is for the drivers
     - id: 4
       title: FromRow derive in kiseri-macros
-      status: pending
-      note: —
+      status: done
+      note: attribute namespace `kiseri`; tuple structs unsupported; json goes through a hidden `kiseri::__private::serde_json`
     - id: 5
       title: SQLite driver
       status: pending

@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T18:12:15+07:00
+updated: 2026-12-12T19:04:32+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -204,7 +204,17 @@ Rejected: a Kysely-style callback; the `log` crate.
 
 ### D23. Rows decode per column; `#[derive(FromRow)]` maps them to structs (owner, 2026-12-11)
 
-`row.get::<T>(index | "name")` returns a `Result` per column, naming the column that failed; `FromRow` takes SQLx's attributes (`rename`, `rename_all`, `default`, `flatten`, `json`). SQLx's `Any` fails the whole row on one unsupported column.
+`row.get::<T>(index | "name")` returns a `Result` per column, naming the column that failed; `FromRow` takes SQLx's attributes (`rename`, `rename_all`, `default`, `flatten`, `try_from`, `json`). SQLx's `Any` fails the whole row on one unsupported column.
+
+`#[derive(FromRow)]` is in `kiseri-macros` (`crates/kiseri-macros/src/from_row.rs`), re-exported by `kiseri` behind `derive`, and its attributes live in the `kiseri` namespace (`#[kiseri(rename_all = "camelCase")]`). Where it differs from SQLx:
+
+- Only structs with named fields; a tuple struct, an enum, or a union is a compile error at the item. SQLx's `skip` is not supported (kiseri has no per-field skip use yet).
+- `default` is per field and fills a missing column only; a column that is present but fails to decode is still an error. SQLx's container-level `default` is not supported.
+- `flatten` reads the inner type through its own `FromRow` and combines only with `default`; `json` and `try_from` exclude each other, and a conflict is a compile error at the attribute.
+- `try_from = "Src"` reads the column as `Src` and calls `TryFrom<Src>`; the error's `Display` becomes `Error::Decode`'s message. There is no `Option` special case.
+- `json` reads the column as `serde_json::Value` (SQL `NULL` is JSON null, so only `Option<T>` fields accept it) and calls `serde_json::from_value`; its message names the target type and never the data. It needs kiseri's `json` feature, and reaches `serde_json` through the hidden `kiseri::__private` module so a user crate needs no `serde_json` dependency; the field type brings its own `serde::Deserialize`, so kiseri has no `serde` dependency.
+- `lowercase` and `UPPERCASE` change case only and keep underscores, as SQLx does; the other rules split on `_`.
+- The generated code names the core crate as `::kiseri`, so tests of the derive are integration tests (`crates/kiseri/tests/from_row.rs`) and doc tests; `extern crate self as kiseri` would clash with the private `kiseri` module. The compile-fail cases are doc tests (`trybuild` is not approved), in `crates/kiseri/src/row.rs`.
 
 Rejected: `Vec<Value>` plus a name map.
 

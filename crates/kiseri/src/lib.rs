@@ -14,7 +14,9 @@
 //!
 //! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
 //! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
-//! `Value::Timestamp` (`jiff`).
+//! `Value::Timestamp` (`jiff`). `derive` re-exports `#[derive(FromRow)]` from `kiseri-macros`; its
+//! `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
+//! `serde::Deserialize`.
 
 pub mod dialect;
 pub mod driver;
@@ -34,6 +36,8 @@ mod value;
 pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
 pub use expression::{Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
+#[cfg(feature = "derive")]
+pub use kiseri_macros::FromRow;
 pub use operation_node::Op;
 pub use parser::insert_values_parser::IntoRows;
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
@@ -45,3 +49,10 @@ pub use query_id::QueryId;
 pub use raw_builder::sql;
 pub use row::{FromRow, FromValue, Row, RowIndex};
 pub use value::Value;
+
+/// Support for code that `#[derive(FromRow)]` generates; not part of the API.
+#[doc(hidden)]
+pub mod __private {
+    #[cfg(feature = "json")]
+    pub use serde_json;
+}
