@@ -76,10 +76,12 @@ impl DatabaseError for PostgresError {
     }
 }
 
-/// A server error becomes [`Error::Database`]; anything else (I/O, a closed connection, a value
+/// A server error becomes [`Error::Database`], except a cancelled query (SQLSTATE `57014`), which is
+/// [`Error::Cancelled`]; anything else (I/O, a closed connection, a value
 /// that cannot be encoded) becomes [`Error::Driver`].
 pub(crate) fn map_error(error: PgError) -> Error {
     match error.as_db_error() {
+        Some(db) if *db.code() == SqlState::QUERY_CANCELED => Error::Cancelled,
         Some(db) => Error::Database(Arc::new(PostgresError(db.clone()))),
         None => Error::Driver(Arc::new(error)),
     }

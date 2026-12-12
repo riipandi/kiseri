@@ -4,13 +4,16 @@ use std::fmt;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, mpsc};
 use std::task::{Context, Poll, Waker};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use futures_core::Stream;
-use kiseri::driver::{BoxFuture, BoxStream, DatabaseConnection, Driver, QueryResult};
+use kiseri::driver::{
+    BoxFuture, BoxStream, CancelStrategy, DatabaseConnection, Driver, QueryResult, TransactionSettings,
+};
 use kiseri::{CompiledQuery, Error, Result};
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, InterruptHandle};
@@ -36,6 +39,14 @@ const DEFAULT_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 /// [`Error::ConnectionBusy`] when the [acquire timeout](Self::acquire_timeout) (5 seconds by
 /// default) passes first. The connection is free again as soon as the value that holds it is
 /// dropped, including a future cancelled mid-query.
+///
+/// Transactions begin with a plain `begin`: SQLite ignores the isolation level and access mode, as
+/// in Kysely. A connection dropped inside a transaction queues a `rollback` on the worker before
+/// the next caller's commands. When a query's future or stream is dropped mid-flight, the
+/// cancel strategy decides: `CancelQuery` and `KillSession` (SQLite has no session to kill, so
+/// both) call `InterruptHandle::interrupt` until the worker is done with the statement, and keep
+/// the connection busy meanwhile; `IgnoreQuery` lets the statement finish. SQLite rolls an
+/// interrupted write back, and the whole transaction when it runs inside one.
 ///
 /// ```no_run
 /// use kiseri::Kiseri;
@@ -98,6 +109,10 @@ impl SqliteDriver {
                 commands,
                 gate: Mutex::new(Gate::default()),
                 interrupt,
+                next_seq: AtomicU64::new(0),
+                cancelled_upto: AtomicU64::new(0),
+                finished: AtomicU64::new(0),
+                in_transaction: AtomicBool::new(false),
             }),
             acquire_timeout: DEFAULT_ACQUIRE_TIMEOUT,
         })
@@ -133,12 +148,34 @@ impl Driver for SqliteDriver {
 struct Inner {
     commands: mpsc::Sender<Command>,
     gate: Mutex<Gate>,
-    // Cancellation will interrupt the running statement through it.
-    #[allow(dead_code)]
     interrupt: Arc<InterruptHandle>,
+    /// The last sequence number handed to a command.
+    next_seq: AtomicU64,
+    /// Commands up to this sequence number that have not started are skipped.
+    cancelled_upto: AtomicU64,
+    /// The highest sequence number whose command the worker has finished.
+    finished: AtomicU64,
+    /// Whether the connection was inside a transaction when the last command finished.
+    in_transaction: AtomicBool,
 }
 
 impl Inner {
+    fn next_seq(&self) -> u64 {
+        self.next_seq.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Worker side, before running a command: whether a cancel already covers it.
+    fn is_cancelled(&self, seq: u64) -> bool {
+        self.cancelled_upto.load(Ordering::SeqCst) >= seq
+    }
+
+    /// Worker side, after running a command and before replying: records what the caller may ask
+    /// next (is the transaction still open) and that the command is done.
+    fn finish(&self, seq: u64, connection: &Connection) {
+        self.in_transaction.store(!connection.is_autocommit(), Ordering::SeqCst);
+        self.finished.fetch_max(seq, Ordering::SeqCst);
+    }
+
     fn send(&self, command: Command) -> Result<()> {
         self.commands.send(command).map_err(|_| worker_stopped())
     }
@@ -238,6 +275,8 @@ impl Future for Acquire {
             drop(gate);
             return Poll::Ready(Ok(Box::new(SqliteConnection {
                 inner: Arc::clone(&this.inner),
+                in_transaction: false,
+                last_seq: 0,
             })));
         }
         if Instant::now() >= this.deadline {
@@ -275,10 +314,48 @@ impl Drop for Acquire {
 /// The one connection. Holding the value holds the connection; dropping it frees it.
 struct SqliteConnection {
     inner: Arc<Inner>,
+    /// A `begin` was sent and no `commit` or `rollback` has completed since.
+    in_transaction: bool,
+    /// The sequence number of the latest command this connection sent.
+    last_seq: u64,
+}
+
+impl SqliteConnection {
+    /// Runs one statement that takes no parameters and returns no rows, on the worker.
+    async fn run_statement(&mut self, sql: &'static str) -> Result<()> {
+        let seq = self.inner.next_seq();
+        self.last_seq = seq;
+        let inner = Arc::clone(&self.inner);
+        let (reply, result) = oneshot::channel();
+        self.inner.send(Box::new(move |connection| {
+            let outcome = if inner.is_cancelled(seq) {
+                Err(Error::Cancelled)
+            } else {
+                worker::run_query(connection, sql, Vec::new()).map(drop)
+            };
+            inner.finish(seq, connection);
+            reply.send(outcome);
+        }))?;
+        result.await.map_err(|_| worker_stopped())?
+    }
 }
 
 impl Drop for SqliteConnection {
     fn drop(&mut self) {
+        if self.in_transaction {
+            // Queued before the gate opens, so the next holder's commands run after it. The worker
+            // checks the transaction state itself: a transaction that SQLite already ended needs
+            // nothing.
+            let inner = Arc::clone(&self.inner);
+            let _ = self.inner.send(Box::new(move |connection| {
+                if !connection.is_autocommit() {
+                    let _ = connection.execute_batch("rollback");
+                }
+                inner
+                    .in_transaction
+                    .store(!connection.is_autocommit(), Ordering::SeqCst);
+            }));
+        }
         lock(&self.inner.gate).busy = false;
         self.inner.wake_waiters();
     }
@@ -289,9 +366,18 @@ impl DatabaseConnection for SqliteConnection {
         Box::pin(async move {
             let parameters = worker::to_sql_all(&query.parameters)?;
             let sql = query.sql.clone();
+            let seq = self.inner.next_seq();
+            self.last_seq = seq;
+            let inner = Arc::clone(&self.inner);
             let (reply, result) = oneshot::channel();
             self.inner.send(Box::new(move |connection| {
-                reply.send(worker::run_query(connection, &sql, parameters));
+                let outcome = if inner.is_cancelled(seq) {
+                    Err(Error::Cancelled)
+                } else {
+                    worker::run_query(connection, &sql, parameters)
+                };
+                inner.finish(seq, connection);
+                reply.send(outcome);
             }))?;
             result.await.map_err(|_| worker_stopped())?
         })
@@ -302,12 +388,79 @@ impl DatabaseConnection for SqliteConnection {
         query: &'a CompiledQuery,
         chunk_size: usize,
     ) -> BoxStream<'a, Result<QueryResult>> {
+        let seq = self.inner.next_seq();
+        self.last_seq = seq;
         Box::pin(QueryStream {
             inner: Arc::clone(&self.inner),
+            seq,
             request: Some(worker::to_sql_all(&query.parameters).map(|parameters| (query.sql.clone(), parameters))),
             chunk_size,
             receiver: None,
         })
+    }
+
+    /// SQLite has no isolation level or access mode to set, so `settings` is ignored, as Kysely's
+    /// SQLite driver does.
+    fn begin_transaction(&mut self, _settings: TransactionSettings) -> BoxFuture<'_, Result<()>> {
+        // Marked before the statement is sent: a future dropped half-way still gets a rollback.
+        self.in_transaction = true;
+        Box::pin(self.run_statement("begin"))
+    }
+
+    fn commit_transaction(&mut self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            if self.transaction_ended() {
+                self.in_transaction = false;
+                return Err(Error::TransactionAborted);
+            }
+            let result = self.run_statement("commit").await;
+            if result.is_ok() {
+                self.in_transaction = false;
+            }
+            result
+        })
+    }
+
+    fn rollback_transaction(&mut self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            let result = self.run_statement("rollback").await;
+            // A rollback that fails because SQLite already ended the transaction is the same end.
+            self.in_transaction = false;
+            result
+        })
+    }
+
+    /// `CancelQuery` and `KillSession` interrupt the statement the connection last sent and hold
+    /// the connection until the worker is done with it, so a late interrupt cannot reach the next
+    /// caller's statement. `IgnoreQuery` just gives the connection up; the worker finishes the
+    /// statement first.
+    fn abort_query(self: Box<Self>, strategy: CancelStrategy) {
+        if strategy == CancelStrategy::IgnoreQuery {
+            return;
+        }
+        let seq = self.last_seq;
+        let inner = Arc::clone(&self.inner);
+        inner.cancelled_upto.fetch_max(seq, Ordering::SeqCst);
+        if inner.finished.load(Ordering::SeqCst) >= seq {
+            return;
+        }
+        // The thread owns the connection, so the gate stays closed until the interrupt is done.
+        // A failed spawn drops it: the statement then runs to the end.
+        let _ = thread::Builder::new()
+            .name("kiseri-sqlite-cancel".into())
+            .spawn(move || {
+                // An interrupt only reaches a statement that is running, and the worker may not have
+                // started this one yet, so repeat it until the worker reports the command finished.
+                while inner.finished.load(Ordering::SeqCst) < seq && Arc::strong_count(&inner) > 2 {
+                    inner.interrupt.interrupt();
+                    thread::sleep(Duration::from_millis(5));
+                }
+                drop(self);
+            });
+    }
+
+    fn transaction_ended(&self) -> bool {
+        self.in_transaction && !self.inner.in_transaction.load(Ordering::SeqCst)
     }
 }
 
@@ -315,6 +468,7 @@ impl DatabaseConnection for SqliteConnection {
 /// stream drops the receiver, which stops the worker at its next chunk.
 struct QueryStream {
     inner: Arc<Inner>,
+    seq: u64,
     request: Option<Result<(String, Vec<SqlValue>)>>,
     chunk_size: usize,
     receiver: Option<Receiver<Result<QueryResult>>>,
@@ -332,8 +486,16 @@ impl Stream for QueryStream {
             };
             let (sender, receiver) = channel::bounded(STREAM_BUFFER_CHUNKS);
             let chunk_size = this.chunk_size;
+            let (inner, seq) = (Arc::clone(&this.inner), this.seq);
             let sent = this.inner.send(Box::new(move |connection| {
-                worker::run_stream(connection, &sql, parameters, chunk_size, &sender);
+                if inner.is_cancelled(seq) {
+                    let _ = sender.send(Err(Error::Cancelled));
+                } else {
+                    worker::run_stream(connection, &sql, parameters, chunk_size, &sender);
+                }
+                // Before the sender drops, so a consumer that sees the stream end or fail already
+                // finds the transaction state.
+                inner.finish(seq, connection);
             }));
             if let Err(error) = sent {
                 return Poll::Ready(Some(Err(error)));

@@ -8,6 +8,7 @@
 
 mod no_driver;
 
+use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -26,6 +27,91 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 ///
 /// Since v0.1.0.
 pub type BoxStream<'a, T> = Pin<Box<dyn Stream<Item = T> + Send + 'a>>;
+
+/// What happens to a running query when the future or stream that runs it is dropped (Kysely's
+/// `inflightQueryAbortStrategy`).
+///
+/// A dialect sets the default (`CancelQuery`), and a builder's `cancel_strategy` overrides it for
+/// one query. SQLite has no session to kill, so `KillSession` behaves like `CancelQuery` there.
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CancelStrategy {
+    /// Stop waiting and let the query finish on the server. The connection is not reused until it
+    /// has.
+    IgnoreQuery,
+    /// Ask the database to stop the query (`pg_cancel_backend` on Postgres, `sqlite3_interrupt`
+    /// on SQLite). Writes may still commit: cancellation is best effort.
+    #[default]
+    CancelQuery,
+    /// End the database session the query runs in (`pg_terminate_backend` on Postgres), with its
+    /// transaction and locks. The connection does not return to the pool.
+    KillSession,
+}
+
+/// The isolation level a transaction starts with. Postgres rejects `Snapshot`, SQLite ignores the
+/// setting, as in Kysely.
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum IsolationLevel {
+    /// `read uncommitted`
+    ReadUncommitted,
+    /// `read committed`
+    ReadCommitted,
+    /// `repeatable read`
+    RepeatableRead,
+    /// `serializable`
+    Serializable,
+    /// `snapshot`
+    Snapshot,
+}
+
+impl fmt::Display for IsolationLevel {
+    /// The SQL spelling, in lower case.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::ReadUncommitted => "read uncommitted",
+            Self::ReadCommitted => "read committed",
+            Self::RepeatableRead => "repeatable read",
+            Self::Serializable => "serializable",
+            Self::Snapshot => "snapshot",
+        })
+    }
+}
+
+/// Whether a transaction may write. SQLite ignores the setting, as in Kysely.
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AccessMode {
+    /// `read only`
+    ReadOnly,
+    /// `read write`
+    ReadWrite,
+}
+
+impl fmt::Display for AccessMode {
+    /// The SQL spelling, in lower case.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::ReadOnly => "read only",
+            Self::ReadWrite => "read write",
+        })
+    }
+}
+
+/// What `begin_transaction` is asked to start (Kysely's `TransactionSettings`).
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TransactionSettings {
+    /// The isolation level, or the database's default.
+    pub isolation_level: Option<IsolationLevel>,
+    /// The access mode, or the database's default.
+    pub access_mode: Option<AccessMode>,
+}
 
 /// What running a query returns (Kysely's `QueryResult`, without `numChangedRows`, which only
 /// MySQL reports).
@@ -61,7 +147,15 @@ pub trait Driver: Send + Sync {
     fn release_connection(&self, connection: Box<dyn DatabaseConnection>) -> BoxFuture<'_, Result<()>>;
 }
 
-/// One database connection (Kysely's `DatabaseConnection`).
+/// One database connection (Kysely's `DatabaseConnection`, with the transaction commands of its
+/// `Driver` moved onto the connection that runs them).
+///
+/// Transactions: the executor calls `begin_transaction`, runs the queries, and ends with
+/// `commit_transaction` or `rollback_transaction`. A connection that is dropped while a
+/// transaction is open must roll it back before anyone else uses the connection, as `Drop` cannot
+/// await: SQLite queues the rollback on its worker, Postgres hands the pooled connection to a
+/// task that rolls back first. Set the "in a transaction" mark before the `BEGIN` is sent, so a
+/// `begin_transaction` future that is dropped half-way still gets cleaned up.
 ///
 /// Since v0.1.0.
 pub trait DatabaseConnection: Send {
@@ -76,4 +170,38 @@ pub trait DatabaseConnection: Send {
         query: &'a CompiledQuery,
         chunk_size: usize,
     ) -> BoxStream<'a, Result<QueryResult>>;
+
+    /// Starts a transaction with `settings`. A database without the settings ignores them.
+    fn begin_transaction(&mut self, settings: TransactionSettings) -> BoxFuture<'_, Result<()>>;
+
+    /// Commits the open transaction. When the database ended it on its own (an earlier error
+    /// rolled it back), returns [`Error::TransactionAborted`](crate::Error::TransactionAborted)
+    /// instead of committing, as Kysely does.
+    fn commit_transaction(&mut self) -> BoxFuture<'_, Result<()>>;
+
+    /// Rolls the open transaction back.
+    fn rollback_transaction(&mut self) -> BoxFuture<'_, Result<()>>;
+
+    /// Called before each query with the strategy that applies if the query is dropped, so a
+    /// driver can prepare what that strategy needs (Postgres reads the backend process id
+    /// once per connection, for the strategies that cancel).
+    fn before_query(&mut self, strategy: CancelStrategy) -> BoxFuture<'_, Result<()>> {
+        let _ = strategy;
+        Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// Called instead of `release_connection` when the future or stream that was running a query
+    /// is dropped before it finished, and takes the connection with it. It cannot wait: start the
+    /// cancellation the `strategy` asks for, and keep the connection out of use until that is
+    /// done (a late cancel must not hit the next caller's query). The default drops the
+    /// connection, which is `IgnoreQuery` for a driver that frees a dropped connection.
+    fn abort_query(self: Box<Self>, strategy: CancelStrategy) {
+        let _ = strategy;
+    }
+
+    /// Whether the database ended the open transaction on its own after a failed statement
+    /// (SQLite rolls back after some errors). The executor then marks the transaction aborted.
+    fn transaction_ended(&self) -> bool {
+        false
+    }
 }

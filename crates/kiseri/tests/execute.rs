@@ -11,7 +11,7 @@ use std::task::{Context, Poll};
 use futures_core::Stream;
 use kiseri::dialect::postgres::PostgresDialect;
 use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri::driver::{BoxFuture, BoxStream, DatabaseConnection, Driver, QueryResult};
+use kiseri::driver::{BoxFuture, BoxStream, DatabaseConnection, Driver, QueryResult, TransactionSettings};
 use kiseri::{CompiledQuery, DatabaseError, DatabaseErrorKind, Error, FromRow, Kiseri, Result, Row, Value, sql};
 
 use common::block_on;
@@ -91,6 +91,25 @@ impl DatabaseConnection for TestConnection {
             })
             .collect::<Vec<_>>();
         Box::pin(Chunks(chunks.into_iter()))
+    }
+
+    fn begin_transaction(&mut self, _: TransactionSettings) -> BoxFuture<'_, Result<()>> {
+        TestConnection::nothing()
+    }
+
+    fn commit_transaction(&mut self) -> BoxFuture<'_, Result<()>> {
+        TestConnection::nothing()
+    }
+
+    fn rollback_transaction(&mut self) -> BoxFuture<'_, Result<()>> {
+        TestConnection::nothing()
+    }
+}
+
+/// The transaction commands are not under test here; see `transaction.rs`.
+impl TestConnection {
+    fn nothing() -> BoxFuture<'static, Result<()>> {
+        Box::pin(async { Ok(()) })
     }
 }
 

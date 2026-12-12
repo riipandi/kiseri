@@ -1,4 +1,5 @@
-//! Mirrors Kysely's `kysely.ts`, without the driver, transactions, schema module, and plugins.
+//! Mirrors Kysely's `kysely.ts`, without the schema module and plugins; the transaction methods
+//! are in `transaction.rs`.
 
 use std::ops::Deref;
 
@@ -61,6 +62,7 @@ use crate::query_creator::QueryCreator;
 #[derive(Clone)]
 pub struct Kiseri {
     creator: QueryCreator,
+    pub(crate) context: QueryContext,
 }
 
 impl Kiseri {
@@ -72,9 +74,12 @@ impl Kiseri {
             compiler: dialect.create_query_compiler(),
             adapter: dialect.create_adapter(),
             driver: dialect.create_driver(),
+            cancel_strategy: dialect.default_cancel_strategy(),
+            pinned: None,
         };
         Self {
-            creator: QueryCreator::new(context),
+            creator: QueryCreator::new(context.clone()),
+            context,
         }
     }
 }

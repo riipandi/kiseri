@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T22:08:50+07:00
+updated: 2026-12-12T22:31:01+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -29,8 +29,8 @@ phases:
       note: statements prepared without deadpool's unbounded cache; pool wait timeout maps to ConnectionBusy, create or recycle timeouts to Driver; num_affected_rows from the root node (raw SQL counts only when it returns no columns); numeric binds in text format and decodes to Value::Text; record in D38+ (phase 10)
     - id: 7
       title: Transactions, connections, streams, and cancellation
-      status: pending
-      note: —
+      status: done
+      note: begin/commit/rollback, abort_query, before_query, and transaction_ended are on DatabaseConnection (not Driver), savepoints compile in core; callback returns Result<T, E: From<Error>>; stream(chunk_size) takes the size as an argument; a query dropped in a transaction aborts it; CancelQuery on Postgres sends a cancel request without TLS; record in D38+ (phase 10)
     - id: 8
       title: Query logging through tracing
       status: pending

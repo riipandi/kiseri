@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::{PostgresAdapter, PostgresQueryCompiler};
 use crate::dialect::{Dialect, DialectAdapter};
-use crate::driver::{Driver, NoDriver};
+use crate::driver::{CancelStrategy, Driver, NoDriver};
 use crate::query_compiler::QueryCompiler;
 
 /// The Postgres dialect.
@@ -13,6 +13,7 @@ use crate::query_compiler::QueryCompiler;
 #[derive(Clone)]
 pub struct PostgresDialect {
     driver: Arc<dyn Driver>,
+    cancel_strategy: CancelStrategy,
 }
 
 impl PostgresDialect {
@@ -22,7 +23,18 @@ impl PostgresDialect {
     pub fn new(driver: impl Driver + 'static) -> Self {
         Self {
             driver: Arc::new(driver),
+            cancel_strategy: CancelStrategy::default(),
         }
+    }
+
+    /// Sets what happens to a query whose future or stream is dropped before it finishes. The
+    /// default is [`CancelStrategy::CancelQuery`]; a builder's `cancel_strategy` overrides it for
+    /// one query.
+    ///
+    /// Since v0.1.0.
+    pub fn cancel_strategy(mut self, strategy: CancelStrategy) -> Self {
+        self.cancel_strategy = strategy;
+        self
     }
 
     /// A dialect that compiles queries and has no driver: running one returns
@@ -51,5 +63,9 @@ impl Dialect for PostgresDialect {
 
     fn create_driver(&self) -> Arc<dyn Driver> {
         Arc::clone(&self.driver)
+    }
+
+    fn default_cancel_strategy(&self) -> CancelStrategy {
+        self.cancel_strategy
     }
 }

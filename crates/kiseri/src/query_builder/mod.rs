@@ -18,7 +18,8 @@ pub use select_query_builder::SelectQueryBuilder;
 pub use update_query_builder::UpdateQueryBuilder;
 
 use crate::dialect::DialectAdapter;
-use crate::driver::{Driver, QueryResult};
+use crate::driver::{CancelStrategy, Driver};
+use crate::executor::Pinned;
 use crate::operation_node::{RootNode, SelectionNode};
 use crate::parser::reference_parser::IntoNames;
 use crate::parser::select_parser::parse_select_expression;
@@ -35,6 +36,10 @@ pub(crate) struct QueryContext {
     #[allow(dead_code)]
     pub(crate) adapter: Arc<dyn DialectAdapter>,
     pub(crate) driver: Arc<dyn Driver>,
+    pub(crate) cancel_strategy: CancelStrategy,
+    /// The connection a transaction or a `connection` block holds; builders of the outer `Kiseri`
+    /// have none and take one from the driver per query.
+    pub(crate) pinned: Option<Arc<Pinned>>,
 }
 
 impl QueryContext {
@@ -44,19 +49,6 @@ impl QueryContext {
             Some(error) => Err(error.clone()),
             None => self.compiler.compile_query(&root, query_id),
         }
-    }
-}
-
-impl QueryContext {
-    /// Runs the query on a connection from the driver: acquire, execute, release. The connection
-    /// goes back even when the query fails; the query's error wins over a release error.
-    pub(crate) async fn execute(&self, query: &CompiledQuery) -> Result<QueryResult> {
-        let mut connection = self.driver.acquire_connection().await?;
-        let result = connection.execute_query(query).await;
-        let released = self.driver.release_connection(connection).await;
-        let result = result?;
-        released?;
-        Ok(result)
     }
 }
 
@@ -234,6 +226,45 @@ macro_rules! execute_methods {
             /// Since v0.1.0.
             pub async fn execute_take_first_or_throw_as<T: $crate::FromRow>(&self) -> $crate::Result<T> {
                 T::from_row(&self.execute_take_first_or_throw().await?)
+            }
+
+            /// Sets what happens to this query when its future or stream is dropped before it
+            /// finishes, instead of the dialect's default.
+            ///
+            /// Since v0.1.0.
+            pub fn cancel_strategy(mut self, strategy: $crate::driver::CancelStrategy) -> Self {
+                self.context.cancel_strategy = strategy;
+                self
+            }
+
+            /// Runs the query and yields its rows one at a time. The driver reads `chunk_size`
+            /// rows per round trip (Kysely's default is 100), and the stream holds its connection
+            /// until it ends or is dropped; dropping it early cancels the query as
+            /// [`cancel_strategy`](Self::cancel_strategy) says.
+            ///
+            /// The stream does not borrow the builder. Inside a transaction, other queries of the
+            /// transaction wait until the stream ends or is dropped, so finish or drop it before
+            /// awaiting them. An error ends the stream after it is yielded; a query that does not
+            /// compile yields its error as the only item.
+            ///
+            /// Since v0.1.0.
+            pub fn stream(
+                &self,
+                chunk_size: usize,
+            ) -> impl futures_core::Stream<Item = $crate::Result<$crate::Row>> + use<> {
+                $crate::executor::RowStream::new(self.context.stream(self.compile(), chunk_size), Ok)
+            }
+
+            /// Like [`stream`](Self::stream), decoding each row as `T`.
+            ///
+            /// Since v0.1.0.
+            pub fn stream_as<T: $crate::FromRow>(
+                &self,
+                chunk_size: usize,
+            ) -> impl futures_core::Stream<Item = $crate::Result<T>> + use<T> {
+                $crate::executor::RowStream::new(self.context.stream(self.compile(), chunk_size), |row| {
+                    T::from_row(&row)
+                })
             }
         }
     };

@@ -26,9 +26,11 @@ let gryffindor = db
 - One connection on a dedicated thread, so the synchronous `rusqlite` calls never block your async runtime, and no async runtime is required. A second caller waits for the connection and gets `Error::ConnectionBusy` after the acquire timeout (`SqliteDriver::acquire_timeout`, 5 seconds by default).
 - Results with the rows, `insert_id` (`last_insert_rowid`), and `num_affected_rows` (`changes`). Constraint failures come back as `Error::Database` with a `DatabaseErrorKind` of unique, foreign key, not null, or check violation.
 - Row streaming in chunks through a bounded buffer.
+- Transactions and savepoints through `Kiseri::transaction` and `Kiseri::start_transaction`. SQLite ignores the isolation level and access mode, as Kysely does. A transaction dropped before it ends is rolled back before the connection is used again, and the outer `Kiseri` used inside a transaction returns `Error::ConnectionBusy` after the acquire timeout instead of hanging.
+- Cancellation: a query whose future or stream is dropped mid-flight is interrupted with `InterruptHandle::interrupt` (`CancelQuery`, the default, and `KillSession`, which SQLite treats the same), or left to finish (`IgnoreQuery`).
 - Cargo features `json`, `uuid`, and `jiff`, which forward to `kiseri` and store JSON as text, UUID as a 16-byte blob, dates and times as ISO 8601 text, and timestamps as RFC 3339 text in UTC.
 
-The SQL itself is compiled by `kiseri`; this crate only executes it. Transactions and query cancellation are not wired yet.
+The SQL itself is compiled by `kiseri`; this crate only executes it.
 
 ## License
 

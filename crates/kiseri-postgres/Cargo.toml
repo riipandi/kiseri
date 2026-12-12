@@ -16,11 +16,12 @@ kiseri.workspace = true
 futures-core.workspace = true
 tokio-postgres.workspace = true
 deadpool-postgres.workspace = true
+# Cleanup that `Drop` cannot await (a rollback, a cancel) runs as a spawned task.
+tokio.workspace = true
 
 [dev-dependencies]
 # `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
 kiseri = { workspace = true, features = ["derive"] }
-tokio.workspace = true
 serde_json.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 jiff.workspace = true

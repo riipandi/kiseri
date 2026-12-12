@@ -1,17 +1,20 @@
 //! The driver, its connections, and the portal stream.
 
-use std::future::poll_fn;
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::future::{Future, poll_fn};
 use std::pin::{Pin, pin};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use deadpool_postgres::tokio_postgres::{
-    CancelToken, Config, Error as PgError, NoTls, Portal, Row as PgRow, RowStream, Statement,
-};
-use deadpool_postgres::{Client, Manager, Pool, Runtime, Transaction};
+use deadpool_postgres::tokio_postgres::error::SqlState;
+use deadpool_postgres::tokio_postgres::{Config, Error as PgError, NoTls, Portal, Row as PgRow, RowStream, Statement};
+use deadpool_postgres::{Client, Manager, ObjectId, Pool, Runtime, Transaction};
 use futures_core::Stream;
-use kiseri::driver::{BoxFuture, BoxStream, DatabaseConnection, Driver, QueryResult};
+use kiseri::driver::{
+    BoxFuture, BoxStream, CancelStrategy, DatabaseConnection, Driver, QueryResult, TransactionSettings,
+};
 use kiseri::operation_node::RootNode;
 use kiseri::{CompiledQuery, Error, Result};
 
@@ -28,10 +31,63 @@ const POOL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Pass it to [`PostgresDialect::new`](kiseri::dialect::postgres::PostgresDialect::new). It needs
 /// the tokio runtime. A clone shares the pool.
 ///
+/// A connection dropped inside a transaction goes to a task that rolls back before the pool hands
+/// it out again (a connection dropped outside a runtime is closed instead). When a query's future
+/// or stream is dropped mid-flight, the cancel strategy decides:
+///
+/// - `CancelQuery` runs `pg_cancel_backend` for the connection's backend (its process id is read
+///   once per connection, before the first query that may need it) on another connection from the
+///   pool. That is the only cancel that cannot hit the next query: it has been delivered when it
+///   returns, and the connection is held until the cancelled query is over. When the pool has no
+///   room for that second connection (a pool of one), the driver sends a cancel request the
+///   `tokio-postgres` way instead, which opens a connection **without TLS** and gives no
+///   acknowledgement, so it cannot say when the cancel has been handled: the connection is then
+///   closed rather than reused.
+/// - `KillSession` runs `pg_terminate_backend` the same way and removes the connection from the
+///   pool.
+/// - `IgnoreQuery` waits for the query to finish before the connection goes back to the pool.
+///
+/// An error the server reports for a cancelled query (SQLSTATE `57014`), whoever asked for it, is
+/// [`Error::Cancelled`].
+///
 /// Since v0.1.0.
 #[derive(Clone, Debug)]
 pub struct PostgresDriver {
+    backends: Arc<Backends>,
+}
+
+/// The pool, and the server process id of each connection in it, so that a cancel can name the
+/// process. A connection's id is read once; the map is cleared when it grows large (a miss only
+/// costs one more `pg_backend_pid()`).
+#[derive(Debug)]
+struct Backends {
     pool: Pool,
+    pids: Mutex<HashMap<ObjectId, i32>>,
+}
+
+const PID_CACHE_LIMIT: usize = 1024;
+
+impl Backends {
+    fn new(pool: Pool) -> Arc<Self> {
+        Arc::new(Self {
+            pool,
+            pids: Mutex::new(HashMap::new()),
+        })
+    }
+
+    fn pids(&self) -> std::sync::MutexGuard<'_, HashMap<ObjectId, i32>> {
+        self.pids.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A connection other than the ones in use, for a control statement, if the pool has room
+    /// for one without waiting.
+    async fn control(&self) -> Option<Client> {
+        let status = self.pool.status();
+        if status.available == 0 && status.size >= status.max_size {
+            return None;
+        }
+        self.pool.get().await.ok()
+    }
 }
 
 impl PostgresDriver {
@@ -54,7 +110,7 @@ impl PostgresDriver {
             .recycle_timeout(Some(POOL_TIMEOUT))
             .build()
             .map_err(|error| Error::Driver(Arc::new(error)))?;
-        Ok(Self { pool })
+        Ok(Self::from_pool(pool))
     }
 
     /// Uses a pool the caller built, with their TLS connector, size, and timeouts. A pool without
@@ -63,15 +119,25 @@ impl PostgresDriver {
     ///
     /// Since v0.1.0.
     pub fn from_pool(pool: Pool) -> Self {
-        Self { pool }
+        Self {
+            backends: Backends::new(pool),
+        }
     }
 }
 
 impl Driver for PostgresDriver {
     fn acquire_connection(&self) -> BoxFuture<'_, Result<Box<dyn DatabaseConnection>>> {
         Box::pin(async {
-            let client = self.pool.get().await.map_err(map_pool_error)?;
-            Ok(Box::new(PostgresConnection { client }) as Box<dyn DatabaseConnection>)
+            let client = self.backends.pool.get().await.map_err(map_pool_error)?;
+            let object_id = Client::id(&client);
+            let backend_pid = self.backends.pids().get(&object_id).copied();
+            Ok(Box::new(PostgresConnection {
+                client: Some(client),
+                backends: Arc::clone(&self.backends),
+                object_id,
+                in_transaction: false,
+                backend_pid,
+            }) as Box<dyn DatabaseConnection>)
         })
     }
 
@@ -84,20 +150,137 @@ impl Driver for PostgresDriver {
 }
 
 struct PostgresConnection {
-    client: Client,
+    /// `None` once a cleanup task owns the pooled client.
+    client: Option<Client>,
+    /// The pool, for a control connection, and the process ids it has seen.
+    backends: Arc<Backends>,
+    object_id: ObjectId,
+    /// A `BEGIN` was sent and no `COMMIT` or `ROLLBACK` has completed since.
+    in_transaction: bool,
+    /// The server process of this connection, read before a query that may be cancelled.
+    backend_pid: Option<i32>,
+}
+
+fn connection_gone() -> Error {
+    Error::Driver(Arc::new(std::io::Error::other(
+        "the connection was already handed to a cleanup task",
+    )))
 }
 
 impl PostgresConnection {
-    /// The token that cancels the query running on this connection from another connection.
-    #[allow(dead_code)]
-    fn cancel_token(&self) -> CancelToken {
-        self.client.cancel_token()
+    fn client(&self) -> Result<&Client> {
+        self.client.as_ref().ok_or_else(connection_gone)
+    }
+}
+
+/// Runs `cleanup` on the tokio runtime with the pooled client. Without a runtime (a drop outside
+/// one) nothing can wait for the server, so the client is taken out of the pool and closed: the
+/// server ends the session and rolls back.
+fn spawn_cleanup<Fut>(client: Client, cleanup: impl FnOnce(Client) -> Fut)
+where
+    Fut: Future<Output = ()> + Send + 'static,
+{
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle) => {
+            handle.spawn(cleanup(client));
+        }
+        Err(_) => discard(client),
+    }
+}
+
+/// Removes the client from the pool and closes it; the pool opens a fresh one when it needs one.
+fn discard(client: Client) {
+    drop(Client::take(client));
+}
+
+/// Waits for everything sent on the client to finish, by running `sql` after it, then lets the
+/// client go back to the pool. A client whose connection broke is discarded instead.
+async fn settle(client: Client, sql: &str) {
+    match client.batch_execute(sql).await {
+        // A server error means the connection answered; only that statement failed.
+        Ok(()) => {}
+        Err(error) if error.as_db_error().is_some() => {}
+        Err(_) => discard(client),
+    }
+}
+
+async fn rollback_and_return(client: Client) {
+    settle(client, "rollback").await;
+}
+
+/// The cancellation of a dropped query, per strategy. The client is held until it is done, so the
+/// connection cannot reach another caller while a cancel is still on its way.
+async fn abort(client: Client, backends: Arc<Backends>, strategy: CancelStrategy, pid: Option<i32>) {
+    // Always a `ROLLBACK`: outside a transaction it only warns, and a stream that was dropped has
+    // an internal transaction open whose own `ROLLBACK` the cancel may have cut short.
+    let settle_sql = "rollback";
+    if strategy == CancelStrategy::IgnoreQuery {
+        return settle(client, settle_sql).await;
+    }
+    let function = match strategy {
+        CancelStrategy::KillSession => "pg_terminate_backend",
+        _ => "pg_cancel_backend",
+    };
+    if let Some(pid) = pid
+        && signal_backend(&backends, function, pid).await
+    {
+        // The signal is pending in the backend before this returns, so whatever it hits is
+        // already over by the time `settle` is answered.
+        if strategy == CancelStrategy::KillSession {
+            backends.pids().remove(&Client::id(&client));
+            return discard(client);
+        }
+        return settle(client, settle_sql).await;
+    }
+    // No control connection: a cancel request says nothing about when it takes effect, so the
+    // connection cannot be trusted to be free of it afterwards.
+    let _ = client.cancel_token().cancel_query(NoTls).await;
+    backends.pids().remove(&Client::id(&client));
+    discard(client);
+}
+
+/// Runs `pg_cancel_backend(pid)` or `pg_terminate_backend(pid)` on another pooled connection, as
+/// Kysely's control client does. False when no such connection is available or the call failed.
+async fn signal_backend(backends: &Backends, function: &str, pid: i32) -> bool {
+    match backends.control().await {
+        Some(control) => control
+            .execute(&format!("select {function}($1)"), &[&pid])
+            .await
+            .is_ok(),
+        None => false,
+    }
+}
+
+/// `begin`, or `start transaction` with the isolation level and access mode, as Kysely does.
+fn begin_statement(settings: &TransactionSettings) -> String {
+    if settings.isolation_level.is_none() && settings.access_mode.is_none() {
+        return "begin".to_owned();
+    }
+    let mut sql = String::from("start transaction");
+    if let Some(level) = settings.isolation_level {
+        let _ = write!(sql, " isolation level {level}");
+    }
+    if let Some(mode) = settings.access_mode {
+        let _ = write!(sql, " {mode}");
+    }
+    sql
+}
+
+impl Drop for PostgresConnection {
+    fn drop(&mut self) {
+        // The pooled connection must not be handed out inside a transaction; the task rolls back
+        // first and only then lets it return.
+        if self.in_transaction
+            && let Some(client) = self.client.take()
+        {
+            spawn_cleanup(client, rollback_and_return);
+        }
     }
 }
 
 impl DatabaseConnection for PostgresConnection {
     fn execute_query<'a>(&'a mut self, query: &'a CompiledQuery) -> BoxFuture<'a, Result<QueryResult>> {
-        Box::pin(run(&self.client, query))
+        Box::pin(async move { run(self.client()?, query).await })
     }
 
     fn stream_query<'a>(
@@ -105,15 +288,98 @@ impl DatabaseConnection for PostgresConnection {
         query: &'a CompiledQuery,
         chunk_size: usize,
     ) -> BoxStream<'a, Result<QueryResult>> {
+        let in_transaction = self.in_transaction;
+        let Some(client) = self.client.as_mut() else {
+            return Box::pin(Failed(Some(connection_gone())));
+        };
         Box::pin(ChunkStream {
             state: Some(Box::new(State::Start {
-                client: &mut self.client,
+                client,
                 query,
                 // A portal reads at most `i32::MAX` rows, and `0` would mean no limit.
                 chunk_size: chunk_size.clamp(1, i32::MAX as usize),
+                in_transaction,
             })),
             step: None,
         })
+    }
+
+    fn begin_transaction(&mut self, settings: TransactionSettings) -> BoxFuture<'_, Result<()>> {
+        // Marked before the statement is sent: a future dropped half-way still gets a rollback.
+        self.in_transaction = true;
+        Box::pin(async move {
+            let sql = begin_statement(&settings);
+            self.client()?.batch_execute(&sql).await.map_err(map_error)
+        })
+    }
+
+    /// Postgres completes `COMMIT` quietly as a rollback when an earlier statement failed, and
+    /// `tokio-postgres` does not expose the command tag Kysely reads. A `select 1` sent before the
+    /// `COMMIT` in the same message fails with SQLSTATE `25P02` exactly when the transaction is
+    /// aborted, and the failure skips the `COMMIT`.
+    fn commit_transaction(&mut self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            match self.client()?.batch_execute("select 1; commit").await {
+                Ok(()) => {
+                    self.in_transaction = false;
+                    Ok(())
+                }
+                Err(error) if error.code() == Some(&SqlState::IN_FAILED_SQL_TRANSACTION) => {
+                    let _ = self.client()?.batch_execute("rollback").await;
+                    self.in_transaction = false;
+                    Err(Error::TransactionAborted)
+                }
+                Err(error) => Err(map_error(error)),
+            }
+        })
+    }
+
+    fn rollback_transaction(&mut self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            let result = self.client()?.batch_execute("rollback").await.map_err(map_error);
+            self.in_transaction = false;
+            result
+        })
+    }
+
+    fn before_query(&mut self, strategy: CancelStrategy) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            if strategy != CancelStrategy::IgnoreQuery && self.backend_pid.is_none() {
+                let row = self
+                    .client()?
+                    .query_one("select pg_backend_pid()", &[])
+                    .await
+                    .map_err(map_error)?;
+                let pid: i32 = row.get(0);
+                self.backend_pid = Some(pid);
+                let mut pids = self.backends.pids();
+                if pids.len() >= PID_CACHE_LIMIT {
+                    pids.clear();
+                }
+                pids.insert(self.object_id, pid);
+            }
+            Ok(())
+        })
+    }
+
+    fn abort_query(mut self: Box<Self>, strategy: CancelStrategy) {
+        // The task owns the rollback now; `Drop` must not queue a second one.
+        self.in_transaction = false;
+        let (backends, pid) = (Arc::clone(&self.backends), self.backend_pid);
+        if let Some(client) = self.client.take() {
+            spawn_cleanup(client, move |client| abort(client, backends, strategy, pid));
+        }
+    }
+}
+
+/// A stream that fails once.
+struct Failed(Option<Error>);
+
+impl Stream for Failed {
+    type Item = Result<QueryResult>;
+
+    fn poll_next(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        Poll::Ready(self.0.take().map(Err))
     }
 }
 
@@ -162,14 +428,22 @@ async fn run(client: &Client, query: &CompiledQuery) -> Result<QueryResult> {
     })
 }
 
-/// Where a portal stream is. A portal exists only inside a transaction, so the stream opens one,
-/// reads `chunk_size` rows at a time, and commits when the portal is exhausted (a write with
-/// `returning` must keep its changes). Dropping the stream drops the transaction, which rolls it
-/// back.
+/// Where a chunk stream is. A portal exists only inside a transaction, so outside one the stream
+/// opens one, reads `chunk_size` rows at a time, and commits when the portal is exhausted (a write
+/// with `returning` must keep its changes). Dropping the stream drops the transaction, which rolls
+/// it back. Inside the caller's own transaction a second `BEGIN` would nest and the final `COMMIT`
+/// would end the caller's transaction, so the stream reads the rows as the server sends them
+/// (`Rows`) and groups them into chunks.
 enum State<'a> {
     Start {
         client: &'a mut Client,
         query: &'a CompiledQuery,
+        chunk_size: usize,
+        in_transaction: bool,
+    },
+    Rows {
+        stream: Pin<Box<RowStream>>,
+        columns: Arc<[String]>,
         chunk_size: usize,
     },
     Reading {
@@ -224,10 +498,28 @@ async fn advance(state: State<'_>) -> Step<'_> {
             client,
             query,
             chunk_size,
+            in_transaction: true,
+        } => match open_rows(client, query).await {
+            Ok((stream, columns)) => {
+                return read_rows(State::Rows {
+                    stream,
+                    columns,
+                    chunk_size,
+                })
+                .await;
+            }
+            Err(error) => return Some((Err(error), None)),
+        },
+        State::Start {
+            client,
+            query,
+            chunk_size,
+            in_transaction: false,
         } => match open(client, query).await {
             Ok((transaction, portal, columns)) => (transaction, portal, columns, chunk_size),
             Err(error) => return Some((Err(error), None)),
         },
+        rows @ State::Rows { .. } => return read_rows(rows).await,
         State::Reading {
             transaction,
             portal,
@@ -259,6 +551,55 @@ async fn advance(state: State<'_>) -> Step<'_> {
         ..QueryResult::default()
     };
     Some((Ok(result), Some(Box::new(next))))
+}
+
+async fn open_rows(client: &Client, query: &CompiledQuery) -> Result<(Pin<Box<RowStream>>, Arc<[String]>)> {
+    let statement = client.prepare(&query.sql).await.map_err(map_error)?;
+    let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
+    let stream = client.query_raw(&statement, &params).await.map_err(map_error)?;
+    Ok((Box::pin(stream), column_names(&statement)))
+}
+
+/// Reads up to one chunk from the row stream of a statement inside the caller's transaction.
+async fn read_rows<'a>(state: State<'a>) -> Step<'a> {
+    let State::Rows {
+        mut stream,
+        columns,
+        chunk_size,
+    } = state
+    else {
+        return None;
+    };
+    let mut rows = Vec::new();
+    let mut exhausted = false;
+    while rows.len() < chunk_size {
+        match poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
+            Some(Ok(row)) => match decode_row(&row, &columns) {
+                Ok(row) => rows.push(row),
+                Err(error) => return Some((Err(error), None)),
+            },
+            Some(Err(error)) => return Some((Err(map_error(error)), None)),
+            None => {
+                exhausted = true;
+                break;
+            }
+        }
+    }
+    if rows.is_empty() {
+        return None;
+    }
+    let next = (!exhausted).then(|| {
+        Box::new(State::Rows {
+            stream,
+            columns,
+            chunk_size,
+        })
+    });
+    let result = QueryResult {
+        rows,
+        ..QueryResult::default()
+    };
+    Some((Ok(result), next))
 }
 
 async fn finish(transaction: Transaction<'_>) -> Step<'_> {

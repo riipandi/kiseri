@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::DialectAdapter;
-use crate::driver::Driver;
+use crate::driver::{CancelStrategy, Driver};
 use crate::query_compiler::QueryCompiler;
 
 /// A database flavor: the compiler that writes its SQL and the adapter that states what it
@@ -23,4 +23,10 @@ pub trait Dialect: Send + Sync {
 
     /// Creates the driver every query of one [`Kiseri`](crate::Kiseri) instance shares.
     fn create_driver(&self) -> Arc<dyn Driver>;
+
+    /// What happens to a query whose future or stream is dropped before it finishes, unless the
+    /// builder says otherwise. The default is [`CancelStrategy::CancelQuery`].
+    fn default_cancel_strategy(&self) -> CancelStrategy {
+        CancelStrategy::default()
+    }
 }

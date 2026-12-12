@@ -82,13 +82,16 @@ pub enum Error {
     /// waiting forever.
     #[error("the connection is busy")]
     ConnectionBusy,
-    /// The transaction was aborted by an earlier error and accepts no more queries.
+    /// The transaction was rolled back, or the database ended it after an earlier error, so it
+    /// accepts no more queries. `commit` returns it when the database rolled back instead of
+    /// committing.
     #[error("the transaction was aborted")]
     TransactionAborted,
-    /// The transaction was already committed or rolled back.
-    #[error("the transaction is already committed or rolled back")]
+    /// The transaction was already committed.
+    #[error("the transaction is already committed")]
     TransactionCommitted,
-    /// The query was cancelled before it finished.
+    /// The database cancelled the query before it finished, whether this client asked (a dropped
+    /// future that cancels in flight) or another session did (`pg_cancel_backend`).
     #[error("the query was cancelled")]
     Cancelled,
     /// A row has no column with this name or index.

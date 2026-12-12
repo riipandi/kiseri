@@ -61,7 +61,8 @@ impl DatabaseError for SqliteError {
     }
 }
 
-/// SQLite rejecting a statement is a [`Error::Database`]; anything else `rusqlite` reports (a
+/// SQLite rejecting a statement is a [`Error::Database`], except an interrupt, which is
+/// [`Error::Cancelled`]; anything else `rusqlite` reports (a
 /// wrong parameter count, a bad column index) is an [`Error::Driver`].
 pub(crate) fn map_error(error: rusqlite::Error) -> Error {
     // A syntax error while preparing comes as `SqlInputError`, with the message in its own field.
@@ -70,6 +71,10 @@ pub(crate) fn map_error(error: rusqlite::Error) -> Error {
         rusqlite::Error::SqlInputError { error, msg, .. } => (error, Some(msg)),
         other => return Error::Driver(Arc::new(other)),
     };
+    // `sqlite3_interrupt` ends the statement with this code.
+    if failure.code == rusqlite::ErrorCode::OperationInterrupted {
+        return Error::Cancelled;
+    }
     let code = failure.extended_code.get();
     let message = message.unwrap_or_else(|| ffi::code_to_str(code).to_owned());
     Error::Database(Arc::new(SqliteError {

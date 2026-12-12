@@ -7,8 +7,11 @@
 //!
 //! The crate is at an early stage: it has the query tree, values, errors, the SQLite and Postgres
 //! compilers, [`Kiseri`] with select, insert, update, and delete builders that compile what they
-//! build, and the [`driver`] contracts and the execute methods that run a query on a driver.
-//! The driver crates do not run queries yet, so only a driver you write runs one.
+//! build, and the [`driver`] contracts and the execute methods that run a query on a driver
+//! (`kiseri-sqlite` and `kiseri-postgres` provide them). Queries run one by one, in a
+//! [`transaction`](Kiseri::transaction), or on a pinned [`connection`](Kiseri::connection), and
+//! `stream` yields rows one at a time. A dropped query future or stream is cancelled on the
+//! database as its [`CancelStrategy`] says.
 //!
 //! # Features
 //!
@@ -21,6 +24,7 @@
 pub mod dialect;
 pub mod driver;
 mod error;
+mod executor;
 pub mod expression;
 mod kiseri;
 pub mod operation_node;
@@ -31,8 +35,10 @@ mod query_creator;
 mod query_id;
 mod raw_builder;
 mod row;
+mod transaction;
 mod value;
 
+pub use driver::{AccessMode, CancelStrategy, IsolationLevel};
 pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
 pub use expression::{Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
@@ -48,6 +54,7 @@ pub use query_creator::QueryCreator;
 pub use query_id::QueryId;
 pub use raw_builder::sql;
 pub use row::{FromRow, FromValue, Row, RowIndex};
+pub use transaction::{Connection, ControlledTransaction, ControlledTransactionBuilder, Transaction};
 pub use value::Value;
 
 /// Support for code that `#[derive(FromRow)]` generates; not part of the API.

@@ -4,121 +4,18 @@
 //! Ignored by default; `just test-pg` runs them with `--include-ignored`. The feature variants
 //! (`json`, `uuid`, `jiff`) run when those features are on (`--all-features`).
 
+mod common;
+
 use std::future::poll_fn;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU32, Ordering};
 
-use deadpool_postgres::tokio_postgres::{self, NoTls};
-use deadpool_postgres::{Manager, Pool, Runtime};
 use futures_core::Stream;
 use kiseri::dialect::postgres::PostgresDialect;
 use kiseri::driver::{Driver, QueryResult};
 use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Value};
 use kiseri_postgres::{PostgresDriver, PostgresError};
 
-const SCHEMA_SQL: &str = r#"
-    create table house (
-        id int4 primary key,
-        name text not null unique
-    );
-    create table wizard (
-        id int4 generated always as identity primary key,
-        first_name text not null,
-        last_name varchar(40),
-        house_id int4 references house (id),
-        age int2
-    );
-    create table spell (
-        id int8 generated always as identity primary key,
-        name text not null,
-        wizard_id int4 references wizard (id),
-        mana numeric(10, 2),
-        power float4 check (power >= 0)
-    );
-    insert into house (id, name) values (1, 'Gryffindor'), (2, 'Slytherin'), (3, 'Hufflepuff'), (4, 'Ravenclaw');
-    insert into wizard (first_name, last_name, house_id, age) values
-        ('Harry', 'Potter', 1, 17), ('Hermione', 'Granger', 1, 18), ('Draco', 'Malfoy', 2, 17),
-        ('Luna', 'Lovegood', 4, 16), ('Cedric', 'Diggory', 3, 18);
-    insert into spell (name, wizard_id, mana, power) values
-        ('Expecto Patronum', 1, 12.50, 9.5), ('Wingardium Leviosa', 2, 1.25, 1), ('Sectumsempra', 3, 30, 7.5);
-"#;
-
-static COUNTER: AtomicU32 = AtomicU32::new(0);
-
-fn database_url() -> String {
-    std::env::var("DATABASE_URL").expect("DATABASE_URL must point at the test database (see .env.example)")
-}
-
-/// A schema made for one test, a pool whose connections use it, and a `Kiseri` over that pool.
-struct Fixture {
-    schema: String,
-    db: Kiseri,
-    driver: PostgresDriver,
-}
-
-impl Fixture {
-    async fn new() -> Self {
-        Self::with_pool_size(8).await
-    }
-
-    async fn with_pool_size(max_size: usize) -> Self {
-        let url = database_url();
-        let schema = format!("kiseri_pg_{}_{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst));
-        let (client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
-        tokio::spawn(connection);
-        client
-            .batch_execute(&format!(
-                r#"create schema "{schema}"; set search_path to "{schema}"; {SCHEMA_SQL}"#
-            ))
-            .await
-            .unwrap();
-
-        let mut config: tokio_postgres::Config = url.parse().unwrap();
-        config.options(format!("-c search_path={schema}"));
-        let pool = Pool::builder(Manager::new(config, NoTls))
-            .max_size(max_size)
-            .runtime(Runtime::Tokio1)
-            .wait_timeout(Some(std::time::Duration::from_millis(300)))
-            .build()
-            .unwrap();
-        let driver = PostgresDriver::from_pool(pool);
-        let db = Kiseri::new(PostgresDialect::new(driver.clone()));
-        Self { schema, db, driver }
-    }
-
-    /// Runs setup SQL in this test's schema.
-    async fn batch(&self, sql: &str) {
-        let (client, connection) = tokio_postgres::connect(&database_url(), NoTls).await.unwrap();
-        tokio::spawn(connection);
-        client
-            .batch_execute(&format!(r#"set search_path to "{}"; {sql}"#, self.schema))
-            .await
-            .unwrap();
-    }
-}
-
-impl Drop for Fixture {
-    /// Drops this test's schema, also when the test panicked, from a thread of its own because the
-    /// test's runtime may be shutting down.
-    fn drop(&mut self) {
-        let schema = self.schema.clone();
-        let _ = std::thread::spawn(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap();
-            runtime.block_on(async {
-                let (client, connection) = tokio_postgres::connect(&database_url(), NoTls).await.unwrap();
-                tokio::spawn(connection);
-                client
-                    .batch_execute(&format!(r#"drop schema if exists "{schema}" cascade"#))
-                    .await
-                    .unwrap();
-            });
-        })
-        .join();
-    }
-}
+use common::{Fixture, database_url};
 
 fn kind_of(error: &Error) -> Option<DatabaseErrorKind> {
     match error {
