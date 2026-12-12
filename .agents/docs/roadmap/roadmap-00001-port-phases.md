@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-12T23:17:19+07:00
+updated: 2026-12-12T23:25:55+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -14,7 +14,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | ID | Entry | Status | Where | Updated |
 | --- | --- | --- | --- | --- |
 | Phase 0 | AST and compiler | landed (plan-00001, 3c9873b) | `archive/plan-00001-ast-and-compiler.md` | 2026-12-12 |
-| Phase 1 | Execution | landed (plan-00002, branch feat/query-execution) | `plans/plan-00002-query-execution.md` | 2026-12-12 |
+| Phase 1 | Execution | landed (plan-00002, branch feat/query-execution) | `archive/plan-00002-query-execution.md` | 2026-12-12 |
 | Phase 2 | Schema and migrations | next | — | 2026-12-12 |
 | Phase 3 | CLI | waiting on Phase 2 | — | 2026-12-11 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |

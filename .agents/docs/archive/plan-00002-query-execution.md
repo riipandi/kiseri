@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T23:17:19+07:00
+updated: 2026-12-12T23:25:55+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -45,8 +45,8 @@ phases:
       note: D38 to D49 record P1 to P12 as built, six open decisions listed in architecture.md; the README example is a doc test of kiseri-sqlite (a doc test in kiseri would need a driver dependency); handover-00002
     - id: 11
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: the matrix is green (339 tests in verify, 106 Kysely parity, SQLite and Postgres suites, doc tests, pnpm build, rumdl) and three timing re-runs passed; the audit fixed three low findings in b3f3782 and filed four leftovers in issue-00002; kiseri-sqlite packages together with kiseri and kiseri-macros (alone it cannot resolve the unpublished kiseri 0.0.0 features)
 ---
 
 # Run queries: SQLite and Postgres drivers, rows, transactions, streams, and cancellation

@@ -1,0 +1,67 @@
+---
+status: open
+created: 2026-12-12T23:25:29+07:00
+updated: 2026-12-12T23:25:29+07:00
+summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782 and four low or informational items stay open, none of which changes behavior without a decision."
+count: 7
+---
+
+# Leftovers of the query execution audit
+
+Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, `crates/kiseri-sqlite`, `crates/kiseri-postgres`, `crates/kiseri-macros`. Checked and sound: no `unsafe`, no `unwrap` or `expect` outside tests (the lock helpers recover from poison), `kiseri`, `kiseri-sqlite`, and `kiseri-macros` have no tokio in their normal dependency tree (`cargo tree -e normal`), a value always reaches SQL as a parameter, identifiers and savepoint names go through the dialect's quoting, the `tracing` event omits the error message, and deadpool's `ObjectId` is a monotonic counter per pool, so the cached backend pid of a replaced connection is never reused for another one. `cargo deny check advisories` is clean and no credential is committed beyond the documented test values.
+
+## PostgresError printed the server's DETAIL
+
+- status: resolved (2026-12-12, b3f3782)
+  area: kiseri-postgres/error
+  summary: `PostgresError` delegated `Display` and `source()` to `tokio-postgres`'s `DbError`, which prints `DETAIL` and `HINT`. For a unique, foreign key, or check violation the detail quotes the row's values (`Key (name)=(Gryffindor) already exists`), so `println!("{error}")` or an error-chain printer leaked bound parameters (CWE-209, low: the application decides whether it prints the error).
+  resolution: `Display`, `Debug`, and `source()` print severity, code, and message only (`crates/kiseri-postgres/src/error.rs:37`); `db_error()` still returns the detail. Test: `constraint_violations_map_to_database_error_kinds` (`crates/kiseri-postgres/tests/postgres.rs`). The server's message can still quote a value it failed to parse (`invalid input syntax for type integer: "abc"`); that is recorded in `rust.md`.
+  trigger: None — closed.
+
+## A bind failure in kiseri-sqlite printed the parameter
+
+- status: resolved (2026-12-12, b3f3782)
+  area: kiseri-sqlite/worker
+  summary: the wildcard arm of `worker::to_sql` formatted the whole `Value` with `{:?}` into the error, so a JSON, UUID, or date parameter appeared in the message when the driver's feature was off.
+  resolution: the message names no value (`crates/kiseri-sqlite/src/worker.rs:47`).
+  trigger: None — closed.
+
+## acquire_timeout(Duration::MAX) panicked
+
+- status: resolved (2026-12-12, b3f3782)
+  area: kiseri-sqlite/driver
+  summary: `Instant::now() + timeout` overflows for a very large timeout, so a caller who passes `Duration::MAX` for "no limit" panicked in the first query (reproduced with a scratch program).
+  resolution: `deadline_after` falls back to thirty years (`crates/kiseri-sqlite/src/driver.rs:150`); test `the_largest_timeout_does_not_overflow`.
+  trigger: None — closed.
+
+## Postgres cleanup tasks have no deadline
+
+- status: considering (trigger: the owner picks `connect_with` options or a tokio `time` feature for `kiseri-postgres`)
+  area: kiseri-postgres/driver
+  summary: `settle` and `abort` await the server with no timeout (`crates/kiseri-postgres/src/driver.rs:198`, `driver.rs:213`), and `spawn_cleanup` drops the `JoinHandle` (`driver.rs:179`). If a connection stalls (a dead network with no TCP reset), the task holds one pooled client until the OS gives up, so a burst of dropped queries on a dead link can drain the pool; callers then get `ConnectionBusy` after five seconds. A `tokio::time::timeout` that discards the client needs tokio's `time` feature, which the workspace does not enable (`Cargo.toml:40`). Not reproduced.
+  plan: none yet
+  trigger: a decision on `connect_with` (architecture.md, open decision 2) or on a cleanup timeout; add the timeout with a test that stalls a connection.
+
+## A dead SQLite worker keeps cancel threads spinning
+
+- status: considering (trigger: the first report of a worker panic, or a change that lets caller code run on the worker)
+  area: kiseri-sqlite/driver
+  summary: the cancel thread loops until `finished >= seq` or the driver is dropped (`crates/kiseri-sqlite/src/driver.rs:463`). If the worker thread died (a panic inside `rusqlite`), `finished` never advances and each aborted query leaves a thread that wakes every 5 ms for as long as a driver clone lives. Nothing but `rusqlite` and kiseri's own code runs on the worker, so this needs a library bug. Read from the code, not reproduced.
+  plan: none yet
+  trigger: have `send` failure (the worker's receiver is gone) end the loop, or mark the worker dead in `Inner`.
+
+## Hot-path copies and a prepare round trip
+
+- status: considering (trigger: a benchmark that shows the cost)
+  area: kiseri-sqlite, kiseri-postgres
+  summary: SQLite clones the SQL and every text or blob parameter to hand them to the worker thread (`crates/kiseri-sqlite/src/driver.rs:377`, `driver.rs:405`, `crates/kiseri-sqlite/src/worker.rs:29`), because the command is `'static` and the trait lends `&CompiledQuery`. Postgres prepares every statement before running it, a round trip per query (`crates/kiseri-postgres/src/driver.rs:410`, `driver.rs:557`, `driver.rs:614`), by the choice recorded in D46 (a bounded cache is a later change). No measurement was taken; these are opportunities, not claims of a speedup.
+  plan: none yet
+  trigger: a benchmark, or the bounded statement cache for Postgres.
+
+## Decode errors echo an integer
+
+- status: considering (trigger: a request to treat every decoded value as sensitive)
+  area: kiseri/row
+  summary: `FromValue` for `bool` and the integer types names the integer it read (`crates/kiseri/src/row.rs:194`, `row.rs:206`), while every other decode message names only the variant (`kind`, `row.rs:154`). The value comes from the caller's own database and the caller asked for it, so this is informational (low): an error that is logged would show, for example, a salary column read as `bool`.
+  plan: none yet
+  trigger: drop the number from both messages (`found an integer`) if the owner wants uniform treatment; the tests at `row.rs:339` and `row.rs:343` match on the current text.
