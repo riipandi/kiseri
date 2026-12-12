@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T19:04:32+07:00
+updated: 2026-12-12T22:05:46+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -21,8 +21,8 @@ phases:
       note: attribute namespace `kiseri`; tuple structs unsupported; json goes through a hidden `kiseri::__private::serde_json`
     - id: 5
       title: SQLite driver
-      status: pending
-      note: —
+      status: done
+      note: acquire timeout via a lazily started std timer thread; no storage-class hints from decltype (FromValue already parses text and blobs); SqliteError stays crate-private
     - id: 6
       title: Postgres driver
       status: pending

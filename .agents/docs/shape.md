@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-12T19:04:32+07:00
+updated: 2026-12-12T22:05:46+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -10,7 +10,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | --- | --- |
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
 | `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). The driver contracts and the executor are in; no driver crate runs queries yet. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
-| `crates/kiseri-sqlite/` | SQLite driver on `rusqlite`. Scaffold only. |
+| `crates/kiseri-sqlite/` | SQLite driver on `rusqlite` (bundled). `driver.rs` (`SqliteDriver`, the single-connection gate, the acquire timer, the chunk stream), `worker.rs` (binding, decoding, `run_query`, `run_stream`; runs on the worker thread), `oneshot.rs` and `channel.rs` (waker-based reply and bounded row channels), `error.rs` (`SqliteError`, extended-code mapping), `sync.rs`. `tests/` holds `execute.rs`, `connection.rs`, `stream.rs`, and `values.rs` over a wizard, house, and spell seed in `common/mod.rs`. Features `json`, `uuid`, `jiff` forward to `kiseri`. |
 | `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `#[derive(FromRow)]` (`src/from_row.rs`) is in; `migrations!` is not written yet. On `syn` 3, `quote`, and `proc-macro2`; depends on no kiseri crate. |
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
 | `crates/kiseri-libsql/` | libSQL driver on `libsql` (remote Turso Cloud). Scaffold only; deferred. |

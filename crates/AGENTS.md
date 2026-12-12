@@ -9,4 +9,5 @@ The published crates. Rules: `.agents/docs/rust.md`; decisions: `.agents/docs/ar
 - Dependencies are declared once in `[workspace.dependencies]` with the full `"x.y.z"` and only the features used; each crate sets `[lints] workspace = true` and inherits the `[workspace.package]` fields.
 - Public items are documented (`missing_docs` is an error under clippy); the rest is `pub(crate)` (`unreachable_pub = "deny"`). `unsafe` is denied.
 - Every crate shares the workspace version; `cargo publish --workspace` publishes them in dependency order.
+- A driver that wraps a synchronous library (`kiseri-sqlite`) keeps the connection on one `std::thread`, replies through a waker-based oneshot, streams through a bounded channel, and ties the connection's availability to the connection value. Traps: `.agents/docs/rust.md`, "Traps".
 - Before claiming done: the `rust-verify-harden` skill.

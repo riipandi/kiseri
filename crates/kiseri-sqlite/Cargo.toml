@@ -11,5 +11,22 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[dependencies]
+futures-core.workspace = true
+kiseri = { version = "0.0.0", path = "../kiseri" }
+rusqlite.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+kiseri = { version = "0.0.0", path = "../kiseri", features = ["derive"] }
+serde_json.workspace = true
+uuid.workspace = true
+
+[features]
+# No feature is on by default; each forwards to the feature of `kiseri` that adds the `Value` variants.
+json = ["kiseri/json"]
+uuid = ["kiseri/uuid"]
+jiff = ["kiseri/jiff"]
+
 [lints]
 workspace = true

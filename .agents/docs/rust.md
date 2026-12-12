@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-12T18:50:15+07:00
+updated: 2026-12-12T22:05:46+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
@@ -42,6 +42,14 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
 - Clippy runs with `-D warnings`, so an undocumented `pub` item fails the gate; document it rather than allow the lint.
 - `rusqlite` is synchronous; never call it on the async executor. The SQLite driver owns its connection on a dedicated thread and takes commands over a channel (SQLx's model, `research/sqlx.md`). Kysely's SQLite adapter reports one connection, serialized by a mutex; keep that model for SQLite and Turso. The worker uses runtime-neutral channels (std, `futures-core`-compatible), never tokio.
+- SQLite worker thread (`crates/kiseri-sqlite/src/`):
+  - Availability is tied to the connection value (`SqliteConnection::drop` frees the gate), not to `release_connection`, because a cancelled query drops its future. A future dropped mid-query leaves its command on the worker, which runs it to the end; the next caller queues behind it until cancellation interrupts it.
+  - The acquire timeout needs no runtime: `Acquire::poll` checks the clock, and the first time it must wait it starts one `std::thread` that sleeps on a condition variable until the deadline and wakes the waiter. Dropping the future cancels the thread. An uncontended acquire starts none.
+  - The row channel is bounded in chunks (`STREAM_BUFFER_CHUNKS`); the worker blocks in `send` when it is full, and a dropped stream drops the receiver, which wakes and stops the worker. Do not make it unbounded.
+  - `kiseri`'s `Value` has no `#[non_exhaustive]`, so a crate that enables `kiseri/json` (or `uuid`, `jiff`) through another dependency adds variants to every match in the driver. `worker::to_sql` ends in a wildcard arm that returns an error for a variant the driver's own feature did not forward; keep it.
+  - A statement with no result columns is a write: `changes` and `last_insert_rowid` become `num_affected_rows` and `insert_id`, as Kysely's `SqliteDriver` does for a non-reader, so for DDL and `pragma` they are stale values. `insert … returning` has columns, so it returns rows and no counts.
+  - `rusqlite` reports a syntax error while preparing as `SqlInputError`, not `SqliteFailure`; `error::map_error` handles both. SQLite rejects `offset` without `limit`. `prepare` rejects a second statement (`MultipleStatement`), so stacked statements cannot ride along in one query.
+  - Tests poll with a parked-thread `block_on` (`tests/common/mod.rs`), not tokio; the feature round-trips in `tests/values.rs` and the bind tests in `worker.rs` run only with the crate's features on (`just test` has `--all-features`; run `cargo test -p kiseri-sqlite --all-features` for them).
 - `turso` stays at an exact version with `default-features = false`: its default build fails on Rust 1.100 and installs a `mimalloc` global allocator into the user's binary.
 - The binary `kiseri` and the library `kiseri` share a name, so the bin target sets `doc = false`; otherwise `cargo doc` writes both to `target/doc/kiseri/` and fails at random.
 - A path dependency between workspace crates needs a `version` before `cargo publish`; `[workspace.dependencies]` carries both.
