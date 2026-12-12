@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-11T23:30:00+07:00
+updated: 2026-12-12T17:46:41+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -284,6 +284,19 @@ Rejected: one root `kiseri.toml` with `[apps.<name>]` tables and `--app` (the ro
 - The binary target keeps `doc = false`; the library documents as `kiseri_cli`.
 
 Rejected: the `Migrator` API alone (every user rewrites flags, output, and the guard); exported commands without hooks (users wrap `execute` to observe single migrations).
+
+### D36. Compiler hooks are a stateless trait; each compile writes into a private printer (2026-12-12)
+
+`DefaultQueryCompiler` is a trait whose provided methods are Kysely's hooks (`get_left_identifier_wrapper`, `get_right_identifier_wrapper`, `get_current_parameter_placeholder`, `sanitize_identifier`, `sanitize_string_literal`, `append_immediate_value`, `visit_default_insert_value`); a dialect implements it for a unit struct and overrides what Kysely's subclass overrides, and a blanket impl makes it a `QueryCompiler`. The SQL and parameters of one call live in a private `Printer`, so the compiler is `&self`, `Send + Sync`, and shared by every query of a `Kiseri` (D13). As in Kysely the default placeholder is `$n` and `SqliteQueryCompiler` overrides it with `?`; Postgres overrides only `sanitize_identifier`. A query node wraps itself in parentheses unless it is the root or the direct child of a parenthesis (an `insert`, `update`, or `delete` also under raw SQL), as Kysely's `parentNode` checks do.
+
+Where kiseri differs from Kysely:
+
+- The shape checks of D14 run in the compiler: `select` with no selection (Kysely emits `select from "t"`), `insert` with no rows and no `default values`, and `update` with no `set` return `Error::EmptySelection`, `EmptyInsert`, and `EmptyUpdate`. A subquery is checked as well.
+- The D18 rewrites apply to the right operand only, as `SafeNullComparisonTransformer` does, and add `==`; `is null` is written as text, where Kysely's plugin would bind the null (`"x" is $1`, a syntax error on Postgres). The node keeps what the caller wrote.
+- An immediate value with no literal form (bytes, a float that is not finite) returns `Error::InvalidImmediateValue`; Kysely throws. `Value::Text` is quoted as a string literal, as Kysely's `appendImmediateValue` does.
+- `OperationNodeVisitor` returns nothing, so the printer does not implement it: its methods return `Result`.
+
+Rejected: a struct with a hook trait object (a second public trait for the same job); a `Mutex`-guarded shared buffer (Kysely's field state, unsafe to share); the printer implementing `OperationNodeVisitor` with the first error stored in a field.
 
 ## Open decisions
 

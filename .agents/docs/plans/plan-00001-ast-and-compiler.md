@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T17:24:07+07:00
-updated: 2026-12-12T17:34:25+07:00
+updated: 2026-12-12T17:41:28+07:00
 phases:
     - id: 1
       title: Values, errors, compiled query, and the node tree
@@ -9,8 +9,8 @@ phases:
       note: a85ac2e
     - id: 2
       title: Parsers for references, aliases, operators, and values
-      status: pending
-      note: —
+      status: committed
+      note: 7e27615
     - id: 3
       title: Query compiler with SQLite and Postgres dialects
       status: pending

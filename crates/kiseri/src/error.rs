@@ -47,6 +47,12 @@ pub enum Error {
         /// The table updated.
         table: String,
     },
+    /// An immediate value cannot be written into SQL text: bytes, or a float that is not finite.
+    #[error("cannot write `{value}` into SQL text")]
+    InvalidImmediateValue {
+        /// The value, as `Debug` prints it.
+        value: String,
+    },
 }
 
 /// A `Result` whose error is [`enum@Error`].
