@@ -9,11 +9,13 @@
 
 mod error;
 pub mod operation_node;
+mod parser;
 pub mod query_compiler;
 mod query_id;
 mod value;
 
 pub use error::{Error, Result};
+pub use operation_node::Op;
 pub use query_compiler::CompiledQuery;
 pub use query_id::QueryId;
 pub use value::Value;

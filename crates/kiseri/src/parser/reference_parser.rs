@@ -1,0 +1,161 @@
+//! Mirrors Kysely's `parser/reference-parser.ts`.
+
+use super::{identifier, split_alias};
+use crate::operation_node::{
+    AliasNode, ColumnNode, ExpressionNode, ReferenceColumn, ReferenceNode, SchemableIdentifierNode, SelectionNodeChild,
+    TableNode,
+};
+use crate::{Error, Result};
+
+/// Parses `column`, `table.column`, and `schema.table.column`.
+///
+/// `*` is an ordinary column name here, as in Kysely: `*` and `w.*` become a column named `*`,
+/// which the compiler quotes. Selecting every column goes through `parse_select_all`.
+pub(crate) fn parse_string_reference(reference: &str) -> Result<ReferenceNode> {
+    let parts: Vec<&str> = reference.split('.').map(str::trim).collect();
+    if parts.iter().any(|part| part.is_empty()) {
+        return Err(Error::InvalidReference {
+            reference: reference.to_owned(),
+        });
+    }
+    let (table, column) = match parts[..] {
+        [column] => (None, column),
+        [table, column] => (Some((None, table)), column),
+        [schema, table, column] => (Some((Some(schema), table)), column),
+        _ => {
+            return Err(Error::InvalidReference {
+                reference: reference.to_owned(),
+            });
+        }
+    };
+    Ok(ReferenceNode {
+        column: ReferenceColumn::Column(parse_column_name(column)),
+        table: table.map(|(schema, name)| TableNode {
+            table: SchemableIdentifierNode {
+                schema: schema.map(identifier),
+                identifier: identifier(name),
+            },
+        }),
+    })
+}
+
+/// Parses a reference followed by an optional ` as alias`.
+pub(crate) fn parse_aliased_string_reference(reference: &str) -> Result<SelectionNodeChild> {
+    let (reference, alias) = split_alias(reference)?;
+    let reference = parse_string_reference(reference)?;
+    Ok(match alias {
+        Some(alias) => SelectionNodeChild::Alias(AliasNode {
+            node: Box::new(ExpressionNode::Reference(reference)),
+            alias: identifier(alias),
+        }),
+        None => SelectionNodeChild::Reference(reference),
+    })
+}
+
+/// A column name taken as written: a dot is part of the name, and the compiler quotes it.
+pub(crate) fn parse_column_name(column: &str) -> ColumnNode {
+    ColumnNode {
+        column: identifier(column),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reference(schema: Option<&str>, table: Option<&str>, column: &str) -> ReferenceNode {
+        ReferenceNode {
+            column: ReferenceColumn::Column(parse_column_name(column)),
+            table: table.map(|name| TableNode {
+                table: SchemableIdentifierNode {
+                    schema: schema.map(identifier),
+                    identifier: identifier(name),
+                },
+            }),
+        }
+    }
+
+    #[test]
+    fn parses_references_of_one_to_three_parts() {
+        let cases = [
+            ("first_name", reference(None, None, "first_name")),
+            ("wizard.first_name", reference(None, Some("wizard"), "first_name")),
+            (
+                "hogwarts.wizard.first_name",
+                reference(Some("hogwarts"), Some("wizard"), "first_name"),
+            ),
+            (" wizard . first_name ", reference(None, Some("wizard"), "first_name")),
+            // `*` is a plain column name; `select_all` is the way to select everything.
+            ("*", reference(None, None, "*")),
+            ("w.*", reference(None, Some("w"), "*")),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_string_reference(input), Ok(expected), "input {input:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_references() {
+        for input in ["", " ", "s.t.c.d", "a.", ".a", "a..b", "wizard.first_name."] {
+            assert_eq!(
+                parse_string_reference(input),
+                Err(Error::InvalidReference {
+                    reference: input.to_owned()
+                }),
+                "input {input:?}"
+            );
+        }
+    }
+
+    fn alias_of(reference: ReferenceNode, alias: &str) -> SelectionNodeChild {
+        SelectionNodeChild::Alias(AliasNode {
+            node: Box::new(ExpressionNode::Reference(reference)),
+            alias: identifier(alias),
+        })
+    }
+
+    #[test]
+    fn parses_aliased_references() {
+        let cases = [
+            ("name", SelectionNodeChild::Reference(reference(None, None, "name"))),
+            ("h.name", SelectionNodeChild::Reference(reference(None, Some("h"), "name"))),
+            ("h.name as house", alias_of(reference(None, Some("h"), "name"), "house")),
+            ("name AS house", alias_of(reference(None, None, "name"), "house")),
+            (
+                "hogwarts.h.name as house",
+                alias_of(reference(Some("hogwarts"), Some("h"), "name"), "house"),
+            ),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_aliased_string_reference(input), Ok(expected), "input {input:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_aliased_references() {
+        let cases = [
+            (
+                "name as a as b",
+                Error::InvalidAlias {
+                    alias: "name as a as b".into(),
+                },
+            ),
+            (
+                "name as ",
+                Error::InvalidAlias {
+                    alias: "name as ".into(),
+                },
+            ),
+            (
+                "s.t.c.d as x",
+                Error::InvalidReference {
+                    reference: "s.t.c.d".into(),
+                },
+            ),
+            ("", Error::InvalidReference { reference: "".into() }),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_aliased_string_reference(input), Err(expected), "input {input:?}");
+        }
+    }
+}

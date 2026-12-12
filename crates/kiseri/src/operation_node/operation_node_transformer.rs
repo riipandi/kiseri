@@ -3,7 +3,7 @@
 use super::{
     AliasNode, AndNode, BinaryOperationNode, ColumnNode, ColumnUpdateNode, DefaultInsertValueNode, DeleteQueryNode,
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode,
-    LimitNode, OffsetNode, OnNode, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
+    LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
     PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReturningNode, RootNode, SchemableIdentifierNode,
     SelectAllNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode, UnaryOperationNode, UpdateQueryNode,
     ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
@@ -219,7 +219,12 @@ pub trait OperationNodeTransformer {
 
     /// Rebuilds the `OperatorNode` from its transformed children.
     fn transform_operator(&mut self, node: OperatorNode) -> OperatorNode {
-        node
+        match node.operator {
+            Op::Custom(raw) => OperatorNode {
+                operator: Op::Custom(self.transform_raw(raw)),
+            },
+            operator => OperatorNode { operator },
+        }
     }
 
     /// Rebuilds the `AndNode` from its transformed children.

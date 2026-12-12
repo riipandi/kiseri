@@ -159,7 +159,7 @@ Rejected: any `impl Into<String>`, as in Kysely.
 
 ### D16. String references parse strictly (owner, 2026-12-11)
 
-`"t as a"` (any case of `as`), `"t.c"`, and `"s.t.c"` parse into typed nodes; ambiguous input (`"a.b.c"` as a table, `"a as b as c"`) is a `compile()` error. Kysely silently drops the extra part and treats `"a AS b"` as one identifier (`table-parser.ts:132-153`). A name containing a dot goes through `sql::id`.
+`"t as a"` (any case of `as`), `"t.c"`, and `"s.t.c"` parse into typed nodes; ambiguous input (`"a.b.c"` as a table, `"a as b as c"`) is a `compile()` error. Kysely silently drops the extra part and treats `"a AS b"` as one identifier (`table-parser.ts:132-153`). A name containing a dot goes through `sql::id`. Kysely's deprecated `orderBy('col asc')` string form (`order-by-parser.ts:113-121`, removal planned for v0.29) is not accepted: the direction is a separate argument.
 
 Rejected: Kysely's exact behavior.
 

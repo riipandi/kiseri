@@ -67,7 +67,7 @@ pub use offset_node::OffsetNode;
 pub use on_node::OnNode;
 pub use operation_node_transformer::OperationNodeTransformer;
 pub use operation_node_visitor::OperationNodeVisitor;
-pub use operator_node::OperatorNode;
+pub use operator_node::{Op, OperatorNode};
 pub use or_node::OrNode;
 pub use order_by_item_node::OrderByItemNode;
 pub use order_by_node::OrderByNode;

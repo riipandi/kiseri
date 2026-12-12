@@ -3,7 +3,7 @@
 use super::{
     AliasNode, AndNode, BinaryOperationNode, ColumnNode, ColumnUpdateNode, DefaultInsertValueNode, DeleteQueryNode,
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode,
-    LimitNode, OffsetNode, OnNode, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
+    LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
     PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReturningNode, RootNode, SchemableIdentifierNode,
     SelectAllNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode, UnaryOperationNode, UpdateQueryNode,
     ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
@@ -210,7 +210,11 @@ pub trait OperationNodeVisitor {
     }
 
     /// Visits the children of the `OperatorNode`.
-    fn visit_operator(&mut self, _node: &OperatorNode) {}
+    fn visit_operator(&mut self, node: &OperatorNode) {
+        if let Op::Custom(raw) = &node.operator {
+            self.visit_raw(raw);
+        }
+    }
 
     /// Visits the children of the `AndNode`.
     fn visit_and(&mut self, node: &AndNode) {

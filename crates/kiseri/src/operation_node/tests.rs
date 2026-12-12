@@ -28,12 +28,10 @@ fn aliased(table_name: &str, alias: &str) -> ExpressionNode {
     })
 }
 
-fn compare(left: ReferenceNode, operator: &str, right: ExpressionNode) -> ExpressionNode {
+fn compare(left: ReferenceNode, operator: Op, right: ExpressionNode) -> ExpressionNode {
     ExpressionNode::BinaryOperation(BinaryOperationNode {
         left_operand: Box::new(ExpressionNode::Reference(left)),
-        operator: OperatorNode {
-            operator: operator.into(),
-        },
+        operator: OperatorNode { operator },
         right_operand: Box::new(right),
     })
 }
@@ -72,7 +70,11 @@ fn wizard_and_house() -> RootNode {
             join_type: JoinType::InnerJoin,
             table: aliased("house", "h"),
             on: Some(OnNode {
-                on: compare(column_of("w", "house_id"), "=", ExpressionNode::Reference(column_of("h", "id"))),
+                on: compare(
+                    column_of("w", "house_id"),
+                    Op::Eq,
+                    ExpressionNode::Reference(column_of("h", "id")),
+                ),
             }),
         }],
         group_by: None,
@@ -87,8 +89,8 @@ fn wizard_and_house() -> RootNode {
         }),
         where_: Some(WhereNode {
             where_: ExpressionNode::And(AndNode {
-                left: Box::new(compare(column_of("w", "first_name"), "=", value("Harry"))),
-                right: Box::new(compare(column_of("w", "id"), ">", value(1_i64))),
+                left: Box::new(compare(column_of("w", "first_name"), Op::Eq, value("Harry"))),
+                right: Box::new(compare(column_of("w", "id"), Op::Gt, value(1_i64))),
             }),
         }),
         limit: None,
@@ -136,7 +138,7 @@ fn transformer_overrides_reach_nested_children() {
 struct Counter {
     identifiers: Vec<String>,
     values: Vec<Value>,
-    operators: Vec<String>,
+    operators: Vec<Op>,
     raw: Vec<String>,
 }
 
@@ -188,7 +190,61 @@ fn visitor_reaches_every_clause_of_a_select() {
         "w",
     ];
     assert_eq!(counter.identifiers, expected);
-    assert_eq!(counter.operators, ["=", "=", ">"]);
+    assert_eq!(counter.operators, [Op::Eq, Op::Eq, Op::Gt]);
     assert_eq!(counter.values, [Value::Text("Harry".into()), Value::I64(1)]);
     assert_eq!(counter.raw, ["asc"]);
+}
+
+fn custom_operator_comparison() -> ExpressionNode {
+    ExpressionNode::BinaryOperation(BinaryOperationNode {
+        left_operand: Box::new(ExpressionNode::Reference(column_of("w", "first_name"))),
+        operator: OperatorNode {
+            operator: Op::Custom(RawNode {
+                sql_fragments: vec!["sounds like ".into(), "".into()],
+                parameters: vec![value("Potter")],
+            }),
+        },
+        right_operand: Box::new(value("Harry")),
+    })
+}
+
+#[test]
+fn visitor_and_transformer_reach_the_raw_sql_of_a_custom_operator() {
+    #[derive(Default)]
+    struct RawAndValues {
+        raw: Vec<String>,
+        values: Vec<Value>,
+    }
+    impl OperationNodeVisitor for RawAndValues {
+        fn visit_raw(&mut self, node: &RawNode) {
+            self.raw.extend(node.sql_fragments.iter().cloned());
+            for parameter in &node.parameters {
+                self.visit_expression(parameter);
+            }
+        }
+        fn visit_value(&mut self, node: &ValueNode) {
+            self.values.push(node.value.clone());
+        }
+    }
+    let mut seen = RawAndValues::default();
+    seen.visit_expression(&custom_operator_comparison());
+    assert_eq!(seen.raw, ["sounds like ", ""]);
+    assert_eq!(seen.values, [Value::Text("Potter".into()), Value::Text("Harry".into())]);
+
+    struct Replace;
+    impl OperationNodeTransformer for Replace {
+        fn transform_raw(&mut self, node: RawNode) -> RawNode {
+            RawNode {
+                sql_fragments: vec!["soundex ".into()],
+                parameters: node.parameters,
+            }
+        }
+    }
+    let ExpressionNode::BinaryOperation(node) = Replace.transform_expression(custom_operator_comparison()) else {
+        panic!("a binary operation stays one");
+    };
+    let Op::Custom(raw) = node.operator.operator else {
+        panic!("a custom operator stays custom");
+    };
+    assert_eq!(raw.sql_fragments, ["soundex "]);
 }
