@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-12T20:00:00+07:00
+updated: 2026-12-12T20:30:00+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -49,7 +49,7 @@ No emoji in docs or Markdown files (README, `CHANGELOG.md`, `.agents/`, skills, 
 
 - kiseri is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`, `[workspace.package] license`).
 - Kysely is MIT (Copyright (c) 2022 Sami Koskimäki). kiseri follows its structure, not its text; `README.md` credits Kysely in "Acknowledgements". Human docs, rustdoc, and crate descriptions never call kiseri a port of anything (owner, 2026-12-11). Copying a large block verbatim (a test fixture, an introspection query) needs the MIT notice next to it.
-- Human docs (README, the docsite, rustdoc, crate descriptions) may say kiseri feels familiar to Kysely users, and credit Kysely and other reference libraries as inspiration or the source of a concept, in an acknowledgements section. They never call kiseri a port, compare it to another library, or claim parity; reference libraries other than Kysely appear only in the acknowledgements (owner, 2026-12-12).
+- Human docs (README, the docsite, rustdoc, crate descriptions) may say kiseri feels familiar to Kysely users, and credit Kysely and other reference libraries as inspiration or the source of a concept, in an acknowledgements section. They never call kiseri a port or claim parity with Kysely. One exception: the docsite's comparison page (`docsite/docs/guide/comparison.md`) may compare kiseri with other Rust database libraries (SQLx, SeaQuery, Diesel) when every fact comes from the library's own README, docs, or source, and the page records the versions and the date it was checked. Everywhere else, reference libraries other than Kysely appear only as inspiration in the acknowledgements (owner, 2026-12-12).
 
 ## Sample data
 

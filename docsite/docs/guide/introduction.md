@@ -37,6 +37,7 @@ Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by
 
 ## Next
 
+- [Comparison](/guide/comparison) sets kiseri next to SQLx, SeaQuery, and Diesel.
 - [Installation](/guide/installation) lists the CLI install channels and the crates.
 - [Planned API](/guide/planned-api) shows the shape the builder is aiming for.
 - [Roadmap](/guide/roadmap) lists what comes first.
