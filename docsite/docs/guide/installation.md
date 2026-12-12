@@ -5,7 +5,7 @@ description: Install the kiseri command and see which crates make up the library
 
 # Installation
 
-Kiseri is an early scaffold. Installing it today gives you a binary that prints its version and crates with no API. This page lists what exists so you can follow the project.
+Kiseri is unreleased. The published crates (0.0.0) have no API, and the binary prints its version and nothing else. The query builder exists in the repository and compiles queries without running them; [below](#try-the-query-builder) is how to try it. This page lists what exists so you can follow the project.
 
 ## The CLI
 
@@ -27,7 +27,7 @@ The command has no subcommands yet. Migrations, seeds, and one-off queries are o
 
 ## The crates
 
-The library is split by job. Each name is reserved on crates.io; none has an API yet.
+The library is split by job. Each name is reserved on crates.io at 0.0.0, which has no API. In the repository, `kiseri` has the query builder and the compilers; the other crates have no API yet.
 
 | Crate | What it is |
 | --- | --- |
@@ -39,4 +39,13 @@ The library is split by job. Each name is reserved on crates.io; none has an API
 | `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
 
-Adding `kiseri` to a project today does nothing useful. Watch the [releases](https://github.com/riipandi/kiseri/releases) for the first one that ships an API.
+## Try the query builder
+
+`cargo add kiseri` gets 0.0.0 from crates.io, which has no API. To try the builder, depend on the repository instead:
+
+```toml
+[dependencies]
+kiseri = { git = "https://github.com/riipandi/kiseri" }
+```
+
+Or point at a local checkout with `kiseri = { path = "../kiseri/crates/kiseri" }`. This is compile-only: you can build queries and read their SQL and parameters, and nothing runs against a database until the drivers land. The [query builder](/guide/query-builder) page shows what compiles. Names and signatures can change, so pin a revision (`rev = "..."`) if you do not want a moving target. Watch the [releases](https://github.com/riipandi/kiseri/releases) for the first one that ships the API.

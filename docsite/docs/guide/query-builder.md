@@ -1,0 +1,175 @@
+---
+title: Query builder
+description: Build select, insert, update, and delete queries and compile them to SQL with bound parameters. Compile-only for now.
+---
+
+# Query builder
+
+:::warning Compile-only, unreleased
+The builder and the SQLite and Postgres compilers exist in the repository. They compile a query to SQL text and bound parameters, and nothing runs it yet: the drivers come next. None of this is released. The crates on crates.io (0.0.0) have no API, so to try it you need a [git dependency or a local checkout](/guide/installation#try-the-query-builder). Names and signatures can change before the first release that ships it.
+:::
+
+A query is a method chain that reads like the SQL it produces. You pick a dialect once, build the query, and call `compile()`:
+
+```rust
+use kiseri::Kiseri;
+use kiseri::dialect::postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from("wizard as w")
+    .inner_join("house as h", "h.id", "w.house_id")
+    .select(["w.first_name", "h.name as house"])
+    .where_("h.name", "=", "Gryffindor")
+    .order_by("w.first_name")
+    .compile()?;
+
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+It prints the SQL and the parameters. The house name travels as the parameter `$1` and never appears in the SQL text:
+
+```text
+select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id" where "h"."name" = $1 order by "w"."first_name"
+[Text("Gryffindor")]
+```
+
+`compile()` returns a `CompiledQuery`: its `sql` field is the text, `parameters` is the list of values in placeholder order, and the tree the SQL came from is kept in `query` for inspection.
+
+## One query, two dialects
+
+The query tree is the same for every dialect. The dialect decides the placeholder style. With `SqliteDialect::compile_only()` the same chain gives `?` instead of `$1`:
+
+```rust
+use kiseri::Kiseri;
+use kiseri::dialect::sqlite::SqliteDialect;
+
+let db = Kiseri::new(SqliteDialect::compile_only());
+
+let query = db
+    .select_from("wizard as w")
+    .inner_join("house as h", "h.id", "w.house_id")
+    .select(["w.first_name", "h.name as house"])
+    .where_("h.name", "=", "Gryffindor")
+    .order_by("w.first_name")
+    .compile()?;
+
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id" where "h"."name" = ? order by "w"."first_name"
+[Text("Gryffindor")]
+```
+
+## Insert, update, and delete
+
+`insert_into`, `update_table`, and `delete_from` start the other statements. Every value is bound:
+
+```rust
+use kiseri::Kiseri;
+use kiseri::dialect::postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let insert = db
+    .insert_into("wizard")
+    .values([("first_name", "Hermione".into()), ("last_name", "Granger".into())])
+    .returning("id")
+    .compile()?;
+
+let update = db
+    .update_table("wizard")
+    .set("house_id", 1)
+    .where_("last_name", "=", "Potter")
+    .compile()?;
+
+let delete = db.delete_from("spell").where_("wizard_id", "=", 7).compile()?;
+
+for query in [insert, update, delete] {
+    println!("{}", query.sql);
+    println!("{:?}", query.parameters);
+}
+```
+
+```text
+insert into "wizard" ("first_name", "last_name") values ($1, $2) returning "id"
+[Text("Hermione"), Text("Granger")]
+update "wizard" set "house_id" = $1 where "last_name" = $2
+[I64(1), Text("Potter")]
+delete from "spell" where "wizard_id" = $1
+[I64(7)]
+```
+
+Select queries also take `select_all`, `distinct`, `left_join` and the other joins, `group_by`, `having`, `limit`, and `offset`.
+
+## Errors surface from `compile()`
+
+The builder methods never fail, so a chain stays a chain. A mistake in the input, such as an operator that does not exist, a reference that cannot be parsed, or a `select` with nothing selected, is kept and returned by `compile()` as an `Error`. The first mistake wins:
+
+```rust
+use kiseri::Kiseri;
+use kiseri::dialect::postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let error = db
+    .select_from("wizard")
+    .select_all()
+    .where_("house_id", "~~", 1)
+    .compile()
+    .unwrap_err();
+println!("{error}");
+println!("{error:?}");
+
+let error = db.select_from("wizard").compile().unwrap_err();
+println!("{error}");
+```
+
+```text
+invalid operator `~~`
+InvalidOperator { operator: "~~" }
+select from `wizard` has no selection
+```
+
+## Raw SQL
+
+Raw SQL stays available behind a name that says it is raw. `sql::raw` puts text into the query as written, so it accepts only a string literal. A `String` does not compile. Text built at runtime needs an explicit `AssertSqlSafe`, which is your promise that it holds no input from a user:
+
+```rust
+use kiseri::Kiseri;
+use kiseri::dialect::postgres::PostgresDialect;
+use kiseri::sql::{self, AssertSqlSafe};
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from("spell")
+    .select(["name"])
+    .where_("created_at", "<", sql::raw("now()"))
+    .order_by(sql::raw("random()"))
+    .compile()?;
+println!("{}", query.sql);
+
+let column = String::from("name");
+let query = db
+    .select_from("spell")
+    .select(["id"])
+    .order_by(sql::raw(AssertSqlSafe(format!("lower({column})"))))
+    .compile()?;
+println!("{}", query.sql);
+```
+
+```text
+select "name" from "spell" where "created_at" < now() order by random()
+select "id" from "spell" order by lower(name)
+```
+
+The other `sql` helpers follow the usual rules: `sql::val` binds a value, and `sql::id`, `sql::ref_`, and `sql::table` quote names.
+
+## Running queries
+
+Execution comes with the drivers. Today a compiled query is text and a list of values, ready for a driver that does not exist yet. Running queries, transactions, and decoding rows into your types are the second step on the [roadmap](/guide/roadmap).
