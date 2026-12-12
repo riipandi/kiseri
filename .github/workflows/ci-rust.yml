@@ -67,14 +67,14 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Lint every target with clippy, warnings as errors
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Run the workspace tests (unit, SQL snapshots, SQLite, Turso)
-        run: cargo nextest run --workspace --locked --no-tests=pass
+        run: cargo nextest run --workspace --all-features --locked --no-tests=pass
 
       # nextest does not run doctests.
       - name: Run the doctests
-        run: cargo test --workspace --doc --locked
+        run: cargo test --workspace --all-features --doc --locked
 
       - name: Build the docs, warnings as errors
         run: cargo doc --workspace --no-deps --locked
