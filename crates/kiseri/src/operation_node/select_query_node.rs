@@ -1,7 +1,8 @@
 //! Mirrors Kysely's `operation-node/select-query-node.ts`.
 
 use super::{
-    FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode, SelectionNode, WhereNode,
+    FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode, SelectModifierNode, SelectionNode,
+    WhereNode,
 };
 
 /// A `select` query.
@@ -11,6 +12,8 @@ use super::{
 pub struct SelectQueryNode {
     /// The `from` clause.
     pub from: Option<FromNode>,
+    /// The keywords between `select` and the selection, in the order written.
+    pub front_modifiers: Vec<SelectModifierNode>,
     /// The selected columns; empty until the builder adds one.
     pub selections: Vec<SelectionNode>,
     /// The joins, in the order written.

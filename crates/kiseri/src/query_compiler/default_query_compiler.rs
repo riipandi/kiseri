@@ -250,6 +250,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append("(");
         }
         self.append("select ");
+        for modifier in &node.front_modifiers {
+            self.append(match modifier.modifier {
+                SelectModifier::Distinct => "distinct ",
+            });
+        }
         self.list(&node.selections, ", ", |s, n| s.selection(n))?;
         if let Some(from) = &node.from {
             self.append(" ");

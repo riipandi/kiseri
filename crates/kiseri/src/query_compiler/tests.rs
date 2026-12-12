@@ -101,6 +101,7 @@ fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
         from: Some(FromNode {
             froms: vec![table_expr(table_name)],
         }),
+        front_modifiers: vec![],
         selections,
         joins: vec![],
         group_by: None,
@@ -802,4 +803,14 @@ fn compilers_and_adapters_are_object_safe() {
     assert!(adapters.iter().all(|a| a.supports_returning()));
     assert!(adapters[0].supports_transactional_ddl());
     assert!(!adapters[1].supports_transactional_ddl());
+}
+
+#[test]
+fn distinct_follows_select() {
+    let mut node = select("wizard", vec![select_column("first_name")]);
+    node.front_modifiers.push(SelectModifierNode {
+        modifier: SelectModifier::Distinct,
+    });
+    let root = RootNode::Select(Box::new(node));
+    check_same(&root, r#"select distinct "first_name" from "wizard""#);
 }

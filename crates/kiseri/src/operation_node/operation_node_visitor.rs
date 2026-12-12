@@ -5,8 +5,8 @@ use super::{
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode,
     LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
     PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReturningNode, RootNode, SchemableIdentifierNode,
-    SelectAllNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode, UnaryOperationNode, UpdateQueryNode,
-    ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
+    SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
+    UnaryOperationNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -55,6 +55,9 @@ pub trait OperationNodeVisitor {
     fn visit_select_query(&mut self, node: &SelectQueryNode) {
         if let Some(n) = &node.from {
             self.visit_from(n);
+        }
+        for n in &node.front_modifiers {
+            self.visit_select_modifier(n);
         }
         for n in &node.selections {
             self.visit_selection(n);
@@ -179,6 +182,9 @@ pub trait OperationNodeVisitor {
             SelectionNodeChild::SelectAll(n) => self.visit_select_all(n),
         }
     }
+
+    /// Visits the children of the `SelectModifierNode`.
+    fn visit_select_modifier(&mut self, _node: &SelectModifierNode) {}
 
     /// Visits the children of the `SelectAllNode`.
     fn visit_select_all(&mut self, _node: &SelectAllNode) {}

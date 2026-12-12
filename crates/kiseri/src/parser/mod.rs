@@ -3,17 +3,14 @@
 //! Each parser returns a [`Result`](crate::Result): input that Kysely would silently misread is an
 //! error here, and the builders store the first one until `compile()`.
 
-// The builders call these; until then only the tests do.
-#[allow(dead_code)]
 pub(crate) mod binary_operation_parser;
-#[allow(dead_code)]
+pub(crate) mod insert_values_parser;
+pub(crate) mod join_parser;
 pub(crate) mod order_by_parser;
-#[allow(dead_code)]
 pub(crate) mod reference_parser;
-#[allow(dead_code)]
 pub(crate) mod select_parser;
 pub(crate) mod table_parser;
-#[allow(dead_code)]
+pub(crate) mod update_set_parser;
 pub(crate) mod value_parser;
 
 use crate::operation_node::IdentifierNode;

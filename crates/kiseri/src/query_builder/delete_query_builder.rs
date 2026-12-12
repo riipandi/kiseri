@@ -1,12 +1,26 @@
 //! Mirrors Kysely's `query-builder/delete-query-builder.ts`.
 
-use super::QueryContext;
+use super::{QueryContext, returning_methods, where_methods};
 use crate::operation_node::{DeleteQueryNode, FromNode, RootNode};
 use crate::parser::table_parser::parse_aliased_table;
 use crate::query_id::QueryId;
 use crate::{CompiledQuery, Error, Result};
 
 /// Builds a `delete` query.
+///
+/// ```
+/// use kiseri::Kiseri;
+/// use kiseri::dialect::postgres::PostgresDialect;
+///
+/// let db = Kiseri::new(PostgresDialect::compile_only());
+/// let query = db
+///     .delete_from("spell")
+///     .where_("name", "=", "Avada Kedavra")
+///     .returning("id")
+///     .compile()?;
+/// assert_eq!(query.sql, r#"delete from "spell" where "name" = $1 returning "id""#);
+/// # Ok::<(), kiseri::Error>(())
+/// ```
 ///
 /// Since v0.1.0.
 #[derive(Clone)]
@@ -43,3 +57,6 @@ impl DeleteQueryBuilder {
         self.context.compile(&self.error, root, self.query_id)
     }
 }
+
+where_methods!(DeleteQueryBuilder);
+returning_methods!(DeleteQueryBuilder);

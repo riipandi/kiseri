@@ -29,6 +29,12 @@ pub enum Error {
         /// The aliased expression as the caller wrote it.
         alias: String,
     },
+    /// An order-by direction is neither `asc` nor `desc`.
+    #[error("invalid order direction `{direction}`")]
+    InvalidOrderDirection {
+        /// The direction as the caller wrote it.
+        direction: String,
+    },
     /// A `select` query selects nothing.
     #[error("select from `{table}` has no selection")]
     EmptySelection {
@@ -47,12 +53,20 @@ pub enum Error {
         /// The table updated.
         table: String,
     },
-    /// An immediate value cannot be written into SQL text: bytes, or a float that is not finite.
+    /// An immediate value cannot be written into SQL text: bytes, a float that is not finite, or
+    /// text given to a literal helper, which takes numbers, booleans, and `null` only.
     #[error("cannot write `{value}` into SQL text")]
     InvalidImmediateValue {
         /// The value, as `Debug` prints it.
         value: String,
     },
+}
+
+/// Lets a builder take an [`Op`](crate::Op) and a string through one `TryInto<Op>` bound.
+impl From<std::convert::Infallible> for Error {
+    fn from(never: std::convert::Infallible) -> Self {
+        match never {}
+    }
 }
 
 /// A `Result` whose error is [`enum@Error`].

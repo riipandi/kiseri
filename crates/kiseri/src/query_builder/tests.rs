@@ -1,0 +1,970 @@
+use crate::dialect::postgres::PostgresDialect;
+use crate::dialect::sqlite::SqliteDialect;
+use crate::{CompiledQuery, Error, Kiseri, Op, OrderByDirection, Result, Value, sql};
+
+fn postgres() -> Kiseri {
+    Kiseri::new(PostgresDialect::compile_only())
+}
+
+fn sqlite() -> Kiseri {
+    Kiseri::new(SqliteDialect::compile_only())
+}
+
+/// Compiles the builder for both dialects. `template` writes every placeholder as `?`, which
+/// SQLite keeps and Postgres numbers from `$1`, and the missing value of an insert row as
+/// `@default`, which Postgres writes `default` and SQLite `null`.
+fn check(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, template: &str, parameters: Vec<Value>) {
+    let mut numbered = String::new();
+    let mut count = 0;
+    for c in template.chars() {
+        if c == '?' {
+            count += 1;
+            numbered.push_str(&format!("${count}"));
+        } else {
+            numbered.push(c);
+        }
+    }
+    let pg = build(&postgres()).unwrap_or_else(|e| panic!("postgres: {e}"));
+    let lite = build(&sqlite()).unwrap_or_else(|e| panic!("sqlite: {e}"));
+    assert_eq!(pg.sql, numbered.replace("@default", "default"));
+    assert_eq!(lite.sql, template.replace("@default", "null"));
+    assert_eq!(pg.parameters, parameters);
+    assert_eq!(lite.parameters, parameters);
+}
+
+/// Both dialects return the same error.
+fn check_error(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, expected: Error) {
+    assert_eq!(build(&postgres()).unwrap_err(), expected);
+    assert_eq!(build(&sqlite()).unwrap_err(), expected);
+}
+
+fn text(value: &str) -> Value {
+    Value::Text(value.into())
+}
+
+fn reference_error(reference: &str) -> Error {
+    Error::InvalidReference {
+        reference: reference.into(),
+    }
+}
+
+mod select {
+    use super::*;
+
+    #[test]
+    fn selects_one_name_a_list_or_everything() {
+        check(
+            |db| db.select_from("wizard").select("first_name").compile(),
+            r#"select "first_name" from "wizard""#,
+            vec![],
+        );
+        check(
+            |db| db.select_from("wizard").select(["first_name", "last_name"]).compile(),
+            r#"select "first_name", "last_name" from "wizard""#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select(vec![String::from("id")])
+                    .select("house_id")
+                    .compile()
+            },
+            r#"select "id", "house_id" from "wizard""#,
+            vec![],
+        );
+        check(
+            |db| db.select_from("wizard").select_all().compile(),
+            r#"select * from "wizard""#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn qualifies_and_aliases() {
+        check(
+            |db| {
+                db.select_from("hogwarts.wizard as w")
+                    .select(["w.first_name", "w.last_name as surname"])
+                    .compile()
+            },
+            r#"select "w"."first_name", "w"."last_name" as "surname" from "hogwarts"."wizard" as "w""#,
+            vec![],
+        );
+        check(
+            |db| db.select_from("wizard").select_all_from("wizard").compile(),
+            r#"select "wizard".* from "wizard""#,
+            vec![],
+        );
+        check(
+            |db| db.select_from("wizard").select_all_from("hogwarts.wizard").compile(),
+            r#"select "hogwarts"."wizard".* from "wizard""#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn distinct_follows_select() {
+        check(
+            |db| db.select_from("wizard").distinct().select("house_id").compile(),
+            r#"select distinct "house_id" from "wizard""#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn where_binds_values_and_chains_with_and() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("first_name", "=", "Hermione")
+                    .where_("house_id", Op::Gt, 1)
+                    .where_("w.deleted", "=", false)
+                    .compile()
+            },
+            r#"select * from "wizard" where "first_name" = ? and "house_id" > ? and "w"."deleted" = ?"#,
+            vec![text("Hermione"), Value::I64(1), Value::Bool(false)],
+        );
+    }
+
+    #[test]
+    fn where_takes_lists() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("house_id", "in", [1, 2, 3])
+                    .compile()
+            },
+            r#"select * from "wizard" where "house_id" in (?, ?, ?)"#,
+            vec![Value::I64(1), Value::I64(2), Value::I64(3)],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("first_name", "not in", vec!["Draco", "Vincent"])
+                    .compile()
+            },
+            r#"select * from "wizard" where "first_name" not in (?, ?)"#,
+            vec![text("Draco"), text("Vincent")],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("house_id", "in", &[7_i64][..])
+                    .compile()
+            },
+            r#"select * from "wizard" where "house_id" in (?)"#,
+            vec![Value::I64(7)],
+        );
+    }
+
+    #[test]
+    fn an_empty_list_is_always_false_or_true() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("house_id", "in", Vec::<i64>::new())
+                    .compile()
+            },
+            r#"select * from "wizard" where 1 = 0"#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("house_id", "not in", Vec::<i64>::new())
+                    .compile()
+            },
+            r#"select * from "wizard" where 1 = 1"#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn none_compares_with_is_null() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("deleted_at", "=", None::<i64>)
+                    .compile()
+            },
+            r#"select * from "wizard" where "deleted_at" is null"#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("deleted_at", "<>", None::<i64>)
+                    .compile()
+            },
+            r#"select * from "wizard" where "deleted_at" is not null"#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("deleted_at", "is", None::<i64>)
+                    .compile()
+            },
+            r#"select * from "wizard" where "deleted_at" is null"#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("house_id", "=", Some(4))
+                    .compile()
+            },
+            r#"select * from "wizard" where "house_id" = ?"#,
+            vec![Value::I64(4)],
+        );
+    }
+
+    #[test]
+    fn where_ref_compares_two_columns() {
+        check(
+            |db| {
+                db.select_from("wizard as w")
+                    .select_all()
+                    .where_ref("w.house_id", "=", "w.id")
+                    .compile()
+            },
+            r#"select * from "wizard" as "w" where "w"."house_id" = "w"."id""#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn where_expr_nests_conditions() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("house_id", "=", 1)
+                    .where_expr(|eb| {
+                        eb.or([
+                            eb.cmp("first_name", "=", "Harry"),
+                            eb.and([eb.cmp("last_name", "=", "Granger"), eb.cmp_ref("id", ">", "house_id")]),
+                        ])
+                    })
+                    .compile()
+            },
+            r#"select * from "wizard" where "house_id" = ? and ("first_name" = ? or ("last_name" = ? and "id" > "house_id"))"#,
+            vec![Value::I64(1), text("Harry"), text("Granger")],
+        );
+    }
+
+    #[test]
+    fn a_single_condition_has_no_parentheses_and_an_empty_list_has_a_constant() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| eb.and([eb.cmp("id", "=", 1)]))
+                    .compile()
+            },
+            r#"select * from "wizard" where "id" = ?"#,
+            vec![Value::I64(1)],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| eb.and([]))
+                    .compile()
+            },
+            r#"select * from "wizard" where 1 = 1"#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| eb.or([]))
+                    .compile()
+            },
+            r#"select * from "wizard" where 1 = 0"#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn not_exists_and_subqueries() {
+        check(
+            |db| {
+                db.select_from("wizard as w")
+                    .select_all()
+                    .where_expr(|eb| {
+                        eb.not(
+                            eb.exists(
+                                eb.select_from("spell")
+                                    .select("id")
+                                    .where_ref("spell.wizard_id", "=", "w.id"),
+                            ),
+                        )
+                    })
+                    .compile()
+            },
+            r#"select * from "wizard" as "w" where not exists (select "id" from "spell" where "spell"."wizard_id" = "w"."id")"#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_(
+                        "id",
+                        "in",
+                        db.select_from("spell").select("wizard_id").where_("name", "=", "Lumos"),
+                    )
+                    .compile()
+            },
+            r#"select * from "wizard" where "id" in (select "wizard_id" from "spell" where "name" = ?)"#,
+            vec![text("Lumos")],
+        );
+    }
+
+    #[test]
+    fn expression_helpers() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| eb.cmp(eb.ref_("house_id"), "=", eb.val(2)))
+                    .where_expr(|eb| eb.cmp("active", "=", eb.lit(true)))
+                    .where_expr(|eb| eb.cmp("score", ">", eb.lit(1.5)))
+                    .compile()
+            },
+            r#"select * from "wizard" where "house_id" = ? and "active" = true and "score" > 1.5"#,
+            vec![Value::I64(2)],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| eb.cmp("id", "in", vec![eb.val(1), eb.ref_("house_id")]))
+                    .compile()
+            },
+            r#"select * from "wizard" where "id" in (?, "house_id")"#,
+            vec![Value::I64(1)],
+        );
+    }
+
+    #[test]
+    fn literals_reject_text_and_bytes() {
+        let invalid = |value: &str| Error::InvalidImmediateValue { value: value.into() };
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| eb.cmp("name", "=", eb.lit("Lumos")))
+                    .compile()
+            },
+            invalid(r#"Text("Lumos")"#),
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("name", "=", sql::lit(vec![1_u8]))
+                    .compile()
+            },
+            invalid("Bytes([1])"),
+        );
+    }
+
+    #[test]
+    fn joins() {
+        check(
+            |db| {
+                db.select_from("wizard as w")
+                    .inner_join("house as h", "h.id", "w.house_id")
+                    .select(["w.first_name", "h.name as house"])
+                    .compile()
+            },
+            r#"select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id""#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .left_join("house", "house.id", "wizard.house_id")
+                    .right_join("spell", "spell.wizard_id", "wizard.id")
+                    .full_join("hogwarts.owl as o", "o.wizard_id", "wizard.id")
+                    .cross_join("artifact")
+                    .compile()
+            },
+            r#"select * from "wizard" left join "house" on "house"."id" = "wizard"."house_id" right join "spell" on "spell"."wizard_id" = "wizard"."id" full join "hogwarts"."owl" as "o" on "o"."wizard_id" = "wizard"."id" cross join "artifact""#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn group_by_having_order_by_limit_offset() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select("house_id")
+                    .group_by("house_id")
+                    .group_by(["last_name", "w.first_name"])
+                    .having("house_id", ">", 1)
+                    .having_ref("house_id", "<", "max_house")
+                    .having_expr(|eb| eb.cmp("house_id", "<>", 9))
+                    .order_by("house_id")
+                    .order_by("w.last_name")
+                    .limit(10)
+                    .offset(20)
+                    .compile()
+            },
+            r#"select "house_id" from "wizard" group by "house_id", "last_name", "w"."first_name" having "house_id" > ? and "house_id" < "max_house" and "house_id" <> ? order by "house_id", "w"."last_name" limit ? offset ?"#,
+            vec![Value::I64(1), Value::I64(9), Value::I64(10), Value::I64(20)],
+        );
+    }
+
+    #[test]
+    fn order_by_takes_a_direction() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select("id")
+                    .order_by(("last_name", "asc"))
+                    .order_by(("w.first_name", "desc"))
+                    .order_by(("id", OrderByDirection::Desc))
+                    .order_by(("house_id", OrderByDirection::Asc))
+                    .order_by(sql::raw("lower(nickname)"))
+                    .order_by((sql::raw("lower(nickname)"), "desc"))
+                    .compile()
+            },
+            r#"select "id" from "wizard" order by "last_name" asc, "w"."first_name" desc, "id" desc, "house_id" asc, lower(nickname), lower(nickname) desc"#,
+            vec![],
+        );
+        for direction in ["DESC", "descending", ""] {
+            check_error(
+                |db| {
+                    db.select_from("wizard")
+                        .select("id")
+                        .order_by(("id", direction))
+                        .compile()
+                },
+                Error::InvalidOrderDirection {
+                    direction: direction.into(),
+                },
+            );
+        }
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select("id")
+                    .order_by(("a.b.c.d", "asc"))
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select("id")
+                    .order_by(("a.b.c.d", "up"))
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+    }
+
+    #[test]
+    fn order_by_takes_an_expression() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select("id")
+                    .order_by(sql::raw("lower(last_name)"))
+                    .compile()
+            },
+            r#"select "id" from "wizard" order by lower(last_name)"#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn postgres_numbers_parameters_in_text_order() {
+        let query = postgres()
+            .select_from("wizard as w")
+            .inner_join("house as h", "h.id", "w.house_id")
+            .select(["w.first_name"])
+            .where_("h.name", "=", "Gryffindor")
+            .where_("w.id", "in", [1, 2])
+            .group_by("w.first_name")
+            .having("w.first_name", "<>", "Peter")
+            .limit(5)
+            .offset(10)
+            .compile()
+            .unwrap();
+        assert_eq!(
+            query.sql,
+            r#"select "w"."first_name" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id" where "h"."name" = $1 and "w"."id" in ($2, $3) group by "w"."first_name" having "w"."first_name" <> $4 limit $5 offset $6"#
+        );
+        assert_eq!(
+            query.parameters,
+            [
+                text("Gryffindor"),
+                Value::I64(1),
+                Value::I64(2),
+                text("Peter"),
+                Value::I64(5),
+                Value::I64(10)
+            ]
+        );
+    }
+
+    #[test]
+    fn hostile_names_stay_inside_their_quotes() {
+        let column = r#"wizard"; drop table house; --"#;
+        check(
+            |db| {
+                db.select_from(&format!("{column} as w"))
+                    .select(column)
+                    .where_(column, "=", column)
+                    .order_by(column)
+                    .compile()
+            },
+            r#"select "wizard""; drop table house; --" from "wizard""; drop table house; --" as "w" where "wizard""; drop table house; --" = ? order by "wizard""; drop table house; --""#,
+            vec![text(column)],
+        );
+        check(
+            |db| db.select_from("wizard").select(r#"a" as "b"#).compile(),
+            r#"select "a""" as """b" from "wizard""#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn the_first_input_error_is_returned() {
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select("a.b.c.d")
+                    .select("x as y as z")
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("id", "lke", 1)
+                    .where_("a.b.c.d", "=", 1)
+                    .compile()
+            },
+            Error::InvalidOperator { operator: "lke".into() },
+        );
+        check_error(
+            |db| db.select_from("wizard").select_all().where_("a..b", "=", 1).compile(),
+            reference_error("a..b"),
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .inner_join("a.b.c", "x", "y")
+                    .select_all()
+                    .compile()
+            },
+            reference_error("a.b.c"),
+        );
+        check_error(
+            |db| db.select_from("wizard").select_all().group_by("").compile(),
+            reference_error(""),
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| eb.cmp("a", "~~", 1))
+                    .compile()
+            },
+            Error::InvalidOperator { operator: "~~".into() },
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("id", "in", db.select_from("a.b.c").select_all())
+                    .compile()
+            },
+            reference_error("a.b.c"),
+        );
+    }
+
+    #[test]
+    fn a_selection_is_required() {
+        check_error(
+            |db| db.select_from("wizard").compile(),
+            Error::EmptySelection { table: "wizard".into() },
+        );
+    }
+}
+
+mod insert {
+    use super::*;
+
+    #[test]
+    fn inserts_one_row() {
+        check(
+            |db| {
+                db.insert_into("wizard")
+                    .values([("first_name", "Hermione".into()), ("house_id", 1.into())])
+                    .compile()
+            },
+            r#"insert into "wizard" ("first_name", "house_id") values (?, ?)"#,
+            vec![text("Hermione"), Value::I64(1)],
+        );
+        check(
+            |db| {
+                db.insert_into("hogwarts.wizard")
+                    .values(vec![
+                        ("first_name", Value::from("Luna")),
+                        ("nickname", Value::from(None::<&str>)),
+                    ])
+                    .compile()
+            },
+            r#"insert into "hogwarts"."wizard" ("first_name", "nickname") values (?, ?)"#,
+            vec![text("Luna"), Value::Null],
+        );
+    }
+
+    #[test]
+    fn inserts_several_rows_and_defaults_missing_columns() {
+        check(
+            |db| {
+                db.insert_into("wizard")
+                    .values([
+                        [("first_name", Value::from("Harry")), ("house_id", Value::from(1))],
+                        [("first_name", Value::from("Ron")), ("house_id", Value::from(1))],
+                    ])
+                    .compile()
+            },
+            r#"insert into "wizard" ("first_name", "house_id") values (?, ?), (?, ?)"#,
+            vec![text("Harry"), Value::I64(1), text("Ron"), Value::I64(1)],
+        );
+        check(
+            |db| {
+                db.insert_into("wizard")
+                    .values(vec![
+                        vec![("first_name", Value::from("Harry"))],
+                        vec![("house_id", Value::from(3)), ("first_name", Value::from("Draco"))],
+                    ])
+                    .compile()
+            },
+            r#"insert into "wizard" ("first_name", "house_id") values (?, @default), (?, ?)"#,
+            vec![text("Harry"), text("Draco"), Value::I64(3)],
+        );
+        check(
+            |db| {
+                db.insert_into("wizard")
+                    .values(vec![[("a", Value::from(1))], [("b", Value::from(2))]])
+                    .compile()
+            },
+            r#"insert into "wizard" ("a", "b") values (?, @default), (@default, ?)"#,
+            vec![Value::I64(1), Value::I64(2)],
+        );
+    }
+
+    #[test]
+    fn default_values_returning_and_columns() {
+        check(
+            |db| db.insert_into("wizard").default_values().returning_all().compile(),
+            r#"insert into "wizard" default values returning *"#,
+            vec![],
+        );
+        check(
+            |db| {
+                db.insert_into("wizard")
+                    .values([("first_name", "Neville".into())])
+                    .returning(["id", "first_name as name"])
+                    .returning("w.house_id")
+                    .compile()
+            },
+            r#"insert into "wizard" ("first_name") values (?) returning "id", "first_name" as "name", "w"."house_id""#,
+            vec![text("Neville")],
+        );
+        check(
+            |db| {
+                db.insert_into("wizard")
+                    .columns(["a", "b"])
+                    .columns("first_name")
+                    .values([("first_name", "Neville".into())])
+                    .compile()
+            },
+            r#"insert into "wizard" ("first_name") values (?)"#,
+            vec![text("Neville")],
+        );
+    }
+
+    #[test]
+    fn hostile_column_names_are_quoted() {
+        check(
+            |db| {
+                db.insert_into("wizard")
+                    .values([(r#"x"); drop table house; --"#, "Tom".into())])
+                    .compile()
+            },
+            r#"insert into "wizard" ("x""); drop table house; --") values (?)"#,
+            vec![text("Tom")],
+        );
+    }
+
+    #[test]
+    fn an_insert_needs_rows_or_default_values() {
+        let empty = || Error::EmptyInsert { table: "wizard".into() };
+        check_error(|db| db.insert_into("wizard").compile(), empty());
+        check_error(|db| db.insert_into("wizard").columns("id").compile(), empty());
+        check_error(
+            |db| {
+                db.insert_into("wizard")
+                    .values(Vec::<Vec<(&str, Value)>>::new())
+                    .compile()
+            },
+            empty(),
+        );
+        check_error(
+            |db| db.insert_into("wizard").values(Vec::<(&str, Value)>::new()).compile(),
+            empty(),
+        );
+        check_error(
+            |db| {
+                db.insert_into("wizard")
+                    .values([("a.b", 1.into())])
+                    .returning("a.b.c.d")
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+    }
+}
+
+mod update {
+    use super::*;
+
+    #[test]
+    fn sets_columns_and_filters() {
+        check(
+            |db| {
+                db.update_table("wizard")
+                    .set("house_id", 3)
+                    .set("first_name", "Luna")
+                    .where_("id", "=", 9)
+                    .where_expr(|eb| eb.cmp("active", "=", true))
+                    .returning_all()
+                    .compile()
+            },
+            r#"update "wizard" set "house_id" = ?, "first_name" = ? where "id" = ? and "active" = ? returning *"#,
+            vec![Value::I64(3), text("Luna"), Value::I64(9), Value::Bool(true)],
+        );
+        check(
+            |db| {
+                db.update_table("wizard as w")
+                    .set("nickname", None::<&str>)
+                    .set("level", sql::raw("level + 1"))
+                    .where_ref("w.house_id", "=", "w.id")
+                    .returning("w.id")
+                    .compile()
+            },
+            r#"update "wizard" as "w" set "nickname" = ?, "level" = level + 1 where "w"."house_id" = "w"."id" returning "w"."id""#,
+            vec![Value::Null],
+        );
+    }
+
+    #[test]
+    fn a_set_value_may_be_a_subquery() {
+        check(
+            |db| {
+                db.update_table("wizard")
+                    .set(
+                        "house_id",
+                        db.select_from("house").select("id").where_("name", "=", "Ravenclaw"),
+                    )
+                    .compile()
+            },
+            r#"update "wizard" set "house_id" = (select "id" from "house" where "name" = ?)"#,
+            vec![text("Ravenclaw")],
+        );
+    }
+
+    #[test]
+    fn hostile_names_are_quoted_and_values_bound() {
+        check(
+            |db| {
+                db.update_table("wizard")
+                    .set(r#"x" = 1; drop table house; --"#, "y'; drop table house; --")
+                    .compile()
+            },
+            r#"update "wizard" set "x"" = 1; drop table house; --" = ?"#,
+            vec![text("y'; drop table house; --")],
+        );
+    }
+
+    #[test]
+    fn an_update_needs_a_set() {
+        check_error(
+            |db| db.update_table("wizard").where_("id", "=", 1).compile(),
+            Error::EmptyUpdate { table: "wizard".into() },
+        );
+        check_error(
+            |db| db.update_table("wizard").set("a.b.c.d", 1).compile(),
+            reference_error("a.b.c.d"),
+        );
+    }
+}
+
+mod delete {
+    use super::*;
+
+    #[test]
+    fn deletes_rows() {
+        check(|db| db.delete_from("spell").compile(), r#"delete from "spell""#, vec![]);
+        check(
+            |db| {
+                db.delete_from("spell")
+                    .where_("name", "=", "Avada Kedavra")
+                    .where_("wizard_id", "in", Vec::<i64>::new())
+                    .returning(["id", "name"])
+                    .compile()
+            },
+            r#"delete from "spell" where "name" = ? and 1 = 0 returning "id", "name""#,
+            vec![text("Avada Kedavra")],
+        );
+        check(
+            |db| {
+                db.delete_from("spell as s")
+                    .where_expr(|eb| eb.or([eb.cmp("s.id", "=", 1), eb.cmp("s.id", "=", 2)]))
+                    .returning_all()
+                    .compile()
+            },
+            r#"delete from "spell" as "s" where ("s"."id" = ? or "s"."id" = ?) returning *"#,
+            vec![Value::I64(1), Value::I64(2)],
+        );
+    }
+
+    #[test]
+    fn a_malformed_condition_is_returned() {
+        check_error(
+            |db| db.delete_from("spell").where_("id", "==>", 1).compile(),
+            Error::InvalidOperator { operator: "==>".into() },
+        );
+    }
+}
+
+mod raw_sql {
+    use super::*;
+    use crate::sql::AssertSqlSafe;
+
+    #[test]
+    fn raw_text_is_written_as_given() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_(sql::raw("lower(first_name)"), "=", "harry")
+                    .compile()
+            },
+            r#"select * from "wizard" where lower(first_name) = ?"#,
+            vec![text("harry")],
+        );
+        let table = String::from("wizard");
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_expr(|eb| {
+                        eb.cmp("id", "=", sql::raw(AssertSqlSafe(format!("(select max(id) from {table})"))))
+                    })
+                    .compile()
+            },
+            r#"select * from "wizard" where "id" = (select max(id) from wizard)"#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn helpers_quote_bind_or_inline() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_(sql::id(["hogwarts", "wizard", "first_name"]), "=", sql::val("Harry"))
+                    .where_(sql::ref_("w.house_id"), "=", sql::lit(2))
+                    .where_(sql::lit(true), "=", sql::table("hogwarts.house"))
+                    .where_(sql::id("a\"b"), "is", sql::lit(None::<i64>))
+                    .compile()
+            },
+            r#"select * from "wizard" where "hogwarts"."wizard"."first_name" = ? and "w"."house_id" = 2 and true = "hogwarts"."house" and "a""b" is null"#,
+            vec![text("Harry")],
+        );
+    }
+
+    #[test]
+    fn join_separates_items() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("house_id", "in", sql::join([1, 2], sql::raw(" + ")))
+                    .compile()
+            },
+            r#"select * from "wizard" where "house_id" in ? + ?"#,
+            vec![Value::I64(1), Value::I64(2)],
+        );
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_(sql::raw("coalesce"), "=", sql::join(Vec::<i64>::new(), sql::raw(", ")))
+                    .compile()
+            },
+            r#"select * from "wizard" where coalesce = "#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn a_bad_part_is_returned() {
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_(sql::ref_("a.b.c.d"), "=", 1)
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("a", "=", sql::table("a.b.c"))
+                    .compile()
+            },
+            reference_error("a.b.c"),
+        );
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("a", "=", sql::join([sql::ref_("a.b.c.d")], sql::raw(",")))
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+    }
+}

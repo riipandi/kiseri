@@ -181,6 +181,14 @@ operators! {
     }
 }
 
+impl TryFrom<&str> for Op {
+    type Error = Error;
+
+    fn try_from(text: &str) -> Result<Self, Error> {
+        text.parse()
+    }
+}
+
 impl fmt::Display for Op {
     /// Writes the SQL spelling. A custom operator writes its fragments with `?` where its
     /// parameters sit.

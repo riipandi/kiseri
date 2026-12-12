@@ -1,12 +1,29 @@
 //! Mirrors Kysely's `query-builder/update-query-builder.ts`.
 
-use super::QueryContext;
+use super::{QueryContext, keep, returning_methods, where_methods};
 use crate::operation_node::{RootNode, UpdateQueryNode};
+use crate::parser::reference_parser::IntoReference;
 use crate::parser::table_parser::parse_aliased_table;
+use crate::parser::update_set_parser::parse_update;
+use crate::parser::value_parser::IntoOperand;
 use crate::query_id::QueryId;
 use crate::{CompiledQuery, Error, Result};
 
 /// Builds an `update` query.
+///
+/// ```
+/// use kiseri::Kiseri;
+/// use kiseri::dialect::postgres::PostgresDialect;
+///
+/// let db = Kiseri::new(PostgresDialect::compile_only());
+/// let query = db
+///     .update_table("wizard")
+///     .set("house_id", 3)
+///     .where_("first_name", "=", "Luna")
+///     .compile()?;
+/// assert_eq!(query.sql, r#"update "wizard" set "house_id" = $1 where "first_name" = $2"#);
+/// # Ok::<(), kiseri::Error>(())
+/// ```
 ///
 /// Since v0.1.0.
 #[derive(Clone)]
@@ -36,6 +53,17 @@ impl UpdateQueryBuilder {
         }
     }
 
+    /// Adds the assignment `column = value`. `value` is a value, an optional value, an
+    /// [`Expression`](crate::Expression), or a subquery.
+    ///
+    /// Since v0.1.0.
+    pub fn set(mut self, column: impl IntoReference, value: impl IntoOperand) -> Self {
+        if let Some(update) = keep(&mut self.error, parse_update(column, value)) {
+            self.node.updates.push(update);
+        }
+        self
+    }
+
     /// Compiles the query to SQL text and parameters, or returns the first input error.
     ///
     /// Since v0.1.0.
@@ -44,3 +72,6 @@ impl UpdateQueryBuilder {
         self.context.compile(&self.error, root, self.query_id)
     }
 }
+
+where_methods!(UpdateQueryBuilder);
+returning_methods!(UpdateQueryBuilder);

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T17:24:07+07:00
-updated: 2026-12-12T17:47:01+07:00
+updated: 2026-12-12T17:49:30+07:00
 phases:
     - id: 1
       title: Values, errors, compiled query, and the node tree
@@ -17,8 +17,8 @@ phases:
       note: 62cdcf4
     - id: 4
       title: Kiseri entry point and compile-only dialects
-      status: pending
-      note: —
+      status: committed
+      note: 2bed54e
     - id: 5
       title: Select, insert, update, and delete builders, expression builder, sql helpers
       status: pending
@@ -69,7 +69,8 @@ Roadmap Phase 0 (`roadmap/roadmap-00001-port-phases.md`): the first public API o
 
 | What | Where | The record |
 | --- | --- | --- |
-| `Kiseri` + compile-only dialects; `where_expr` naming | `architecture.md`, new D35 and D36 | P1 and P2, with Kysely's forms and the rejected alternatives |
+| `Kiseri` + compile-only dialects; `where_expr` naming | `architecture.md`, new D36 and D37 | P1 and P2, with Kysely's forms and the rejected alternatives |
+| Builder input carriers (`IntoOperand`, `IntoReference`, `IntoNames`, `IntoRows`, `IntoOrderBy`, `Expression`) | `architecture.md`, D35 | owner-approved carrier traits, with the rejected alternatives |
 | Node layout, error riding, compiler-side rewrites | `rust.md`, "Rust code" and "SQL safety" | P3, P5, P7 as contracts for later phases |
 | Module map | `shape.md`, "Layout" | the `kiseri` module folders (P4) |
 | Public API | rustdoc of every new `pub` item; `README.md` "Planned API" becomes a working example | the first real example, compiled by a doc test |
@@ -93,9 +94,9 @@ Roadmap Phase 0 (`roadmap/roadmap-00001-port-phases.md`): the first public API o
 2. **Parsers** — `parser/`: table and alias (`"wizard as w"`, any case of `as`, D16), column references (1 to 3 parts), aliased selections (`"h.name as house"`), `Op` with `FromStr` over Kysely's operator list (`operator-node.ts:135`) and `Op::Custom` (D17), order-by direction, and values into `ValueNode`/`ValueListNode`. Each returns `Result`. Validation: table-driven unit tests for every accepted form and every rejected one (`"a.b.c"` as a table, `"a as b as c"`, `"s.t.c.d"`, `"lke"`, `""`), asserting the error variant. _Commit: `feat(core): parse references, aliases, operators, and values`._
 3. **Query compiler** — `QueryCompiler` trait (`compile_query(&RootNode, QueryId) -> Result<CompiledQuery>`), `DefaultQueryCompiler` as a visitor with Kysely's hooks (`append_value` / placeholder, identifier wrappers, `sanitize_identifier`, `sanitize_string_literal`, `visit_*` per node), fresh state per call (D13), the D18 rewrites (P7), and the shape checks (P5). `dialect/postgres/` overrides only what Kysely's Postgres compiler does (`$n`, `"` doubled); `dialect/sqlite/` uses `?`. Adapters carry `supports_returning` and `supports_transactional_ddl` as Kysely's do. Validation: compiler unit tests over hand-built trees for each node kind in both dialects, including a hostile identifier (`wizard"; drop table house; --` compiles to one quoted identifier) and an empty `in`. _Commit: `feat(core): compile the node tree to SQLite and Postgres SQL`._
 4. **Kiseri entry point and compile-only dialects** — the `Dialect` trait (object-safe, D5) with `create_query_compiler` and `create_adapter`; `PostgresDialect::compile_only()` and `SqliteDialect::compile_only()`; `Kiseri::new(impl Dialect)` holding them behind an `Arc`, `Clone`; `QueryCreator` with `select_from`, `insert_into`, `update_table`, `delete_from` returning empty builders whose `compile()` already works for `select_from("wizard").select_all()`. Validation: a doc test of `Kiseri::new` compiling `select * from "wizard"` in both dialects; `Kiseri` is `Send + Sync + Clone` (a static assertion test). _Commit: `feat(core): add the Kiseri entry point and compile-only dialects`._
-5. **Builders, expression builder, sql helpers** — select (`select`, `select_all`, `select_all_from`, `distinct`, `where_`, `where_ref`, `where_expr`, `inner_join`, `left_join`, `right_join`, `full_join`, `cross_join` with `on`/`on_ref`/`on_expr` in the join callback, `group_by`, `having`, `having_ref`, `having_expr`, `order_by` with direction, `limit`, `offset`), insert (`values` for one row or many, `columns`, `default_values`, `returning`, `returning_all`), update (`set` for one column or many, `where_*`, `returning*`), delete (`where_*`, `returning*`); `ExpressionBuilder` (`cmp`, `cmp_ref`, `and`, `or`, `not`, `exists`, `ref_`, `val`, `lit`, `select_from` for subqueries, so `in` accepts a subquery); the `sql` module (P8) with `AssertSqlSafe`. Every method takes `self` and returns `Self` (D13). Validation: unit tests per method in both dialects; a compile-fail doc test proving `sql::raw(String)` does not compile; every new public item's rustdoc ends with `Since v0.1.0.` (`rg -c 'Since v0.1.0' crates/kiseri/src` matches the count of `pub` items from `rg -c '^\s*pub (fn|struct|enum|trait|mod|type|const)' crates/kiseri/src`, with `pub(crate)` excluded). _Commit: `feat(core): add the query builders, expression builder, and sql helpers`._
+5. **Builders, expression builder, sql helpers** — select (`select`, `select_all`, `select_all_from`, `distinct`, `where_`, `where_ref`, `where_expr`, `inner_join`, `left_join`, `right_join`, `full_join`, `cross_join` (the three-argument join forms; the callback form is out of scope), `group_by`, `having`, `having_ref`, `having_expr`, `order_by` with direction, `limit`, `offset`), insert (`values` for one row or many, `columns`, `default_values`, `returning`, `returning_all`), update (`set` for one column or many, `where_*`, `returning*`), delete (`where_*`, `returning*`); `ExpressionBuilder` (`cmp`, `cmp_ref`, `and`, `or`, `not`, `exists`, `ref_`, `val`, `lit`, `select_from` for subqueries, so `in` accepts a subquery); the `sql` module (P8) with `AssertSqlSafe`. Every method takes `self` and returns `Self` (D13). Validation: unit tests per method in both dialects; a compile-fail doc test proving `sql::raw(String)` does not compile; every new public item's rustdoc ends with `Since v0.1.0.` (`rg -c 'Since v0.1.0' crates/kiseri/src` matches the count of `pub` items from `rg -c '^\s*pub (fn|struct|enum|trait|mod|type|const)' crates/kiseri/src`, with `pub(crate)` excluded). _Commit: `feat(core): add the query builders, expression builder, and sql helpers`._
 6. **Port Kysely's SQL expectations** — `crates/kiseri/tests/` with a `test_sql` helper (P9) and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers`. Each case whose builder calls are in this plan's surface is ported with its Postgres and SQLite expectations; names and data follow the sample-data rule (`person` becomes `wizard`, `pet` becomes `spell`, `Arnold` becomes `Harry`). Each file's module doc lists the skipped cases and the feature each waits for. Large verbatim fixtures carry Kysely's MIT notice (`rules.md`, "Licenses"). Where D16 or D18 deliberately differ, the test asserts kiseri's output and names the Kysely difference. Validation: `just test` green; the ported and skipped counts per file sum to Kysely's `testSql(` count for that file (table in the commit body). _Commit: `test(core): port Kysely's expected SQL for SQLite and Postgres`._
-7. **Docs sync, ledger close, handover** — `architecture.md` D35 (`Kiseri` with compile-only dialects) and D36 (`*_expr` method pairs); `rust.md` contracts (P3, P5, P7); `shape.md` module map; `README.md` "Planned API" replaced by a working example kept in sync by a doc test; `CHANGELOG.md` `[Unreleased]` entry; roadmap Phase 0 `landed (<commit>)` and Phase 1 `next`; this plan `done` and moved to `archive/`; `index.md` rows; a handover. Validation: every `file:line` cited in the changed docs resolves (`rg` over the cited paths); `rumdl check .` clean; the README example compiles as a doc test. _Commit: `docs: record the query tree and compiler design`._
+7. **Docs sync, ledger close, handover** — `architecture.md` D36 (`Kiseri` with compile-only dialects) and D37 (`*_expr` method pairs); D35 (builder input carriers) lands with phase 5; `rust.md` contracts (P3, P5, P7); `shape.md` module map; `README.md` "Planned API" replaced by a working example kept in sync by a doc test; `CHANGELOG.md` `[Unreleased]` entry; roadmap Phase 0 `landed (<commit>)` and Phase 1 `next`; this plan `done` and moved to `archive/`; `index.md` rows; a handover. Validation: every `file:line` cited in the changed docs resolves (`rg` over the cited paths); `rumdl check .` clean; the README example compiles as a doc test. _Commit: `docs: record the query tree and compiler design`._
 8. **Final validation** — the matrix below over the tree as it stands. Validation: all rows green. _Commit: none if green._
 
 ## Test matrix
@@ -118,6 +119,7 @@ Roadmap Phase 0 (`roadmap/roadmap-00001-port-phases.md`): the first public API o
 - **Execution** (`Driver`, `Connection`, `Row`, `execute`, transactions, `stream`, cancellation) — Phase 1.
 - **Feature-gated `Value` variants** (`Json`, `Uuid`, jiff dates) — Phase 1, with the drivers that bind them (P6).
 - **Schema builders and the migrator** — Phase 2.
+- **The join callback form** (`innerJoin(table, cb)` with `JoinBuilder` and `on`/`on_ref`/`on_expr`), **many-column `set(obj)`**, and **aliased expressions in `select`** — the callback is roadmap Phase 4 (owner, 2026-12-12); chained `.set()` covers many columns.
 - **CTEs, set operations, `on_conflict`, `case`, functions and aggregates, JSON helpers, `merge_into`, the named plugins, the `sql!` template macro** — Phase 4; the `Transformer` trait lands here so those plugins have a seam.
 - **The typed layer and `#[derive(FromRow)]`** — `kiseri-macros` comes online in Phase 1 (`FromRow`) and Phase 5 (`Table`).
 - **MySQL and MSSQL expectations** in the ported tests — kiseri targets SQLite and Postgres only.

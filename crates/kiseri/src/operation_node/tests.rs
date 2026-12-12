@@ -55,6 +55,7 @@ fn wizard_and_house() -> RootNode {
         from: Some(FromNode {
             froms: vec![aliased("wizard", "w")],
         }),
+        front_modifiers: vec![],
         selections: vec![
             SelectionNode {
                 selection: SelectionNodeChild::Reference(column_of("w", "first_name")),

@@ -2,8 +2,98 @@
 //!
 //! Operator text parses through [`Op`]'s `FromStr`; the operands arrive as nodes already.
 
-use crate::Value;
-use crate::operation_node::{BinaryOperationNode, ExpressionNode, Op, OperatorNode};
+use super::reference_parser::IntoReference;
+use super::value_parser::IntoOperand;
+use crate::operation_node::{
+    AndNode, BinaryOperationNode, ExpressionNode, Op, OperatorNode, OrNode, ParensNode, ValueNode,
+};
+use crate::{Error, Result, Value};
+
+/// An operator argument: an [`Op`] or its SQL spelling. An unknown spelling is an
+/// [`Error::InvalidOperator`].
+pub(crate) fn parse_op(operator: impl TryInto<Op, Error: Into<Error>>) -> Result<Op> {
+    operator.try_into().map_err(Into::into)
+}
+
+/// `left operator right` with `right` read as a value, a list, or an expression.
+pub(crate) fn parse_value_comparison(
+    left: impl IntoReference,
+    operator: impl TryInto<Op, Error: Into<Error>>,
+    right: impl IntoOperand,
+) -> Result<ExpressionNode> {
+    let (left, operator, right) = (left.into_reference()?, parse_op(operator)?, right.into_operand()?);
+    Ok(ExpressionNode::BinaryOperation(parse_value_binary_operation(
+        left, operator, right,
+    )))
+}
+
+/// `left operator right` with `right` read as a column or an expression.
+pub(crate) fn parse_referential_comparison(
+    left: impl IntoReference,
+    operator: impl TryInto<Op, Error: Into<Error>>,
+    right: impl IntoReference,
+) -> Result<ExpressionNode> {
+    let (left, operator, right) = (left.into_reference()?, parse_op(operator)?, right.into_reference()?);
+    Ok(ExpressionNode::BinaryOperation(parse_referential_binary_operation(
+        left, operator, right,
+    )))
+}
+
+/// Joins conditions with `and` or `or`, in parentheses when there is more than one. An empty
+/// list is `1 = 1` for `and` and `1 = 0` for `or`, so it keeps its meaning of "no restriction"
+/// and "nothing matches".
+pub(crate) fn parse_filter_list(list: Vec<ExpressionNode>, combinator: Combinator) -> ExpressionNode {
+    let count = list.len();
+    let mut nodes = list.into_iter();
+    let Some(first) = nodes.next() else {
+        let immediate = |value: i64| {
+            Box::new(ExpressionNode::Value(ValueNode {
+                value: Value::I64(value),
+                immediate: true,
+            }))
+        };
+        return ExpressionNode::BinaryOperation(BinaryOperationNode {
+            left_operand: immediate(1),
+            operator: OperatorNode { operator: Op::Eq },
+            right_operand: immediate(match combinator {
+                Combinator::And => 1,
+                Combinator::Or => 0,
+            }),
+        });
+    };
+    let combined = nodes.fold(first, |left, right| {
+        let (left, right) = (Box::new(left), Box::new(right));
+        match combinator {
+            Combinator::And => ExpressionNode::And(AndNode { left, right }),
+            Combinator::Or => ExpressionNode::Or(OrNode { left, right }),
+        }
+    });
+    if count > 1 {
+        ExpressionNode::Parens(ParensNode {
+            node: Box::new(combined),
+        })
+    } else {
+        combined
+    }
+}
+
+/// How [`parse_filter_list`] joins its conditions.
+#[derive(Clone, Copy)]
+pub(crate) enum Combinator {
+    And,
+    Or,
+}
+
+/// Adds `next` to an existing condition with `and`, as repeated `where` calls do.
+pub(crate) fn and_condition(existing: Option<ExpressionNode>, next: ExpressionNode) -> ExpressionNode {
+    match existing {
+        Some(left) => ExpressionNode::And(AndNode {
+            left: Box::new(left),
+            right: Box::new(next),
+        }),
+        None => next,
+    }
+}
 
 /// `left operator right` where `right` holds values.
 ///

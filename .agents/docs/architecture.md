@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T17:46:41+07:00
+updated: 2026-12-12T18:20:00+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -297,6 +297,28 @@ Where kiseri differs from Kysely:
 - `OperationNodeVisitor` returns nothing, so the printer does not implement it: its methods return `Result`.
 
 Rejected: a struct with a hook trait object (a second public trait for the same job); a `Mutex`-guarded shared buffer (Kysely's field state, unsafe to share); the printer implementing `OperationNodeVisitor` with the first error stored in a field.
+
+### D35. Builder inputs are typed carriers where Kysely overloads on runtime shape (owner, 2026-12-12)
+
+Kysely's builders take a string, an array, an object, an expression, or a callback in the same argument. Rust has no overloads, so each such argument takes a small public trait, and a value stays a bound parameter whichever carrier brings it:
+
+- `IntoOperand` (`rhs` of `where_`, `having`, `eb.cmp`, `set`): a scalar, `Value`, `Option<T>` (`None` binds null), a list (`Vec<T>`, `[T; N]`, `&[T]`), an `Expression`, a `Vec<Expression>`, or a `SelectQueryBuilder`. A `Vec<u8>` is a list of integers; bytes are `Value::Bytes`.
+- `IntoReference` (`lhs`, `not`, `exists`, `order_by`, `set` column): a `column`, `table.column`, or `schema.table.column` string, an `Expression`, or a subquery.
+- `IntoNames` (`select`, `returning`, `group_by`, `columns`, `sql::id`): one name or a list.
+- `IntoRows` (`insert_into(..).values(..)`): one row or several, a row being `[(column, value.into())]` or a `Vec` of such pairs. The columns are those named in any row in order of first appearance; a row that omits one writes `default` (`null` on SQLite, as Kysely's SQLite compiler does), and a repeated column keeps its last value.
+- `IntoOrderBy` (`order_by`): a reference alone sorts in the database's default order; `(reference, "asc" | "desc")` or `(reference, OrderByDirection)` sets one. A direction string other than `asc` and `desc` is `Error::InvalidOrderDirection` from `compile()`.
+- `Expression`: what `ExpressionBuilder` and the `sql` helpers return, one type where Kysely has `Expression`, `ExpressionWrapper`, and `RawBuilder`. It carries the first input error to the query that uses it.
+- `sql::IntoRawSql`: `&'static str` and `AssertSqlSafe<T: Into<String>>` only (D15). Users cannot implement it for `String` (orphan rule).
+- An operator is `impl TryInto<Op>`: an `Op`, or a `&str` through `TryFrom<&str> for Op`; `From<Infallible> for Error` lets `Op` itself satisfy the bound (D17).
+
+Where kiseri differs from Kysely:
+
+- `eb.lit` and `sql::lit` accept numbers, booleans, and null; text or bytes give `Error::InvalidImmediateValue` from `compile()`, where Kysely's `eb.lit` throws and `sql.lit` inlines any value.
+- `sql::join(items, separator)` always takes the separator; Kysely defaults it to `, `.
+- `limit` and `offset` take `impl Into<i64>` and bind it; Kysely takes a value expression.
+- The join callback (`innerJoin(table, cb)`), many-column `set(obj)`, and aliased expressions in `select` are not built; they wait for roadmap Phase 4 or a use. Chained `.set()` covers many columns.
+
+Rejected: a `row!` macro now (a macro design of its own; arrays of pairs read well enough); Kysely's object-literal overloads (no Rust equivalent that keeps types simple); one `IntoFilter` trait for the whole `where_` call (P2 of the plan: tuples read poorly and the errors confuse); sealing the traits (a user newtype may implement `IntoOperand`, and `IntoRawSql` is protected by the orphan rule).
 
 ## Open decisions
 

@@ -27,6 +27,32 @@ use crate::query_creator::QueryCreator;
 /// # Ok::<(), kiseri::Error>(())
 /// ```
 ///
+/// A query with a join, a condition, and an order, as on the front page:
+///
+/// ```
+/// use kiseri::Kiseri;
+/// use kiseri::dialect::postgres::PostgresDialect;
+///
+/// let db = Kiseri::new(PostgresDialect::compile_only());
+/// let wizards = db
+///     .select_from("wizard as w")
+///     .inner_join("house as h", "h.id", "w.house_id")
+///     .select(["w.first_name", "h.name as house"])
+///     .where_("h.name", "=", "Gryffindor")
+///     .order_by("w.first_name")
+///     .compile()?;
+/// assert_eq!(
+///     wizards.sql,
+///     concat!(
+///         r#"select "w"."first_name", "h"."name" as "house" from "wizard" as "w" "#,
+///         r#"inner join "house" as "h" on "h"."id" = "w"."house_id" "#,
+///         r#"where "h"."name" = $1 order by "w"."first_name""#,
+///     )
+/// );
+/// assert_eq!(wizards.parameters, [kiseri::Value::from("Gryffindor")]);
+/// # Ok::<(), kiseri::Error>(())
+/// ```
+///
 /// Since v0.1.0.
 #[derive(Clone)]
 pub struct Kiseri {

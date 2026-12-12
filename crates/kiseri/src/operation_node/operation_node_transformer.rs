@@ -5,8 +5,8 @@ use super::{
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode,
     LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
     PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReturningNode, RootNode, SchemableIdentifierNode,
-    SelectAllNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode, UnaryOperationNode, UpdateQueryNode,
-    ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
+    SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
+    UnaryOperationNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -59,6 +59,11 @@ pub trait OperationNodeTransformer {
     fn transform_select_query(&mut self, node: SelectQueryNode) -> SelectQueryNode {
         SelectQueryNode {
             from: node.from.map(|n| self.transform_from(n)),
+            front_modifiers: node
+                .front_modifiers
+                .into_iter()
+                .map(|n| self.transform_select_modifier(n))
+                .collect(),
             selections: node
                 .selections
                 .into_iter()
@@ -176,6 +181,11 @@ pub trait OperationNodeTransformer {
                 SelectionNodeChild::SelectAll(n) => SelectionNodeChild::SelectAll(self.transform_select_all(n)),
             },
         }
+    }
+
+    /// Rebuilds the `SelectModifierNode` from its transformed children.
+    fn transform_select_modifier(&mut self, node: SelectModifierNode) -> SelectModifierNode {
+        node
     }
 
     /// Rebuilds the `SelectAllNode` from its transformed children.

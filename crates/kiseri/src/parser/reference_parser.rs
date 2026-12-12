@@ -5,7 +5,8 @@ use crate::operation_node::{
     AliasNode, ColumnNode, ExpressionNode, ReferenceColumn, ReferenceNode, SchemableIdentifierNode, SelectionNodeChild,
     TableNode,
 };
-use crate::{Error, Result};
+use crate::query_builder::SelectQueryBuilder;
+use crate::{Error, Expression, Result};
 
 /// Parses `column`, `table.column`, and `schema.table.column`.
 ///
@@ -59,6 +60,82 @@ pub(crate) fn parse_column_name(column: &str) -> ColumnNode {
     }
 }
 
+/// What may stand where a column is expected: a `column`, `table.column`, or `schema.table.column`
+/// string, an [`Expression`], or a subquery.
+///
+/// A malformed string is an error that `compile()` returns.
+///
+/// Since v0.1.0.
+pub trait IntoReference {
+    /// Parses the reference into a node, or returns the error it carries.
+    fn into_reference(self) -> Result<ExpressionNode>;
+}
+
+impl IntoReference for &str {
+    fn into_reference(self) -> Result<ExpressionNode> {
+        parse_string_reference(self).map(ExpressionNode::Reference)
+    }
+}
+
+impl IntoReference for String {
+    fn into_reference(self) -> Result<ExpressionNode> {
+        self.as_str().into_reference()
+    }
+}
+
+impl IntoReference for Expression {
+    fn into_reference(self) -> Result<ExpressionNode> {
+        self.into_node()
+    }
+}
+
+impl IntoReference for SelectQueryBuilder {
+    fn into_reference(self) -> Result<ExpressionNode> {
+        self.into_node()
+    }
+}
+
+/// One name or a list of names: `"first_name"`, `["first_name", "last_name"]`, or a `Vec` of them.
+///
+/// Used where Kysely takes one selection or an array of them (`select`, `group_by`, `returning`,
+/// `columns`).
+///
+/// Since v0.1.0.
+pub trait IntoNames {
+    /// The names, in order.
+    fn into_names(self) -> Vec<String>;
+}
+
+impl IntoNames for &str {
+    fn into_names(self) -> Vec<String> {
+        vec![self.to_owned()]
+    }
+}
+
+impl IntoNames for String {
+    fn into_names(self) -> Vec<String> {
+        vec![self]
+    }
+}
+
+impl<S: AsRef<str>, const N: usize> IntoNames for [S; N] {
+    fn into_names(self) -> Vec<String> {
+        self.iter().map(|name| name.as_ref().to_owned()).collect()
+    }
+}
+
+impl<S: AsRef<str>> IntoNames for Vec<S> {
+    fn into_names(self) -> Vec<String> {
+        self.iter().map(|name| name.as_ref().to_owned()).collect()
+    }
+}
+
+impl<S: AsRef<str>> IntoNames for &[S] {
+    fn into_names(self) -> Vec<String> {
+        self.iter().map(|name| name.as_ref().to_owned()).collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,6 +169,15 @@ mod tests {
         for (input, expected) in cases {
             assert_eq!(parse_string_reference(input), Ok(expected), "input {input:?}");
         }
+    }
+
+    #[test]
+    fn names_take_one_or_many() {
+        assert_eq!("a".into_names(), ["a"]);
+        assert_eq!(String::from("a").into_names(), ["a"]);
+        assert_eq!(["a", "b"].into_names(), ["a", "b"]);
+        assert_eq!(vec![String::from("a")].into_names(), ["a"]);
+        assert_eq!((&["a", "b"][..]).into_names(), ["a", "b"]);
     }
 
     #[test]
