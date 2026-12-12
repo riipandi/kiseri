@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-11T23:30:00+07:00
+updated: 2026-12-12T17:24:07+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -9,9 +9,20 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 
 > Phases of the port, in order. Each phase becomes a plan in `plans/` before any code; a plan runs only on the owner's go-ahead.
 
+## Status
+
+| ID | Entry | Status | Where | Updated |
+| --- | --- | --- | --- | --- |
+| Phase 0 | AST and compiler | taken (plan-00001) | `plans/plan-00001-ast-and-compiler.md` | 2026-12-12 |
+| Phase 1 | Execution | waiting on Phase 0 | — | 2026-12-11 |
+| Phase 2 | Schema and migrations | waiting on Phase 1 | — | 2026-12-11 |
+| Phase 3 | CLI | waiting on Phase 2 | — | 2026-12-11 |
+| Phase 4 | Surface parity | parked | — | 2026-12-11 |
+| Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
+
 ## Phase 0: AST and compiler (no I/O)
 
-- status: next · updated 2026-12-11
+- status: taken (plan-00001) · updated 2026-12-12
 
 `Node` enums for the select, insert, update, and delete trees; the `Transformer` and `Visitor` traits (from `operation-node/operation-node-transformer.ts`); the `QueryCompiler` trait and `DefaultQueryCompiler` with overridable hooks; `CompiledQuery { sql, parameters }`; the untyped select, insert, update, and delete builders with `where_`, joins, `order_by`, `limit`, and `returning`; the SQLite and Postgres compilers, all in `kiseri`. Tests are SQL snapshots per dialect, ported from Kysely's `test/node/src/`.
 

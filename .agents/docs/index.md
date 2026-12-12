@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-11T23:00:00+07:00
+updated: 2026-12-12T17:24:07+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -31,8 +31,9 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer). |
+| `plans/plan-00001-ast-and-compiler.md` | Roadmap Phase 0: node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, Kysely SQL parity tests. in-progress. |
 
-`plans/`, `issues/`, `handover/`, `audit/`, and `archive/` appear with their first file (`agent-docs` skill).
+`issues/`, `handover/`, `audit/`, and `archive/` appear with their first file (`agent-docs` skill).
 
 ## Terms
 
