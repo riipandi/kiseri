@@ -1,4 +1,9 @@
-# Kiseri
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docsite/brand/logo-wordmark-dark.svg">
+    <img src="docsite/brand/logo-wordmark.svg" alt="Kiseri" height="48">
+  </picture>
+</h1>
 
 A SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
