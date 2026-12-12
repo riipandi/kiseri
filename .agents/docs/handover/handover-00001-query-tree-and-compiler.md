@@ -1,18 +1,18 @@
 ---
-status: partial
+status: done
 created: 2026-12-12T18:12:34+07:00
 plan: plan-00001-ast-and-compiler
 ---
 
-# Handover: query tree and compilers landed, final validation pending
+# Handover: query tree and compilers landed, final validation green
 
 ## What this session did
 
-Ran plan-00001 (roadmap Phase 0) on `feat/ast-and-compiler`: the operation-node tree, parsers, the default compiler with the SQLite and Postgres dialects, `Kiseri` with compile-only dialects, the select, insert, update, and delete builders, the expression builder and `sql` helpers, and the ported SQL expectations. Nothing runs against a database yet; `kiseri` has no driver. Phases 1 to 7 are committed; phase 8 (final validation, the plan's test matrix over the tree) has not run, so this handover is `partial` and the plan is still live in `plans/` with status `in-progress`.
+Ran plan-00001 (roadmap Phase 0) on `feat/ast-and-compiler`: the operation-node tree, parsers, the default compiler with the SQLite and Postgres dialects, `Kiseri` with compile-only dialects, the select, insert, update, and delete builders, the expression builder and `sql` helpers, and the ported SQL expectations. Nothing runs against a database yet; `kiseri` has no driver. Phases 1 to 7 are committed and phase 8 (final validation) is done: the test matrix is green (176 nextest tests, 14 doc tests, `just lint`, `KACHE=false just verify`), with no code change. The plan is `done` and archived.
 
 Decisions recorded in `architecture.md`: D34 (compiler hooks as a stateless trait, a private printer per compile), D35 (builder input carriers: `IntoOperand`, `IntoReference`, `IntoNames`, `IntoRows`, `IntoOrderBy`, `Expression`, `IntoRawSql`), D36 (`Kiseri` with compile-only dialects), D37 (two methods where Kysely overloads). Contracts from the plan's P3, P5, and P7 are in `rust.md`; the module map is in `shape.md`.
 
-Ledger moves: roadmap Phase 0 is `landed (plan-00001, 3c9873b)` and Phase 1 is `next`; `index.md` has rows for the plan and this handover. The plan moves to `archive/` (name unchanged) after phase 8 and its row moves with it.
+Ledger moves: roadmap Phase 0 is `landed (plan-00001, 3c9873b)` and Phase 1 is `next`; `index.md` has rows for the plan and this handover. The plan is in `archive/plan-00001-ast-and-compiler.md` and the index row moved with it.
 
 ## Commits (this slice)
 
@@ -23,13 +23,14 @@ Ledger moves: roadmap Phase 0 is `landed (plan-00001, 3c9873b)` and Phase 1 is `
 - `2bed54e` phase 4, `feat(core): add the Kiseri entry point and compile-only dialects`.
 - `5b25d00` phase 5, `feat(core): add the query builders, expression builder, and sql helpers`.
 - `3c9873b` phase 6, `test(core): port Kysely's expected SQL for SQLite and Postgres` (58 ported, 155 skipped of 213 `testSql(` cases; the per-file counts are in each test file's module doc).
-- Phase 7, `docs: record the query tree and compiler design`: the commit that adds this file.
+- `14d16e6` phase 7, `docs: record the query tree and compiler design` (adds this file).
+- Phase 8 and the ledger close: `docs: close the query tree and compiler plan`.
 
 ## What stayed open / the trap
 
 Open threads:
 
-1. Phase 8 of the plan: run the test matrix over the tree (`KACHE=false just verify`, `cargo nextest run -p kiseri --test '*'`, `cargo test -p kiseri --doc`), then set the plan to `done`, move it to `archive/`, move its index row, and flip this handover to `done`.
+1. `issues/issue-00001-raw-sql-reachable-without-assert.md`, found by the phase 8 security pass: `Op::Custom(RawNode)` puts a dynamic `String` into SQL without `AssertSqlSafe` (open; needs an API decision before v0.1.0 ships), plus two node-level compiler edges that no builder reaches (`--1` from a unary minus over a negative immediate; a text immediate escapes only `'`).
 2. The pull request for `feat/ast-and-compiler` (release target v0.1.0); no agent pushed it, so check `git status -sb` for the remote state first.
 3. `docs/docsite-design` (not merged) edits `README.md` (wordmark, roadmap lines) and `rules.md`; `chore/docker-packaging` is also unmerged. Merge or rebase them after this branch; the README conflict should be limited to the "Example" section versus the top and roadmap lines.
 

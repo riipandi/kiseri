@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-12T18:12:34+07:00
+updated: 2026-12-12T18:17:50+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -31,10 +31,11 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer). |
-| `plans/plan-00001-ast-and-compiler.md` | Roadmap Phase 0: node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations. in-progress: phases 1 to 7 committed, phase 8 (final validation) pending; archives after it. |
-| `handover/handover-00001-query-tree-and-compiler.md` | What plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. partial until phase 8 runs. |
+| `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reaches SQL text without `AssertSqlSafe` (open), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (both parked). |
+| `handover/handover-00001-query-tree-and-compiler.md` | What plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. done: phase 8 green, plan archived. |
+| `archive/plan-00001-ast-and-compiler.md` | done: Roadmap Phase 0 (node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations); all eight phases done, test matrix green. |
 
-`issues/`, `audit/`, and `archive/` appear with their first file (`agent-docs` skill).
+`audit/` appears with its first file (`agent-docs` skill).
 
 ## Terms
 

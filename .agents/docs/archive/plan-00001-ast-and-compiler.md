@@ -1,40 +1,40 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-12T17:24:07+07:00
-updated: 2026-12-12T18:12:15+07:00
+updated: 2026-12-12T18:17:35+07:00
 phases:
     - id: 1
       title: Values, errors, compiled query, and the node tree
-      status: committed
+      status: done
       note: a85ac2e
     - id: 2
       title: Parsers for references, aliases, operators, and values
-      status: committed
+      status: done
       note: 7e27615
     - id: 3
       title: Query compiler with SQLite and Postgres dialects
-      status: committed
+      status: done
       note: 62cdcf4
     - id: 4
       title: Kiseri entry point and compile-only dialects
-      status: committed
+      status: done
       note: 2bed54e
     - id: 5
       title: Select, insert, update, and delete builders, expression builder, sql helpers
-      status: committed
+      status: done
       note: 5b25d00
     - id: 6
       title: Port Kysely's SQL expectations for SQLite and Postgres
-      status: committed
+      status: done
       note: 3c9873b
     - id: 7
       title: Docs sync, ledger close, handover
-      status: committed
-      note: this commit; the plan stays live until phase 8 runs, then archives
+      status: done
+      note: 14d16e6
     - id: 8
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: matrix green (176 unit and 61 parity tests, 14 doc tests, lint, KACHE=false just verify); no code change; open finding in issue-00001
 ---
 
 # Build the query tree and compilers: untyped builders compile to SQLite and Postgres SQL
@@ -113,6 +113,18 @@ Roadmap Phase 0 (`roadmap/roadmap-00001-port-phases.md`): the first public API o
 | Integration | `just test-sqlite` / `just test-pg` | n/a: no driver yet |
 | CLI | `kiseri` against a scratch database | n/a: the CLI is untouched |
 | E2E | — | n/a: no I/O in this plan |
+
+### Result (phase 8, 2026-12-12)
+
+| What | Result |
+| --- | --- |
+| Unit | `cargo nextest run -p kiseri`: 176 passed (unit and parity) |
+| Kysely parity | `cargo nextest run -p kiseri --test '*'`: 61 passed, both dialects |
+| SQL safety | `sql_injection`, `sanitize_identifiers`, hostile-identifier unit test, and the `compile_fail` doc test pass; the security pass found `Op::Custom(RawNode)` reaching SQL text without `AssertSqlSafe` and two node-level compiler edges, filed as `issues/issue-00001-raw-sql-reachable-without-assert.md` |
+| Doc tests | `cargo test -p kiseri --doc`: 13 passed, 1 compile-fail passed |
+| Lint | `just lint`: 0 warnings |
+| Full gate | `KACHE=false just verify`: format-check, check, lint, test, doc, deny all green |
+| Features, Integration, CLI, E2E | n/a, as above |
 
 ## Explicitly out of scope
 
