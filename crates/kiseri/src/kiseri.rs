@@ -1,0 +1,154 @@
+//! Mirrors Kysely's `kysely.ts`, without the driver, transactions, schema module, and plugins.
+
+use std::ops::Deref;
+
+use crate::dialect::Dialect;
+use crate::query_builder::QueryContext;
+use crate::query_creator::QueryCreator;
+
+/// The entry point: one instance per database, cheap to clone and shared across threads.
+///
+/// Kysely's `Kysely` extends `QueryCreator`; `Kiseri` dereferences to it, so
+/// `db.select_from("wizard")` reads the same and the query-starting methods live in one place.
+///
+/// ```
+/// use kiseri::Kiseri;
+/// use kiseri::dialect::postgres::PostgresDialect;
+/// use kiseri::dialect::sqlite::SqliteDialect;
+///
+/// let postgres = Kiseri::new(PostgresDialect::compile_only());
+/// let sqlite = Kiseri::new(SqliteDialect::compile_only());
+///
+/// let query = postgres.select_from("wizard").select_all().compile()?;
+/// assert_eq!(query.sql, r#"select * from "wizard""#);
+///
+/// let query = sqlite.select_from("wizard").select_all().compile()?;
+/// assert_eq!(query.sql, r#"select * from "wizard""#);
+/// # Ok::<(), kiseri::Error>(())
+/// ```
+///
+/// Since v0.1.0.
+#[derive(Clone)]
+pub struct Kiseri {
+    creator: QueryCreator,
+}
+
+impl Kiseri {
+    /// Creates an instance that compiles queries for `dialect`.
+    ///
+    /// Since v0.1.0.
+    pub fn new(dialect: impl Dialect + 'static) -> Self {
+        let context = QueryContext {
+            compiler: dialect.create_query_compiler(),
+            adapter: dialect.create_adapter(),
+        };
+        Self {
+            creator: QueryCreator::new(context),
+        }
+    }
+}
+
+impl Deref for Kiseri {
+    type Target = QueryCreator;
+
+    fn deref(&self) -> &QueryCreator {
+        &self.creator
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Kiseri;
+    use crate::dialect::postgres::PostgresDialect;
+    use crate::dialect::sqlite::SqliteDialect;
+    use crate::query_builder::{DeleteQueryBuilder, InsertQueryBuilder, SelectQueryBuilder, UpdateQueryBuilder};
+    use crate::{Error, Result};
+
+    fn both() -> [Kiseri; 2] {
+        [
+            Kiseri::new(PostgresDialect::compile_only()),
+            Kiseri::new(SqliteDialect::compile_only()),
+        ]
+    }
+
+    #[test]
+    fn handles_cross_threads() {
+        fn send_sync<T: Send + Sync>() {}
+        fn clone<T: Clone>() {}
+        send_sync::<Kiseri>();
+        send_sync::<SelectQueryBuilder>();
+        send_sync::<InsertQueryBuilder>();
+        send_sync::<UpdateQueryBuilder>();
+        send_sync::<DeleteQueryBuilder>();
+        clone::<Kiseri>();
+    }
+
+    #[test]
+    fn delete_from_compiles() -> Result<()> {
+        for db in both() {
+            assert_eq!(db.delete_from("wizard").compile()?.sql, r#"delete from "wizard""#);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn select_from_with_schema_and_alias() -> Result<()> {
+        for db in both() {
+            let sql = db.select_from("hogwarts.wizard as w").select_all().compile()?.sql;
+            assert_eq!(sql, r#"select * from "hogwarts"."wizard" as "w""#);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn select_without_selection_is_an_error() {
+        for db in both() {
+            assert_eq!(
+                db.select_from("wizard").compile().unwrap_err(),
+                Error::EmptySelection {
+                    table: "wizard".to_owned()
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn empty_insert_and_update_are_errors() {
+        for db in both() {
+            assert_eq!(
+                db.insert_into("wizard").compile().unwrap_err(),
+                Error::EmptyInsert {
+                    table: "wizard".to_owned()
+                }
+            );
+            assert_eq!(
+                db.update_table("wizard").compile().unwrap_err(),
+                Error::EmptyUpdate {
+                    table: "wizard".to_owned()
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn a_parse_error_is_returned_by_compile() {
+        let invalid = || Error::InvalidReference {
+            reference: "a.b.c".to_owned(),
+        };
+        for db in both() {
+            assert_eq!(db.select_from("a.b.c").select_all().compile().unwrap_err(), invalid());
+            assert_eq!(db.insert_into("a.b.c").compile().unwrap_err(), invalid());
+            assert_eq!(db.update_table("a.b.c").compile().unwrap_err(), invalid());
+            assert_eq!(db.delete_from("a.b.c").compile().unwrap_err(), invalid());
+        }
+    }
+
+    #[test]
+    fn a_clone_compiles_the_same_query() -> Result<()> {
+        let db = Kiseri::new(PostgresDialect::compile_only());
+        let query = db.select_from("spell").select_all();
+        assert_eq!(query.clone().compile()?.sql, query.compile()?.sql);
+        assert_eq!(db.clone().delete_from("spell").compile()?.sql, r#"delete from "spell""#);
+        Ok(())
+    }
+}

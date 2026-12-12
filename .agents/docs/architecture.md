@@ -285,7 +285,7 @@ Rejected: one root `kiseri.toml` with `[apps.<name>]` tables and `--app` (the ro
 
 Rejected: the `Migrator` API alone (every user rewrites flags, output, and the guard); exported commands without hooks (users wrap `execute` to observe single migrations).
 
-### D36. Compiler hooks are a stateless trait; each compile writes into a private printer (2026-12-12)
+### D34. Compiler hooks are a stateless trait; each compile writes into a private printer (2026-12-12)
 
 `DefaultQueryCompiler` is a trait whose provided methods are Kysely's hooks (`get_left_identifier_wrapper`, `get_right_identifier_wrapper`, `get_current_parameter_placeholder`, `sanitize_identifier`, `sanitize_string_literal`, `append_immediate_value`, `visit_default_insert_value`); a dialect implements it for a unit struct and overrides what Kysely's subclass overrides, and a blanket impl makes it a `QueryCompiler`. The SQL and parameters of one call live in a private `Printer`, so the compiler is `&self`, `Send + Sync`, and shared by every query of a `Kiseri` (D13). As in Kysely the default placeholder is `$n` and `SqliteQueryCompiler` overrides it with `?`; Postgres overrides only `sanitize_identifier`. A query node wraps itself in parentheses unless it is the root or the direct child of a parenthesis (an `insert`, `update`, or `delete` also under raw SQL), as Kysely's `parentNode` checks do.
 

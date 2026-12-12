@@ -4,13 +4,16 @@
 //! error here, and the builders store the first one until `compile()`.
 
 // The builders call these; until then only the tests do.
-#![allow(dead_code)]
-
+#[allow(dead_code)]
 pub(crate) mod binary_operation_parser;
+#[allow(dead_code)]
 pub(crate) mod order_by_parser;
+#[allow(dead_code)]
 pub(crate) mod reference_parser;
+#[allow(dead_code)]
 pub(crate) mod select_parser;
 pub(crate) mod table_parser;
+#[allow(dead_code)]
 pub(crate) mod value_parser;
 
 use crate::operation_node::IdentifierNode;
