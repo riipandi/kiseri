@@ -34,7 +34,8 @@ pub(crate) fn parse_safe_immediate_value(value: Value) -> Result<ExpressionNode>
         Value::Null | Value::Bool(_) | Value::I64(_) | Value::F64(_) => {
             Ok(ExpressionNode::Value(ValueNode { value, immediate: true }))
         }
-        Value::Text(_) | Value::Bytes(_) => Err(Error::InvalidImmediateValue {
+        // Text, bytes, and the feature-gated variants have no safe literal form.
+        _ => Err(Error::InvalidImmediateValue {
             value: format!("{value:?}"),
         }),
     }

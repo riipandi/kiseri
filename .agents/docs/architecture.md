@@ -66,7 +66,7 @@ Rejected: typed-first in Diesel's style (compile times, error messages, slowest 
 
 ### D4. A closed `Value` enum for parameters
 
-`Null`, `Bool`, `I64`, `F64`, `Text`, `Bytes`, and feature-gated `Json` (`serde_json`), `Uuid` (`uuid`), and date and time variants on `jiff` (owner, 2026-12-11). Plugins, the CLI, and `dyn Dialect` need one parameter type; each driver maps it to its own binding.
+`Null`, `Bool`, `I64`, `F64`, `Text`, `Bytes`, and feature-gated `Json` (`serde_json`), `Uuid` (`uuid`), and `Date`, `Time`, `DateTime`, `Timestamp` on `jiff` (owner, 2026-12-11; `civil::Date`, `civil::Time`, `civil::DateTime`, `Timestamp`). Features are `json`, `uuid`, `jiff`; none is on by default. Decoding is lenient where SQLite hands back text or blobs: `FromValue` for `serde_json::Value` and the jiff types also parses `Text`, and for `Uuid` also reads 16 `Bytes` or `Text`; a parse error names the type and never echoes the text (`row.rs`). The compiler rejects the new variants as immediate values. Plugins, the CLI, and `dyn Dialect` need one parameter type; each driver maps it to its own binding.
 
 Rejected: generic `T: Encode` binding (driver-specific, breaks object safety); `chrono` (deprecated in rusqlite 0.44); `time` or both (two sets of conversions).
 

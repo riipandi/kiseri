@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `kiseri`: the `Value` and `Error` types, and the operation-node tree with `OperationNodeTransformer` and `OperationNodeVisitor` for rewriting or inspecting a query.
 - `kiseri`: the driver contracts (`Driver`, `DatabaseConnection`, `QueryResult`, in `kiseri::driver`, object-safe with boxed futures), `SqliteDialect::new(driver)` and `PostgresDialect::new(driver)`, and the execute methods on the four builders: `execute`, `execute_take_first`, `execute_take_first_or_throw`, their `_as` variants for any `FromRow` type, and `execute_result` on the write builders (`InsertResult`, `UpdateResult`, `DeleteResult`). A `compile_only()` dialect returns `Error::NoDriver` when a query runs. No driver crate runs queries yet.
 - `kiseri`: `Row` with `get` by name or position, `FromValue` (integers are range-checked, and a decode error names the column), `FromRow`, and the `DatabaseError` trait with `DatabaseErrorKind`.
+- `kiseri`: `Value::Json`, `Value::Uuid`, `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, behind the `json` (`serde_json`), `uuid`, and `jiff` features, none on by default. Each has `From` and `FromValue`; the JSON and jiff types also decode from text and `Uuid` from text or 16 bytes, which is what SQLite returns.
 - `kiseri`: `UpdateQueryBuilder::set_expr(column, |eb| ...)` assigns an expression built by the `ExpressionBuilder`.
 
 ### Changed

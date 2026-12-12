@@ -64,8 +64,9 @@ pub trait DefaultQueryCompiler {
 
     /// Writes a value into the SQL text instead of binding it.
     ///
-    /// Text is quoted through [`DefaultQueryCompiler::sanitize_string_literal`]. Bytes and floats
-    /// that are not finite have no literal form and return [`Error::InvalidImmediateValue`].
+    /// Text is quoted through [`DefaultQueryCompiler::sanitize_string_literal`]. Bytes, floats
+    /// that are not finite, and the JSON, UUID, and date variants have no literal form and return
+    /// [`Error::InvalidImmediateValue`].
     fn append_immediate_value(&self, sql: &mut String, value: &Value) -> Result<()> {
         match value {
             Value::Null => sql.push_str("null"),
@@ -81,7 +82,8 @@ pub trait DefaultQueryCompiler {
                 sql.push_str(&self.sanitize_string_literal(v));
                 sql.push('\'');
             }
-            Value::F64(_) | Value::Bytes(_) => {
+            // Bytes, non-finite floats, and the feature-gated variants have no literal form.
+            _ => {
                 return Err(Error::InvalidImmediateValue {
                     value: format!("{value:?}"),
                 });

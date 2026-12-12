@@ -25,6 +25,9 @@ todo = "warn"
 [workspace.dependencies]
 thiserror = "2.0.21"
 futures-core = "0.3.34"
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
+uuid = { version = "1.29.3", default-features = false }
 
 # Line tables keep backtraces readable while cutting debug info, so dev builds link faster and cache smaller.
 [profile.dev]

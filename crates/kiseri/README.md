@@ -10,6 +10,16 @@ A dialect-aware SQL query builder for Rust. You build queries with method chains
 - The SQL compilers and adapters for SQLite and PostgreSQL, behind `Kiseri::new(PostgresDialect::compile_only())` and its SQLite twin.
 - Coming: the traits a database driver implements, the schema builders, plugins that rewrite a query before it compiles, and the migrator. This crate talks to no database by itself.
 
+## Features
+
+None is on by default. Each adds a `Value` variant with `From` and `FromValue` conversions.
+
+| Feature | Adds | Crate |
+| --- | --- | --- |
+| `json` | `Value::Json` | `serde_json` |
+| `uuid` | `Value::Uuid` | `uuid` |
+| `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, `Value::Timestamp` | `jiff` |
+
 ## Drivers
 
 Add one driver crate next to `kiseri`:

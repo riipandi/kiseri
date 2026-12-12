@@ -127,6 +127,10 @@ impl RowIndex for &str {
 /// `Option<T>` (as `None`) or to `Value`. A `bool` also reads the integers `0` and `1`, because
 /// SQLite has no boolean storage. Floats and integers do not convert to each other.
 ///
+/// With their features on, `serde_json::Value` and the jiff types also read `Text` (JSON, ISO 8601
+/// dates and times, RFC 3339 timestamps) and `Uuid` also reads 16 `Bytes` or `Text`, because
+/// SQLite hands those back as text or blobs. A parse failure names the type, not the text.
+///
 /// Since v0.1.0.
 pub trait FromValue: Sized {
     /// Converts `value`, or says why it cannot. [`Row::get`] adds the column name.
@@ -156,6 +160,18 @@ fn kind(value: &Value) -> &'static str {
         Value::F64(_) => "float",
         Value::Text(_) => "text",
         Value::Bytes(_) => "bytes",
+        #[cfg(feature = "json")]
+        Value::Json(_) => "json",
+        #[cfg(feature = "uuid")]
+        Value::Uuid(_) => "uuid",
+        #[cfg(feature = "jiff")]
+        Value::Date(_) => "date",
+        #[cfg(feature = "jiff")]
+        Value::Time(_) => "time",
+        #[cfg(feature = "jiff")]
+        Value::DateTime(_) => "datetime",
+        #[cfg(feature = "jiff")]
+        Value::Timestamp(_) => "timestamp",
     }
 }
 
@@ -222,6 +238,54 @@ impl FromValue for Vec<u8> {
             _ => mismatch(value, "bytes"),
         }
     }
+}
+
+#[cfg(feature = "json")]
+impl FromValue for serde_json::Value {
+    fn from_value(value: &Value) -> std::result::Result<Self, String> {
+        match value {
+            Value::Json(json) => Ok(json.clone()),
+            Value::Text(text) => serde_json::from_str(text)
+                .map_err(|e| format!("invalid JSON text at line {} column {}", e.line(), e.column())),
+            _ => mismatch(value, "json"),
+        }
+    }
+}
+
+#[cfg(feature = "uuid")]
+impl FromValue for uuid::Uuid {
+    fn from_value(value: &Value) -> std::result::Result<Self, String> {
+        match value {
+            Value::Uuid(uuid) => Ok(*uuid),
+            Value::Bytes(bytes) => uuid::Uuid::from_slice(bytes)
+                .map_err(|_| format!("expected 16 bytes for a uuid, found {}", bytes.len())),
+            Value::Text(text) => uuid::Uuid::parse_str(text).map_err(|_| "invalid uuid text".to_owned()),
+            _ => mismatch(value, "uuid"),
+        }
+    }
+}
+
+#[cfg(feature = "jiff")]
+macro_rules! jiff_types {
+    ($($ty:ty => $variant:ident, $name:literal),* $(,)?) => {$(
+        impl FromValue for $ty {
+            fn from_value(value: &Value) -> std::result::Result<Self, String> {
+                match value {
+                    Value::$variant(v) => Ok(*v),
+                    Value::Text(text) => text.parse().map_err(|_| format!("invalid {} text", $name)),
+                    _ => mismatch(value, $name),
+                }
+            }
+        }
+    )*};
+}
+
+#[cfg(feature = "jiff")]
+jiff_types! {
+    jiff::civil::Date => Date, "date",
+    jiff::civil::Time => Time, "time",
+    jiff::civil::DateTime => DateTime, "datetime",
+    jiff::Timestamp => Timestamp, "timestamp",
 }
 
 impl<T: FromValue> FromValue for Option<T> {
@@ -303,5 +367,93 @@ mod tests {
         assert!(bool::from_value(&Value::I64(2)).is_err());
         assert!(f64::from_value(&Value::I64(2)).is_err());
         assert_eq!(<Vec<u8>>::from_value(&Value::Bytes(vec![1])), Ok(vec![1]));
+    }
+
+    #[cfg(feature = "json")]
+    #[test]
+    fn json_round_trips_and_parses_text() {
+        let json = serde_json::json!({"spell": "Lumos", "level": 1});
+        let value = Value::from(json.clone());
+        assert_eq!(value, Value::Json(json.clone()));
+        assert_eq!(serde_json::Value::from_value(&value), Ok(json.clone()));
+        assert_eq!(
+            serde_json::Value::from_value(&Value::from(r#"{"spell":"Lumos","level":1}"#)),
+            Ok(json)
+        );
+        assert_eq!(Option::<serde_json::Value>::from_value(&Value::Null), Ok(None));
+        assert_eq!(
+            serde_json::Value::from_value(&Value::from("{secret")),
+            Err("invalid JSON text at line 1 column 2".to_owned())
+        );
+        assert_eq!(
+            serde_json::Value::from_value(&Value::I64(1)),
+            Err("expected json, found integer".to_owned())
+        );
+    }
+
+    #[cfg(feature = "uuid")]
+    #[test]
+    fn uuid_round_trips_and_reads_blob_and_text() {
+        let id = uuid::Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
+        assert_eq!(Value::from(id), Value::Uuid(id));
+        assert_eq!(uuid::Uuid::from_value(&Value::Uuid(id)), Ok(id));
+        assert_eq!(uuid::Uuid::from_value(&Value::Bytes(id.as_bytes().to_vec())), Ok(id));
+        assert_eq!(uuid::Uuid::from_value(&Value::from(id.to_string())), Ok(id));
+        assert_eq!(
+            uuid::Uuid::from_value(&Value::Bytes(vec![1, 2, 3])),
+            Err("expected 16 bytes for a uuid, found 3".to_owned())
+        );
+        assert_eq!(
+            uuid::Uuid::from_value(&Value::from("not-a-uuid")),
+            Err("invalid uuid text".to_owned())
+        );
+        assert_eq!(
+            uuid::Uuid::from_value(&Value::Bool(true)),
+            Err("expected uuid, found bool".to_owned())
+        );
+    }
+
+    #[cfg(feature = "jiff")]
+    #[test]
+    fn jiff_types_round_trip_and_parse_text() {
+        use jiff::civil::{Date, DateTime, Time};
+
+        let date = Date::constant(1980, 7, 31);
+        let time = Time::constant(23, 59, 1, 0);
+        let datetime = DateTime::constant(1991, 6, 19, 9, 30, 0, 0);
+        let timestamp: jiff::Timestamp = "1997-06-26T08:00:00Z".parse().unwrap();
+
+        assert_eq!(Value::from(date), Value::Date(date));
+        assert_eq!(Value::from(time), Value::Time(time));
+        assert_eq!(Value::from(datetime), Value::DateTime(datetime));
+        assert_eq!(Value::from(timestamp), Value::Timestamp(timestamp));
+
+        assert_eq!(Date::from_value(&Value::Date(date)), Ok(date));
+        assert_eq!(Time::from_value(&Value::Time(time)), Ok(time));
+        assert_eq!(DateTime::from_value(&Value::DateTime(datetime)), Ok(datetime));
+        assert_eq!(jiff::Timestamp::from_value(&Value::Timestamp(timestamp)), Ok(timestamp));
+
+        assert_eq!(Date::from_value(&Value::from("1980-07-31")), Ok(date));
+        assert_eq!(Time::from_value(&Value::from("23:59:01")), Ok(time));
+        assert_eq!(DateTime::from_value(&Value::from("1991-06-19T09:30:00")), Ok(datetime));
+        assert_eq!(DateTime::from_value(&Value::from("1991-06-19 09:30:00")), Ok(datetime));
+        assert_eq!(jiff::Timestamp::from_value(&Value::from("1997-06-26T08:00:00Z")), Ok(timestamp));
+        assert_eq!(Option::<Date>::from_value(&Value::Null), Ok(None));
+
+        assert_eq!(Date::from_value(&Value::from("Harry")), Err("invalid date text".to_owned()));
+        assert_eq!(Time::from_value(&Value::from("late")), Err("invalid time text".to_owned()));
+        assert_eq!(
+            DateTime::from_value(&Value::from("soon")),
+            Err("invalid datetime text".to_owned())
+        );
+        assert_eq!(
+            jiff::Timestamp::from_value(&Value::from("1997-06-26")),
+            Err("invalid timestamp text".to_owned())
+        );
+        assert_eq!(Date::from_value(&Value::I64(1)), Err("expected date, found integer".to_owned()));
+        assert_eq!(
+            Date::from_value(&Value::Time(time)),
+            Err("expected date, found time".to_owned())
+        );
     }
 }

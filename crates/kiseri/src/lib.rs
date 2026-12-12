@@ -9,6 +9,12 @@
 //! compilers, [`Kiseri`] with select, insert, update, and delete builders that compile what they
 //! build, and the [`driver`] contracts and the execute methods that run a query on a driver.
 //! The driver crates do not run queries yet, so only a driver you write runs one.
+//!
+//! # Features
+//!
+//! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
+//! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
+//! `Value::Timestamp` (`jiff`).
 
 pub mod dialect;
 pub mod driver;
