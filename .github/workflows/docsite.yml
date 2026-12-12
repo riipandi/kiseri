@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+# Builds the Rspress docsite (`docsite/`) and publishes it to GitHub Pages at
+# https://riipandi.github.io/kiseri/. A pull request only builds, so a broken page or link fails
+# review; a push to `main` (or a manual run on `main`) also uploads the output and deploys it. The
+# repository's Pages source is "GitHub Actions" (`build_type: workflow`).
+name: Docsite
+
+on:
+  # A branch push is covered by its pull request run; only `main` runs on push.
+  push:
+    branches: [main]
+    paths: &paths
+      - 'docsite/**'
+      - '.github/workflows/docsite.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A deploy that has started is never cancelled halfway; a newer run waits for it.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: docsite
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # pnpm's version comes from `packageManager` in docsite/package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: docsite/package.json
+
+      - name: Set up Node.js with the pnpm store cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: docsite/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the site
+        run: pnpm build
+
+      - name: Upload the Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docsite/doc_build
+
+  deploy:
+    name: Deploy to GitHub Pages
+    # A manual run on another branch builds but never publishes.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the artifact
+        id: deployment
+        uses: actions/deploy-pages@v5
