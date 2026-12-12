@@ -42,7 +42,7 @@ Unclear: <decision>. A wrong pick means <cost>.
 - **Validation.** Run the gates in `shape.md` ("Commands") before claiming a change works. A compiler or builder change carries SQL snapshot tests (SQL text and parameters) for each dialect it touches. A driver, executor, or migrator change also runs against real databases (`just test-sqlite` for SQLite and Turso, `just test-pg`). A CLI change gets a live run against a scratch database under `/tmp`.
 - **Owner check.** When finished work leaves something for the owner, end the reply with an `Owner check` section: a numbered list, each item saying what to do and why. It covers a check only the owner can do, a decision the agent needs, a command the agent was denied (as `! <command>`), and a push or cleanup waiting for approval. Leave it out when nothing waits. A subagent's report carries the same section, and the coordinator relays it.
 - **Library docs.** Check crates against the docs of the locked version (docs.rs, changelogs); the locked source wins. Check Kysely against its source, not its website.
-- **Audience.** `.agents/docs/` is for agents (English, `file:line` evidence). Human docs are `README.md`, `PRODUCT.md` (purpose, users, principles), `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/` (created with its first page), and the rustdoc of public items: no internals beyond what a crate user or contributor needs.
+- **Audience.** `.agents/docs/` is for agents (English, `file:line` evidence). Human docs are `README.md`, `PRODUCT.md` (purpose, users, principles), `CONTRIBUTING.md`, `CHANGELOG.md`, `docsite/docs/` (the Rspress site: landing page and guides), and the rustdoc of public items: no internals beyond what a crate user or contributor needs.
 
 ## Subagents
 
@@ -63,7 +63,7 @@ Agents that run at the same time on overlapping files each get their own worktre
 
 A skill advises; this file and `.agents/docs/` win. Project skills live in `.agents/skills/` (`.claude/skills` links there).
 
-- `agent-docs`: any ledger or docs work (plan, issue, roadmap, handover, audit, research, index, `docs/`); `handoff` writes a handover on request.
+- `agent-docs`: any ledger or docs work (plan, issue, roadmap, handover, audit, research, index, `docsite/docs/`); `handoff` writes a handover on request.
 - `rust-verify-harden`: before a Rust change claims done.
 - `deep-audit`: evidence-based audit of a feature or the whole crate set; reports go to `.agents/docs/audit/`.
 - `security-review`: before a change to identifier quoting, value binding, raw SQL helpers, or the CLI's handling of connection strings claims done.

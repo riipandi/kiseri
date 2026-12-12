@@ -15,7 +15,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | Findings from reading upstream code (Kysely, SQLx, other prior art) | `research/` |
 | A public item | its rustdoc, and `README.md` when the front page example changes |
 | A user-visible change (API, emitted SQL, CLI) | the `[Unreleased]` section of `CHANGELOG.md` (Keep a Changelog) |
-| A CLI command, flag, or config key | `docs/` (created with its first page) and the command's `--help` |
+| A CLI command, flag, or config key | `docsite/docs/` (the Rspress site, published to GitHub Pages) and the command's `--help` |
 | Product purpose, users, principles | `PRODUCT.md` |
 | Setup or contribution steps | `CONTRIBUTING.md` |
 | A new or moved agent document | `index.md` |

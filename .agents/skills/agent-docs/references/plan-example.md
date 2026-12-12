@@ -50,7 +50,7 @@ phases:
 | ---------------------- | -------------------------------- | --------------------------------------- |
 | <The contract>         | `rules.md`, <the section>        | <what the next reader must know>        |
 | <The reasoning>        | `architecture.md`, <the section> | <D1/D2's record>                        |
-| <The human-facing bit> | `docs/<the doc>`, <where>        | <the sentence the reader needs>         |
+| <The human-facing bit> | `docsite/docs/<the doc>`, <where>        | <the sentence the reader needs>         |
 | <The closed finding>   | the issue → archived             | <the owner's pick, the date, this plan> |
 
 ## Execution rules
@@ -66,7 +66,7 @@ phases:
 
 1. **<The contract or schema change>** — <what lands>. Validation: <the exact command or probe that proves it>. _Commit: `<type>(<scope>): <the message>`._
 2. **<The implementation>** — <what lands>. Validation: <the command>; the edge cases from the matrix rows it touches. _Commit: `<type>(<scope>): <the message>`._
-3. **Docs sync, ledger close, handover** — the records land (rules / architecture / docs/), the issue flips and archives, the index rows move, the handover carries the decisions. Validation: the docs' claims diff-checked against the landed code; the index agrees with the tree. _Commit: `docs: <the message>`._
+3. **Docs sync, ledger close, handover** — the records land (rules / architecture / docsite/docs/), the issue flips and archives, the index rows move, the handover carries the decisions. Validation: the docs' claims diff-checked against the landed code; the index agrees with the tree. _Commit: `docs: <the message>`._
 4. **Final validation** — the matrix below, run over the tree as it stands. Validation: the matrix green end to end. _Commit: none if green; the ledger note rides the docs phase._
 
 ## Test matrix
