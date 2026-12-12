@@ -30,3 +30,15 @@ updates:
         update-types: [minor, patch]
     commit-message:
       prefix: 'ci(deps)'
+
+  - package-ecosystem: npm
+    directory: /docsite
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      npm:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: 'chore(deps)'

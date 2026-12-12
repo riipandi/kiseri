@@ -3,8 +3,8 @@ name: agent-docs
 description: >
     The agent docs workflow: plans (.agents/docs/plans), issues (.agents/docs/issues), the roadmap
     (.agents/docs/roadmap), handovers, the index, the core documents (shape, rules, rust,
-    architecture), and the human docs/ tree. Use when the user asks for a plan, an issue, a roadmap entry,
-    a handover, an index update, an archive move, or any docs/ change, and when the user runs /agent-docs.
+    architecture), and the human docs tree (`docsite/docs/`). Use when the user asks for a plan, an issue, a roadmap entry,
+    a handover, an index update, an archive move, or any `docsite/docs/` change, and when the user runs /agent-docs.
 metadata:
     short-description: "The .agents/docs ledger and docs/ workflow"
 ---
@@ -16,7 +16,7 @@ This file carries the rules; `references/` carries the shapes. Read the matching
 ## Audiences
 
 - **Agent docs**: `AGENTS.md` (root and scoped), `.agents/docs/`. English, technical, `file:line` evidence, no padding. `index.md` is the map; `rules.md` ("Where a fact lives") says which file a fact belongs in.
-- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `CHANGELOG.md` (Keep a Changelog, `[Unreleased]` first), `docs/`, and the rustdoc of public items. No agent context or ledger references, no internals beyond what a contributor needs; one idea per paragraph. Use the `clarity` skill when available, otherwise `references/docs-tone-example.md`.
+- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `CHANGELOG.md` (Keep a Changelog, `[Unreleased]` first), `docsite/docs/` (the Rspress site), and the rustdoc of public items. No agent context or ledger references, no internals beyond what a contributor needs; one idea per paragraph. Use the `clarity` skill when available, otherwise `references/docs-tone-example.md`.
 
 ## Building the docs from nothing
 
@@ -52,7 +52,7 @@ A contract, written only on request (`references/plan-example.md`): Objective, C
 - Validation is a command, probe, or count, never "works correctly".
 - Code plans run in the safe order (`references/refactor-sequence-example.md`): contracts, implementations, callers, tests, cleanup; the riskiest phase names its undo.
 - A phase runs only on the owner's go-ahead, which also authorizes its one commit with the plan's message. After the last phase, recommend the closing commit unless the owner already asked for it.
-- Mandatory phases: docs sync (`docs/`), agent docs sync, ledger close with handover, final validation; the test matrix is mandatory; E2E is recorded n/a when irrelevant.
+- Mandatory phases: docs sync (`docsite/docs/`), agent docs sync, ledger close with handover, final validation; the test matrix is mandatory; E2E is recorded n/a when irrelevant.
 - Without an owner grant: nothing destructive (dropping a database, deleting a published crate version, moving a tag) runs without consent in the turn.
 - A finished plan moves to `archive/`; its index row moves too.
 
@@ -81,7 +81,7 @@ When a task or phase completes, each line is synced or recorded n/a:
 1. The plan: document and phase statuses; archive when done.
 2. Issues: touched items flip with date and evidence; all-terminal files archive.
 3. Roadmap: taken or unlocked entries move their status.
-4. Human docs: every page whose subject the diff touched (`docs/`, `docs/design.md` and `design-system.mdx` for a token or a look, the `[Unreleased]` section of `CHANGELOG.md` for a user-visible change).
+4. Human docs: every page whose subject the diff touched (`docsite/docs/`, the `[Unreleased]` section of `CHANGELOG.md` for a user-visible change).
 5. Agent docs: the file `rules.md` ("Where a fact lives") names, scoped `AGENTS.md`, and the `index.md` rows.
 6. The handover, at a plan's close.
 

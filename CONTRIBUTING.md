@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Kiseri is early, so the most useful contributions right now are ports of Kysely behavior with tests, and bug reports about the SQL it generates.
+Thanks for helping. Kiseri is early, so the most useful contributions right now are new query behavior with tests, and bug reports about the SQL it generates.
 
 ## Quick start
 
@@ -27,6 +27,17 @@ just test-pg
 `just compose-cleanup` stops it and deletes its data.
 
 SQLite and Turso are embedded, so `just test` and `just test-sqlite` need nothing else.
+
+### The website
+
+The site at <https://riipandi.github.io/kiseri/> is an [Rspress](https://rspress.rs) project in `docsite/`, and its pages are Markdown files in `docsite/docs/`. You need Node.js 22.12 or newer and [pnpm](https://pnpm.io).
+
+```sh
+just docsite-dev        # live-reload server
+just docsite-build      # production build into docsite/doc_build
+```
+
+Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
 ## Design reference
 

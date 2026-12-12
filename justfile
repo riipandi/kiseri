@@ -86,6 +86,18 @@ docker-build tag="kiseri:dev":
 docker-run tag="kiseri:dev" *args:
     docker run --rm -it -v "$PWD:/work" -e DATABASE_URL {{ tag }} {{ args }}
 
+# ── docsite ─────────────────────────────────────────────────────────────────
+
+[doc('Serve the docsite with live reload (installs dependencies first)')]
+[group('docsite')]
+docsite-dev:
+    cd docsite && pnpm install --frozen-lockfile && pnpm dev
+
+[doc('Build the docsite into docsite/doc_build')]
+[group('docsite')]
+docsite-build:
+    cd docsite && pnpm install --frozen-lockfile && pnpm build
+
 # ── quality ─────────────────────────────────────────────────────────────────
 
 [doc('Format Rust and Markdown')]

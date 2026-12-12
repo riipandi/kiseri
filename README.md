@@ -1,6 +1,13 @@
-# Kiseri
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docsite/brand/logo-wordmark-dark.svg">
+    <img src="docsite/brand/logo-wordmark.svg" alt="Kiseri" height="48">
+  </picture>
+</h1>
 
 A SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
+
+Documentation: <https://riipandi.github.io/kiseri/>.
 
 > **Status:** early scaffold. The crates are published names with no API yet. The [roadmap](#roadmap) lists what comes first.
 
@@ -43,11 +50,11 @@ Every channel installs the same binary, `kiseri`.
 
 ## Roadmap
 
-1. The query tree and the SQL compilers, tested against Kysely's own expected SQL.
+1. The query tree and the SQL compilers, tested against a reference set of expected SQL for SQLite and Postgres.
 2. Running queries: drivers, transactions, and decoding rows into your types.
 3. Schema builders and migrations, from SQL files or from Rust code.
 4. The `kiseri` command.
-5. The rest of Kysely's surface: CTEs, `on_conflict`, window functions, JSON helpers, plugins.
+5. Wider query surface: CTEs, `on_conflict`, window functions, JSON helpers, plugins.
 6. An optional typed layer, generated from your database schema.
 
 ## Contributing
