@@ -1,0 +1,30 @@
+//! Mirrors Kysely's `operation-node/select-query-node.ts`.
+
+use super::{
+    FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode, SelectionNode, WhereNode,
+};
+
+/// A `select` query.
+///
+/// Since v0.1.0.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SelectQueryNode {
+    /// The `from` clause.
+    pub from: Option<FromNode>,
+    /// The selected columns; empty until the builder adds one.
+    pub selections: Vec<SelectionNode>,
+    /// The joins, in the order written.
+    pub joins: Vec<JoinNode>,
+    /// The `group by` clause.
+    pub group_by: Option<GroupByNode>,
+    /// The `order by` clause.
+    pub order_by: Option<OrderByNode>,
+    /// The `where` clause.
+    pub where_: Option<WhereNode>,
+    /// The `limit` clause.
+    pub limit: Option<LimitNode>,
+    /// The `offset` clause.
+    pub offset: Option<OffsetNode>,
+    /// The `having` clause.
+    pub having: Option<HavingNode>,
+}

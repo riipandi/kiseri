@@ -5,4 +5,15 @@
 //! adapter, and introspector (SQLite, Postgres); the drivers live in their own crates:
 //! `kiseri-sqlite`, `kiseri-turso`, and `kiseri-postgres`.
 //!
-//! The crate is at its first scaffold and exposes no API yet.
+//! The crate is at an early stage: it has the query tree, values, and errors, and no builders yet.
+
+mod error;
+pub mod operation_node;
+pub mod query_compiler;
+mod query_id;
+mod value;
+
+pub use error::{Error, Result};
+pub use query_compiler::CompiledQuery;
+pub use query_id::QueryId;
+pub use value::Value;
