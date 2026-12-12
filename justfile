@@ -49,34 +49,42 @@ cache-explain *args:
 
 # ── container ───────────────────────────────────────────────────────────────
 
-compose_file := "container/compose.yaml"
-
 [doc('Start the test databases (Postgres)')]
 [group('container')]
 compose-up:
-    @docker compose -f {{ compose_file }} up --detach --remove-orphans --wait
+    @docker compose up --detach --remove-orphans --wait
 
 [doc('Stop the test databases')]
 [group('container')]
 compose-down:
-    @docker compose -f {{ compose_file }} down --remove-orphans
+    @docker compose down --remove-orphans
 
 [doc('Open psql on the test database')]
 [group('container')]
 [no-exit-message]
 compose-psql db="kiseri_test":
-    @docker compose -f {{ compose_file }} exec pgsql psql -U kiseri -d {{ db }}
+    @docker compose exec pgsql psql -U kiseri -d {{ db }}
 
 [doc('Follow the container logs')]
 [group('container')]
 compose-logs *services:
-    @docker compose -f {{ compose_file }} logs --follow {{ services }}
+    @docker compose logs --follow {{ services }}
 
 [confirm("Delete the test database volumes?")]
 [doc('Stop the test databases and delete their volumes')]
 [group('container')]
 compose-cleanup:
-    @docker compose -f {{ compose_file }} down --remove-orphans --volumes
+    @docker compose down --remove-orphans --volumes
+
+[doc('Build the kiseri CLI image')]
+[group('container')]
+docker-build tag="kiseri:dev":
+    docker build -f packaging/docker/Dockerfile -t {{ tag }} .
+
+[doc('Run the kiseri CLI image against the current directory')]
+[group('container')]
+docker-run tag="kiseri:dev" *args:
+    docker run --rm -it -v "$PWD:/work" -e DATABASE_URL {{ tag }} {{ args }}
 
 # ── docsite ─────────────────────────────────────────────────────────────────
 

@@ -18,7 +18,8 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `crates/kiseri-cli/` | The `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`); a `kiseri_cli` library target is planned (reusable commands). Prints its version; no commands yet. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
 | `crates/*/README.md` | Each crate's crates.io page (`readme = "README.md"`). Links are absolute (crates.io, GitHub) because crates.io does not resolve paths outside the package. |
 | `examples/` | Runnable examples, one crate each (`example-<folder>`, `publish = false`). None yet; `examples/README.md` holds the convention. The first example adds `"examples/*"` to the workspace `members`: Cargo fails on a member glob that matches nothing. |
-| `container/compose.yaml` | Local test databases: Postgres (`kiseri`/`kiseri`, databases `kiseri_test` and `kiseri_dev`, port `${PGSQL_PORT:-5432}`). Adapted from saka's `compose-dev.yaml`, Postgres only. |
+| `compose.yaml` | Local test databases (`docker compose` finds it at the root, so the `compose-*` recipes pass no `-f`): Postgres (`kiseri`/`kiseri`, databases `kiseri_test` and `kiseri_dev`, port `${PGSQL_PORT:-5432}`). Adapted from saka's `compose-dev.yaml`, Postgres only. |
+| `packaging/docker/Dockerfile` | The `kiseri` CLI image: builds `kiseri-cli` with the `dist` profile on `rust:<version>-slim-trixie`, runs on distroless `cc-debian13` as `nonroot`, `WORKDIR /work`, entrypoint `kiseri`. `.dockerignore` keeps the context to the sources. Built by `just docker-build`; not published by CI. |
 | `docsite/` | The website: an Rspress 2 project (`rspress.config.ts`, `package.json` with a committed `pnpm-lock.yaml`, `docs/` for the pages). `base` is `/kiseri/` (GitHub Pages project site, no custom domain); `pnpm build` writes `docsite/doc_build/`. Human docs live in `docsite/docs/`: the landing page and `guide/`. Pages mark unbuilt API "Planned". Theme: `docsite/theme/` (`index.tsx` wraps Rspress's `Layout` with a custom home page in `Home.tsx`; `index.css` maps the brand tokens onto the `--rp-*` variables and styles the docs; `home.css` styles the home page). Fonts are self-hosted from `@fontsource-variable/geom` (text) and `@fontsource-variable/jetbrains-mono` (code), both pinned exactly. `theme/` is not type-checked (`tsconfig.json` covers `docs/` and the config; checking it needs `@types/react`). Brand assets: `docsite/brand/` holds the source SVGs and `README.md` (mark, colors, clear space, do and don't); `docsite/docs/public/` serves the logo, favicons, web manifest, app icons, and the Open Graph image, and `rspress.config.ts` wires them (`icon`, `logo`, `head`). |
 | `packaging/homebrew/kiseri.rb` | Formula template; the release workflow fills it and pushes it to `riipandi/homebrew-tap`. |
 | `crates/AGENTS.md` | Must-knows for every crate. |
@@ -46,8 +47,8 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Supply chain | `just deny` | `cargo deny check` |
 | Features | `just hack` | `cargo hack --each-feature`, once crates have features |
 | All | `just verify` | format-check, check, lint, test, doc, deny |
+| Containers | `just compose-up`, `compose-down`, `compose-psql`, `compose-logs`, `compose-cleanup`; `just docker-build [tag]`, `just docker-run [tag] <args>` | Postgres for `just test-pg`; `compose-up` waits for the health check. `docker-run` mounts the working directory at `/work` and passes `DATABASE_URL` through |
 | Docsite | `just docsite-dev`, `just docsite-build` | needs Node 22.12+ and pnpm; both run `pnpm install --frozen-lockfile` in `docsite/` first |
-| Containers | `just compose-up`, `compose-down`, `compose-psql`, `compose-logs`, `compose-cleanup` | Postgres for `just test-pg`; `compose-up` waits for the health check |
 | CLI | `just run <args>`, `just build`, `just install` | run, build with `dist`, install to `~/.cargo/bin` |
 
 ## CI
