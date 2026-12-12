@@ -345,6 +345,7 @@ dependencies = [
  "kiseri-macros",
  "serde_json",
  "thiserror",
+ "tracing",
  "uuid",
 ]
 

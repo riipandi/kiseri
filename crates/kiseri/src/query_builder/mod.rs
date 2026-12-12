@@ -40,6 +40,8 @@ pub(crate) struct QueryContext {
     /// The connection a transaction or a `connection` block holds; builders of the outer `Kiseri`
     /// have none and take one from the driver per query.
     pub(crate) pinned: Option<Arc<Pinned>>,
+    #[cfg(feature = "tracing")]
+    pub(crate) log_parameters: bool,
 }
 
 impl QueryContext {

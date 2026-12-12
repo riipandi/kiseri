@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T19:04:32+07:00
+updated: 2026-12-12T22:53:11+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -199,6 +199,8 @@ Rejected: hand-written impls (same API, more code); error types per crate.
 ### D22. Query logging through `tracing`, behind an optional feature (owner, 2026-12-11)
 
 An event per query with the SQL, duration, and row count; parameter values only when enabled explicitly, because they can carry personal data. Kysely takes a `log` callback instead.
+
+Implemented (feature `tracing` on `kiseri`; the driver crates have none, since the executor in core emits): one event on target `kiseri::query` per `QueryContext::execute` and per stream end (`crates/kiseri/src/query_log.rs`), `DEBUG` on success and `ERROR` on failure, with `sql`, `duration_ms`, `rows`, `affected_rows`, `query_id`, `outcome`. `parameters` appears only after `Kiseri::log_parameters(true)`, and the error message is never logged (a database can echo parameter values in it). The duration covers the driver call, not the connection wait; a stream's covers the whole read, including the consumer's pauses, and a stream dropped early emits nothing. Transaction commands and acquire failures emit no event.
 
 Rejected: a Kysely-style callback; the `log` crate.
 

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T22:31:01+07:00
+updated: 2026-12-12T22:53:06+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -33,8 +33,8 @@ phases:
       note: begin/commit/rollback, abort_query, before_query, and transaction_ended are on DatabaseConnection (not Driver), savepoints compile in core; callback returns Result<T, E: From<Error>>; stream(chunk_size) takes the size as an argument; a query dropped in a transaction aborts it; CancelQuery on Postgres sends a cancel request without TLS; record in D38+ (phase 10)
     - id: 8
       title: Query logging through tracing
-      status: pending
-      note: —
+      status: done
+      note: one event per execute and per stream end on target kiseri::query (DEBUG ok, ERROR failed), no event for transaction commands or acquire failures; Kiseri::log_parameters(bool) is the one setter; record in D38+ (phase 10)
     - id: 9
       title: Docsite sync
       status: pending

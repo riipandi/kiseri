@@ -10,7 +10,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 ///
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct QueryId(u64);
+pub struct QueryId(pub(crate) u64);
 
 impl QueryId {
     /// Mints an id no other call in this process has returned.

@@ -76,11 +76,28 @@ impl Kiseri {
             driver: dialect.create_driver(),
             cancel_strategy: dialect.default_cancel_strategy(),
             pinned: None,
+            #[cfg(feature = "tracing")]
+            log_parameters: false,
         };
         Self {
             creator: QueryCreator::new(context.clone()),
             context,
         }
+    }
+
+    /// Includes the bound parameters in the query event of the `tracing` feature; they are left
+    /// out by default because they can carry personal data. Set it before starting transactions
+    /// or queries: they take the setting that is current when they start.
+    ///
+    /// Kysely takes a `log` callback instead; this is the one switch the events need.
+    ///
+    /// Since v0.1.0.
+    #[cfg(feature = "tracing")]
+    #[must_use]
+    pub fn log_parameters(mut self, enabled: bool) -> Self {
+        self.context.log_parameters = enabled;
+        self.creator = QueryCreator::new(self.context.clone());
+        self
     }
 }
 

@@ -19,7 +19,10 @@
 //! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
 //! `Value::Timestamp` (`jiff`). `derive` re-exports `#[derive(FromRow)]` from `kiseri-macros`; its
 //! `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
-//! `serde::Deserialize`.
+//! `serde::Deserialize`. `tracing` emits one `tracing` event per executed query, on the
+//! `kiseri::query` target: `DEBUG` when it succeeds and `ERROR` when it fails, with the SQL, the
+//! duration, the rows, the query id, and the outcome. Bound parameters are added only after
+//! `Kiseri::log_parameters(true)`.
 
 pub mod dialect;
 pub mod driver;
@@ -33,6 +36,8 @@ pub mod query_builder;
 pub mod query_compiler;
 mod query_creator;
 mod query_id;
+#[cfg(feature = "tracing")]
+mod query_log;
 mod raw_builder;
 mod row;
 mod transaction;

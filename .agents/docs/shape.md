@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-12T22:31:01+07:00
+updated: 2026-12-12T22:53:06+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -33,7 +33,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Path | What it holds |
 | --- | --- |
 | `lib.rs` | Crate doc, module declarations, and the re-exports that form the public surface. |
-| `kiseri.rs` | `Kiseri`: `new(impl Dialect)`, `Deref` to `QueryCreator`; the front page doc test. |
+| `kiseri.rs` | `Kiseri`: `new(impl Dialect)`, `log_parameters` (feature `tracing`), `Deref` to `QueryCreator`; the front page doc test. |
 | `query_creator.rs` | `QueryCreator`: `select_from`, `insert_into`, `update_table`, `delete_from`. |
 | `query_builder/` | `SelectQueryBuilder`, `InsertQueryBuilder`, `UpdateQueryBuilder`, `DeleteQueryBuilder`, the `where_` macro, `QueryContext` (shared compiler, adapter, and driver; runs a compiled query), the execute methods, `InsertResult`, `UpdateResult`, `DeleteResult`, `keep` (first stored error). |
 | `expression/` | `Expression` and `ExpressionBuilder` (the argument of `where_expr` and `having_expr`). |
@@ -44,6 +44,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `dialect/` | The `Dialect` and `DialectAdapter` traits; `postgres/` and `sqlite/` each hold the dialect, adapter, and compiler. |
 | `driver/` | `Driver`, `DatabaseConnection` (queries, transaction commands, `abort_query`), `QueryResult`, `CancelStrategy`, `IsolationLevel`, `AccessMode`, `TransactionSettings`, `BoxFuture`, `BoxStream`, and the crate-private `NoDriver` that `compile_only()` dialects use. |
 | `executor.rs` | Crate-private: `Lease` (a connection on loan for a query, stream, or transaction command; hands a mid-flight drop to `abort_query`), `Pinned` (the connection of a transaction or `connection` block, with its state), `QueryContext::execute` and `stream`, `Chunks`, `RowStream`. |
+| `query_log.rs` | Feature `tracing` only: `emit` writes the event of one executed query (`QueryContext::execute` and the stream body call it), `Tally` sums a run's rows and error. |
 | `transaction.rs` | `Kiseri::transaction`, `start_transaction`, and `connection`; `Transaction`, `Connection`, `ControlledTransactionBuilder`, `ControlledTransaction` (commit, rollback, savepoints). |
 | `row.rs` | `Row`, `RowIndex`, `FromValue`, `FromRow`, and the `derive` doc tests. With the `derive` feature `lib.rs` re-exports `kiseri_macros::FromRow` and holds the hidden `__private` module. |
 | `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error`, `DatabaseError`, `DatabaseErrorKind`, and `Result`, `QueryId`. |

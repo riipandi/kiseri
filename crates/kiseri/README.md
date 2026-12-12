@@ -12,7 +12,7 @@ A dialect-aware SQL query builder for Rust. You build queries with method chains
 
 ## Features
 
-None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant with `From` and `FromValue` conversions; `derive` adds `#[derive(FromRow)]`.
+None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant with `From` and `FromValue` conversions; `derive` adds `#[derive(FromRow)]`; `tracing` logs each executed query as an event.
 
 | Feature | Adds | Crate |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant wit
 | `uuid` | `Value::Uuid` | `uuid` |
 | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, `Value::Timestamp` | `jiff` |
 | `derive` | `#[derive(FromRow)]`; its `#[kiseri(json)]` field attribute also needs `json` | `kiseri-macros` |
+| `tracing` | One event per executed query on the `kiseri::query` target (SQL, duration, rows, outcome); parameters only after `Kiseri::log_parameters(true)` | `tracing` |
 
 ## Drivers
 

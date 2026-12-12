@@ -512,3 +512,161 @@ fn a_raw_value_helper_still_binds_through_the_executor() {
         assert_eq!(log.executed.lock().unwrap()[0].1, [Value::I64(7)]);
     }
 }
+
+/// The `tracing` events, caught by a subscriber that keeps each event's fields as text.
+#[cfg(feature = "tracing")]
+mod logging {
+    use std::collections::BTreeMap;
+    use std::future::poll_fn;
+    use std::sync::{Arc, Mutex};
+
+    use futures_core::Stream;
+    use tracing::field::{Field, Visit};
+    use tracing::span::{Attributes, Id, Record};
+    use tracing::{Dispatch, Event, Level, Metadata, Subscriber};
+
+    use super::*;
+
+    type Fields = BTreeMap<String, String>;
+
+    #[derive(Default)]
+    struct Capture(Arc<Mutex<Vec<(Level, Fields)>>>);
+
+    struct Collect<'a>(&'a mut Fields);
+
+    impl Visit for Collect<'_> {
+        fn record_str(&mut self, field: &Field, value: &str) {
+            self.0.insert(field.name().to_owned(), value.to_owned());
+        }
+
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            self.0.insert(field.name().to_owned(), format!("{value:?}"));
+        }
+    }
+
+    impl Subscriber for Capture {
+        fn enabled(&self, _: &Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _: &Attributes<'_>) -> Id {
+            Id::from_u64(1)
+        }
+
+        fn record(&self, _: &Id, _: &Record<'_>) {}
+
+        fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+        fn event(&self, event: &Event<'_>) {
+            let mut fields = Fields::new();
+            event.record(&mut Collect(&mut fields));
+            fields.insert("target".into(), event.metadata().target().into());
+            self.0.lock().unwrap().push((*event.metadata().level(), fields));
+        }
+
+        fn enter(&self, _: &Id) {}
+
+        fn exit(&self, _: &Id) {}
+    }
+
+    /// Runs `body` with a capturing subscriber and returns the events it caused.
+    fn capture(body: impl FnOnce()) -> Vec<(Level, Fields)> {
+        let events = Arc::new(Mutex::new(Vec::new()));
+        tracing::dispatcher::with_default(&Dispatch::new(Capture(Arc::clone(&events))), body);
+        events.lock().unwrap().clone()
+    }
+
+    fn sqlite(result: QueryResult) -> Kiseri {
+        Kiseri::new(SqliteDialect::new(test_driver(result).0))
+    }
+
+    #[test]
+    fn a_query_logs_its_sql_rows_and_outcome_but_not_its_parameters() {
+        let db = sqlite(with_rows(wizards()));
+        let events = capture(|| {
+            block_on(db.select_from("wizard").select_all().where_("id", "=", 1).execute()).unwrap();
+        });
+        assert_eq!(events.len(), 1);
+        let (level, fields) = &events[0];
+        assert_eq!(*level, Level::DEBUG);
+        assert_eq!(fields["target"], "kiseri::query");
+        assert_eq!(fields["sql"], r#"select * from "wizard" where "id" = ?"#);
+        assert_eq!(fields["rows"], "3");
+        assert_eq!(fields["outcome"], "ok");
+        assert!(fields.contains_key("duration_ms") && fields.contains_key("query_id"));
+        assert!(!fields.contains_key("parameters"));
+    }
+
+    #[test]
+    fn parameters_are_logged_when_enabled() {
+        let db = sqlite(with_rows(vec![])).log_parameters(true);
+        let events = capture(|| {
+            block_on(
+                db.select_from("wizard")
+                    .select_all()
+                    .where_("first_name", "=", "Harry")
+                    .execute(),
+            )
+            .unwrap();
+        });
+        assert_eq!(events[0].1["parameters"], r#"[Text("Harry")]"#);
+    }
+
+    #[test]
+    fn a_transaction_keeps_the_setting() {
+        let db = sqlite(with_rows(vec![])).log_parameters(true);
+        let events = capture(|| {
+            block_on(db.transaction(async |trx| {
+                trx.select_from("wizard")
+                    .select_all()
+                    .where_("id", "=", 7)
+                    .execute()
+                    .await?;
+                Ok::<_, Error>(())
+            }))
+            .unwrap();
+        });
+        assert_eq!(events[0].1["parameters"], "[I64(7)]");
+    }
+
+    #[test]
+    fn a_write_logs_the_affected_rows() {
+        let db = sqlite(QueryResult {
+            num_affected_rows: Some(2),
+            ..QueryResult::default()
+        });
+        let events = capture(|| {
+            block_on(db.update_table("wizard").set("house_id", 2).execute_result()).unwrap();
+        });
+        assert_eq!(events[0].1["affected_rows"], "2");
+    }
+
+    #[test]
+    fn a_failed_query_logs_the_error_kind_at_error_level() {
+        let (mut failing, _) = test_driver(QueryResult::default());
+        failing.query_error = Some(Error::Database(Arc::new(Violation)));
+        let db = Kiseri::new(SqliteDialect::new(failing));
+        let events = capture(|| {
+            assert!(block_on(db.select_from("wizard").select_all().execute()).is_err());
+        });
+        assert_eq!(events[0].0, Level::ERROR);
+        assert_eq!(events[0].1["outcome"], "unique_violation");
+        assert!(!events[0].1.values().any(|value| value.contains("UNIQUE constraint")));
+    }
+
+    #[test]
+    fn a_stream_logs_one_event_with_the_total_rows() {
+        let db = sqlite(with_rows(wizards()));
+        let events = capture(|| {
+            let mut stream = Box::pin(db.select_from("wizard").select_all().stream(2));
+            let mut count = 0;
+            while block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).is_some() {
+                count += 1;
+            }
+            assert_eq!(count, 3);
+        });
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].1["rows"], "3");
+        assert_eq!(events[0].1["outcome"], "ok");
+    }
+}
