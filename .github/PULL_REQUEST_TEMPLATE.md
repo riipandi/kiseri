@@ -46,6 +46,6 @@ For a bug fix, the test that failed before the change and passes after it.
 - [ ] The branch is up to date with `main`, and the commits follow `type(scope): what changed`.
 - [ ] Tests cover the new or fixed behavior, with SQL snapshots for each affected dialect.
 - [ ] Public items are documented, and a new item ends its doc comment with `Since v<x.y.z>.`
-- [ ] Docs the change touches are updated (README, `docs/`, rustdoc).
+- [ ] Docs the change touches are updated (README, `docsite/docs/`, rustdoc).
 - [ ] `CHANGELOG.md` has an entry under `[Unreleased]` for a user-visible change.
 - [ ] No secrets, credentials, or personal data in the diff.

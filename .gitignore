@@ -5,6 +5,8 @@
 /[Tt]emp/
 /[Tt]mp/
 /target/
+/docsite/node_modules/
+/docsite/doc_build/
 Thumbs.db
 ehthumbs.db
 Desktop.ini

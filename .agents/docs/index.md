@@ -40,7 +40,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 ## Terms
 
 - **Agent docs**: `.agents/docs/`, `AGENTS.md` (root and `crates/`), and the project skills in `.agents/skills/`. English, `file:line` evidence.
-- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`, and rustdoc.
+- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docsite/docs/` (the Rspress site), and rustdoc.
 
 ## Project skills (`.agents/skills/`)
 
