@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T18:20:00+07:00
+updated: 2026-12-12T18:12:15+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -8,23 +8,26 @@ Decisions with their reasons and rejected alternatives. Kysely's design is the d
 
 ```text
 kiseri (core, no async runtime)
-  builders ── select_from / insert_into / update_table / delete_from / schema
-     │            take `self`, return `Self`; closures take an ExpressionBuilder
+  Kiseri ── Kiseri::new(dialect) holds the compiler and adapter of its dialect, Clone + Send + Sync
+     │       derefs to QueryCreator: select_from / insert_into / update_table / delete_from
      ▼
-  Node (AST)    one enum family, owned and `Clone`
+  builders      take `self`, return `Self`; `where_expr` and `having_expr` take an ExpressionBuilder
+     │            (schema builders later)
      ▼
-  plugins       Transformer over Node by value, then a result transform
+  operation_node  one struct per node kind, RootNode and ExpressionNode as enums, owned and `Clone`
+     ▼
+  plugins       Transformer over the tree by value, then a result transform (Transformer exists, plugins not yet)
      ▼
   QueryCompiler trait + DefaultQueryCompiler (hooks: placeholder, quote_ident, …)
      │            every input error surfaces here: compile() -> Result
      ▼
-  CompiledQuery { sql, parameters: Vec<Value> }
+  CompiledQuery { sql, parameters: Vec<Value>, query, query_id }
      ▼
   QueryExecutor ── Dialect { driver, compiler, adapter, introspector }
                        Driver ── Connection ── QueryResult { rows, rows_affected, last_insert_id }
   Row           per-column `get::<T>(index | name)`, `FromRow`
   Migrator      per-migration transactions, batches, checksums, advisory lock
-  dialects      every compiler, adapter, and introspector: SQLite (`?`), Postgres (`$n`)
+  dialects      every compiler and adapter, introspectors later: SQLite (`?`), Postgres (`$n`)
 
 kiseri-macros    #[derive(FromRow)], migrations!(dir), later #[derive(Table)]
 kiseri-sqlite    rusqlite on a dedicated std thread, runtime-neutral channels
@@ -34,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, not the tree: only the crate scaffolds exist (`shape.md`).
+This is the plan, partly built: `kiseri` has the compile-only half (`Kiseri`, builders, nodes, compilers, adapters, `CompiledQuery`); the executor, drivers, rows, migrator, introspectors, and plugins are not written (`shape.md`).
 
 ## Decisions
 
@@ -319,6 +322,23 @@ Where kiseri differs from Kysely:
 - The join callback (`innerJoin(table, cb)`), many-column `set(obj)`, and aliased expressions in `select` are not built; they wait for roadmap Phase 4 or a use. Chained `.set()` covers many columns.
 
 Rejected: a `row!` macro now (a macro design of its own; arrays of pairs read well enough); Kysely's object-literal overloads (no Rust equivalent that keeps types simple); one `IntoFilter` trait for the whole `where_` call (P2 of the plan: tuples read poorly and the errors confuse); sealing the traits (a user newtype may implement `IntoOperand`, and `IntoRawSql` is protected by the orphan rule).
+
+### D36. `Kiseri` exists from the first release, with compile-only dialects (owner, 2026-12-12)
+
+`Kiseri::new(PostgresDialect::compile_only())` and `SqliteDialect::compile_only()` build an instance that compiles and cannot run. The instance holds the compiler and adapter its `Dialect` creates behind `Arc`s, is `Clone + Send + Sync`, and dereferences to `QueryCreator`, which carries `select_from`, `insert_into`, `update_table`, and `delete_from` (Kysely's `Kysely extends QueryCreator`, `kysely.ts`). Each builder clones the `Arc`s of its instance, so `.compile()` takes no argument, as Kysely's builders reach the compiler through their executor. The `Dialect` trait is object-safe (D5) and has `create_query_compiler` and `create_adapter` only; the driver method arrives with the first execution phase, a breaking change accepted before 1.0, and `execute()` joins the builders then without changing what is shipped here. This is Kysely's `DummyDriver` pattern (`driver/dummy-driver.ts`, "create Kysely instances solely for building queries"), with the dialect carrying the "no driver" fact in its constructor name.
+
+Rejected: free builders with `.compile(&compiler)` (two ways to start a query once execution exists, and a compiler argument on every call); a `Kiseri` without a dialect for compile-only use (no way to pick the SQL flavor).
+
+### D37. Two methods where Kysely overloads one (owner, 2026-12-12)
+
+Kysely's `where` takes `(lhs, op, rhs)` or a callback `(eb) => expression`. Rust has no overloads, so there is a method for each: `where_(lhs, op, rhs)`, `where_ref(lhs, op, rhs_ref)`, and `where_expr(|eb| …)`; likewise `having`, `having_ref`, `having_expr`. The names `where_ref` and `having_ref` are Kysely's. Further choices of the same kind:
+
+- The join callback form (`innerJoin(table, cb)` with a `JoinBuilder` and `on`, `on_ref`, `on_expr`) is not built; the three-argument join forms (`inner_join("house as h", "h.id", "w.house_id")`) cover the tests. The callback waits for roadmap Phase 4 (name to settle with the owner).
+- `order_by` takes `impl IntoOrderBy` (D35): a reference alone, or a `(reference, direction)` pair. Kysely's deprecated string form `'col asc'` is not accepted (D16).
+- `set` takes one column and a value and is chained for several: `update_table("wizard").set("first_name", "Harry").set("last_name", "Potter")`. Kysely's `set({ … })` and `set_many` wait for a use.
+- An expression built outside a `where_expr` or `having_expr` closure cannot be an assigned value yet: `ExpressionBuilder` is created only for those two closures (`crates/kiseri/src/query_builder/mod.rs:107`), and `set` has no closure form, so "should update one row using an expression" is not ported (`crates/kiseri/tests/update.rs:9`). The `sql` helpers (`sql::ref_`, `sql::val`) stand in for `eb.ref` and `eb.val` as the assigned value.
+
+Rejected: one `where_` over an `IntoFilter` trait (tuples read poorly and compile errors confuse; D35); a macro for the callback form now (a design of its own).
 
 ## Open decisions
 

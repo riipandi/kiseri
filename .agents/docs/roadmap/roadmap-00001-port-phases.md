@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-12T18:20:00+07:00
+updated: 2026-12-12T18:12:15+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -13,8 +13,8 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 
 | ID | Entry | Status | Where | Updated |
 | --- | --- | --- | --- | --- |
-| Phase 0 | AST and compiler | taken (plan-00001) | `plans/plan-00001-ast-and-compiler.md` | 2026-12-12 |
-| Phase 1 | Execution | waiting on Phase 0 | — | 2026-12-11 |
+| Phase 0 | AST and compiler | landed (plan-00001, 3c9873b) | `plans/plan-00001-ast-and-compiler.md` | 2026-12-12 |
+| Phase 1 | Execution | next | — | 2026-12-12 |
 | Phase 2 | Schema and migrations | waiting on Phase 1 | — | 2026-12-11 |
 | Phase 3 | CLI | waiting on Phase 2 | — | 2026-12-11 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |
@@ -22,15 +22,15 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 
 ## Phase 0: AST and compiler (no I/O)
 
-- status: taken (plan-00001) · updated 2026-12-12
+- status: landed (plan-00001, 3c9873b) · updated 2026-12-12
 
-`Node` enums for the select, insert, update, and delete trees; the `Transformer` and `Visitor` traits (from `operation-node/operation-node-transformer.ts`); the `QueryCompiler` trait and `DefaultQueryCompiler` with overridable hooks; `CompiledQuery { sql, parameters }`; the untyped select, insert, update, and delete builders with `where_`, joins, `order_by`, `limit`, and `returning`; the SQLite and Postgres compilers, all in `kiseri`. Tests are SQL snapshots per dialect, ported from Kysely's `test/node/src/`.
+`Node` enums for the select, insert, update, and delete trees; the `Transformer` and `Visitor` traits (from `operation-node/operation-node-transformer.ts`); the `QueryCompiler` trait and `DefaultQueryCompiler` with overridable hooks; `CompiledQuery { sql, parameters }`; the untyped select, insert, update, and delete builders with `where_`, joins, `order_by`, `limit`, and `returning`; the SQLite and Postgres compilers, all in `kiseri`. Tests compare explicit SQL and parameters per dialect, ported from Kysely's `test/node/src/`.
 
 **First move:** the `Value` enum, the reference and table nodes, and `select_from(..).select(..)` compiling for both dialects.
 
 ## Phase 1: execution
 
-- status: waiting on Phase 0
+- status: next · updated 2026-12-12
 
 The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the rusqlite driver (dedicated thread, one connection, runtime-neutral channels) and the tokio-postgres driver (deadpool pool); query cancellation with Kysely's strategies on both; `execute`, `execute_take_first`, `execute_take_first_or_throw`; `Row` and `#[derive(FromRow)]` (which brings `kiseri-macros` online); `stream` as `futures_core::Stream`; RAII transactions and savepoints. The Turso and libSQL drivers wait until SQLite and Postgres are done.
 

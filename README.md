@@ -2,7 +2,7 @@
 
 A SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
-> **Status:** early scaffold. The crates are published names with no API yet. The [roadmap](#roadmap) lists what comes first.
+> **Status:** compile-only. `kiseri` builds select, insert, update, and delete queries and compiles them for SQLite and Postgres; there is no driver yet, so nothing runs against a database. The other crates are published names. The [roadmap](#roadmap) lists what comes next.
 
 ## Crates
 
@@ -16,19 +16,33 @@ A SQL query builder for Rust. You build queries with method chains, kiseri turns
 | `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
 
-## Planned API
+## Example
 
-This is the shape the API is aiming for. None of it compiles yet.
+Build a query, compile it for a dialect, and read the SQL and its parameters. This part runs without a database; running queries arrives with the drivers.
 
 ```rust
-let wizards = db
+use kiseri::Kiseri;
+use kiseri::dialect::postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
     .select_from("wizard as w")
     .inner_join("house as h", "h.id", "w.house_id")
     .select(["w.first_name", "h.name as house"])
     .where_("h.name", "=", "Gryffindor")
     .order_by("w.first_name")
-    .execute()
-    .await?;
+    .compile()?;
+
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+It prints the SQL with the value bound as `$1` (`?` for SQLite), and the parameters:
+
+```text
+select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id" where "h"."name" = $1 order by "w"."first_name"
+[Text("Gryffindor")]
 ```
 
 ## Install the CLI

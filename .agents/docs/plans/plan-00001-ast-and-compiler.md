@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T17:24:07+07:00
-updated: 2026-12-12T18:30:00+07:00
+updated: 2026-12-12T18:12:15+07:00
 phases:
     - id: 1
       title: Values, errors, compiled query, and the node tree
@@ -25,12 +25,12 @@ phases:
       note: 5b25d00
     - id: 6
       title: Port Kysely's SQL expectations for SQLite and Postgres
-      status: pending
-      note: —
+      status: committed
+      note: 3c9873b
     - id: 7
       title: Docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: committed
+      note: this commit; the plan stays live until phase 8 runs, then archives
     - id: 8
       title: Final validation
       status: pending

@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-12T17:24:07+07:00
+updated: 2026-12-12T18:12:34+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, decision records (D1 to D33) with rejected alternatives, and open decisions. |
+| `.agents/docs/architecture.md` | Target shape, decision records (D1 to D37) with rejected alternatives, and open decisions. |
 
 ## Research
 
@@ -31,9 +31,10 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer). |
-| `plans/plan-00001-ast-and-compiler.md` | Roadmap Phase 0: node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, Kysely SQL parity tests. in-progress. |
+| `plans/plan-00001-ast-and-compiler.md` | Roadmap Phase 0: node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations. in-progress: phases 1 to 7 committed, phase 8 (final validation) pending; archives after it. |
+| `handover/handover-00001-query-tree-and-compiler.md` | What plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. partial until phase 8 runs. |
 
-`issues/`, `handover/`, `audit/`, and `archive/` appear with their first file (`agent-docs` skill).
+`issues/`, `audit/`, and `archive/` appear with their first file (`agent-docs` skill).
 
 ## Terms
 

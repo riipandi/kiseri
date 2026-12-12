@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-12T18:12:15+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
@@ -16,6 +16,9 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 - Dependencies are declared once in `[workspace.dependencies]` with the full `"x.y.z"` and only the features used; a member writes `name.workspace = true`.
 - No `.unwrap()` / `.expect()` outside tests unless the panic is a true invariant, marked `// INVARIANT: …`.
 - Builders take `self` by value and return a new builder, as Kysely's immutable builders do. A builder never executes on drop and never returns a `Result`: input errors surface from `compile()`.
+- The query tree has one struct per node kind (`operation_node/`, each `Clone`), and an enum only where a position accepts several kinds: `RootNode` (`crates/kiseri/src/operation_node/root_node.rs:9`) and `ExpressionNode` (`crates/kiseri/src/operation_node/expression_node.rs:13`). A new node kind is a struct plus one method each on `OperationNodeTransformer` and `OperationNodeVisitor`, plus a variant of the enum that holds it; never a `kind` string.
+- A builder parses its input in the method that takes it and stores the first error in its `error` field (`query_builder::keep`, `crates/kiseri/src/query_builder/mod.rs:47`); `compile()` returns that error before anything else (`QueryContext::compile`, `crates/kiseri/src/query_builder/mod.rs:38`), then the compiler's shape checks run. A builder method never returns a `Result`, and a second error does not replace the first.
+- A node keeps what the caller wrote; a rewrite happens in the compiler's output, so a transformer sees the original tree. The empty `in ()` and `= None` rewrites (`D18`) are in the printer's `binary_operation` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:536`), not in a parser.
 - Async traits that the CLI needs behind `dyn` (dialect, driver, connection) stay object-safe: boxed futures, no generic methods.
 
 ## SQL safety
@@ -23,10 +26,13 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 - A value always becomes a bound parameter; only `sql`-style raw helpers put caller text into SQL, and their names and docs say so.
 - An identifier always passes through the dialect's quoting and escaping (`"` doubled for both SQLite and Postgres).
 - The compiler emits SQL text and a parameter list together; a test asserts both.
+- `sql::raw` takes `impl IntoRawSql`, implemented for `&'static str` and `AssertSqlSafe<T>` only (`crates/kiseri/src/raw_builder/sql.rs:42`); a `compile_fail` doc test proves a `String` is rejected (`crates/kiseri/src/raw_builder/sql.rs:66`). Keep that test when the helpers change, and give any new helper that inlines caller text the same gate.
 
 ## Tests
 
 - Compiler and builder tests are SQL snapshots: the builder call, then the expected SQL and parameters for each dialect. Port Kysely's own test cases where they exist (`kysely/test/node/src/`), with names from the sample-data rule.
+- Kysely-derived cases live in `crates/kiseri/tests/`, one file per Kysely test file (`select.rs`, `where.rs`, `join.rs`, …). `tests/common/mod.rs` has `test_sql` (one builder, both dialects: SQL and parameters), `test_sql_postgres`, `test_sql_sqlite`, and `test_error`. Each file's module doc opens with a line `ported N / skipped M of K` (K is Kysely's `testSql(` count for that file) and lists every skipped case with the feature it waits for; add a case and move the numbers in the same change. Where a kiseri rule differs from Kysely, the test asserts kiseri's output and the module doc names the difference.
+- Unit tests of a module sit in its `tests` submodule or inline `#[cfg(test)]`; a public item's rustdoc example is a doc test, and the README example is the same code as the one on `Kiseri` (`crates/kiseri/src/kiseri.rs`).
 - Postgres integration tests are `#[ignore]` by default and run with `--include-ignored` when `DATABASE_URL` is set (`just test-pg`, CI's Postgres job). SQLite tests use an in-memory database or a file under a temp dir.
 - An async test waits for the final state it asserts.
 

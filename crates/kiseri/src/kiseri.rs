@@ -34,22 +34,26 @@ use crate::query_creator::QueryCreator;
 /// use kiseri::dialect::postgres::PostgresDialect;
 ///
 /// let db = Kiseri::new(PostgresDialect::compile_only());
-/// let wizards = db
+///
+/// let query = db
 ///     .select_from("wizard as w")
 ///     .inner_join("house as h", "h.id", "w.house_id")
 ///     .select(["w.first_name", "h.name as house"])
 ///     .where_("h.name", "=", "Gryffindor")
 ///     .order_by("w.first_name")
 ///     .compile()?;
+///
+/// println!("{}", query.sql);
+/// println!("{:?}", query.parameters);
 /// assert_eq!(
-///     wizards.sql,
+///     query.sql,
 ///     concat!(
 ///         r#"select "w"."first_name", "h"."name" as "house" from "wizard" as "w" "#,
 ///         r#"inner join "house" as "h" on "h"."id" = "w"."house_id" "#,
 ///         r#"where "h"."name" = $1 order by "w"."first_name""#,
 ///     )
 /// );
-/// assert_eq!(wizards.parameters, [kiseri::Value::from("Gryffindor")]);
+/// assert_eq!(query.parameters, [kiseri::Value::from("Gryffindor")]);
 /// # Ok::<(), kiseri::Error>(())
 /// ```
 ///
