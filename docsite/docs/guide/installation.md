@@ -62,7 +62,7 @@ Or point at a local checkout with `kiseri = { path = "../kiseri/crates/kiseri" }
 
 ### Features
 
-No feature is on by default. Each one adds a conversion or a derive:
+No feature is on by default. Each one adds a conversion, a derive, or logging:
 
 | Crate | Feature | Adds |
 | --- | --- | --- |
@@ -70,6 +70,7 @@ No feature is on by default. Each one adds a conversion or a derive:
 | `kiseri` | `uuid` | `Value::Uuid`, on `uuid` |
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, on `jiff` |
 | `kiseri` | `derive` | `#[derive(FromRow)]`. Its `#[kiseri(json)]` field attribute also needs `json` |
+| `kiseri` | `tracing` | One `tracing` event per query that runs: see [Logging queries](/guide/logging) |
 | `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
 
 Turn on the same features on `kiseri` and on the driver you use. Without one, its `Value` variant does not exist.

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T22:53:06+07:00
+updated: 2026-12-12T23:17:19+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
@@ -26,23 +26,23 @@ phases:
     - id: 6
       title: Postgres driver
       status: done
-      note: statements prepared without deadpool's unbounded cache; pool wait timeout maps to ConnectionBusy, create or recycle timeouts to Driver; num_affected_rows from the root node (raw SQL counts only when it returns no columns); numeric binds in text format and decodes to Value::Text; record in D38+ (phase 10)
+      note: statements prepared without deadpool's unbounded cache; pool wait timeout maps to ConnectionBusy, create or recycle timeouts to Driver; num_affected_rows from the root node (raw SQL counts only when it returns no columns); numeric binds in text format and decodes to Value::Text; recorded in D46
     - id: 7
       title: Transactions, connections, streams, and cancellation
       status: done
-      note: begin/commit/rollback, abort_query, before_query, and transaction_ended are on DatabaseConnection (not Driver), savepoints compile in core; callback returns Result<T, E: From<Error>>; stream(chunk_size) takes the size as an argument; a query dropped in a transaction aborts it; CancelQuery on Postgres sends a cancel request without TLS; record in D38+ (phase 10)
+      note: begin/commit/rollback, abort_query, before_query, and transaction_ended are on DatabaseConnection (not Driver), savepoints compile in core; callback returns Result<T, E: From<Error>>; stream(chunk_size) takes the size as an argument; a query dropped in a transaction aborts it; CancelQuery on Postgres runs pg_cancel_backend on a control connection (a cancel token only for a pool of one); recorded in D47 and D48
     - id: 8
       title: Query logging through tracing
       status: done
-      note: one event per execute and per stream end on target kiseri::query (DEBUG ok, ERROR failed), no event for transaction commands or acquire failures; Kiseri::log_parameters(bool) is the one setter; record in D38+ (phase 10)
+      note: one event per execute and per stream end on target kiseri::query (DEBUG ok, ERROR failed), no event for begin, commit, rollback, or acquire failures (a savepoint command runs as a query and logs); Kiseri::log_parameters(bool) is the one setter; recorded in D22
     - id: 9
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: docsite guides for running queries, transactions, drivers, errors, cancellation; every snippet run against SQLite and Postgres; the tracing page (logging) added in phase 10
     - id: 10
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: D38 to D49 record P1 to P12 as built, six open decisions listed in architecture.md; the README example is a doc test of kiseri-sqlite (a doc test in kiseri would need a driver dependency); handover-00002
     - id: 11
       title: Final validation
       status: pending

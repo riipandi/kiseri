@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T22:53:11+07:00
+updated: 2026-12-12T23:11:40+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -37,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the compile-only half (`Kiseri`, builders, nodes, compilers, adapters, `CompiledQuery`); the executor, drivers, rows, migrator, introspectors, and plugins are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, migrator, introspectors, plugins, the CLI commands, and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Decisions
 
@@ -76,7 +76,7 @@ The CLI picks the dialect at runtime, so `Dialect`, `Driver`, and `Connection` a
 
 ### D6. Transactions: Kysely's two forms over one RAII guard; the callback takes `&mut Transaction` (owner, 2026-12-11)
 
-`db.transaction(async |trx| …)` commits on `Ok` and rolls back on `Err`; `db.start_transaction()` returns a controlled transaction with `commit`, `rollback`, and savepoints. The callback receives `&mut Transaction`, so two queries cannot run concurrently on one transaction: Kysely silently serialises them. Underneath is one guard that rolls back on drop; `Drop` cannot await, so the guard marks the connection and the rollback runs before its next use, as SQLx does. Waiting for the single SQLite connection times out with `Error::ConnectionBusy`: in Kysely, using the outer `db` inside a SQLite transaction callback hangs forever.
+`db.transaction(async |trx| …)` commits on `Ok` and rolls back on `Err`; `db.start_transaction()` returns a controlled transaction with `commit`, `rollback`, and savepoints. The callback receives `&mut Transaction`, which dereferences to the query creator, and the builders it makes take `&self`, so the borrow does not stop two queries from being started at once. They are serialized on the connection instead (`Pinned`, `crates/kiseri/src/executor.rs:68`): a query waits for the connection's slot, as Kysely's `SingleConnectionProvider` makes its queries wait. Underneath is one guard that ends the transaction when its owner drops (`PinnedGuard`, `executor.rs:195`); `Drop` cannot await, so the rollback is the driver's job when the connection value drops (D47). Waiting for the single SQLite connection times out with `Error::ConnectionBusy`: in Kysely, using the outer `db` inside a SQLite transaction callback hangs forever.
 
 Rejected: a clonable `trx` handle as in Kysely (keeps the deadlock); the guard alone (drops Kysely's main form); SQLx's `Executor<'c>`.
 
@@ -192,7 +192,7 @@ Rejected: drop-only first, strategies later.
 
 ### D21. One `Error` enum and a `DatabaseError` trait, written with `thiserror` (owner, 2026-12-11)
 
-`kiseri::Error` is `#[non_exhaustive]`: `NoResult`, the compile errors (D14), `Database(Box<dyn DatabaseError>)`, transaction aborted or committed, `ConnectionBusy`, and migration errors. `DatabaseError` exposes `message`, `code` (SQLSTATE), `constraint`, `table`, and `kind()` (unique, foreign key, not null, check), as SQLx's does. Kysely passes driver errors through with no code abstraction.
+`kiseri::Error` is `#[non_exhaustive]`: `NoResult`, the compile errors (D14), `Database(Arc<dyn DatabaseError>)`, transaction aborted or committed, `ConnectionBusy`, and later the migration errors (D41 lists what exists). `DatabaseError` exposes `message`, `code` (SQLSTATE), `constraint`, `table`, and `kind()` (unique, foreign key, not null, check), as SQLx's does. Kysely passes driver errors through with no code abstraction.
 
 Rejected: hand-written impls (same API, more code); error types per crate.
 
@@ -200,7 +200,7 @@ Rejected: hand-written impls (same API, more code); error types per crate.
 
 An event per query with the SQL, duration, and row count; parameter values only when enabled explicitly, because they can carry personal data. Kysely takes a `log` callback instead.
 
-Implemented (feature `tracing` on `kiseri`; the driver crates have none, since the executor in core emits): one event on target `kiseri::query` per `QueryContext::execute` and per stream end (`crates/kiseri/src/query_log.rs`), `DEBUG` on success and `ERROR` on failure, with `sql`, `duration_ms`, `rows`, `affected_rows`, `query_id`, `outcome`. `parameters` appears only after `Kiseri::log_parameters(true)`, and the error message is never logged (a database can echo parameter values in it). The duration covers the driver call, not the connection wait; a stream's covers the whole read, including the consumer's pauses, and a stream dropped early emits nothing. Transaction commands and acquire failures emit no event.
+Implemented (feature `tracing` on `kiseri`; the driver crates have none, since the executor in core emits): one event on target `kiseri::query` per `QueryContext::execute` and per stream end (`crates/kiseri/src/query_log.rs`), `DEBUG` on success and `ERROR` on failure, with `sql`, `duration_ms`, `rows`, `affected_rows`, `query_id`, `outcome`. `parameters` appears only after `Kiseri::log_parameters(true)`, and the error message is never logged (a database can echo parameter values in it). The duration covers the driver call, not the connection wait; a stream's covers the whole read, including the consumer's pauses, and a stream dropped early emits nothing. `begin`, `commit`, and `rollback` and acquire failures emit no event; a savepoint command runs as a query, so it does (`transaction.rs:315`).
 
 Rejected: a Kysely-style callback; the `log` crate.
 
@@ -208,15 +208,7 @@ Rejected: a Kysely-style callback; the `log` crate.
 
 `row.get::<T>(index | "name")` returns a `Result` per column, naming the column that failed; `FromRow` takes SQLx's attributes (`rename`, `rename_all`, `default`, `flatten`, `try_from`, `json`). SQLx's `Any` fails the whole row on one unsupported column.
 
-`#[derive(FromRow)]` is in `kiseri-macros` (`crates/kiseri-macros/src/from_row.rs`), re-exported by `kiseri` behind `derive`, and its attributes live in the `kiseri` namespace (`#[kiseri(rename_all = "camelCase")]`). Where it differs from SQLx:
-
-- Only structs with named fields; a tuple struct, an enum, or a union is a compile error at the item. SQLx's `skip` is not supported (kiseri has no per-field skip use yet).
-- `default` is per field and fills a missing column only; a column that is present but fails to decode is still an error. SQLx's container-level `default` is not supported.
-- `flatten` reads the inner type through its own `FromRow` and combines only with `default`; `json` and `try_from` exclude each other, and a conflict is a compile error at the attribute.
-- `try_from = "Src"` reads the column as `Src` and calls `TryFrom<Src>`; the error's `Display` becomes `Error::Decode`'s message. There is no `Option` special case.
-- `json` reads the column as `serde_json::Value` (SQL `NULL` is JSON null, so only `Option<T>` fields accept it) and calls `serde_json::from_value`; its message names the target type and never the data. It needs kiseri's `json` feature, and reaches `serde_json` through the hidden `kiseri::__private` module so a user crate needs no `serde_json` dependency; the field type brings its own `serde::Deserialize`, so kiseri has no `serde` dependency.
-- `lowercase` and `UPPERCASE` change case only and keep underscores, as SQLx does; the other rules split on `_`.
-- The generated code names the core crate as `::kiseri`, so tests of the derive are integration tests (`crates/kiseri/tests/from_row.rs`) and doc tests; `extern crate self as kiseri` would clash with the private `kiseri` module. The compile-fail cases are doc tests (`trybuild` is not approved), in `crates/kiseri/src/row.rs`.
+`#[derive(FromRow)]`, `Row`, and `FromValue` as built are in D42 and D44.
 
 Rejected: `Vec<Value>` plus a name map.
 
@@ -337,7 +329,7 @@ Rejected: a `row!` macro now (a macro design of its own; arrays of pairs read we
 
 ### D36. `Kiseri` exists from the first release, with compile-only dialects (owner, 2026-12-12)
 
-`Kiseri::new(PostgresDialect::compile_only())` and `SqliteDialect::compile_only()` build an instance that compiles and cannot run. The instance holds the compiler and adapter its `Dialect` creates behind `Arc`s, is `Clone + Send + Sync`, and dereferences to `QueryCreator`, which carries `select_from`, `insert_into`, `update_table`, and `delete_from` (Kysely's `Kysely extends QueryCreator`, `kysely.ts`). Each builder clones the `Arc`s of its instance, so `.compile()` takes no argument, as Kysely's builders reach the compiler through their executor. The `Dialect` trait is object-safe (D5) and has `create_query_compiler` and `create_adapter` only; the driver method arrives with the first execution phase, a breaking change accepted before 1.0, and `execute()` joins the builders then without changing what is shipped here. This is Kysely's `DummyDriver` pattern (`driver/dummy-driver.ts`, "create Kysely instances solely for building queries"), with the dialect carrying the "no driver" fact in its constructor name.
+`Kiseri::new(PostgresDialect::compile_only())` and `SqliteDialect::compile_only()` build an instance that compiles and, once a query runs, returns `Error::NoDriver` (D39). The instance holds the compiler and adapter its `Dialect` creates behind `Arc`s, is `Clone + Send + Sync`, and dereferences to `QueryCreator`, which carries `select_from`, `insert_into`, `update_table`, and `delete_from` (Kysely's `Kysely extends QueryCreator`, `kysely.ts`). Each builder clones the `Arc`s of its instance, so `.compile()` takes no argument, as Kysely's builders reach the compiler through their executor. The `Dialect` trait is object-safe (D5) and has `create_query_compiler` and `create_adapter` only; the driver method (`create_driver`) and the execute methods arrived with the execution plan, a breaking change accepted before 1.0 (D39). This is Kysely's `DummyDriver` pattern (`driver/dummy-driver.ts`, "create Kysely instances solely for building queries"), with the dialect carrying the "no driver" fact in its constructor name.
 
 Rejected: free builders with `.compile(&compiler)` (two ways to start a query once execution exists, and a compiler argument on every call); a `Kiseri` without a dialect for compile-only use (no way to pick the SQL flavor).
 
@@ -348,10 +340,142 @@ Kysely's `where` takes `(lhs, op, rhs)` or a callback `(eb) => expression`. Rust
 - The join callback form (`innerJoin(table, cb)` with a `JoinBuilder` and `on`, `on_ref`, `on_expr`) is not built; the three-argument join forms (`inner_join("house as h", "h.id", "w.house_id")`) cover the tests. The callback waits for roadmap Phase 4 (name to settle with the owner).
 - `order_by` takes `impl IntoOrderBy` (D35): a reference alone, or a `(reference, direction)` pair. Kysely's deprecated string form `'col asc'` is not accepted (D16).
 - `set` takes one column and a value and is chained for several: `update_table("wizard").set("first_name", "Harry").set("last_name", "Potter")`. Kysely's `set({ … })` and `set_many` wait for a use.
-- An expression built outside a `where_expr` or `having_expr` closure cannot be an assigned value yet: `ExpressionBuilder` is created only for those two closures (`crates/kiseri/src/query_builder/mod.rs:107`), and `set` has no closure form, so "should update one row using an expression" is not ported (`crates/kiseri/tests/update.rs:9`). The `sql` helpers (`sql::ref_`, `sql::val`) stand in for `eb.ref` and `eb.val` as the assigned value.
+- An expression as an assigned value is `set_expr(column, |eb| …)` (D49), the third closure form beside `where_expr` and `having_expr`: `ExpressionBuilder` is created only for those three closures (`crates/kiseri/src/query_builder/mod.rs:118`, `select_query_builder.rs:212`, `update_query_builder.rs:72`). The `sql` helpers (`sql::ref_`, `sql::val`) stand in for `eb.ref` and `eb.val` outside them.
 
 Rejected: one `where_` over an `IntoFilter` trait (tuples read poorly and compile errors confuse; D35); a macro for the callback form now (a design of its own).
 
+### D38. Raw SQL is sealed at every public path (owner, 2026-12-12)
+
+`RawNode`'s fields are private (`crates/kiseri/src/operation_node/raw_node.rs:21`) with the readers `sql_fragments()` and `parameters()` (`raw_node.rs:51`, `raw_node.rs:58`). `RawNode::new(impl IntoRawSql, parameters)` (`raw_node.rs:31`) and `Op::custom(impl IntoRawSql)` (`crates/kiseri/src/operation_node/operator_node.rs:64`) are the only public constructors, so dynamic text needs `AssertSqlSafe` on every public path (D15). A `compile_fail` doc test proves a `String` is refused by each (`raw_node.rs:12`, `operator_node.rs:56`). Kysely's `RawNode.createWithSql` takes any string, so this is stricter than Kysely, as D15 is.
+
+Where the build differs from the plan's wording:
+
+- `RawNode::new` takes the text first and the parameters after it: one fragment, then the parameters with no text between them (`raw_node.rs:31`). Text between parameters exists only inside the crate (`from_fragments`, `raw_node.rs:42`); its public form is a later `sql!` template macro.
+
+Rejected: a separate sealed `CustomOp` type (leaves `RawNode` constructible by a plugin with any `String`); documenting the gap as Kysely does (weakens D15).
+
+### D39. Drivers plug into the core dialects; the driver owns the acquire timeout (owner, 2026-12-12)
+
+`SqliteDialect::new(driver)` and `PostgresDialect::new(driver)` stay in `kiseri` (D7) and take any `impl Driver` (`crates/kiseri/src/dialect/sqlite/sqlite_dialect.rs:23`); the `Dialect` trait gains `create_driver` and `default_cancel_strategy` (`crates/kiseri/src/dialect/dialect.rs:25`, `dialect.rs:29`). A driver crate builds only its driver: `SqliteDriver::open` and `in_memory`, `PostgresDriver::connect` and `from_pool`. `compile_only()` (`sqlite_dialect.rs:44`) keeps working: its driver, crate-private `NoDriver`, returns `Error::NoDriver` on acquire (`crates/kiseri/src/driver/no_driver.rs:12`), where Kysely's `DummyDriver` returns empty results and hides a missing driver.
+
+The contracts are in `crates/kiseri/src/driver/mod.rs`: `Driver` (`mod.rs:142`, `acquire_connection` and `release_connection`) and `DatabaseConnection` (`mod.rs:161`). Both are object-safe (D5): boxed futures and streams, no generic methods. A connection runs one `CompiledQuery` and returns `QueryResult { rows, num_affected_rows, insert_id }` (`mod.rs:121`), Kysely's `QueryResult` without `numChangedRows`, which only MySQL reports.
+
+Where the build differs from the plan's wording or from Kysely:
+
+- The driver owns the acquire timeout: `acquire_connection` fails with `Error::ConnectionBusy` after the driver's own timeout. Core has no timer, and a timer needs a runtime, which core never has (`rust.md`, "Dependency direction"). The plan put the timeout "in the executor"; it cannot live there.
+- `stream_query(query, chunk_size)` (`mod.rs:168`) yields `QueryResult` chunks of at most `chunk_size` rows, as Kysely's `streamQuery` takes a `chunkSize` and yields `QueryResult`s. Core flattens the chunks into rows (`Chunks` and `RowStream`, `crates/kiseri/src/executor.rs`), so the public `stream(chunk_size)` (`crates/kiseri/src/query_builder/mod.rs:253`) takes the size as an argument and yields `Row`s (D19).
+- A connection dropped without `release_connection` must free itself: a cancelled query drops its future, so a driver ties availability to the connection value, not to the release call.
+
+Rejected: dialect types inside the driver crates (duplicates the compiler wiring per driver, against D7); a timeout in the core executor (no timer without a runtime); Kysely's silent `DummyDriver`.
+
+### D40. Execute methods keep Kysely's names, with typed variants (owner, 2026-12-12)
+
+Every select, insert, update, and delete builder has `execute`, `execute_take_first`, `execute_take_first_or_throw` (`Error::NoResult`), and their `_as::<T: FromRow>` variants (`crates/kiseri/src/query_builder/mod.rs:187` to `mod.rs:229`, one macro for the four builders). Insert, update, and delete also have `execute_result`, returning Kysely's `InsertResult { insert_id, num_inserted_or_updated_rows }`, `UpdateResult { num_updated_rows }`, and `DeleteResult { num_deleted_rows }` (`crates/kiseri/src/query_builder/results.rs:8`, `insert_query_builder.rs:130`). A Rust call cannot return rows or a summary depending on whether `returning` was called, so the summary has its own method. The execute methods take `&self`, so a builder can run more than once. `stream` and `stream_as` are in D39.
+
+Rejected: type-state builders that change type on `returning` (doubles every write builder); one `execute()` returning a combined struct (unlike Kysely for selects).
+
+### D41. `Error` stays `Clone` and loses `PartialEq` (owner, 2026-12-12)
+
+`Error` (`crates/kiseri/src/error.rs:21`) is `Clone`, not `PartialEq`: a driver error has no equality, and `Clone` is what lets a builder return its stored input error from `compile(&self)`. It gains `Database(Arc<dyn DatabaseError>)` (`error.rs:73`), `NoResult`, `NoDriver`, `ConnectionBusy`, `TransactionAborted`, `TransactionCommitted`, `Cancelled`, `ColumnNotFound { column }`, `Decode { column, message }`, and `Driver(Arc<dyn std::error::Error + Send + Sync>)` for I/O and pool errors. The migration errors of D21 are not built yet. `Arc` is the `Clone` that the trait objects need. `DatabaseError` (`error.rs:124`) exposes `message`, `code`, `constraint`, `table`, `kind()` (`UniqueViolation`, `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `Other`), and `as_any` for downcasting to the driver's own type. Tests match a variant with `matches!`, never `assert_eq!` (`rust.md`, "Rust code").
+
+Rejected: `Box` (loses `Clone`); one error type per crate (two types for one `?`); a separate `CompileError`.
+
+### D42. Rows hold column names and values; `FromValue` range-checks (owner, 2026-12-12)
+
+`Row` (`crates/kiseri/src/row.rs:28`) holds one shared `Arc<[String]>` of column names per result and a `Vec<Value>`. `row.get::<T>(index | "name")` goes through `FromValue` (`row.rs:135`) and names the column in a `ColumnNotFound` or `Decode` error. Integer decoding checks range (`row.rs:214`: `i32` from an `I64` that does not fit fails, naming the column). `FromRow` (`row.rs:143`) is the core trait; `Row` implements it. `FromValue` for a type mismatch never echoes the value. Decoding is lenient where SQLite returns text or blobs (D4, D43).
+
+Rejected: `Vec<Value>` plus a name map; decoding by declared column type in the SQLite driver (`FromValue` already parses text and blobs).
+
+### D43. `Value` variants for JSON, UUID, and dates; storage is the driver's (owner, 2026-12-12)
+
+`Value::Json`, `Value::Uuid`, `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp` (`crates/kiseri/src/value.rs:27` onward) exist behind the features `json`, `uuid`, and `jiff` (D4); none is on by default. Each driver crate forwards the three features to `kiseri` and decides the storage:
+
+- SQLite: JSON as text, UUID as a 16-byte blob, a date, time, or date-time as ISO 8601 text, a timestamp as RFC 3339 text in UTC (`crates/kiseri-sqlite/src/worker.rs:23`). The column comes back as text or a blob and `FromValue` parses it.
+- Postgres: the native types, through `tokio-postgres` features (`json` and `jsonb`, `uuid`, `date`, `time`, `timestamp`, `timestamptz`; `crates/kiseri-postgres/src/bind.rs:85`). A `jiff` type binds to its own Postgres type only.
+
+`kiseri`'s `Value` is not `#[non_exhaustive]`, so a crate that enables a feature through another dependency adds variants to every match in a driver. Each driver ends its match in a wildcard arm that returns an error (`worker.rs:23`, `bind.rs:85`).
+
+Rejected: `Zoned` (Postgres stores no zone; a timestamp is the lossless form); `chrono` and `time` (D4).
+
+### D44. `#[derive(FromRow)]`: SQLx's attributes in the `kiseri` namespace (owner, 2026-12-12)
+
+`#[derive(FromRow)]` is in `kiseri-macros` (`crates/kiseri-macros/src/from_row.rs:169`), re-exported by `kiseri` behind `derive`, and its attributes live in the `kiseri` namespace (`#[kiseri(rename_all = "camelCase")]`). The attribute set is SQLx's (`rename`, `rename_all`, `default`, `flatten`, `try_from`, `json`); errors point at the field span. Where it differs from SQLx:
+
+- Only structs with named fields; a tuple struct, an enum, or a union is a compile error at the item. SQLx's `skip` is not supported (kiseri has no per-field skip use yet).
+- `default` is per field and fills a missing column only; a column that is present but fails to decode is still an error. SQLx's container-level `default` is not supported.
+- `flatten` reads the inner type through its own `FromRow` and combines only with `default`; `json` and `try_from` exclude each other, and a conflict is a compile error at the attribute.
+- `try_from = "Src"` reads the column as `Src` and calls `TryFrom<Src>`; the error's `Display` becomes `Error::Decode`'s message. There is no `Option` special case.
+- `json` reads the column as `serde_json::Value` (SQL `NULL` is JSON null, so only `Option<T>` fields accept it) and calls `serde_json::from_value`; its message names the target type and never the data. It needs kiseri's `json` feature and reaches `serde_json` through the hidden `kiseri::__private::serde_json` re-export (`crates/kiseri/src/lib.rs:67`), so a user crate needs no `serde_json` dependency; the field type brings its own `serde::Deserialize`, so kiseri has no `serde` dependency.
+- `lowercase` and `UPPERCASE` change case only and keep underscores, as SQLx does; the other rules split on `_`.
+- The generated code names the core crate as `::kiseri`, so tests of the derive are integration tests (`crates/kiseri/tests/from_row.rs`) and doc tests; `extern crate self as kiseri` would clash with the private `kiseri` module. The compile-fail cases are doc tests (`trybuild` is not approved), in `crates/kiseri/src/row.rs`.
+
+Rejected: `trybuild` (not approved); a derive that fails the whole row on one missing column, as SQLx's `Any` does (D23).
+
+### D45. SQLite: one worker thread, runtime-neutral (owner, 2026-12-12)
+
+`SqliteDriver` (`crates/kiseri-sqlite/src/driver.rs:65`) owns one `rusqlite::Connection` (bundled) on a `std::thread` that takes boxed commands over `std::sync::mpsc`, replies through a waker-based oneshot (`oneshot.rs`), and streams rows through a bounded channel (`channel.rs`, `STREAM_BUFFER_CHUNKS`, `driver.rs:28`). It needs no runtime and the tests poll with a parked-thread `block_on`. Where the build differs from the plan:
+
+- `acquire_timeout(Duration)` is a builder (`driver.rs:89`, default 5 s, `driver.rs:30`). The deadline is a lazily started `std::thread` that sleeps on a condition variable (`Acquire::start_timer`, `driver.rs:241`); an uncontended acquire starts none, and a dropped waiter cancels its thread. Core has no timer (D39).
+- Result counts follow Kysely's `SqliteDriver`: a statement with no result columns is a write, and `changes` and `last_insert_rowid` become `num_affected_rows` and `insert_id` (`crates/kiseri-sqlite/src/worker.rs:88`); `insert … returning` has columns, so it returns rows and no counts.
+- `SqliteError` is crate-private (`crates/kiseri-sqlite/src/error.rs:12`): callers read `DatabaseError` (message, code, constraint, table, kind). The extended result code maps to the kinds; a syntax error arrives as `SqlInputError`, which `map_error` handles.
+- No storage-class hints from `decltype`: `FromValue` already parses text and blobs (D42).
+- `kind()` comes from the extended result code; the constraint (`check`) and table (`unique`, `not null`) names are read from SQLite's message text, since `rusqlite` exposes only the code and the message.
+
+Rejected: `tokio-rusqlite` and `async-sqlite` (pinned to an older `rusqlite`, no streaming); asking for `futures-channel` (not approved; the oneshot is small).
+
+### D46. Postgres: `tokio-postgres` with a `deadpool-postgres` pool, bound by server type (owner, 2026-12-12)
+
+`PostgresDriver` (`crates/kiseri-postgres/src/driver.rs:55`) wraps a pool. `connect(url)` is synchronous and lazy: it builds the pool without TLS and without connecting, so a wrong host fails the first query (`driver.rs:104`); its timeouts are fixed at 5 s (`POOL_TIMEOUT`, `driver.rs:27`: wait, create, recycle). `from_pool(pool)` takes a pool the caller built, with any TLS connector (`driver.rs:121`). TLS is not in `connect` because no TLS crate is approved. Where the build differs from the plan:
+
+- Binding is by the server's parameter type (`ToSql for Value`, `crates/kiseri-postgres/src/bind.rs:85`): `I64` to `int2`, `int4`, `int8`, `oid` with a range check; `F64` to `float4`, `float8`, `numeric`; `Text` to every text type and enums; a pairing that would lose data is refused, and `accepts` takes every `Type` so the refusal names the pairing. A `numeric` parameter goes out in text format (`encode_format`, `bind.rs:125`), and a `numeric` result decodes to its exact decimal as `Value::Text` (`crates/kiseri-postgres/src/decode.rs:46`), because `Value` has no decimal type.
+- `BytesMut` comes through `tokio_postgres::types::private` (`bind.rs:10`): `ToSql::to_sql` needs it, and `tokio-postgres` re-exports it only through that hidden path (the `bytes` crate is not approved).
+- No statement cache: the driver prepares with `Client::prepare` (`driver.rs:410`), not deadpool's `prepare_cached`, whose cache grows without bound for builder-made SQL and breaks on a changed column type. A bounded cache is a later change.
+- `num_affected_rows` comes from the root node (`counts_as_write`, `driver.rs:401`): `tokio-postgres` exposes the count but not the command tag Kysely reads, so insert, update, and delete count, and raw SQL counts when it returns no columns.
+- Pool errors: a wait timeout is `Error::ConnectionBusy`; a create or recycle timeout and every other pool failure is `Error::Driver` (`crates/kiseri-postgres/src/error.rs:92`). A server error maps to a `DatabaseErrorKind` by SQLSTATE; 57014 is `Error::Cancelled`, whoever cancelled.
+- `PostgresError` is public (`crates/kiseri-postgres/src/lib.rs:38`, `error.rs:18`) and exposes `db_error()`, the server's own fields, behind `DatabaseError::as_any`. `SqliteError` is not (D45).
+- Streaming reads a portal, which lives only inside a transaction; the traps are in `rust.md`.
+
+Rejected: `tokio-postgres-rustls` now (not approved); `bb8-postgres` (D2); deadpool's statement cache.
+
+### D47. Transactions: callbacks over a pinned connection, commands on the connection (owner, 2026-12-12)
+
+D6 sets the shape; this is the build. Where it differs from the plan:
+
+- The transaction commands are on `DatabaseConnection`, not on `Driver` as in Kysely: `begin_transaction(settings)`, `commit_transaction`, `rollback_transaction` (`crates/kiseri/src/driver/mod.rs:175`), plus `before_query`, `abort_query`, and `transaction_ended`. The connection that holds the transaction knows its state, a rollback on drop needs it, and the executor runs the commands through the same lease as queries.
+- `Kiseri::transaction` takes an `AsyncFnOnce(&mut Transaction) -> Result<T, E>` with `E: From<Error>` (`crates/kiseri/src/transaction.rs:101`), so the callback's own error type works and a begin or commit failure converts into it. `Kiseri::connection` is the same without a transaction (`transaction.rs:172`). `start_transaction` returns a builder with `set_isolation_level` and `set_access_mode` and `execute` (SQLite ignores both, as Kysely does).
+- Savepoint SQL is compiled in core with the name as an `IdentifierNode` (`transaction.rs:315`), never a driver hook: both dialects spell it the same, and quoting must not depend on a driver.
+- `begin_transaction` sets the connection's "in a transaction" mark before `BEGIN` is sent (`crates/kiseri-sqlite/src/driver.rs:404`, `crates/kiseri-postgres/src/driver.rs:307`), so a future dropped half-way still gets its rollback. Dropping the connection while the mark is set queues the rollback: SQLite on its worker before the gate opens (`crates/kiseri-sqlite/src/driver.rs:343`), Postgres on a task that owns the pooled client (`spawn_cleanup`, `crates/kiseri-postgres/src/driver.rs:179`).
+- A query dropped in flight ends the transaction as `Aborted`, because the connection goes with the query (`Lease::drop`, `executor.rs:313`).
+- SQLite reports a transaction the database ended on its own (`on conflict rollback`, an interrupted write) through `transaction_ended` (`driver.rs:462`). Postgres completes `COMMIT` quietly as a rollback after a failed statement, and `tokio-postgres` does not expose the command tag Kysely reads, so `commit_transaction` sends `select 1; commit` in one message: the `select 1` fails with 25P02 exactly when the transaction is aborted, and the failure skips the `COMMIT` (`crates/kiseri-postgres/src/driver.rs:320`). That is `Error::TransactionAborted`.
+- A stream inside the caller's Postgres transaction reads without a portal: `tokio_postgres::Transaction` always sends `BEGIN`, so a second one would nest and the final `COMMIT` would end the caller's transaction. It reads `query_raw` as the server sends rows and groups them into chunks, and never commits (`State::Rows`, `driver.rs:437`).
+- A stream holds the connection's slot until it ends or is dropped, so awaiting `commit` while still holding the stream waits forever (`rust.md`, "Rust code"; Kysely has the same trap).
+
+Rejected: commands on `Driver` (the driver would have to find the connection's state); a clonable `trx` handle (D6).
+
+### D48. Cancellation: a strategy per query, a control connection on Postgres (owner, 2026-12-12)
+
+`CancelStrategy { IgnoreQuery, CancelQuery, KillSession }` (`crates/kiseri/src/driver/mod.rs:39`) is Kysely's `inflightQueryAbortStrategy`. The dialect sets the default (`SqliteDialect::cancel_strategy`, `Dialect::default_cancel_strategy`, `dialect.rs:29`) and `.cancel_strategy(..)` on a builder overrides it (`query_builder/mod.rs:237`). A lease dropped while a call is in flight hands its connection to `DatabaseConnection::abort_query(strategy)` (`mod.rs:198`; `Lease::drop`, `executor.rs:313`), which cannot wait: the driver starts the cancel and keeps the connection out of use until it is done, so a late cancel never hits the next caller's query. Where the build differs from the plan:
+
+- Postgres `CancelQuery` runs `pg_cancel_backend(pid)` on a second pooled connection, a control connection (`abort`, `crates/kiseri-postgres/src/driver.rs:213`; `Backends::control`, `driver.rs:84`), and not through `tokio-postgres`'s cancel token. The token's `cancel_query` returns when the request is sent, not handled, and a stale cancel hit the next query with `Error::Cancelled` about once in twenty test runs; a function call returns after the signal is pending in the backend, which is deterministic. The token is only the fallback when the pool has no room for a control connection (a pool of one; it also opens a connection without TLS), and the connection is then discarded, never reused. The backend pid is read once per physical connection in `before_query` (`driver.rs:345`).
+- `KillSession` runs `pg_terminate_backend` the same way and always discards the connection.
+- On SQLite, `KillSession` behaves like `CancelQuery`: there is no session to kill. Both record the command's sequence number, then move the connection into a short thread that calls `InterruptHandle::interrupt` every 5 ms until the worker's `finished` reaches the number (`crates/kiseri-sqlite/src/driver.rs:437`): an interrupt reaches only a running statement and the worker may not have started it. `IgnoreQuery` drops the connection at once; the next caller queues behind the statement. An interrupted statement is `Error::Cancelled`.
+- Turso and libSQL get cancellation with their drivers (D20).
+
+Rejected: the `tokio-postgres` cancel token as the main path (the stale cancel above); drop-only with strategies later (D20).
+
+### D49. `set_expr` assigns an expression (owner, 2026-12-12)
+
+`UpdateQueryBuilder::set_expr(column, |eb| …)` (`crates/kiseri/src/query_builder/update_query_builder.rs:71`) builds the expression with an `ExpressionBuilder` and assigns it, the third `*_expr` method after `where_expr` and `having_expr` (D37). It closes the gap that the first plan found (`ExpressionBuilder` existed only inside two closures); "should update one row using an expression" is ported (`crates/kiseri/tests/update.rs:136`).
+
+Rejected: a public `ExpressionBuilder` constructor (a second way to build expressions outside builders).
+
 ## Open decisions
 
-None. A new question goes here with its options before it is decided.
+Each item is open, owner to decide. The tree holds the behavior named here until the owner picks.
+
+1. **`transaction_with`.** `Kiseri::transaction` always starts with the default settings (`crates/kiseri/src/transaction.rs:106`); the isolation level and access mode need `start_transaction().set_isolation_level(..).execute()` and an explicit `commit`. Whether the closure form also takes settings (a second method, a builder in front of the closure) is not decided; Kysely's `transaction()` returns a builder that has `execute(callback)`.
+2. **`connect_with`.** `PostgresDriver::connect(url)` has fixed 5 s pool timeouts, no TLS, and the pool's default size (`crates/kiseri-postgres/src/driver.rs:27`, `driver.rs:104`); anything else needs `from_pool` and a `deadpool_postgres::Pool` built by hand. Whether a `connect_with(url, options)` exists, and what its options type holds, is not decided.
+3. **`SqliteError` public.** `SqliteError` is crate-private (`crates/kiseri-sqlite/src/error.rs:12`), so a caller cannot downcast `DatabaseError::as_any` to it, while `PostgresError` is public (`crates/kiseri-postgres/src/lib.rs:38`). Making it public adds a public type and its fields to the API surface.
+4. **`IntoOperand` for `uuid` and `jiff` types.** The scalar operands are `bool`, the integer and float types up to `i64` and `u32`, `&str`, `String`, and `Value` (`crates/kiseri/src/parser/value_parser.rs:67`), so `where_("id", "=", some_uuid)` does not compile and the caller writes `Value::from(some_uuid)`. Whether the feature-gated types implement `IntoOperand` directly is not decided.
+5. **`Display` for `QueryId`.** `QueryId` has no `Display` (`crates/kiseri/src/query_id.rs:13`), so the `tracing` event writes its inner `u64` (`crates/kiseri/src/query_log.rs:73`). Whether it gains one, and what it prints, is not decided.
+6. **A dropped stream emitting `cancelled`.** A stream dropped before its end emits no `tracing` event (`drive`, `crates/kiseri/src/executor.rs:391`; D22). Whether it emits one with `outcome = "cancelled"` is not decided; the cost is that a `Drop` path would then run instrumentation.

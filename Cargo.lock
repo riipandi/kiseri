@@ -389,6 +389,7 @@ dependencies = [
  "kiseri",
  "rusqlite",
  "serde_json",
+ "tokio",
  "uuid",
 ]
 

@@ -59,7 +59,7 @@ fn decode_value(row: &PgRow, index: usize, ty: &Type) -> std::result::Result<Val
         Type::TIMESTAMPTZ => get(row, index, Value::Timestamp),
         _ if <String as FromSql>::accepts(ty) => get(row, index, Value::Text),
         _ => Err(format!(
-            "the column type `{}` has no `Value`; cast it in the query, for example `::text`",
+            "the column type `{}` has no `Value`; leave the column out of the query",
             ty.name()
         )),
     }

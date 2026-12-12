@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-12T18:17:50+07:00
+updated: 2026-12-12T23:17:19+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -14,8 +14,8 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | ID | Entry | Status | Where | Updated |
 | --- | --- | --- | --- | --- |
 | Phase 0 | AST and compiler | landed (plan-00001, 3c9873b) | `archive/plan-00001-ast-and-compiler.md` | 2026-12-12 |
-| Phase 1 | Execution | taken (plan-00002) | `plans/plan-00002-query-execution.md` | 2026-12-12 |
-| Phase 2 | Schema and migrations | waiting on Phase 1 | — | 2026-12-11 |
+| Phase 1 | Execution | landed (plan-00002, branch feat/query-execution) | `plans/plan-00002-query-execution.md` | 2026-12-12 |
+| Phase 2 | Schema and migrations | next | — | 2026-12-12 |
 | Phase 3 | CLI | waiting on Phase 2 | — | 2026-12-11 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
@@ -30,13 +30,13 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 
 ## Phase 1: execution
 
-- status: taken (plan-00002) · updated 2026-12-12
+- status: landed (plan-00002, branch feat/query-execution) · updated 2026-12-12
 
 The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the rusqlite driver (dedicated thread, one connection, runtime-neutral channels) and the tokio-postgres driver (deadpool pool); query cancellation with Kysely's strategies on both; `execute`, `execute_take_first`, `execute_take_first_or_throw`; `Row` and `#[derive(FromRow)]` (which brings `kiseri-macros` online); `stream` as `futures_core::Stream`; RAII transactions and savepoints. The Turso and libSQL drivers wait until SQLite and Postgres are done.
 
 ## Phase 2: schema and migrations
 
-- status: waiting on Phase 1
+- status: next · updated 2026-12-12
 
 Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` (`kiseri_migration` table, batches, per-migration transactions, SHA-256 checksums, Postgres advisory lock), and two providers: single-file SQL migrations with `-- +kiseri Up`/`Down` markers, and Rust migrations embedded by `kiseri::migrations!`. Callable from the user's application and from the CLI, with hooks around each migration (D33).
 
@@ -50,7 +50,7 @@ The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app disco
 
 - status: parked
 
-The join callback form (`inner_join` and friends taking a closure over a `JoinBuilder` with `on`, `on_ref`, `on_expr`; name to settle with the owner), CTEs, set operations, `on_conflict`, `case`, `fn` and window functions, JSON helpers, the plugins (WithSchema, HandleEmptyInLists, ParseJSONResults, DeduplicateJoins, CamelCase), `stream`, then `merge_into`.
+The join callback form (`inner_join` and friends taking a closure over a `JoinBuilder` with `on`, `on_ref`, `on_expr`; name to settle with the owner), CTEs, set operations, `on_conflict`, `case`, `fn` and window functions, JSON helpers, the plugins (WithSchema, HandleEmptyInLists, ParseJSONResults, DeduplicateJoins, CamelCase), then `merge_into`.
 
 ## Phase 5: typed layer
 

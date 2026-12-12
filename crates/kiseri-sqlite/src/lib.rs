@@ -19,6 +19,11 @@
 //! [`Value`](kiseri::Value) variants, and bind them as SQLite text or blobs (JSON as text, UUID as
 //! a 16-byte blob, dates as ISO 8601 text, timestamps as RFC 3339 text in UTC).
 
+// Compiles and runs the Rust blocks of the front page, so its example cannot drift from the API.
+#[cfg(doctest)]
+#[doc = include_str!("../../../README.md")]
+struct FrontPageExample;
+
 mod channel;
 mod driver;
 mod error;

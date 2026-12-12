@@ -20,6 +20,8 @@ rusqlite.workspace = true
 jiff.workspace = true
 kiseri = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+# Runs `main` of the front page example in its doc test; the driver itself needs no runtime.
+tokio.workspace = true
 uuid.workspace = true
 
 [features]

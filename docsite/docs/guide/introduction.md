@@ -40,5 +40,5 @@ Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by
 - [Comparison](/guide/comparison) sets kiseri next to SQLx, SeaQuery, and Diesel.
 - [Installation](/guide/installation) lists the CLI install channels, the crates, and how to add kiseri as a git dependency.
 - [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
-- [Running queries](/guide/running-queries) runs a query and reads its rows. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), and [cancellation](/guide/cancellation) follow.
+- [Running queries](/guide/running-queries) runs a query and reads its rows. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), [cancellation](/guide/cancellation), and [logging](/guide/logging) follow.
 - [Roadmap](/guide/roadmap) lists what comes first.

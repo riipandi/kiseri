@@ -28,7 +28,7 @@ use crate::query_creator::QueryCreator;
 /// # Ok::<(), kiseri::Error>(())
 /// ```
 ///
-/// A query with a join, a condition, and an order, as on the front page:
+/// A query with a join, a condition, and an order:
 ///
 /// ```
 /// use kiseri::Kiseri;

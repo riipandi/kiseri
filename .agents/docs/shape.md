@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-12T22:53:06+07:00
+updated: 2026-12-12T23:11:40+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -9,8 +9,8 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Path | What it is |
 | --- | --- |
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
-| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). The driver contracts, the executor, transactions, streams, and cancellation are in; `kiseri-sqlite` and `kiseri-postgres` run queries. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
-| `crates/kiseri-sqlite/` | SQLite driver on `rusqlite` (bundled). `driver.rs` (`SqliteDriver`, the single-connection gate, the acquire timer, the chunk stream), `worker.rs` (binding, decoding, `run_query`, `run_stream`; runs on the worker thread), `oneshot.rs` and `channel.rs` (waker-based reply and bounded row channels), `error.rs` (`SqliteError`, extended-code mapping), `sync.rs`. `driver.rs` also holds the transaction commands, the drop-rollback, and `abort_query` (the interrupt thread). `tests/` holds `execute.rs`, `connection.rs`, `stream.rs`, `values.rs`, and `transaction.rs` (transactions, savepoints, streams through `Kiseri`, cancellation) over a wizard, house, and spell seed in `common/mod.rs`. Features `json`, `uuid`, `jiff` forward to `kiseri`. |
+| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` (module map below). The driver contracts, the executor, rows, transactions, streams, cancellation, and the `tracing` events are in; `kiseri-sqlite` and `kiseri-postgres` run queries, and a `compile_only()` dialect only compiles. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
+| `crates/kiseri-sqlite/` | SQLite driver on `rusqlite` (bundled). `driver.rs` (`SqliteDriver`, the single-connection gate, the acquire timer, the chunk stream), `worker.rs` (binding, decoding, `run_query`, `run_stream`; runs on the worker thread), `oneshot.rs` and `channel.rs` (waker-based reply and bounded row channels), `error.rs` (`SqliteError`, extended-code mapping), `sync.rs`. `driver.rs` also holds the transaction commands, the drop-rollback, and `abort_query` (the interrupt thread). `tests/` holds `execute.rs`, `connection.rs`, `stream.rs`, `values.rs`, and `transaction.rs` (transactions, savepoints, streams through `Kiseri`, cancellation) over a wizard, house, and spell seed in `common/mod.rs`. Features `json`, `uuid`, `jiff` forward to `kiseri`. `lib.rs` also includes the root `README.md` as a doc test (`#[cfg(doctest)]`), so the front page example runs against an in-memory database; `tokio` is a dev-dependency for that `main` only. |
 | `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `#[derive(FromRow)]` (`src/from_row.rs`) is in; `migrations!` is not written yet. On `syn` 3, `quote`, and `proc-macro2`; depends on no kiseri crate. |
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
 | `crates/kiseri-libsql/` | libSQL driver on `libsql` (remote Turso Cloud). Scaffold only; deferred. |
@@ -65,7 +65,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Format | `just format` / `just format-check` | rustfmt and rumdl |
 | Check | `just check` | `cargo check --workspace --all-targets` |
 | Lint | `just lint` | clippy, `-D warnings` (so `missing_docs` fails) |
-| Test | `just test` | unit, SQL snapshots, SQLite (bundled) |
+| Test | `just test` | unit, SQL snapshots, SQLite (bundled), then doc tests, which run the README example |
 | SQLite and Turso | `just test-sqlite` | `kiseri-sqlite` and `kiseri-turso` suites |
 | Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`); runs ignored tests too, with `--all-features` so the `json`, `uuid`, and `jiff` tests run |
 | Docs | `just doc` | rustdoc, `-D warnings` |
