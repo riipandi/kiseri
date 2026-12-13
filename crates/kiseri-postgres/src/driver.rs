@@ -401,7 +401,12 @@ async fn next_row(stream: &mut Pin<&mut RowStream>) -> Option<std::result::Resul
 fn counts_as_write(query: &CompiledQuery, statement: &Statement) -> bool {
     match query.query {
         RootNode::Insert(_) | RootNode::Update(_) | RootNode::Delete(_) => true,
-        RootNode::Select(_) => false,
+        RootNode::Select(_)
+        | RootNode::CreateTable(_)
+        | RootNode::AlterTable(_)
+        | RootNode::DropTable(_)
+        | RootNode::CreateIndex(_)
+        | RootNode::DropIndex(_) => false,
         RootNode::Raw(_) => statement.columns().is_empty(),
     }
 }

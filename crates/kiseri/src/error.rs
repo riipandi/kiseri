@@ -68,6 +68,13 @@ pub enum Error {
         /// The value, as `Debug` prints it.
         value: String,
     },
+    /// A column data type is not one of the listed types. Any other type goes through an
+    /// [`Expression`](crate::Expression), as in `sql::raw("int4range")`.
+    #[error("invalid data type `{data_type}`")]
+    InvalidDataType {
+        /// The data type as the caller wrote it.
+        data_type: String,
+    },
     /// The database rejected a query: a constraint failed, the SQL was invalid, and so on.
     #[error("database error: {0}")]
     Database(#[source] Arc<dyn DatabaseError>),

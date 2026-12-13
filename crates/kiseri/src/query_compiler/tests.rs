@@ -664,9 +664,12 @@ fn immediate_values_are_written_into_the_sql() {
         ),
     ));
     // `= null` is the one comparison the compiler rewrites even when the null is immediate.
-    check_same(
+    // Postgres writes text as an `E'...'` string.
+    check(
         &root,
+        r#"select "id" from "wizard" where "a" is null and "b" = false and "c" = -12 and "d" = 1.5 and "e" = E'Hermione''s wand'"#,
         r#"select "id" from "wizard" where "a" is null and "b" = false and "c" = -12 and "d" = 1.5 and "e" = 'Hermione''s wand'"#,
+        vec![],
     );
 }
 

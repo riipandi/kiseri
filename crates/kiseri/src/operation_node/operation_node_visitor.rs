@@ -1,12 +1,17 @@
 //! Mirrors Kysely's `operation-node/operation-node-visitor.ts`.
 
 use super::{
-    AliasNode, AndNode, BinaryOperationNode, ColumnNode, ColumnUpdateNode, DefaultInsertValueNode, DeleteQueryNode,
-    ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode,
-    LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
-    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReturningNode, RootNode, SchemableIdentifierNode,
+    AddColumnNode, AddConstraintNode, AliasNode, AlterColumnNode, AlterTableColumnAlterationNode, AlterTableNode,
+    AndNode, BinaryOperationNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
+    ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode,
+    DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode,
+    ForeignKeyConstraintNode, FromNode, GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode,
+    InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode,
+    ParensNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode,
+    ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode,
     SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
-    UnaryOperationNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
+    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode,
+    WhereNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -25,6 +30,11 @@ pub trait OperationNodeVisitor {
             RootNode::Update(n) => self.visit_update_query(n),
             RootNode::Delete(n) => self.visit_delete_query(n),
             RootNode::Raw(n) => self.visit_raw(n),
+            RootNode::CreateTable(n) => self.visit_create_table(n),
+            RootNode::AlterTable(n) => self.visit_alter_table(n),
+            RootNode::DropTable(n) => self.visit_drop_table(n),
+            RootNode::CreateIndex(n) => self.visit_create_index(n),
+            RootNode::DropIndex(n) => self.visit_drop_index(n),
         }
     }
 
@@ -48,6 +58,8 @@ pub trait OperationNodeVisitor {
             ExpressionNode::DefaultInsertValue(n) => self.visit_default_insert_value(n),
             ExpressionNode::Raw(n) => self.visit_raw(n),
             ExpressionNode::SelectQuery(n) => self.visit_select_query(n),
+            ExpressionNode::DataType(n) => self.visit_data_type(n),
+            ExpressionNode::OrderByItem(n) => self.visit_order_by_item(n),
         }
     }
 
@@ -331,4 +343,221 @@ pub trait OperationNodeVisitor {
 
     /// Visits the children of the `DefaultInsertValueNode`.
     fn visit_default_insert_value(&mut self, _node: &DefaultInsertValueNode) {}
+
+    /// Visits the `DataTypeNode`.
+    fn visit_data_type(&mut self, _node: &DataTypeNode) {}
+
+    /// Visits the children of the `DefaultValueNode`.
+    fn visit_default_value(&mut self, node: &DefaultValueNode) {
+        self.visit_expression(&node.default_value);
+    }
+
+    /// Visits the children of the `GeneratedNode`.
+    fn visit_generated(&mut self, node: &GeneratedNode) {
+        if let Some(n) = &node.expression {
+            self.visit_expression(n);
+        }
+    }
+
+    /// Visits the children of the `ReferencesNode`.
+    fn visit_references(&mut self, node: &ReferencesNode) {
+        self.visit_table(&node.table);
+        for n in &node.columns {
+            self.visit_column(n);
+        }
+    }
+
+    /// Visits the children of the `CheckConstraintNode`.
+    fn visit_check_constraint(&mut self, node: &CheckConstraintNode) {
+        self.visit_expression(&node.expression);
+        if let Some(n) = &node.name {
+            self.visit_identifier(n);
+        }
+    }
+
+    /// Visits the children of the `PrimaryKeyConstraintNode`.
+    fn visit_primary_key_constraint(&mut self, node: &PrimaryKeyConstraintNode) {
+        for n in &node.columns {
+            self.visit_column(n);
+        }
+        if let Some(n) = &node.name {
+            self.visit_identifier(n);
+        }
+    }
+
+    /// Visits the children of the `UniqueConstraintNode`.
+    fn visit_unique_constraint(&mut self, node: &UniqueConstraintNode) {
+        for n in &node.columns {
+            self.visit_column(n);
+        }
+        if let Some(n) = &node.name {
+            self.visit_identifier(n);
+        }
+    }
+
+    /// Visits the children of the `ForeignKeyConstraintNode`.
+    fn visit_foreign_key_constraint(&mut self, node: &ForeignKeyConstraintNode) {
+        for n in &node.columns {
+            self.visit_column(n);
+        }
+        self.visit_references(&node.references);
+        if let Some(n) = &node.name {
+            self.visit_identifier(n);
+        }
+    }
+
+    /// Visits the node held by the given `ConstraintNode`.
+    fn visit_constraint(&mut self, node: &ConstraintNode) {
+        match node {
+            ConstraintNode::PrimaryKey(n) => self.visit_primary_key_constraint(n),
+            ConstraintNode::Unique(n) => self.visit_unique_constraint(n),
+            ConstraintNode::Check(n) => self.visit_check_constraint(n),
+            ConstraintNode::ForeignKey(n) => self.visit_foreign_key_constraint(n),
+        }
+    }
+
+    /// Visits the children of the `ColumnDefinitionNode`.
+    fn visit_column_definition(&mut self, node: &ColumnDefinitionNode) {
+        self.visit_column(&node.column);
+        self.visit_expression(&node.data_type);
+        if let Some(n) = &node.references {
+            self.visit_references(n);
+        }
+        if let Some(n) = &node.default_to {
+            self.visit_default_value(n);
+        }
+        if let Some(n) = &node.check {
+            self.visit_check_constraint(n);
+        }
+        if let Some(n) = &node.generated {
+            self.visit_generated(n);
+        }
+        for n in &node.front_modifiers {
+            self.visit_expression(n);
+        }
+        for n in &node.end_modifiers {
+            self.visit_expression(n);
+        }
+    }
+
+    /// Visits the children of the `CreateTableNode`.
+    fn visit_create_table(&mut self, node: &CreateTableNode) {
+        self.visit_table(&node.table);
+        for n in &node.columns {
+            self.visit_column_definition(n);
+        }
+        for n in &node.constraints {
+            self.visit_constraint(n);
+        }
+        for n in &node.front_modifiers {
+            self.visit_expression(n);
+        }
+        for n in &node.end_modifiers {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.select_query {
+            self.visit_expression(n);
+        }
+    }
+
+    /// Visits the children of the `DropTableNode`.
+    fn visit_drop_table(&mut self, node: &DropTableNode) {
+        self.visit_table(&node.table);
+    }
+
+    /// Visits the children of the `AddColumnNode`.
+    fn visit_add_column(&mut self, node: &AddColumnNode) {
+        self.visit_column_definition(&node.column);
+    }
+
+    /// Visits the children of the `DropColumnNode`.
+    fn visit_drop_column(&mut self, node: &DropColumnNode) {
+        self.visit_column(&node.column);
+    }
+
+    /// Visits the children of the `RenameColumnNode`.
+    fn visit_rename_column(&mut self, node: &RenameColumnNode) {
+        self.visit_column(&node.column);
+        self.visit_column(&node.rename_to);
+    }
+
+    /// Visits the children of the `AlterColumnNode`.
+    fn visit_alter_column(&mut self, node: &AlterColumnNode) {
+        self.visit_column(&node.column);
+        if let Some(n) = &node.data_type {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.set_default {
+            self.visit_expression(n);
+        }
+    }
+
+    /// Visits the children of the `AddConstraintNode`.
+    fn visit_add_constraint(&mut self, node: &AddConstraintNode) {
+        self.visit_constraint(&node.constraint);
+    }
+
+    /// Visits the children of the `DropConstraintNode`.
+    fn visit_drop_constraint(&mut self, node: &DropConstraintNode) {
+        self.visit_identifier(&node.constraint_name);
+    }
+
+    /// Visits the children of the `RenameConstraintNode`.
+    fn visit_rename_constraint(&mut self, node: &RenameConstraintNode) {
+        self.visit_identifier(&node.old_name);
+        self.visit_identifier(&node.new_name);
+    }
+
+    /// Visits the children of the `AlterTableNode`.
+    fn visit_alter_table(&mut self, node: &AlterTableNode) {
+        self.visit_table(&node.table);
+        if let Some(n) = &node.rename_to {
+            self.visit_table(n);
+        }
+        if let Some(n) = &node.set_schema {
+            self.visit_identifier(n);
+        }
+        for n in &node.column_alterations {
+            match n {
+                AlterTableColumnAlterationNode::AddColumn(n) => self.visit_add_column(n),
+                AlterTableColumnAlterationNode::DropColumn(n) => self.visit_drop_column(n),
+                AlterTableColumnAlterationNode::RenameColumn(n) => self.visit_rename_column(n),
+                AlterTableColumnAlterationNode::AlterColumn(n) => self.visit_alter_column(n),
+            }
+        }
+        if let Some(n) = &node.add_constraint {
+            self.visit_add_constraint(n);
+        }
+        if let Some(n) = &node.drop_constraint {
+            self.visit_drop_constraint(n);
+        }
+        if let Some(n) = &node.rename_constraint {
+            self.visit_rename_constraint(n);
+        }
+    }
+
+    /// Visits the children of the `CreateIndexNode`.
+    fn visit_create_index(&mut self, node: &CreateIndexNode) {
+        self.visit_identifier(&node.name);
+        if let Some(n) = &node.table {
+            self.visit_table(n);
+        }
+        for n in &node.columns {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.using {
+            self.visit_raw(n);
+        }
+        if let Some(n) = &node.where_ {
+            self.visit_where(n);
+        }
+    }
+
+    /// Visits the children of the `DropIndexNode`.
+    fn visit_drop_index(&mut self, node: &DropIndexNode) {
+        self.visit_schemable_identifier(&node.name);
+        if let Some(n) = &node.table {
+            self.visit_table(n);
+        }
+    }
 }

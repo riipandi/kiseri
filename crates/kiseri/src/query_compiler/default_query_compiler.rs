@@ -62,6 +62,19 @@ pub trait DefaultQueryCompiler {
         value.replace('\'', "''")
     }
 
+    /// Writes `value` as a quoted string literal, escaped through
+    /// [`DefaultQueryCompiler::sanitize_string_literal`].
+    fn append_string_literal(&self, sql: &mut String, value: &str) {
+        sql.push('\'');
+        sql.push_str(&self.sanitize_string_literal(value));
+        sql.push('\'');
+    }
+
+    /// The keyword that marks an auto-incrementing column in a column definition.
+    fn get_auto_increment(&self) -> &'static str {
+        "auto_increment"
+    }
+
     /// Writes a value into the SQL text instead of binding it.
     ///
     /// Text is quoted through [`DefaultQueryCompiler::sanitize_string_literal`]. Bytes, floats
@@ -77,11 +90,7 @@ pub trait DefaultQueryCompiler {
             Value::F64(v) if v.is_finite() => {
                 let _ = write!(sql, "{v}");
             }
-            Value::Text(v) => {
-                sql.push('\'');
-                sql.push_str(&self.sanitize_string_literal(v));
-                sql.push('\'');
-            }
+            Value::Text(v) => self.append_string_literal(sql, v),
             // Bytes, non-finite floats, and the feature-gated variants have no literal form.
             _ => {
                 return Err(Error::InvalidImmediateValue {
@@ -173,6 +182,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             RootNode::Update(n) => self.update_query(n, parent),
             RootNode::Delete(n) => self.delete_query(n, parent),
             RootNode::Raw(n) => self.raw(n),
+            RootNode::CreateTable(n) => self.create_table(n),
+            RootNode::AlterTable(n) => self.alter_table(n),
+            RootNode::DropTable(n) => self.drop_table(n),
+            RootNode::CreateIndex(n) => self.create_index(n),
+            RootNode::DropIndex(n) => self.drop_index(n),
         }
     }
 
@@ -233,6 +247,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             }
             ExpressionNode::Raw(n) => self.raw(n),
             ExpressionNode::SelectQuery(n) => self.select_query(n, parent),
+            ExpressionNode::DataType(n) => {
+                self.append(n.data_type());
+                Ok(())
+            }
+            ExpressionNode::OrderByItem(n) => self.order_by_item(n),
         }
     }
 
@@ -399,6 +418,374 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         if wrap {
             self.append(")");
+        }
+        Ok(())
+    }
+
+    fn create_table(&mut self, node: &CreateTableNode) -> Result<()> {
+        self.append("create ");
+        if !node.front_modifiers.is_empty() {
+            self.list(&node.front_modifiers, " ", |s, n| s.expression(n))?;
+            self.append(" ");
+        }
+        if node.temporary {
+            self.append("temporary ");
+        }
+        self.append("table ");
+        if node.if_not_exists {
+            self.append("if not exists ");
+        }
+        self.table(&node.table);
+        if node.select_query.is_none() {
+            self.append(" (");
+            self.list(&node.columns, ", ", |s, n| s.column_definition(n))?;
+            if !node.constraints.is_empty() {
+                self.append(", ");
+                self.list(&node.constraints, ", ", |s, n| s.constraint(n))?;
+            }
+            self.append(")");
+        }
+        if let Some(on_commit) = node.on_commit {
+            self.append(" on commit ");
+            self.append(on_commit.as_str());
+        }
+        if !node.end_modifiers.is_empty() {
+            self.append(" ");
+            self.list(&node.end_modifiers, " ", |s, n| s.expression(n))?;
+        }
+        if let Some(select_query) = &node.select_query {
+            self.append(" as ");
+            // The query of `create table ... as` takes no parentheses.
+            self.parent = Parent::Parens;
+            self.expression(select_query)?;
+        }
+        Ok(())
+    }
+
+    fn column_definition(&mut self, node: &ColumnDefinitionNode) -> Result<()> {
+        if node.if_not_exists {
+            self.append("if not exists ");
+        }
+        self.identifier(&node.column.column);
+        self.append(" ");
+        self.expression(&node.data_type)?;
+        if !node.front_modifiers.is_empty() {
+            self.append(" ");
+            self.list(&node.front_modifiers, " ", |s, n| s.expression(n))?;
+        }
+        if let Some(generated) = &node.generated {
+            self.append(" ");
+            self.generated(generated)?;
+        }
+        if let Some(default_to) = &node.default_to {
+            self.append(" default ");
+            self.expression(&default_to.default_value)?;
+        }
+        if node.not_null {
+            self.append(" not null");
+        }
+        if node.unique {
+            self.append(" unique");
+        }
+        if node.nulls_not_distinct {
+            self.append(" nulls not distinct");
+        }
+        if node.primary_key {
+            self.append(" primary key");
+        }
+        if node.auto_increment {
+            self.append(" ");
+            self.append(self.hooks.get_auto_increment());
+        }
+        if let Some(references) = &node.references {
+            self.append(" ");
+            self.references(references);
+        }
+        if let Some(check) = &node.check {
+            self.append(" ");
+            self.check_constraint(check)?;
+        }
+        if !node.end_modifiers.is_empty() {
+            self.append(" ");
+            self.list(&node.end_modifiers, " ", |s, n| s.expression(n))?;
+        }
+        Ok(())
+    }
+
+    fn generated(&mut self, node: &GeneratedNode) -> Result<()> {
+        self.append("generated ");
+        if node.always {
+            self.append("always ");
+        }
+        if node.by_default {
+            self.append("by default ");
+        }
+        self.append("as ");
+        if node.identity {
+            self.append("identity");
+        }
+        if let Some(expression) = &node.expression {
+            self.append("(");
+            self.expression(expression)?;
+            self.append(")");
+        }
+        if node.stored {
+            self.append(" stored");
+        }
+        Ok(())
+    }
+
+    fn references(&mut self, node: &ReferencesNode) {
+        self.append("references ");
+        self.table(&node.table);
+        self.append(" (");
+        for (i, column) in node.columns.iter().enumerate() {
+            if i > 0 {
+                self.append(", ");
+            }
+            self.identifier(&column.column);
+        }
+        self.append(")");
+        if let Some(action) = node.on_delete {
+            self.append(" on delete ");
+            self.append(action.as_str());
+        }
+        if let Some(action) = node.on_update {
+            self.append(" on update ");
+            self.append(action.as_str());
+        }
+    }
+
+    fn constraint(&mut self, node: &ConstraintNode) -> Result<()> {
+        match node {
+            ConstraintNode::PrimaryKey(n) => {
+                self.constraint_name(n.name.as_ref());
+                self.append("primary key (");
+                self.column_names(&n.columns);
+                self.append(")");
+                self.deferrable(n.deferrable, n.initially_deferred);
+                Ok(())
+            }
+            ConstraintNode::Unique(n) => {
+                self.constraint_name(n.name.as_ref());
+                self.append("unique");
+                if n.nulls_not_distinct {
+                    self.append(" nulls not distinct");
+                }
+                self.append(" (");
+                self.column_names(&n.columns);
+                self.append(")");
+                self.deferrable(n.deferrable, n.initially_deferred);
+                Ok(())
+            }
+            ConstraintNode::Check(n) => self.check_constraint(n),
+            ConstraintNode::ForeignKey(n) => {
+                self.constraint_name(n.name.as_ref());
+                self.append("foreign key (");
+                self.column_names(&n.columns);
+                self.append(") ");
+                self.references(&n.references);
+                if let Some(action) = n.on_delete {
+                    self.append(" on delete ");
+                    self.append(action.as_str());
+                }
+                if let Some(action) = n.on_update {
+                    self.append(" on update ");
+                    self.append(action.as_str());
+                }
+                self.deferrable(n.deferrable, n.initially_deferred);
+                Ok(())
+            }
+        }
+    }
+
+    fn check_constraint(&mut self, node: &CheckConstraintNode) -> Result<()> {
+        self.constraint_name(node.name.as_ref());
+        self.append("check (");
+        self.expression(&node.expression)?;
+        self.append(")");
+        Ok(())
+    }
+
+    fn constraint_name(&mut self, name: Option<&IdentifierNode>) {
+        if let Some(name) = name {
+            self.append("constraint ");
+            self.identifier(name);
+            self.append(" ");
+        }
+    }
+
+    fn column_names(&mut self, columns: &[ColumnNode]) {
+        for (i, column) in columns.iter().enumerate() {
+            if i > 0 {
+                self.append(", ");
+            }
+            self.identifier(&column.column);
+        }
+    }
+
+    fn deferrable(&mut self, deferrable: Option<bool>, initially_deferred: Option<bool>) {
+        match deferrable {
+            Some(true) => self.append(" deferrable"),
+            Some(false) => self.append(" not deferrable"),
+            None => {}
+        }
+        match initially_deferred {
+            Some(true) => self.append(" initially deferred"),
+            Some(false) => self.append(" initially immediate"),
+            None => {}
+        }
+    }
+
+    fn drop_table(&mut self, node: &DropTableNode) -> Result<()> {
+        self.append("drop ");
+        if node.temporary {
+            self.append("temporary ");
+        }
+        self.append("table ");
+        if node.if_exists {
+            self.append("if exists ");
+        }
+        self.table(&node.table);
+        if node.cascade {
+            self.append(" cascade");
+        }
+        Ok(())
+    }
+
+    fn alter_table(&mut self, node: &AlterTableNode) -> Result<()> {
+        self.append("alter table ");
+        self.table(&node.table);
+        self.append(" ");
+        if let Some(rename_to) = &node.rename_to {
+            self.append("rename to ");
+            self.table(rename_to);
+        }
+        if let Some(schema) = &node.set_schema {
+            self.append("set schema ");
+            self.identifier(schema);
+        }
+        if let Some(add) = &node.add_constraint {
+            self.append("add ");
+            self.constraint(&add.constraint)?;
+        }
+        if let Some(drop) = &node.drop_constraint {
+            self.append("drop constraint ");
+            if drop.if_exists {
+                self.append("if exists ");
+            }
+            self.identifier(&drop.constraint_name);
+            match drop.modifier {
+                Some(DropConstraintModifier::Cascade) => self.append(" cascade"),
+                Some(DropConstraintModifier::Restrict) => self.append(" restrict"),
+                None => {}
+            }
+        }
+        if let Some(rename) = &node.rename_constraint {
+            self.append("rename constraint ");
+            self.identifier(&rename.old_name);
+            self.append(" to ");
+            self.identifier(&rename.new_name);
+        }
+        self.list(&node.column_alterations, ", ", |s, n| s.column_alteration(n))
+    }
+
+    fn column_alteration(&mut self, node: &AlterTableColumnAlterationNode) -> Result<()> {
+        match node {
+            AlterTableColumnAlterationNode::AddColumn(n) => {
+                self.append("add column ");
+                self.column_definition(&n.column)
+            }
+            AlterTableColumnAlterationNode::DropColumn(n) => {
+                self.append("drop column ");
+                if n.if_exists {
+                    self.append("if exists ");
+                }
+                self.identifier(&n.column.column);
+                Ok(())
+            }
+            AlterTableColumnAlterationNode::RenameColumn(n) => {
+                self.append("rename column ");
+                self.identifier(&n.column.column);
+                self.append(" to ");
+                self.identifier(&n.rename_to.column);
+                Ok(())
+            }
+            AlterTableColumnAlterationNode::AlterColumn(n) => {
+                self.append("alter column ");
+                self.identifier(&n.column.column);
+                self.append(" ");
+                if let Some(data_type) = &n.data_type {
+                    self.append("type ");
+                    self.expression(data_type)?;
+                }
+                if let Some(default) = &n.set_default {
+                    self.append("set default ");
+                    self.expression(default)?;
+                }
+                if n.drop_default {
+                    self.append("drop default");
+                }
+                if n.set_not_null {
+                    self.append("set not null");
+                }
+                if n.drop_not_null {
+                    self.append("drop not null");
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn create_index(&mut self, node: &CreateIndexNode) -> Result<()> {
+        self.append("create ");
+        if node.unique {
+            self.append("unique ");
+        }
+        self.append("index ");
+        if node.if_not_exists {
+            self.append("if not exists ");
+        }
+        self.identifier(&node.name);
+        if let Some(table) = &node.table {
+            self.append(" on ");
+            self.table(table);
+        }
+        if let Some(using) = &node.using {
+            self.append(" using ");
+            self.raw(using)?;
+        }
+        if !node.columns.is_empty() {
+            self.append(" (");
+            self.list(&node.columns, ", ", |s, n| s.expression(n))?;
+            self.append(")");
+        }
+        if node.nulls_not_distinct {
+            self.append(" nulls not distinct");
+        }
+        if let Some(where_) = &node.where_ {
+            self.append(" ");
+            self.where_(where_)?;
+        }
+        Ok(())
+    }
+
+    fn drop_index(&mut self, node: &DropIndexNode) -> Result<()> {
+        self.append("drop index ");
+        if node.if_exists {
+            self.append("if exists ");
+        }
+        if let Some(schema) = &node.name.schema {
+            self.identifier(schema);
+            self.append(".");
+        }
+        self.identifier(&node.name.identifier);
+        if let Some(table) = &node.table {
+            self.append(" on ");
+            self.table(table);
+        }
+        if node.cascade {
+            self.append(" cascade");
         }
         Ok(())
     }

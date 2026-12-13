@@ -17,6 +17,10 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
         identifier.replace('"', "\"\"")
     }
 
+    fn get_auto_increment(&self) -> &'static str {
+        "autoincrement"
+    }
+
     // SQLite has no `default` keyword in an insert row.
     fn visit_default_insert_value(&self, sql: &mut String) {
         sql.push_str("null");
