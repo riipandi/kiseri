@@ -281,7 +281,7 @@ migration error: migration `000001_create_house_table` was applied with checksum
 
 Two copies of an application that migrate on start, such as a rolling deploy, must not apply the same migration twice. Every operation holds one connection for its whole run and takes a lock on it first.
 
-- **Postgres** takes an advisory lock. A second migrator polls for it, waiting 100 ms between tries, and gives up after an hour with an error that names the lock. When the first one ends, the second finds nothing left to do. Polling, rather than one blocking call, keeps a waiting migrator from deadlocking the other one when it runs `create index concurrently`.
+- **Postgres** takes an advisory lock. A second migrator polls for it, waiting 100 ms between tries, and gives up after an hour with `MigrationError::LockTimeout`, which says how long it waited. When the first one ends, the second finds nothing left to do. Polling, rather than one blocking call, keeps a waiting migrator from deadlocking the other one when it runs `create index concurrently`.
 - **SQLite** has one connection, which the migrator holds for the run.
 
 If the future of a run is dropped part-way, the session is closed, so the lock is never left behind. Dropping a run does not undo the migrations that already finished.

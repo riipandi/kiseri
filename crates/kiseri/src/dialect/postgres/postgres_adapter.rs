@@ -1,12 +1,12 @@
 //! Mirrors Kysely's `dialect/postgres/postgres-adapter.ts`.
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::dialect::DialectAdapter;
 use crate::driver::BoxFuture;
 use crate::introspection::query;
-use crate::{Error, QueryCreator, Result};
+use crate::migration::MigrationError;
+use crate::{QueryCreator, Result};
 
 /// The key of the advisory lock the migrator takes, the one Kysely uses.
 const LOCK_KEY: i64 = 3_853_314_791_062_309_107;
@@ -53,14 +53,10 @@ impl DialectAdapter for PostgresAdapter {
                     return Ok(());
                 }
                 if started.elapsed() >= LOCK_TIMEOUT {
-                    return Err(Error::Driver(Arc::new(std::io::Error::new(
-                        std::io::ErrorKind::TimedOut,
-                        format!(
-                            "timed out after {} s waiting for the migration lock (Postgres advisory lock {LOCK_KEY}); \
-                             another migrator holds it",
-                            LOCK_TIMEOUT.as_secs()
-                        ),
-                    ))));
+                    return Err(MigrationError::LockTimeout {
+                        waited: started.elapsed(),
+                    }
+                    .into());
                 }
                 query(db, "select pg_sleep(0.1) is not null as slept", Vec::new()).await?;
             }

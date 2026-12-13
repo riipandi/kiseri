@@ -36,7 +36,7 @@ Open threads:
 1. Phase 9 is done: the matrix is green and `security-review` found nothing. `just hack` runs `cargo hack check` only, while the matrix says "builds and tests"; a `cargo hack test --each-feature` run passed too. Whether the recipe should test is the owner's call.
 2. `issues/issue-00004-migrator-table-name-edges.md`: item 1 (`Migrator::status` read another schema's `kiseri_migration`) is resolved; item 2, the introspector hiding only the default table name, stays open with its trigger (Kysely filters only its default names too). It loses no data.
 3. The pull request for `feat/schema-and-migrations`; merging and cutting v0.1.0 wait for the owner. Release only after the core features are done.
-4. The timeout of the Postgres lock is an `Error::Driver` (an `io::ErrorKind::TimedOut`), to avoid a new public name; a `MigrationError::LockTimeout` variant is the alternative if the owner wants one. It has no test: waiting an hour is not testable without a configurable timeout.
+4. Resolved: the Postgres lock timeout is `MigrationError::LockTimeout { waited }`. Its path has no test against a database: waiting an hour is not testable without a configurable timeout.
 
 The traps:
 
