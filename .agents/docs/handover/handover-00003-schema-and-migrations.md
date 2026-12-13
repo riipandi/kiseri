@@ -26,7 +26,7 @@ Docs: `guide/schema.md` and `guide/migrations.md` are new; the root README examp
 - `a6664bc` phase 6, `feat(macros): embed migrations with migrations!`.
 - `2d12635` the lock fix, `fix(core): wait for the Postgres migration lock without blocking`.
 - `fdf143f` phase 7, `docs: document schema builders and migrations`.
-- Phase 8, `docs: close the schema and migrations plan` (adds this file).
+- Phase 8: `4ce424b` `docs: close the schema and migrations plan` (only the archive move of `handover-00002`, because of a staging slip) and `558075f` `docs: record the schema and migrations decisions and close the ledger` (the body, and this file).
 - Ledger commits along the way: `b8c82e5`, `1cbc5a5`, `d2a5662`, `1ebc312`, `a63fa4d`.
 
 ## What stayed open / the trap
