@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K51), decision records (D1 to D49) with rejected alternatives, and the owner's decisions on the open items of plan-00002. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K52), decision records (D1 to D49) with rejected alternatives, and the owner's decisions on the open items of plan-00002. |
 
 ## Research
 
@@ -34,8 +34,9 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `plans/plan-00003-schema-and-migrations.md` | in-progress: Roadmap Phase 2 (DDL nodes and compilation, schema builders, introspectors, SQL migration files and checksums, the `Migrator`, `migrations!`); nine phases; owner picks Q1 to Q4 decided 2026-12-13. |
 | `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reached SQL text without `AssertSqlSafe` (resolved by plan-00002 phase 1, `3bbb94f`), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (both parked). |
 | `issues/issue-00002-execution-audit-leftovers.md` | The final audit of plan-00002: three low findings fixed (`b3f3782`), four low or informational items open with triggers (Postgres cleanup deadline, a dead SQLite worker, hot-path copies, integers in decode errors). |
-| `issues/issue-00003-migration-lock-deadlocks-with-concurrent-index.md` | Found while building the Migrator: a migrator that waits for the Postgres advisory lock deadlocks the one running `create index concurrently` (open, owner picks the fix). |
+| `issues/issue-00004-migrator-table-name-edges.md` | Two edges of the migrator's table name: `status()` fails when another schema holds the table, and the introspector hides only the default name (both open, with triggers). |
 | `handover/handover-00002-query-execution.md` | What plan-00002 landed per commit, decisions D38 to D49, follow-ups, traps. done: the pull request and the owner's open decisions remain. |
+| `archive/issue-00003-migration-lock-deadlocks-with-concurrent-index.md` | resolved: a migrator that waits for the Postgres advisory lock deadlocked the one running `create index concurrently`; fixed by polling `pg_try_advisory_lock`. |
 | `archive/plan-00002-query-execution.md` | done: Roadmap Phase 1 (raw-SQL seal, driver contracts, rows and results, Value features, `FromRow` derive, SQLite and Postgres drivers, transactions, streams, cancellation, tracing); all eleven phases done, test matrix green. |
 | `archive/handover-00001-query-tree-and-compiler.md` | done: what plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. |
 | `archive/plan-00001-ast-and-compiler.md` | done: Roadmap Phase 0 (node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations); all eight phases done, test matrix green. |

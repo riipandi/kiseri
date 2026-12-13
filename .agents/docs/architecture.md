@@ -89,13 +89,14 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K42 | Migrator results | `MigrationResultSet { error, results }`, never throws; failed shows `Error`, the rest `NotExecuted` | `Result<Vec<MigrationResult>>`; `MigrationError::Failed` holds the results that finished | plan-00003 P11 |
 | K43 | Migration without `down` | Skipped on the way down, row kept | Validation fails with `MigrationError::Irreversible` before anything runs | plan-00003 Q3 |
 | K44 | Applied-migration order | By timestamp and name, with clock-skew handling | By batch, then version; no clock enters the order | plan-00003 P10 |
-| K45 | Migration lock and bootstrap | Creates the tables, then takes the lock; a vestigial lock table | Takes the lock first, one table; a dropped run kills its session so the lock never returns to the pool; the Postgres lock statement selects `pg_advisory_lock(..) is not null` | plan-00003 P6, phase 5 |
+| K45 | Migration lock and bootstrap | Creates the tables, then takes the lock; a vestigial lock table | Takes the lock first, one table; a dropped run kills its session so the lock never returns to the pool | plan-00003 P6, phase 5 |
 | K46 | SQLite transactional DDL | `supportsTransactionalDdl` is `false` | `true`; a test proves DDL rolls back | plan-00003 P6 |
 | K47 | Migrator connection | Can run inside a caller's transaction | Takes `&Kiseri` and pins its own connection | plan-00003 P10 |
 | K48 | Down operations | `migrateTo(NO_MIGRATIONS)`; `migrateDown` one step | `reset()`; `migrate_down(n)`; `rollback_batch()` | plan-00003 P10 |
 | K49 | Migration hooks | None | `on_migrating`, `on_migrated`, `on_failed` | D33 |
 | K50 | `executed_at` | An ISO string from the client clock | The database's `current_timestamp` | plan-00003 P10 |
 | K51 | Migration loading | Modules imported at run time; files without a migration export are skipped | `migrations!` embeds the folder at compile time and a bad name or missing `up` is a compile error; `read_sql_dir` reads `.sql` and fails on `.rs` | plan-00003 P7, P9 |
+| K52 | Waiting for the Postgres migration lock | One blocking `pg_advisory_lock` under a one-hour `lock_timeout`; the waiter's open snapshot deadlocks a holder running `create index concurrently` (`40P01`) | `pg_try_advisory_lock` in a loop with `pg_sleep(0.1)` between attempts, an hour at most (`std::time::Instant`); the timeout is an `Error::Driver` that names the lock; the statements select a boolean, since `void` has no `Value` | plan-00003 P6, issue-00003 |
 
 ## Decisions
 

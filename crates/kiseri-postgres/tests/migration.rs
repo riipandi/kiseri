@@ -14,9 +14,9 @@ use kiseri::{Error, Kiseri, QueryCreator, Result};
 
 use common::Fixture;
 
-/// The migration lock is per database, so every test of this file takes turns: a migrator that
-/// waits for the lock while another runs `create index concurrently` is a deadlock Postgres
-/// reports (`40P01`) to one of them, and the tests would fail for each other's sake.
+/// The migration lock is per database, so every test of this file takes turns: tests read
+/// `pg_locks`, time how long the lock takes to come back, and expect to be the first to take it,
+/// and a migrator of another test would hold it at the wrong moment.
 static TURN: Mutex<()> = Mutex::const_new(());
 
 async fn take_turn() -> MutexGuard<'static, ()> {
@@ -266,6 +266,30 @@ async fn two_migrators_at_once_apply_each_migration_once() {
         .await
         .unwrap();
     assert_eq!(rows.len(), 2);
+}
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn a_waiting_migrator_does_not_deadlock_create_index_concurrently() {
+    let _turn = take_turn().await;
+    let fixture = Fixture::new().await;
+    // The sleep keeps the lock held long enough for the second migrator to start waiting.
+    let index = || {
+        Migration::sql(
+            "000001_index_wizard_last_name.sql",
+            "-- +kiseri NO TRANSACTION\n\
+             -- +kiseri Up\n\
+             select pg_sleep(2) is not null;\n\
+             create index concurrently wizard_last_name_idx on wizard (last_name);\n",
+        )
+    };
+    let (first, second) = (Migrator::new(&fixture.db, [index()]), Migrator::new(&fixture.db, [index()]));
+    let (a, b) = tokio::join!(first.migrate_to_latest(), async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        second.migrate_to_latest().await
+    });
+    assert_eq!(a.unwrap().len(), 1);
+    assert!(b.unwrap().is_empty(), "the second migrator finds nothing left to do");
 }
 
 fn slow_up(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
