@@ -1,8 +1,8 @@
 ---
-status: open
+status: considering
 created: 2026-12-12T18:17:14+07:00
-updated: 2026-12-12T18:17:14+07:00
-summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode) and two compiler edges reachable only through hand-built nodes; none needs a fix before v0.1.0 except the first, which needs an API decision."
+updated: 2026-12-12T23:17:19+07:00
+summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode), now sealed, and two compiler edges reachable only through hand-built nodes, which stay parked."
 count: 3
 ---
 
@@ -12,18 +12,19 @@ Found by the phase 8 security pass of plan-00001 (identifier quoting, literal es
 
 ## `Op::Custom(RawNode)` takes a `String` into SQL text
 
-- status: open
+- status: resolved (plan-00002 phase 1, `3bbb94f`; D38)
   area: kiseri/operation_node, kiseri/parser
-  summary: `Op::Custom` holds a `RawNode` whose `sql_fragments: Vec<String>` is public (`crates/kiseri/src/operation_node/raw_node.rs:14`, `crates/kiseri/src/operation_node/operator_node.rs:40`), and `where_`, `where_ref`, and `ExpressionBuilder::cmp` accept any `Op` through `TryInto<Op>`. So `where_("a", Op::Custom(RawNode { sql_fragments: vec![user_string], parameters: vec![] }), 1)` compiles to `select * from "wizard" where "a" = 1; drop table wizard; -- $1` (reproduced on Postgres). `sql::raw(String)` is rejected at compile time (`crates/kiseri/src/raw_builder/sql.rs:66`), so this path breaks the promise of the seal. Needs a public API change, so it is not fixed here.
+  summary: `Op::Custom` holds a `RawNode` whose `sql_fragments: Vec<String>` is public (`crates/kiseri/src/operation_node/raw_node.rs:14`, `crates/kiseri/src/operation_node/operator_node.rs:40`), and `where_`, `where_ref`, and `ExpressionBuilder::cmp` accept any `Op` through `TryInto<Op>`. So `where_("a", Op::Custom(RawNode { sql_fragments: vec![user_string], parameters: vec![] }), 1)` compiles to `select * from "wizard" where "a" = 1; drop table wizard; -- $1` (reproduced on Postgres). `sql::raw(String)` is rejected at compile time (`crates/kiseri/src/raw_builder/sql.rs:66`), so this path breaks the promise of the seal. Fixed by plan-00002 phase 1: option 1 below.
   plan: plan-00002 phase 1 (owner chose sealing `RawNode`, 2026-12-12)
-  trigger: the owner picks a design before v0.1.0 is released. Options: (1) keep `RawNode` public for plugins but make its fields private, with `RawNode::new(impl IntoRawSql, parameters)` and `Op::custom(impl IntoRawSql)` as the only constructors, so a dynamic string needs `AssertSqlSafe` (recommended); (2) make the `Op::Custom` payload a new sealed `CustomOp` type, leaving `RawNode` as it is; (3) leave as is and document `RawNode` and `Op::Custom` as the unchecked path, as Kysely's `RawNode.createWithSql` is.
+  evidence: `RawNode`'s fields are private (`crates/kiseri/src/operation_node/raw_node.rs:21`); `RawNode::new` and `Op::custom` take `impl IntoRawSql` (`raw_node.rs:31`, `crates/kiseri/src/operation_node/operator_node.rs:64`); the probe is now a `compile_fail` doc test (`raw_node.rs:12`) and `Op::custom(String)` has another (`operator_node.rs:56`); `just verify` green; snapshot for `Op::custom` on both dialects at `crates/kiseri/tests/where.rs:180`.
+  note (options considered): (1) keep `RawNode` public for plugins but make its fields private, with `RawNode::new(impl IntoRawSql, parameters)` and `Op::custom(impl IntoRawSql)` as the only constructors, so a dynamic string needs `AssertSqlSafe` (recommended); (2) make the `Op::Custom` payload a new sealed `CustomOp` type, leaving `RawNode` as it is; (3) leave as is and document `RawNode` and `Op::Custom` as the unchecked path, as Kysely's `RawNode.createWithSql` is.
   note: the same shape exists in Kysely (`OperatorNode` takes any `Expression`, `RawNode.createWithSql` takes any string); D15 chose to be stricter, so the gap contradicts D15 rather than Kysely.
 
 ## Unary minus before a negative immediate writes a SQL comment
 
 - status: considering (trigger: a builder method or plugin that makes a unary `-` node, such as an `eb.neg`)
   area: kiseri/query_compiler
-  summary: `unary_operation` writes no space after `-` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:574`), so `-` over an immediate `-1` compiles to `--1`, a line comment that swallows the rest of the statement (reproduced through `PostgresQueryCompiler` on a hand-built tree: `select --1 from wizard where secret = 1`). No builder makes a unary minus today and `sql::lit(-1)` is only reachable as an operand of a binary operator, which is spaced, so it is unreachable from the public builders. Kysely's compiler has the same code.
+  summary: `unary_operation` writes no space after `-` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:576`), so `-` over an immediate `-1` compiles to `--1`, a line comment that swallows the rest of the statement (reproduced through `PostgresQueryCompiler` on a hand-built tree: `select --1 from wizard where secret = 1`). No builder makes a unary minus today and `sql::lit(-1)` is only reachable as an operand of a binary operator, which is spaced, so it is unreachable from the public builders. Kysely's compiler has the same code.
   plan: none yet
   trigger: the first builder or plugin that builds `UnaryOperationNode` with `Op::Minus`; the fix is to write a space when the operand text starts with `-`, with a snapshot test per dialect.
 
@@ -31,6 +32,6 @@ Found by the phase 8 security pass of plan-00001 (identifier quoting, literal es
 
 - status: considering (trigger: any helper or plugin that sets `immediate: true` on a `Value::Text`)
   area: kiseri/query_compiler
-  summary: `append_immediate_value` writes text as `'...'` with `'` doubled (`crates/kiseri/src/query_compiler/default_query_compiler.rs:79`). On Postgres with `standard_conforming_strings = off` a backslash also escapes. Unreachable from the builders: `sql::lit` and `eb.lit` reject text (`crates/kiseri/src/parser/value_parser.rs:37`) and `parse_value_binary_operation` marks only `Null` and `Bool` immediate. A plugin that edits the public `ValueNode.immediate` field could reach it.
+  summary: `append_immediate_value` writes text as `'...'` with `'` doubled (`crates/kiseri/src/query_compiler/default_query_compiler.rs:78`). On Postgres with `standard_conforming_strings = off` a backslash also escapes. Unreachable from the builders: `sql::lit` and `eb.lit` reject text (`crates/kiseri/src/parser/value_parser.rs:37`) and `parse_value_binary_operation` marks only `Null` and `Bool` immediate. A plugin that edits the public `ValueNode.immediate` field could reach it.
   plan: none yet
   trigger: the first code path that makes a text value immediate; override `sanitize_string_literal` in the Postgres compiler (or reject text) before it lands.

@@ -6,11 +6,28 @@
 //! `kiseri-sqlite`, `kiseri-turso`, and `kiseri-postgres`.
 //!
 //! The crate is at an early stage: it has the query tree, values, errors, the SQLite and Postgres
-//! compilers, and [`Kiseri`] with select, insert, update, and delete builders that compile what
-//! they build. Nothing runs against a database yet.
+//! compilers, [`Kiseri`] with select, insert, update, and delete builders that compile what they
+//! build, and the [`driver`] contracts and the execute methods that run a query on a driver
+//! (`kiseri-sqlite` and `kiseri-postgres` provide them). Queries run one by one, in a
+//! [`transaction`](Kiseri::transaction), or on a pinned [`connection`](Kiseri::connection), and
+//! `stream` yields rows one at a time. A dropped query future or stream is cancelled on the
+//! database as its [`CancelStrategy`] says.
+//!
+//! # Features
+//!
+//! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
+//! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
+//! `Value::Timestamp` (`jiff`). `derive` re-exports `#[derive(FromRow)]` from `kiseri-macros`; its
+//! `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
+//! `serde::Deserialize`. `tracing` emits one `tracing` event per executed query, on the
+//! `kiseri::query` target: `DEBUG` when it succeeds and `ERROR` when it fails, with the SQL, the
+//! duration, the rows, the query id, and the outcome. Bound parameters are added only after
+//! `Kiseri::log_parameters(true)`.
 
 pub mod dialect;
+pub mod driver;
 mod error;
+mod executor;
 pub mod expression;
 mod kiseri;
 pub mod operation_node;
@@ -19,12 +36,19 @@ pub mod query_builder;
 pub mod query_compiler;
 mod query_creator;
 mod query_id;
+#[cfg(feature = "tracing")]
+mod query_log;
 mod raw_builder;
+mod row;
+mod transaction;
 mod value;
 
-pub use error::{Error, Result};
+pub use driver::{AccessMode, CancelStrategy, IsolationLevel};
+pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
 pub use expression::{Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
+#[cfg(feature = "derive")]
+pub use kiseri_macros::FromRow;
 pub use operation_node::Op;
 pub use parser::insert_values_parser::IntoRows;
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
@@ -34,4 +58,13 @@ pub use query_compiler::{CompiledQuery, DefaultQueryCompiler, QueryCompiler};
 pub use query_creator::QueryCreator;
 pub use query_id::QueryId;
 pub use raw_builder::sql;
+pub use row::{FromRow, FromValue, Row, RowIndex};
+pub use transaction::{Connection, ControlledTransaction, ControlledTransactionBuilder, Transaction};
 pub use value::Value;
+
+/// Support for code that `#[derive(FromRow)]` generates; not part of the API.
+#[doc(hidden)]
+pub mod __private {
+    #[cfg(feature = "json")]
+    pub use serde_json;
+}

@@ -120,24 +120,24 @@ check *args: kache
 [doc('Clippy on every target, warnings as errors')]
 [group('quality')]
 lint *args: kache
-    cargo clippy --workspace --all-targets {{ args }} -- -D warnings
+    cargo clippy --workspace --all-targets --all-features {{ args }} -- -D warnings
 
 [doc('Unit, SQL snapshot, and SQLite tests (nextest when installed), then doctests')]
 [group('quality')]
 test *args: kache
-    @if command -v cargo-nextest >/dev/null; then cargo nextest run --workspace --no-tests=pass {{ args }}; else cargo test --workspace {{ args }}; fi
-    @if command -v cargo-nextest >/dev/null; then cargo test --workspace --doc -q; fi
+    @if command -v cargo-nextest >/dev/null; then cargo nextest run --workspace --all-features --no-tests=pass {{ args }}; else cargo test --workspace --all-features {{ args }}; fi
+    @if command -v cargo-nextest >/dev/null; then cargo test --workspace --all-features --doc -q; fi
 
 [doc('SQLite and Turso integration tests (both engines are embedded)')]
 [group('quality')]
 test-sqlite *args: kache
-    cargo test -p kiseri-sqlite -p kiseri-turso {{ args }}
+    cargo test -p kiseri-sqlite -p kiseri-turso --all-features {{ args }}
 
 [doc('Postgres integration tests against DATABASE_URL (see .env.example)')]
 [group('quality')]
 test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
-    cargo test -p kiseri-postgres {{ args }} -- --include-ignored
+    cargo test -p kiseri-postgres --all-features {{ args }} -- --include-ignored
 
 [doc('Build the docs, warnings as errors')]
 [group('quality')]

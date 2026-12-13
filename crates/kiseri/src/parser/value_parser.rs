@@ -34,7 +34,8 @@ pub(crate) fn parse_safe_immediate_value(value: Value) -> Result<ExpressionNode>
         Value::Null | Value::Bool(_) | Value::I64(_) | Value::F64(_) => {
             Ok(ExpressionNode::Value(ValueNode { value, immediate: true }))
         }
-        Value::Text(_) | Value::Bytes(_) => Err(Error::InvalidImmediateValue {
+        // Text, bytes, and the feature-gated variants have no safe literal form.
+        _ => Err(Error::InvalidImmediateValue {
             value: format!("{value:?}"),
         }),
     }
@@ -46,6 +47,9 @@ pub(crate) fn parse_safe_immediate_value(value: Value) -> Result<ExpressionNode>
 /// Values are always bound as parameters. A list becomes `(?, ?, ...)` and a `Vec<Expression>`
 /// holds one expression per item. `None` binds `null`; the compiler turns `= null` into
 /// `is null`. A `Vec<u8>` is a list of integers: bytes are written `Value::Bytes(bytes)`.
+///
+/// The feature types stand as operands too: `serde_json::Value` (`json`), `uuid::Uuid` (`uuid`),
+/// and `jiff::civil::Date`, `Time`, `DateTime`, and `jiff::Timestamp` (`jiff`).
 ///
 /// Since v0.1.0.
 pub trait IntoOperand {
@@ -64,6 +68,13 @@ macro_rules! scalar_operands {
 }
 
 scalar_operands!(bool, i8, i16, i32, i64, isize, u8, u16, u32, f32, f64, &str, String, Value);
+
+#[cfg(feature = "json")]
+scalar_operands!(serde_json::Value);
+#[cfg(feature = "uuid")]
+scalar_operands!(uuid::Uuid);
+#[cfg(feature = "jiff")]
+scalar_operands!(jiff::civil::Date, jiff::civil::Time, jiff::civil::DateTime, jiff::Timestamp);
 
 impl<T: Into<Value>> IntoOperand for Option<T> {
     fn into_operand(self) -> Result<ExpressionNode> {

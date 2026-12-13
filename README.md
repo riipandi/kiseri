@@ -9,48 +9,95 @@ A SQL query builder for Rust. You build queries with method chains, kiseri turns
 
 Documentation: <https://riipandi.github.io/kiseri/>.
 
-> **Status:** compile-only. `kiseri` builds select, insert, update, and delete queries and compiles them for SQLite and Postgres; there is no driver yet, so nothing runs against a database. The other crates are published names. The [roadmap](#roadmap) lists what comes next.
+> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so use a git dependency until v0.1.0. Schema builders, migrations, the CLI commands, and the Turso and libSQL drivers are not built. The [roadmap](#roadmap) lists what comes next.
 
 ## Crates
 
 | Crate | What it is |
 | --- | --- |
-| `kiseri` | The query and schema builders, the compiler for each dialect (SQLite, Postgres), plugins, and the migrator |
-| `kiseri-sqlite` | SQLite driver, on `rusqlite` |
-| `kiseri-macros` | `#[derive(FromRow)]` and the `migrations!` macro, re-exported by `kiseri` |
+| `kiseri` | The query builders, the compiler for each dialect (SQLite, Postgres), rows, transactions, and the driver traits. The schema builders, plugins, and migrator are planned |
+| `kiseri-sqlite` | SQLite driver, on `rusqlite`; needs no async runtime |
+| `kiseri-macros` | `#[derive(FromRow)]`, re-exported by `kiseri`. The `migrations!` macro is planned |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases |
-| `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` |
+| `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` with a `deadpool-postgres` pool |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
 
 ## Example
 
-Build a query, compile it for a dialect, and read the SQL and its parameters. This part runs without a database; running queries arrives with the drivers.
+This program runs against an in-memory SQLite database: it inserts rows, builds a query with a join, prints the SQL, and prints the rows.
 
 ```rust
-use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri::dialect::sqlite::SqliteDialect;
+use kiseri::driver::Driver;
+use kiseri::operation_node::{RawNode, RootNode};
+use kiseri::{CompiledQuery, Kiseri, QueryId};
+use kiseri_sqlite::SqliteDriver;
 
-let db = Kiseri::new(PostgresDialect::compile_only());
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> kiseri::Result<()> {
+    let driver = SqliteDriver::in_memory()?;
+    create_tables(&driver).await?;
+    let db = Kiseri::new(SqliteDialect::new(driver));
 
-let query = db
-    .select_from("wizard as w")
-    .inner_join("house as h", "h.id", "w.house_id")
-    .select(["w.first_name", "h.name as house"])
-    .where_("h.name", "=", "Gryffindor")
-    .order_by("w.first_name")
-    .compile()?;
+    db.insert_into("house")
+        .values([
+            [("id", 1.into()), ("name", "Gryffindor".into())],
+            [("id", 2.into()), ("name", "Slytherin".into())],
+        ])
+        .execute()
+        .await?;
+    db.insert_into("wizard")
+        .values([
+            [("first_name", "Hermione".into()), ("last_name", "Granger".into()), ("house_id", 1.into())],
+            [("first_name", "Harry".into()), ("last_name", "Potter".into()), ("house_id", 1.into())],
+            [("first_name", "Draco".into()), ("last_name", "Malfoy".into()), ("house_id", 2.into())],
+        ])
+        .execute()
+        .await?;
 
-println!("{}", query.sql);
-println!("{:?}", query.parameters);
+    let query = db
+        .select_from("wizard as w")
+        .inner_join("house as h", "h.id", "w.house_id")
+        .select(["w.first_name", "h.name as house"])
+        .where_("h.name", "=", "Gryffindor")
+        .order_by("w.first_name");
+
+    println!("{}", query.compile()?.sql);
+    for row in query.execute().await? {
+        println!("{} ({})", row.get::<String>("first_name")?, row.get::<String>("house")?);
+    }
+    Ok(())
+}
+
+// Kiseri has no schema builders yet, so the tables come from raw statements.
+async fn create_tables(driver: &SqliteDriver) -> kiseri::Result<()> {
+    let mut connection = driver.acquire_connection().await?;
+    for sql in [
+        "create table house (id integer primary key, name text not null)",
+        "create table wizard (id integer primary key, first_name text not null, last_name text not null, house_id integer references house (id))",
+    ] {
+        let query = CompiledQuery {
+            sql: sql.to_owned(),
+            parameters: Vec::new(),
+            query: RootNode::Raw(RawNode::new(sql, Vec::new())),
+            query_id: QueryId::new(),
+        };
+        connection.execute_query(&query).await?;
+    }
+    driver.release_connection(connection).await
+}
 ```
 
-It prints the SQL with the value bound as `$1` (`?` for SQLite), and the parameters:
+It prints the SQL, with the value bound as `?` (`$1` on Postgres), and then the rows:
 
 ```text
-select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id" where "h"."name" = $1 order by "w"."first_name"
-[Text("Gryffindor")]
+select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id" where "h"."name" = ? order by "w"."first_name"
+Harry (Gryffindor)
+Hermione (Gryffindor)
 ```
+
+To run it, depend on the repository (see the [installation guide](https://riipandi.github.io/kiseri/guide/installation)) and add `tokio` with the `macros` and `rt` features. The SQLite driver itself needs no runtime; `tokio` is only here to run `main`.
 
 ## Install the CLI
 
@@ -64,8 +111,8 @@ Every channel installs the same binary, `kiseri`.
 
 ## Roadmap
 
-1. The query tree and the SQL compilers, tested against a reference set of expected SQL for SQLite and Postgres.
-2. Running queries: drivers, transactions, and decoding rows into your types.
+1. The query tree and the SQL compilers, tested against a reference set of expected SQL for SQLite and Postgres. Done in the repository.
+2. Running queries: drivers, transactions, and decoding rows into your types. Done in the repository for SQLite and Postgres; Turso and libSQL follow.
 3. Schema builders and migrations, from SQL files or from Rust code.
 4. The `kiseri` command.
 5. Wider query surface: CTEs, `on_conflict`, window functions, JSON helpers, plugins.

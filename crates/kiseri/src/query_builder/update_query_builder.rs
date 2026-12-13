@@ -1,13 +1,13 @@
 //! Mirrors Kysely's `query-builder/update-query-builder.ts`.
 
-use super::{QueryContext, keep, returning_methods, where_methods};
+use super::{QueryContext, UpdateResult, execute_methods, keep, returning_methods, where_methods};
 use crate::operation_node::{RootNode, UpdateQueryNode};
 use crate::parser::reference_parser::IntoReference;
 use crate::parser::table_parser::parse_aliased_table;
 use crate::parser::update_set_parser::parse_update;
 use crate::parser::value_parser::IntoOperand;
 use crate::query_id::QueryId;
-use crate::{CompiledQuery, Error, Result};
+use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Result};
 
 /// Builds an `update` query.
 ///
@@ -64,6 +64,15 @@ impl UpdateQueryBuilder {
         self
     }
 
+    /// Adds the assignment `column = <expression>`, with the expression built by the closure, as
+    /// in `set_expr("first_name", |eb| eb.ref_("last_name"))`.
+    ///
+    /// Since v0.1.0.
+    pub fn set_expr(self, column: impl IntoReference, build: impl FnOnce(&ExpressionBuilder) -> Expression) -> Self {
+        let value = build(&ExpressionBuilder::new(self.context.clone()));
+        self.set(column, value)
+    }
+
     /// Compiles the query to SQL text and parameters, or returns the first input error.
     ///
     /// Since v0.1.0.
@@ -75,3 +84,18 @@ impl UpdateQueryBuilder {
 
 where_methods!(UpdateQueryBuilder);
 returning_methods!(UpdateQueryBuilder);
+
+impl UpdateQueryBuilder {
+    /// Runs the query and returns the number of rows updated (0 when the driver cannot say).
+    /// Rows from a `returning` clause are dropped; use `execute` for them.
+    ///
+    /// Since v0.1.0.
+    pub async fn execute_result(&self) -> Result<UpdateResult> {
+        let result = self.run().await?;
+        Ok(UpdateResult {
+            num_updated_rows: result.num_affected_rows.unwrap_or(0),
+        })
+    }
+}
+
+execute_methods!(UpdateQueryBuilder);

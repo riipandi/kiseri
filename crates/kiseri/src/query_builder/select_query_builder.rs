@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `query-builder/select-query-builder.ts`.
 
-use super::{QueryContext, keep, parse_selections, where_methods};
+use super::{QueryContext, execute_methods, keep, parse_selections, where_methods};
 use crate::operation_node::{
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, JoinNode, JoinType, LimitNode, OffsetNode,
     OrderByNode, RootNode, SelectModifier, SelectModifierNode, SelectQueryNode,
@@ -315,3 +315,5 @@ impl SelectQueryBuilder {
 }
 
 where_methods!(SelectQueryBuilder);
+
+execute_methods!(SelectQueryBuilder);

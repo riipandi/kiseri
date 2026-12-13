@@ -1,6 +1,6 @@
 # Laravel for Rust: migration design
 
-updated: 2026-12-11T20:00:00+07:00
+updated: 2026-12-12T23:46:03+07:00
 
 Read from `laravel/rust-framework` commit `d1b762b2e751cedef36be5c268ab1aca95408706` (2026-12-10), version 0.3.0. It uses the same drivers kiseri chose (`tokio-postgres`, `rusqlite`), so its answers to "Rust cannot load migrations at runtime" carry over.
 
@@ -29,4 +29,4 @@ Read from `laravel/rust-framework` commit `d1b762b2e751cedef36be5c268ab1aca95408
 | No lock | reject | Keep Kysely's lock table and Postgres advisory lock |
 | Full Blueprint breadth, `pg_dump` squashing | reject for v1 | Out of scope for a query builder |
 
-The migration format, CLI placement, and rollback granularity are open owner decisions (`architecture.md`, "Open decisions").
+The migration format, CLI placement, and rollback granularity are settled in `architecture.md` (D8, D25, D33).

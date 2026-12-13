@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-12T20:30:00+07:00
+updated: 2026-12-12T23:45:59+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -25,7 +25,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 
 - A new dependency needs the owner's approval. Declared once in `[workspace.dependencies]` with the full version and only the features used (`rust.md`, "Rust code").
 - Approved so far (owner, 2026-12-11), each landing with the first code that uses it:
-  - Drivers: `tokio-postgres` and `deadpool-postgres` (`kiseri-postgres`), `rusqlite` (`kiseri-sqlite`), `turso` (`kiseri-turso`), `libsql` (`kiseri-libsql`); `tokio` for `kiseri-postgres` and `kiseri-cli` only.
+  - Drivers: `tokio-postgres` and `deadpool-postgres` (`kiseri-postgres`), `rusqlite` (`kiseri-sqlite`), `turso` (`kiseri-turso`), `libsql` (`kiseri-libsql`); `tokio` for `kiseri-postgres` and `kiseri-cli`, and as a dev-dependency of `kiseri-sqlite` for the README doc test (owner, 2026-12-12).
   - Core: `thiserror`, `futures-core`; feature-gated `jiff`, `uuid`, `serde_json`, `tracing`; `sha2` for migration checksums.
   - Macros: `syn` 3, `quote`, `proc-macro2` (`kiseri-macros`).
   - CLI: `clap` (derive), `clap_complete`, `toml`, `serde`. `.env` files are read by kiseri's own parser, not `dotenvy`.

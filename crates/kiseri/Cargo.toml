@@ -13,6 +13,22 @@ categories.workspace = true
 
 [dependencies]
 thiserror.workspace = true
+kiseri-macros = { workspace = true, optional = true }
+futures-core.workspace = true
+jiff = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[features]
+# No feature is on by default; each adds a `Value` variant and its conversions.
+json = ["dep:serde_json"]
+uuid = ["dep:uuid"]
+jiff = ["dep:jiff"]
+# Re-exports `#[derive(FromRow)]`; its `json` field attribute also needs the `json` feature.
+derive = ["dep:kiseri-macros"]
+# One `tracing` event per executed query (`kiseri::query` target); parameters only with `Kiseri::log_parameters`.
+tracing = ["dep:tracing"]
 
 [lints]
 workspace = true

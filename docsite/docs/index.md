@@ -6,7 +6,7 @@ titleSuffix: A SQL query builder for Rust
 hero:
   name: Kiseri
   text: SQL you can read, built from Rust
-  tagline: A SQL query builder for Rust. Build queries with method chains, compile them for SQLite or Postgres, and get bound parameters. No ORM, no hidden queries.
+  tagline: A SQL query builder for Rust. Build queries with method chains, run them on SQLite or Postgres, and read the rows into your own types. No ORM, no hidden queries.
   actions:
     - theme: brand
       text: Get started
@@ -17,19 +17,19 @@ hero:
 
 features:
   - title: A builder in the shape of SQL
-    status: Compile-only
+    status: Unreleased
     details: Method chains that read like the query they produce. Familiar if you have used Kysely.
   - title: SQLite and Postgres
-    status: Compile-only
-    details: One query tree, compiled by a dialect. Drivers come next, then Turso after SQLite and Postgres are complete.
+    status: Unreleased
+    details: One query tree, compiled by a dialect and run by a driver, with transactions, streams, and cancellation. Rows decode into your structs with FromRow. Turso comes after SQLite and Postgres are complete.
   - title: Bound values, quoted names
-    status: Compile-only
+    status: Unreleased
     details: Values are always sent as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.
   - title: Migrations in SQL or Rust
     status: Planned
     details: Run migrations from SQL files or from Rust code, with the same migrator behind both.
   - title: SQL stays visible
-    status: Compile-only
+    status: Unreleased
     details: Every query compiles to text you can inspect without a database. There is no lazy loading and no identity map.
   - title: The kiseri command
     status: Placeholder

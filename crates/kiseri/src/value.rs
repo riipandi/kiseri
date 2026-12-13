@@ -20,6 +20,36 @@ pub enum Value {
     Text(String),
     /// Binary data.
     Bytes(Vec<u8>),
+    /// A JSON document. Needs the `json` feature.
+    ///
+    /// Since v0.1.0.
+    #[cfg(feature = "json")]
+    Json(serde_json::Value),
+    /// A UUID. Needs the `uuid` feature.
+    ///
+    /// Since v0.1.0.
+    #[cfg(feature = "uuid")]
+    Uuid(uuid::Uuid),
+    /// A calendar date without a time zone. Needs the `jiff` feature.
+    ///
+    /// Since v0.1.0.
+    #[cfg(feature = "jiff")]
+    Date(jiff::civil::Date),
+    /// A time of day without a date or zone. Needs the `jiff` feature.
+    ///
+    /// Since v0.1.0.
+    #[cfg(feature = "jiff")]
+    Time(jiff::civil::Time),
+    /// A date and time without a zone. Needs the `jiff` feature.
+    ///
+    /// Since v0.1.0.
+    #[cfg(feature = "jiff")]
+    DateTime(jiff::civil::DateTime),
+    /// An instant in UTC. Needs the `jiff` feature.
+    ///
+    /// Since v0.1.0.
+    #[cfg(feature = "jiff")]
+    Timestamp(jiff::Timestamp),
 }
 
 macro_rules! from_lossless {
@@ -76,6 +106,18 @@ impl From<&[u8]> for Value {
     fn from(value: &[u8]) -> Self {
         Self::Bytes(value.to_vec())
     }
+}
+
+#[cfg(feature = "json")]
+from_lossless! { serde_json::Value => Json as serde_json::Value }
+#[cfg(feature = "uuid")]
+from_lossless! { uuid::Uuid => Uuid as uuid::Uuid }
+#[cfg(feature = "jiff")]
+from_lossless! {
+    jiff::civil::Date => Date as jiff::civil::Date,
+    jiff::civil::Time => Time as jiff::civil::Time,
+    jiff::civil::DateTime => DateTime as jiff::civil::DateTime,
+    jiff::Timestamp => Timestamp as jiff::Timestamp,
 }
 
 impl<T: Into<Value>> From<Option<T>> for Value {

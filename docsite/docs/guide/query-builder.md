@@ -1,15 +1,15 @@
 ---
 title: Query builder
-description: Build select, insert, update, and delete queries and compile them to SQL with bound parameters. Compile-only for now.
+description: Build select, insert, update, and delete queries, compile them to SQL with bound parameters, and run them on SQLite or Postgres.
 ---
 
 # Query builder
 
-:::warning Compile-only, unreleased
-The builder and the SQLite and Postgres compilers exist in the repository. They compile a query to SQL text and bound parameters, and nothing runs it yet: the drivers come next. None of this is released. The crates on crates.io (0.0.0) have no API, so to try it you need a [git dependency or a local checkout](/guide/installation#try-the-query-builder). Names and signatures can change before the first release that ships it.
+:::warning Unreleased
+The builder, the SQLite and Postgres compilers, and the drivers that run a query on SQLite or Postgres exist in the repository. None of this is released until v0.1.0. The crates on crates.io (0.0.0) have no API, so to try it you need a [git dependency or a local checkout](/guide/installation#try-the-library). Names and signatures can change before the first release that ships it.
 :::
 
-A query is a method chain that reads like the SQL it produces. You pick a dialect once, build the query, and call `compile()`:
+A query is a method chain that reads like the SQL it produces. You pick a dialect once, build the query, and call `compile()`. The snippets on this page use `compile_only()`, a dialect without a driver, so they show the SQL without needing a database. To run a query, give the dialect a driver: see [Running queries](/guide/running-queries).
 
 ```rust
 use kiseri::Kiseri;
@@ -172,4 +172,4 @@ The other `sql` helpers follow the usual rules: `sql::val` binds a value, and `s
 
 ## Running queries
 
-Execution comes with the drivers. Today a compiled query is text and a list of values, ready for a driver that does not exist yet. Running queries, transactions, and decoding rows into your types are the second step on the [roadmap](/guide/roadmap).
+The same builders run the query once the dialect has a driver. `compile()` gives the SQL and the parameters, and `execute()` sends them to the database and returns the rows. [Running queries](/guide/running-queries) covers the execute methods, reading rows, `#[derive(FromRow)]`, and streams. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), and [cancellation](/guide/cancellation) have their own pages.

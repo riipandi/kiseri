@@ -70,12 +70,10 @@ mod tests {
             parse_select_all_from("hogwarts.wizard").unwrap().selection,
             expected(Some("hogwarts"), "wizard")
         );
-        assert_eq!(
+        assert!(matches!(
             parse_select_all_from("a.b.c"),
-            Err(Error::InvalidReference {
-                reference: "a.b.c".into()
-            })
-        );
+            Err(Error::InvalidReference { reference }) if reference == "a.b.c"
+        ));
     }
 
     #[test]
@@ -85,11 +83,9 @@ mod tests {
             panic!("an aliased selection is an alias node");
         };
         assert_eq!(alias.alias, ident("house"));
-        assert_eq!(
+        assert!(matches!(
             parse_select_expression("h.name as a as b"),
-            Err(Error::InvalidAlias {
-                alias: "h.name as a as b".into()
-            })
-        );
+            Err(Error::InvalidAlias { alias }) if alias == "h.name as a as b"
+        ));
     }
 }

@@ -1,15 +1,31 @@
 # kiseri-postgres
 
-PostgreSQL driver for [kiseri](https://crates.io/crates/kiseri), built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres).
+PostgreSQL driver for [kiseri](https://crates.io/crates/kiseri), built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres) and [`deadpool-postgres`](https://crates.io/crates/deadpool-postgres). It needs the tokio runtime.
 
-> **Status:** early scaffold. The crate name is reserved and has no API yet. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
+> **Status:** runs queries, transactions, streams, and cancellation. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 
 ## What it holds
 
-- A driver that runs kiseri queries against PostgreSQL through a connection pool.
-- Streaming results with cursors, and a migration lock on a Postgres advisory lock so two deploys never migrate at once.
+- `PostgresDriver::connect(url)` builds a pool without TLS (a query waits at most five seconds for a free connection, then fails with `Error::ConnectionBusy`); `PostgresDriver::from_pool(pool)` takes a `deadpool_postgres::Pool` you built, with your own TLS connector, size, and timeouts.
+- Parameters bind by the type the server reports: an `i64` reaches `int2`, `int4`, or `int8` with a range check, an `f64` reaches `float4`, `float8`, or `numeric`, and text reaches every text type and enums.
+- Results decode in binary by column type. A column type with no `Value` (an array, an interval) is an `Error::Decode` naming the column. The builders cannot select an expression yet, so leave such a column out of `select` (name the columns you want instead of `select_all`) or expose it as text through a view. A `numeric` comes back as its exact decimal text.
+- Server errors map to `DatabaseError` kinds by SQLSTATE (unique, foreign key, not null, check) with the constraint and table; `PostgresError` gives the rest of the server's fields.
+- `stream_query` reads a portal inside a transaction, `chunk_size` rows at a time (inside the caller's own transaction it reads the rows as the server sends them, so it never commits the caller's transaction).
+- Transactions with the isolation level and access mode, and savepoints. A transaction dropped before it ends goes to a task that rolls it back before the pool hands the connection out again. `commit` of a transaction that an earlier error aborted returns `Error::TransactionAborted`, where Postgres would roll back without a word.
+- Cancellation when a query's future or stream is dropped: `CancelQuery` (the default) runs `pg_cancel_backend` on another pooled connection and keeps the connection; `KillSession` runs `pg_terminate_backend` the same way and removes the connection from the pool; `IgnoreQuery` holds the connection until the query finishes. A pool of one has no room for the second connection, so there the driver sends a cancel request (without TLS) and closes the connection instead of reusing it. A query cancelled by any session is `Error::Cancelled`.
+- Features `json`, `uuid`, and `jiff` bind and decode those `Value` variants as `json` and `jsonb`, `uuid`, `date`, `time`, `timestamp`, and `timestamptz`.
 
 The SQL itself is compiled by `kiseri`; this crate only executes it.
+
+```rust
+use kiseri::Kiseri;
+use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDriver;
+
+let driver = PostgresDriver::connect("postgres://kiseri:kiseri@localhost:5432/kiseri_test")?;
+let db = Kiseri::new(PostgresDialect::new(driver));
+let wizards = db.select_from("wizard").select_all().where_("house_id", "=", 1).execute().await?;
+```
 
 ## License
 

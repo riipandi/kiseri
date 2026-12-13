@@ -35,8 +35,9 @@ fn should_not_allow_sql_injection_via_backslash_escape_in_string_literals() {
                 .select_all()
                 .compile()
         },
-        Error::InvalidImmediateValue {
-            value: format!("{:?}", kiseri::Value::from(injection)),
+        |e| {
+            matches!(e, Error::InvalidImmediateValue { value }
+                if *value == format!("{:?}", kiseri::Value::from(injection)))
         },
     );
     test_sql(
@@ -94,8 +95,9 @@ fn should_not_allow_sql_injection_in_literals() {
                 .select_all()
                 .compile()
         },
-        Error::InvalidImmediateValue {
-            value: format!("{:?}", kiseri::Value::from(injection)),
+        |e| {
+            matches!(e, Error::InvalidImmediateValue { value }
+                if *value == format!("{:?}", kiseri::Value::from(injection)))
         },
     );
 }

@@ -1,52 +1,52 @@
 ---
-status: awaiting-approval
+status: done
 created: 2026-12-12T18:31:01+07:00
-updated: 2026-12-12T18:31:01+07:00
+updated: 2026-12-12T23:25:55+07:00
 phases:
     - id: 1
       title: Seal raw SQL behind IntoRawSql
-      status: pending
+      status: done
       note: closes issue-00001 item 1
     - id: 2
       title: Execution contracts, errors, rows, and results
-      status: pending
-      note: —
+      status: done
+      note: the connection-wait timeout lives in the driver contract, not in core (no timer without a runtime)
     - id: 3
       title: Value variants for JSON, UUID, and dates
-      status: pending
-      note: —
+      status: done
+      note: FromValue also parses Text (JSON, dates), and Text or 16 Bytes (UUID); storage encoding is for the drivers
     - id: 4
       title: FromRow derive in kiseri-macros
-      status: pending
-      note: —
+      status: done
+      note: attribute namespace `kiseri`; tuple structs unsupported; json goes through a hidden `kiseri::__private::serde_json`
     - id: 5
       title: SQLite driver
-      status: pending
-      note: —
+      status: done
+      note: acquire timeout via a lazily started std timer thread; no storage-class hints from decltype (FromValue already parses text and blobs); SqliteError stays crate-private
     - id: 6
       title: Postgres driver
-      status: pending
-      note: —
+      status: done
+      note: statements prepared without deadpool's unbounded cache; pool wait timeout maps to ConnectionBusy, create or recycle timeouts to Driver; num_affected_rows from the root node (raw SQL counts only when it returns no columns); numeric binds in text format and decodes to Value::Text; recorded in D46
     - id: 7
       title: Transactions, connections, streams, and cancellation
-      status: pending
-      note: —
+      status: done
+      note: begin/commit/rollback, abort_query, before_query, and transaction_ended are on DatabaseConnection (not Driver), savepoints compile in core; callback returns Result<T, E: From<Error>>; stream(chunk_size) takes the size as an argument; a query dropped in a transaction aborts it; CancelQuery on Postgres runs pg_cancel_backend on a control connection (a cancel token only for a pool of one); recorded in D47 and D48
     - id: 8
       title: Query logging through tracing
-      status: pending
-      note: —
+      status: done
+      note: one event per execute and per stream end on target kiseri::query (DEBUG ok, ERROR failed), no event for begin, commit, rollback, or acquire failures (a savepoint command runs as a query and logs); Kiseri::log_parameters(bool) is the one setter; recorded in D22
     - id: 9
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: docsite guides for running queries, transactions, drivers, errors, cancellation; every snippet run against SQLite and Postgres; the tracing page (logging) added in phase 10
     - id: 10
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: D38 to D49 record P1 to P12 as built, six open decisions listed in architecture.md; the README example is a doc test of kiseri-sqlite (a doc test in kiseri would need a driver dependency); handover-00002
     - id: 11
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: the matrix is green (339 tests in verify, 106 Kysely parity, SQLite and Postgres suites, doc tests, pnpm build, rumdl) and three timing re-runs passed; the audit fixed three low findings in b3f3782 and filed four leftovers in issue-00002; kiseri-sqlite packages together with kiseri and kiseri-macros (alone it cannot resolve the unpublished kiseri 0.0.0 features)
 ---
 
 # Run queries: SQLite and Postgres drivers, rows, transactions, streams, and cancellation

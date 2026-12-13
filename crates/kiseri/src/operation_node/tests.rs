@@ -82,10 +82,7 @@ fn wizard_and_house() -> RootNode {
         order_by: Some(OrderByNode {
             items: vec![OrderByItemNode {
                 order_by: ExpressionNode::Reference(column_of("w", "last_name")),
-                direction: Some(RawNode {
-                    sql_fragments: vec!["asc".into()],
-                    parameters: vec![],
-                }),
+                direction: Some(RawNode::new("asc", vec![])),
             }],
         }),
         where_: Some(WhereNode {
@@ -154,7 +151,7 @@ impl OperationNodeVisitor for Counter {
         self.operators.push(node.operator.clone());
     }
     fn visit_raw(&mut self, node: &RawNode) {
-        self.raw.extend(node.sql_fragments.iter().cloned());
+        self.raw.extend(node.sql_fragments().iter().cloned());
     }
 }
 
@@ -200,10 +197,10 @@ fn custom_operator_comparison() -> ExpressionNode {
     ExpressionNode::BinaryOperation(BinaryOperationNode {
         left_operand: Box::new(ExpressionNode::Reference(column_of("w", "first_name"))),
         operator: OperatorNode {
-            operator: Op::Custom(RawNode {
-                sql_fragments: vec!["sounds like ".into(), "".into()],
-                parameters: vec![value("Potter")],
-            }),
+            operator: Op::Custom(RawNode::from_fragments(
+                vec!["sounds like ".into(), "".into()],
+                vec![value("Potter")],
+            )),
         },
         right_operand: Box::new(value("Harry")),
     })
@@ -218,8 +215,8 @@ fn visitor_and_transformer_reach_the_raw_sql_of_a_custom_operator() {
     }
     impl OperationNodeVisitor for RawAndValues {
         fn visit_raw(&mut self, node: &RawNode) {
-            self.raw.extend(node.sql_fragments.iter().cloned());
-            for parameter in &node.parameters {
+            self.raw.extend(node.sql_fragments().iter().cloned());
+            for parameter in node.parameters() {
                 self.visit_expression(parameter);
             }
         }
@@ -235,10 +232,7 @@ fn visitor_and_transformer_reach_the_raw_sql_of_a_custom_operator() {
     struct Replace;
     impl OperationNodeTransformer for Replace {
         fn transform_raw(&mut self, node: RawNode) -> RawNode {
-            RawNode {
-                sql_fragments: vec!["soundex ".into()],
-                parameters: node.parameters,
-            }
+            RawNode::new("soundex ", node.parameters().to_vec())
         }
     }
     let ExpressionNode::BinaryOperation(node) = Replace.transform_expression(custom_operator_comparison()) else {
@@ -247,5 +241,5 @@ fn visitor_and_transformer_reach_the_raw_sql_of_a_custom_operator() {
     let Op::Custom(raw) = node.operator.operator else {
         panic!("a custom operator stays custom");
     };
-    assert_eq!(raw.sql_fragments, ["soundex "]);
+    assert_eq!(raw.sql_fragments(), ["soundex ", ""]);
 }

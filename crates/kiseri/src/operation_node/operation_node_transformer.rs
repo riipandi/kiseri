@@ -115,14 +115,13 @@ pub trait OperationNodeTransformer {
 
     /// Rebuilds the `RawNode` from its transformed children.
     fn transform_raw(&mut self, node: RawNode) -> RawNode {
-        RawNode {
-            sql_fragments: node.sql_fragments,
-            parameters: node
-                .parameters
-                .into_iter()
-                .map(|n| self.transform_expression(n))
-                .collect(),
-        }
+        let parameters = node
+            .parameters()
+            .iter()
+            .cloned()
+            .map(|n| self.transform_expression(n))
+            .collect();
+        node.with_parameters(parameters)
     }
 
     /// Rebuilds the `ReferenceNode` from its transformed children.

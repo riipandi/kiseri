@@ -90,10 +90,7 @@ fn and(left: ExpressionNode, right: ExpressionNode) -> ExpressionNode {
 }
 
 fn raw(fragments: &[&str], parameters: Vec<ExpressionNode>) -> RawNode {
-    RawNode {
-        sql_fragments: fragments.iter().map(|f| (*f).to_owned()).collect(),
-        parameters,
-    }
+    RawNode::from_fragments(fragments.iter().map(|f| (*f).to_owned()).collect(), parameters)
 }
 
 fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
@@ -697,14 +694,14 @@ fn select_without_selections_is_an_error() {
     let mut node = select("wizard", vec![]);
     node.selections.clear();
     let root = RootNode::Select(Box::new(node));
-    assert_eq!(
+    assert!(matches!(
         compile_with(&PostgresQueryCompiler, &root),
-        Err(Error::EmptySelection { table: "wizard".into() })
-    );
-    assert_eq!(
+        Err(Error::EmptySelection { table }) if table == "wizard"
+    ));
+    assert!(matches!(
         compile_with(&SqliteQueryCompiler, &root),
-        Err(Error::EmptySelection { table: "wizard".into() })
-    );
+        Err(Error::EmptySelection { table }) if table == "wizard"
+    ));
 }
 
 #[test]
@@ -713,35 +710,38 @@ fn select_without_selections_names_an_aliased_table_and_no_table() {
     node.from = Some(FromNode {
         froms: vec![aliased("wizard", "w")],
     });
-    assert_eq!(
+    assert!(matches!(
         compile_with(&SqliteQueryCompiler, &RootNode::Select(Box::new(node.clone()))),
-        Err(Error::EmptySelection { table: "wizard".into() })
-    );
+        Err(Error::EmptySelection { table }) if table == "wizard"
+    ));
     node.from = None;
-    assert_eq!(
+    assert!(matches!(
         compile_with(&SqliteQueryCompiler, &RootNode::Select(Box::new(node))),
-        Err(Error::EmptySelection { table: String::new() })
-    );
+        Err(Error::EmptySelection { table }) if table.is_empty()
+    ));
 }
 
 #[test]
 fn empty_subquery_selection_is_an_error() {
     let sub = select("spell", vec![]);
     let root = select_where(op(col("id"), Op::In, ExpressionNode::SelectQuery(Box::new(sub))));
-    assert_eq!(
+    assert!(matches!(
         compile_with(&PostgresQueryCompiler, &root),
-        Err(Error::EmptySelection { table: "spell".into() })
-    );
+        Err(Error::EmptySelection { table }) if table == "spell"
+    ));
 }
 
 #[test]
 fn insert_without_values_or_default_values_is_an_error() {
-    let expected = Err(Error::EmptyInsert { table: "wizard".into() });
     let no_values = RootNode::Insert(Box::new(insert("wizard", &["first_name"], None, false)));
     let no_rows = RootNode::Insert(Box::new(insert("wizard", &[], Some(ValuesNode { values: vec![] }), false)));
     for root in [no_values, no_rows] {
-        assert_eq!(compile_with(&PostgresQueryCompiler, &root), expected);
-        assert_eq!(compile_with(&SqliteQueryCompiler, &root), expected);
+        for compiler in [&PostgresQueryCompiler as &dyn QueryCompiler, &SqliteQueryCompiler] {
+            assert!(matches!(
+                compile_with(compiler, &root),
+                Err(Error::EmptyInsert { table }) if table == "wizard"
+            ));
+        }
     }
 }
 
@@ -754,9 +754,12 @@ fn update_without_column_updates_is_an_error() {
         returning: None,
     };
     let root = RootNode::Update(Box::new(node));
-    let expected = Err(Error::EmptyUpdate { table: "wizard".into() });
-    assert_eq!(compile_with(&PostgresQueryCompiler, &root), expected);
-    assert_eq!(compile_with(&SqliteQueryCompiler, &root), expected);
+    for compiler in [&PostgresQueryCompiler as &dyn QueryCompiler, &SqliteQueryCompiler] {
+        assert!(matches!(
+            compile_with(compiler, &root),
+            Err(Error::EmptyUpdate { table }) if table == "wizard"
+        ));
+    }
 }
 
 #[test]

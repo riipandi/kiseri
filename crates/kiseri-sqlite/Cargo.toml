@@ -11,5 +11,24 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[dependencies]
+futures-core.workspace = true
+kiseri.workspace = true
+rusqlite.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+kiseri = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+# Runs `main` of the front page example in its doc test; the driver itself needs no runtime.
+tokio.workspace = true
+uuid.workspace = true
+
+[features]
+# No feature is on by default; each forwards to the feature of `kiseri` that adds the `Value` variants.
+json = ["kiseri/json"]
+uuid = ["kiseri/uuid"]
+jiff = ["kiseri/jiff"]
+
 [lints]
 workspace = true

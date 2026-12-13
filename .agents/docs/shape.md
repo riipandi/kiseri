@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-12T20:00:00+07:00
+updated: 2026-12-12T23:43:57+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -9,12 +9,12 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Path | What it is |
 | --- | --- |
 | `Cargo.toml` | Workspace root: `members = ["crates/*"]`, shared `[workspace.package]` (one version for every crate), `[workspace.lints]`, `[workspace.dependencies]`. |
-| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` with compile-only dialects (module map below). Not written yet: schema builders, introspectors, the driver, connection, and executor, plugins, the migrator. `tests/` holds the SQL expectations. |
-| `crates/kiseri-sqlite/` | SQLite driver on `rusqlite`. Scaffold only. |
-| `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `FromRow`, `migrations!`. Scaffold only. |
+| `crates/kiseri/` | Core library: the query tree, the builders, the default compiler and the SQLite and Postgres compilers and adapters, and `Kiseri` (module map below). The driver contracts, the executor, rows, transactions, streams, cancellation, and the `tracing` events are in; `kiseri-sqlite` and `kiseri-postgres` run queries, and a `compile_only()` dialect only compiles. Not written yet: schema builders, introspectors, plugins, the migrator. `tests/` holds the SQL expectations. |
+| `crates/kiseri-sqlite/` | SQLite driver on `rusqlite` (bundled). `driver.rs` (`SqliteDriver`, the single-connection gate, the acquire timer, the chunk stream), `worker.rs` (binding, decoding, `run_query`, `run_stream`; runs on the worker thread), `oneshot.rs` and `channel.rs` (waker-based reply and bounded row channels), `error.rs` (`SqliteError`, extended-code mapping), `sync.rs`. `driver.rs` also holds the transaction commands, the drop-rollback, and `abort_query` (the interrupt thread). `tests/` holds `execute.rs`, `connection.rs`, `stream.rs`, `values.rs`, and `transaction.rs` (transactions, savepoints, streams through `Kiseri`, cancellation) over a wizard, house, and spell seed in `common/mod.rs`. Features `json`, `uuid`, `jiff` forward to `kiseri`. `lib.rs` also includes the root `README.md` as a doc test (`#[cfg(doctest)]`), so the front page example runs against an in-memory database; `tokio` is a dev-dependency for that `main` only. |
+| `crates/kiseri-macros/` | Proc macros (`proc-macro = true`): `#[derive(FromRow)]` (`src/from_row.rs`) is in; `migrations!` is not written yet. On `syn` 3, `quote`, and `proc-macro2`; depends on no kiseri crate. |
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
 | `crates/kiseri-libsql/` | libSQL driver on `libsql` (remote Turso Cloud). Scaffold only; deferred. |
-| `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres`. Scaffold only. |
+| `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres` and `deadpool-postgres`: `driver.rs` (`PostgresDriver`, the pooled connection, the portal stream), `bind.rs` (`ToSql for Value` by server type), `decode.rs` (binary rows into `Value`s), `error.rs` (`PostgresError`, SQLSTATE kinds). Features `json`, `uuid`, `jiff` forward to `kiseri` and to the native `tokio-postgres` types. `driver.rs` also holds the transaction commands, `spawn_cleanup`, and `abort`. `tests/postgres.rs` and `tests/transaction.rs` run against `DATABASE_URL` (ignored by default; `just test-pg` runs them with `--all-features`) over the per-test schema in `tests/common/mod.rs`. |
 | `crates/kiseri-cli/` | The `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`); a `kiseri_cli` library target is planned (reusable commands). Prints its version; no commands yet. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
 | `crates/*/README.md` | Each crate's crates.io page (`readme = "README.md"`). Links are absolute (crates.io, GitHub) because crates.io does not resolve paths outside the package. |
 | `examples/` | Runnable examples, one crate each (`example-<folder>`, `publish = false`). None yet; `examples/README.md` holds the convention. The first example adds `"examples/*"` to the workspace `members`: Cargo fails on a member glob that matches nothing. |
@@ -33,18 +33,23 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Path | What it holds |
 | --- | --- |
 | `lib.rs` | Crate doc, module declarations, and the re-exports that form the public surface. |
-| `kiseri.rs` | `Kiseri`: `new(impl Dialect)`, `Deref` to `QueryCreator`; the front page doc test. |
+| `kiseri.rs` | `Kiseri`: `new(impl Dialect)`, `log_parameters` (feature `tracing`), `Deref` to `QueryCreator`; the front page doc test. |
 | `query_creator.rs` | `QueryCreator`: `select_from`, `insert_into`, `update_table`, `delete_from`. |
-| `query_builder/` | `SelectQueryBuilder`, `InsertQueryBuilder`, `UpdateQueryBuilder`, `DeleteQueryBuilder`, the `where_` macro, `QueryContext` (shared compiler and adapter), `keep` (first stored error). |
+| `query_builder/` | `SelectQueryBuilder`, `InsertQueryBuilder`, `UpdateQueryBuilder`, `DeleteQueryBuilder`, the `where_` macro, `QueryContext` (shared compiler, adapter, and driver; runs a compiled query), the execute methods, `InsertResult`, `UpdateResult`, `DeleteResult`, `keep` (first stored error). |
 | `expression/` | `Expression` and `ExpressionBuilder` (the argument of `where_expr` and `having_expr`). |
 | `raw_builder/` | The `sql` module: `raw`, `id`, `ref_`, `table`, `lit`, `val`, `join`, `AssertSqlSafe`, `IntoRawSql`. |
 | `parser/` | Strings and Rust values into nodes: tables and aliases, references, select items, binary operations, values, `IntoOperand`, `IntoReference`, `IntoNames`, `IntoRows`, `IntoOrderBy`. |
 | `operation_node/` | One file per node kind, `RootNode`, `ExpressionNode`, `OperationNodeTransformer`, `OperationNodeVisitor`, `Op`. |
 | `query_compiler/` | `QueryCompiler`, `DefaultQueryCompiler` (the hooks), `CompiledQuery`. |
 | `dialect/` | The `Dialect` and `DialectAdapter` traits; `postgres/` and `sqlite/` each hold the dialect, adapter, and compiler. |
-| `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error` and `Result`, `QueryId`. |
+| `driver/` | `Driver`, `DatabaseConnection` (queries, transaction commands, `abort_query`), `QueryResult`, `CancelStrategy`, `IsolationLevel`, `AccessMode`, `TransactionSettings`, `BoxFuture`, `BoxStream`, and the crate-private `NoDriver` that `compile_only()` dialects use. |
+| `executor.rs` | Crate-private: `Lease` (a connection on loan for a query, stream, or transaction command; hands a mid-flight drop to `abort_query`), `Pinned` (the connection of a transaction or `connection` block, with its state), `QueryContext::execute` and `stream`, `Chunks`, `RowStream`. |
+| `query_log.rs` | Feature `tracing` only: `emit` writes the event of one executed query (`QueryContext::execute` and the stream body call it), `Tally` sums a run's rows and error. |
+| `transaction.rs` | `Kiseri::transaction`, `start_transaction`, and `connection`; `Transaction`, `Connection`, `ControlledTransactionBuilder`, `ControlledTransaction` (commit, rollback, savepoints). |
+| `row.rs` | `Row`, `RowIndex`, `FromValue`, `FromRow`, and the `derive` doc tests. With the `derive` feature `lib.rs` re-exports `kiseri_macros::FromRow` and holds the hidden `__private` module. |
+| `value.rs`, `error.rs`, `query_id.rs` | `Value`, `Error`, `DatabaseError`, `DatabaseErrorKind`, and `Result`, `QueryId`. |
 
-`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends) and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
+`crates/kiseri/tests/` has `common/mod.rs` (`test_sql` and friends, and a `block_on` for async tests), `execute.rs` (the executor over a test driver that returns canned rows), `transaction.rs` (transactions, savepoint quoting, streams, and cancel strategy over a driver that records what happens to its connections), `from_row.rs` (`#[derive(FromRow)]`, needs the `derive` feature), `feature_operands.rs` (the `json`, `uuid`, and `jiff` types as operands, needs those features), and one file per Kysely test file: `select`, `where`, `join`, `order_by`, `group_by`, `having`, `insert`, `update`, `delete`, `raw_sql`, `sql_injection`, `sanitize_identifiers` (`rust.md`, "Tests").
 
 ## Toolchain
 
@@ -60,9 +65,9 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Format | `just format` / `just format-check` | rustfmt and rumdl |
 | Check | `just check` | `cargo check --workspace --all-targets` |
 | Lint | `just lint` | clippy, `-D warnings` (so `missing_docs` fails) |
-| Test | `just test` | unit, SQL snapshots, SQLite (bundled) |
+| Test | `just test` | unit, SQL snapshots, SQLite (bundled), then doc tests, which run the README example |
 | SQLite and Turso | `just test-sqlite` | `kiseri-sqlite` and `kiseri-turso` suites |
-| Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`); runs ignored tests too |
+| Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`); runs ignored tests too, with `--all-features` so the `json`, `uuid`, and `jiff` tests run |
 | Docs | `just doc` | rustdoc, `-D warnings` |
 | Supply chain | `just deny` | `cargo deny check` |
 | Features | `just hack` | `cargo hack --each-feature`, once crates have features |

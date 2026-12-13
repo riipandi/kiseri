@@ -1,13 +1,12 @@
-//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 6 / skipped 19 of 25`.
+//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 7 / skipped 18 of 25`.
 //!
-//! `set({ a, b })` with several columns is one `set` call per column here, and the closures that
-//! build an expression (`(eb) => eb.ref(...)`) are the `sql` helpers, so the call differs and
-//! the SQL is the same.
+//! `set({ a, b })` with several columns is one `set` call per column here, and `set((eb) => ...)`
+//! is `set_expr(column, |eb| ...)`, so the call differs and the SQL is the same. Kysely runs
+//! "should update one row using an expression" on Postgres only; SQLite also has `||`, so both
+//! dialects are checked.
 //!
 //! Skipped, with the feature each waits for:
 //!
-//! - an expression built outside a `where_expr` or `having_expr` closure as the assigned value:
-//!   "should update one row using an expression"
 //! - `undefined` values, which a Rust call cannot hold: "should update one row while ignoring
 //!   undefined values" (the same call as "should update one row")
 //! - `from` and joins in an update: "should update one row with table alias in from clause",
@@ -125,6 +124,47 @@ fn should_update_one_row_using_a_subquery() {
                 r#"(select "name" from "spell" where "wizard"."id" = "wizard_id") where "first_name" = ?"#,
             ),
             params!["Hermione"],
+        ),
+    );
+}
+
+#[test]
+fn should_update_one_row_using_an_expression() {
+    test_sql(
+        |db| {
+            db.update_table("wizard")
+                .set_expr("first_name", |eb| eb.cmp("first_name", "||", "2"))
+                .where_("first_name", "=", "Hermione")
+                .compile()
+        },
+        expected(
+            r#"update "wizard" set "first_name" = "first_name" || $1 where "first_name" = $2"#,
+            params!["2", "Hermione"],
+        ),
+        expected(
+            r#"update "wizard" set "first_name" = "first_name" || ? where "first_name" = ?"#,
+            params!["2", "Hermione"],
+        ),
+    );
+}
+
+#[test]
+fn should_update_one_row_using_a_column_expression_next_to_values() {
+    test_sql(
+        |db| {
+            db.update_table("wizard")
+                .set("house_id", 3)
+                .set_expr("last_name", |eb| eb.ref_("first_name"))
+                .set_expr("first_name", |eb| eb.val("Neville"))
+                .compile()
+        },
+        expected(
+            r#"update "wizard" set "house_id" = $1, "last_name" = "first_name", "first_name" = $2"#,
+            params![3, "Neville"],
+        ),
+        expected(
+            r#"update "wizard" set "house_id" = ?, "last_name" = "first_name", "first_name" = ?"#,
+            params![3, "Neville"],
         ),
     );
 }
