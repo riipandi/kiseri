@@ -2,7 +2,7 @@
 
 Always-on rules. Detail lives in `.agents/docs/` (map: `index.md`); `crates/AGENTS.md` adds the must-knows of the crates. Before a change, read `.agents/docs/shape.md` (layout, commands) and the section of the area file it touches: `rust.md` (Rust code, SQL safety, tests), `rules.md` (cross-area), `architecture.md` (decisions).
 
-[Kysely](https://github.com/kysely-org/kysely) is the design reference: follow its source at a named commit (`.agents/docs/research/kysely.md` maps the files), and record every deliberate difference in `architecture.md`.
+[Kysely](https://github.com/kysely-org/kysely) is the design reference: follow its source at a named commit (`.agents/docs/research/kysely.md` maps the files), and record every difference from it, deliberate or forced (concept, behavior, emitted SQL, API shape, errors), as a row of "Differences with Kysely" in `architecture.md`, in the commit that introduces it.
 
 ## Working rules
 

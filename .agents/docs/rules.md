@@ -10,7 +10,8 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | --- | --- |
 | A contract or trap of the Rust code | `rust.md`, or `crates/AGENTS.md` when every crate must know it |
 | A cross-area rule | this file |
-| A decision, a deliberate difference from Kysely, and the rejected alternatives | `architecture.md` |
+| A decision and its rejected alternatives | `architecture.md` |
+| A difference from Kysely, deliberate or forced, found while planning, porting, or testing | `architecture.md`, a row of "Differences with Kysely" pointing at its record |
 | A path, tool, or command | `shape.md` |
 | Findings from reading upstream code (Kysely, SQLx, other prior art) | `research/` |
 | A public item | its rustdoc, and `README.md` when the front page example changes |
