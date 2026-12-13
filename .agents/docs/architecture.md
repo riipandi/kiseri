@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-12T23:45:59+07:00
+updated: 2026-12-13T21:06:10+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -38,6 +38,46 @@ kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
 This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, migrator, introspectors, plugins, the CLI commands, and the Turso and libSQL drivers are not written (`shape.md`).
+
+## Differences with Kysely
+
+Every place kiseri's concept, behavior, emitted SQL, API shape, or error handling differs from Kysely, deliberate or forced, has a row here. A row lands in the commit that introduces the difference, and its record carries the reason and the rejected alternatives. A difference that exists only in a plan waits until the plan's phase lands.
+
+| # | Area | Kysely | kiseri | Record |
+| --- | --- | --- | --- | --- |
+| K1 | Typing | Typed through TypeScript generics over a database interface | Untyped builder first; a typed layer later produces the same nodes | D3 |
+| K2 | Parameters | Any JavaScript value | A closed `Value` enum; JSON, UUID, and dates behind features | D4, D43 |
+| K3 | Builder state | Frozen objects that share subtrees | Builders take `self` by value; `.clone()` to branch | D13 |
+| K4 | Input errors | Thrown at call time or compile time; empty shapes compile (`select from "t"`) | Collected and returned by `compile()`; empty select, insert, and update are errors | D14, D34 |
+| K5 | Raw SQL | `sql.raw` and `RawNode.createWithSql` take any string | `&'static str` or `AssertSqlSafe` on every public path; `RawNode` and `Op::custom` sealed | D15, D38 |
+| K6 | String references | Extra parts dropped; `"a AS b"` is one identifier; `orderBy('col asc')` accepted | Strict parse; ambiguous input is a `compile()` error; direction is a separate argument | D16, D37 |
+| K7 | Empty `in` and null comparison | `in ()` and `= $1` with null emitted as written unless a plugin is installed | The compiler writes `1 = 0`, `1 = 1`, `is null`, `is not null` | D18, D34 |
+| K8 | Overloaded arguments | One method takes a string, array, object, expression, or callback | Carrier traits (`IntoOperand`, `IntoReference`, …) and split methods (`where_`, `where_ref`, `where_expr`, `set_expr`) | D35, D37, D49 |
+| K9 | Literals | `eb.lit` throws on text; `sql.lit` inlines any value | Both take numbers, booleans, and null; text or bytes give `InvalidImmediateValue` | D35 |
+| K10 | `sql.join`, `limit`, `offset` | Default comma-and-space separator; limit and offset take a value expression | Separator always given; limit and offset take `impl Into<i64>` and bind it | D35 |
+| K11 | Instance without a driver | `DummyDriver` returns empty results | `compile_only()`; running a query is `Error::NoDriver` | D36, D39 |
+| K12 | Write results | `execute()` returns rows or a summary depending on `returning` | `execute()` returns rows; `execute_result()` returns the summary | D40 |
+| K13 | `QueryResult` | Has `numChangedRows` | Omitted (only MySQL reports it) | D39 |
+| K14 | Acquire timeout | None in core | Each driver owns its timeout and returns `ConnectionBusy` | D6, D39, D45 |
+| K15 | Rows | Plain objects | `Row` with per-column `get::<T>`, range-checked `FromValue`, `#[derive(FromRow)]` | D23, D42, D44 |
+| K16 | Streams | Async iterator, `chunkSize` defaults to 100 | `futures_core::Stream` of rows; `stream(chunk_size)` takes the size | D19, D39 |
+| K17 | Errors | Driver errors pass through; no codes or kinds | One `Error` enum and a `DatabaseError` trait with code, constraint, table, kind | D21, D41 |
+| K18 | Error text | The driver's message, including Postgres `DETAIL` | `PostgresError` display omits `DETAIL` and `HINT`; `db_error()` returns them | D46 |
+| K19 | Logging | A `log` callback | `tracing` events behind a feature; parameters only on request; no error message | D22 |
+| K20 | Transaction callback | A clonable `trx`; the outer `db` inside a SQLite callback hangs | `&mut Transaction`; waiting for the connection times out with `ConnectionBusy` | D6 |
+| K21 | Transaction commands | On `Driver` | On `DatabaseConnection` | D47 |
+| K22 | Savepoint SQL | Built by the driver's savepoint hooks | Compiled in core with the name quoted as an identifier | D47 |
+| K23 | Aborted Postgres commit | Read from the `COMMIT` command tag | `select 1; commit` in one message; a 25P02 is `TransactionAborted` | D47 |
+| K24 | Postgres stream in a transaction | `pg-cursor` | Rows read as the server sends them, without a portal, so the caller's transaction is not nested | D47 |
+| K25 | Postgres affected rows | From the command tag | From the root node kind; raw SQL counts only when it returns no columns | D46 |
+| K26 | Migration sources | TypeScript objects with `up` and `down` | One SQL file per migration with `-- +kiseri` markers, or Rust code embedded by `migrations!` | D8 |
+| K27 | Migration names | Sorted by name; kysely-ctl uses a millisecond prefix | Six-digit sequential or UTC timestamp version, sorted numerically; duplicates are errors | D11 |
+| K28 | Migration tables | `kysely_migration (name, timestamp)` and an unused lock table | `kiseri_migration` with version, batch, checksum, duration; no lock table | D24 |
+| K29 | Rollback | No batches; `migrateDown` one at a time | The last batch, the last N, or back to a named migration | D25 |
+| K30 | Migration transactions | The whole run in one transaction (0.29) | One transaction per migration, recorded inside it; opt-out per migration | D26 |
+| K31 | Unordered and missing migrations | Errors unless allowed | Same, plus SHA-256 checksums of applied files | D27, D28 |
+| K32 | Seeds | kysely-ctl: directory order, no transaction | Name order, each in a transaction | D29 |
+| K33 | CLI and config | kysely-ctl nested commands; `kysely.config.ts` | `<group>:<verb>` commands; `kiseri.toml` plus the environment, one per app | D12, D30, D32 |
 
 ## Decisions
 
@@ -296,7 +336,7 @@ Rejected: the `Migrator` API alone (every user rewrites flags, output, and the g
 
 `DefaultQueryCompiler` is a trait whose provided methods are Kysely's hooks (`get_left_identifier_wrapper`, `get_right_identifier_wrapper`, `get_current_parameter_placeholder`, `sanitize_identifier`, `sanitize_string_literal`, `append_immediate_value`, `visit_default_insert_value`); a dialect implements it for a unit struct and overrides what Kysely's subclass overrides, and a blanket impl makes it a `QueryCompiler`. The SQL and parameters of one call live in a private `Printer`, so the compiler is `&self`, `Send + Sync`, and shared by every query of a `Kiseri` (D13). As in Kysely the default placeholder is `$n` and `SqliteQueryCompiler` overrides it with `?`; Postgres overrides only `sanitize_identifier`. A query node wraps itself in parentheses unless it is the root or the direct child of a parenthesis (an `insert`, `update`, or `delete` also under raw SQL), as Kysely's `parentNode` checks do.
 
-Where kiseri differs from Kysely:
+Differences with Kysely:
 
 - The shape checks of D14 run in the compiler: `select` with no selection (Kysely emits `select from "t"`), `insert` with no rows and no `default values`, and `update` with no `set` return `Error::EmptySelection`, `EmptyInsert`, and `EmptyUpdate`. A subquery is checked as well.
 - The D18 rewrites apply to the right operand only, as `SafeNullComparisonTransformer` does, and add `==`; `is null` is written as text, where Kysely's plugin would bind the null (`"x" is $1`, a syntax error on Postgres). The node keeps what the caller wrote.
@@ -318,7 +358,7 @@ Kysely's builders take a string, an array, an object, an expression, or a callba
 - `sql::IntoRawSql`: `&'static str` and `AssertSqlSafe<T: Into<String>>` only (D15). Users cannot implement it for `String` (orphan rule).
 - An operator is `impl TryInto<Op>`: an `Op`, or a `&str` through `TryFrom<&str> for Op`; `From<Infallible> for Error` lets `Op` itself satisfy the bound (D17).
 
-Where kiseri differs from Kysely:
+Differences with Kysely:
 
 - `eb.lit` and `sql::lit` accept numbers, booleans, and null; text or bytes give `Error::InvalidImmediateValue` from `compile()`, where Kysely's `eb.lit` throws and `sql.lit` inlines any value.
 - `sql::join(items, separator)` always takes the separator; Kysely defaults it to `, `.
