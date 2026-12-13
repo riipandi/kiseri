@@ -33,10 +33,10 @@ Checked against SQLx 0.9.1, SeaQuery 1.0.2, and Diesel 2.4.1 on 2026-12-12. Each
 
 | | Kiseri (unreleased) | SQLx | SeaQuery | Diesel |
 | --- | --- | --- | --- | --- |
-| Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums. Planned | SQL files, embedded with `migrate!`. Reversible ones are `.up.sql` and `.down.sql` pairs | Not in SeaQuery. SeaORM's `sea-orm-migration` writes migrations in Rust, with `up` and `down` | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code. Each runs in its own transaction by default |
-| Rollback | The last batch, the last N, or back to a named migration. Planned | `sqlx migrate revert`, for reversible migrations | `migrate down`, or `-n` for the last N, from `sea-orm-cli` | `diesel migration revert` runs the most recent `down.sql`. `redo` reverts and reapplies it |
+| Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | SQL files, embedded with `migrate!`. Reversible ones are `.up.sql` and `.down.sql` pairs | Not in SeaQuery. SeaORM's `sea-orm-migration` writes migrations in Rust, with `up` and `down` | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code. Each runs in its own transaction by default |
+| Rollback | The last batch, the last N, or back to a named migration | `sqlx migrate revert`, for reversible migrations | `migrate down`, or `-n` for the last N, from `sea-orm-cli` | `diesel migration revert` runs the most recent `down.sql`. `redo` reverts and reapplies it |
 | CLI | `kiseri`: migrations, seeds, database commands, one-off queries. Planned | `sqlx-cli`: `database create`, `migrate`, and `prepare` for the offline query cache | None in SeaQuery. `sea-orm-cli` runs migrations and generates entities | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
-| Maturity | Unreleased. The tree, the compilers, and the SQLite and Postgres drivers are in the repository; migrations and the CLI are not | 0.9.1, published 2026-11-18. Not yet 1.0 | 1.0.2, published 2026-08-12 | 2.4.1, published 2026-12-04 |
+| Maturity | Unreleased. The tree, the compilers, the SQLite and Postgres drivers, the schema builders, and the migrator are in the repository; the CLI is not | 0.9.1, published 2026-11-18. Not yet 1.0 | 1.0.2, published 2026-08-12 | 2.4.1, published 2026-12-04 |
 
 ## When each is the better choice
 
@@ -46,7 +46,7 @@ Pick SQLx when you want to write SQL yourself and have the compiler check it. `q
 
 ### SeaQuery
 
-Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, and transactions with the builder, and plans the migrator, plugins, and CLI to follow, with SQLite and Postgres as the first two databases.
+Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, transactions, schema builders, and a migrator with the builder, and plans plugins and a CLI to follow, with SQLite and Postgres as the first two databases.
 
 ### Diesel
 
@@ -60,4 +60,4 @@ Checked on 2026-12-12:
 - SeaQuery 1.0.2: [crates.io](https://crates.io/crates/sea-query), the [README](https://github.com/SeaQL/sea-query), and the [docs](https://docs.rs/sea-query/1.0.2/sea_query/). For migrations, [`sea-orm-migration`](https://crates.io/crates/sea-orm-migration) 2.0.4 and its [README](https://github.com/SeaQL/sea-orm/tree/master/sea-orm-migration).
 - Diesel 2.4.1: [crates.io](https://crates.io/crates/diesel), the [README](https://github.com/diesel-rs/diesel), the [docs](https://docs.rs/diesel/2.4.1/diesel/) (including [`MultiConnection`](https://docs.rs/diesel/2.4.1/diesel/derive.MultiConnection.html)), [`diesel_migrations` 2.4.0](https://docs.rs/diesel_migrations/2.4.0/diesel_migrations/), and the [`diesel_cli` README](https://github.com/diesel-rs/diesel/blob/main/diesel_cli/README.md).
 
-The kiseri column comes from the repository on 2026-12-12 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

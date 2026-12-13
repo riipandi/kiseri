@@ -30,7 +30,7 @@ For Postgres, build the instance from `PostgresDriver::connect(url)` and `Postgr
 
 ## A schema to run against
 
-Kiseri has no schema builders yet; they are the next step on the [roadmap](/guide/roadmap). Create your tables with your database's own tool (`sqlite3`, `psql`) or a migration tool. The examples use these two tables:
+The examples use these two tables. Create them with the [schema builders](/guide/schema), a [migration](/guide/migrations), or your database's own tool (`sqlite3`, `psql`):
 
 ```sql
 create table house (id integer primary key, name text not null unique);
