@@ -339,8 +339,16 @@ impl Migrator {
     }
 
     /// Like `read_applied`, but a database without the table has nothing applied.
+    ///
+    /// A name with no schema is looked up where `ensure_table` would create it: the connection's
+    /// current schema. Matching any schema would find another schema's table, which the unqualified
+    /// read does not resolve to.
     async fn read_status_rows(&self, creator: &QueryCreator) -> Result<Vec<Applied>> {
         let wanted = parse_table(&self.table)?.table;
+        let schema = match &wanted.schema {
+            Some(schema) => Some(schema.name.clone()),
+            None => current_schema(creator).await?,
+        };
         let tables = creator
             .introspection()
             .get_tables_with(crate::introspection::DatabaseMetadataOptions {
@@ -349,10 +357,9 @@ impl Migrator {
             .await?;
         let exists = tables.iter().any(|table| {
             table.name == wanted.identifier.name
-                && wanted
-                    .schema
+                && schema
                     .as_ref()
-                    .is_none_or(|schema| table.schema.as_deref() == Some(schema.name.as_str()))
+                    .is_none_or(|schema| table.schema.as_ref() == Some(schema))
         });
         if exists {
             self.read_applied(creator).await
@@ -627,6 +634,21 @@ async fn execute_node(creator: &QueryCreator, node: RawNode) -> Result<crate::dr
     let context = creator.context();
     let query = context.compiler.compile_query(&RootNode::Raw(node), QueryId::new())?;
     context.execute(&query).await
+}
+
+/// The schema an unqualified table is created in, or `None` for a database with no schemas
+/// (SQLite). A Postgres session whose `search_path` holds no existing schema gets `""`, which
+/// matches no table.
+async fn current_schema(creator: &QueryCreator) -> Result<Option<String>> {
+    if creator.introspection().get_schemas().await?.is_empty() {
+        return Ok(None);
+    }
+    let rows = crate::introspection::query(creator, "select current_schema() as schema", Vec::new()).await?;
+    let schema = rows
+        .first()
+        .map(|row| row.get::<Option<String>>("schema"))
+        .transpose()?;
+    Ok(Some(schema.flatten().unwrap_or_default()))
 }
 
 fn status_of(migrations: &[Migration], applied: &[Applied]) -> Vec<MigrationStatus> {

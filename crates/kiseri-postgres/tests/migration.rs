@@ -349,6 +349,53 @@ async fn status_reads_without_creating_the_table() {
 
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
+async fn status_ignores_a_same_named_table_in_another_schema() {
+    let _turn = take_turn().await;
+    let fixture = Fixture::new().await;
+    let decoy = format!("{}_decoy", fixture.schema);
+    // A table of the migrator's name outside the search path, holding a migration nobody has.
+    fixture
+        .batch(&format!(
+            r#"create schema "{decoy}";
+            create table "{decoy}".kiseri_migration (
+                name varchar(255) primary key, version bigint not null, batch integer not null,
+                checksum varchar(64) not null, executed_at timestamp not null, execution_time_ms integer not null
+            );
+            insert into "{decoy}".kiseri_migration values ('000009_phantom', 9, 1, 'x', now(), 1);"#
+        ))
+        .await;
+
+    let migrator = Migrator::new(&fixture.db, [owl()]);
+    let before = migrator.status().await.unwrap();
+    assert_eq!(before.len(), 1);
+    assert_eq!(before[0].state, MigrationState::Pending);
+
+    // The run creates its own table in the current schema, so status and run agree.
+    migrator.migrate_to_latest().await.unwrap();
+    let after = migrator.status().await.unwrap();
+    assert_eq!(after.len(), 1);
+    assert_eq!(after[0].state, MigrationState::Applied);
+
+    // A name with a schema reads that schema's table.
+    let decoyed = Migrator::new(&fixture.db, [owl()]).table(format!("{decoy}.kiseri_migration"));
+    let states: Vec<_> = decoyed
+        .status()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|status| (status.name, status.state))
+        .collect();
+    assert_eq!(
+        states,
+        [
+            ("000001_create_owl_table".to_owned(), MigrationState::Pending),
+            ("000009_phantom".to_owned(), MigrationState::Missing),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
 async fn the_migration_table_has_the_recorded_shape() {
     let _turn = take_turn().await;
     let fixture = Fixture::new().await;

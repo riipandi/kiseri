@@ -34,13 +34,13 @@ Docs: `guide/schema.md` and `guide/migrations.md` are new; the root README examp
 Open threads:
 
 1. Phase 9, final validation: the test matrix over the tree as it stands, `rust-verify-harden`, and `security-review` (the strict data types, the `E'...'` defaults, and the one `AssertSqlSafe` site for migration text touch quoting and raw SQL). Findings below medium go to an issue file. After it, archive `plans/plan-00003-schema-and-migrations.md` and move its `index.md` row.
-2. `issues/issue-00004-migrator-table-name-edges.md`: `Migrator::status` reads the wrong schema when another schema holds a `kiseri_migration` (a `42P01` in the Postgres tests when they ran together), and the introspector hides only the default table name. Both are open with triggers; neither loses data.
+2. `issues/issue-00004-migrator-table-name-edges.md`: item 1 (`Migrator::status` read another schema's `kiseri_migration`) is resolved; item 2, the introspector hiding only the default table name, stays open with its trigger (Kysely filters only its default names too). It loses no data.
 3. The pull request for `feat/schema-and-migrations`; merging and cutting v0.1.0 wait for the owner. Release only after the core features are done.
 4. The timeout of the Postgres lock is an `Error::Driver` (an `io::ErrorKind::TimedOut`), to avoid a new public name; a `MigrationError::LockTimeout` variant is the alternative if the owner wants one. It has no test: waiting an hour is not testable without a configurable timeout.
 
 The traps:
 
-- The Postgres migration tests take turns through a static mutex, and removing it fails: all five trial runs did, for reasons that are not the deadlock (database-wide `pg_locks`, a timed lock, a test that expects to take the lock first, and the `status()` schema edge). Do not drop it without fixing `issue-00004` item 1 and rewriting those assertions.
+- The Postgres migration tests take turns through a static mutex, and removing it fails: all five trial runs did, for reasons that are not the deadlock (database-wide `pg_locks`, a timed lock, a test that expects to take the lock first). After the `status()` fix (D57) the mutex is still needed; rewrite those three assertions before dropping it.
 - A blocking `pg_advisory_lock` brings the deadlock back (D54). Any lock wait must be short statements that hold no snapshot while they wait on another session.
 - `just test-pg` needs `DATABASE_URL` exported when there is no `.env` (`.env.example` holds the throwaway test value); `just` loads `.env` only if it exists, and the recipe stops with a message otherwise.
 - A new file in a `migrations!` folder is not noticed without `println!("cargo:rerun-if-changed=migrations");` in `build.rs`, since `proc_macro::tracked::path` is still unstable on Rust 1.100. An edit to an existing file is noticed through `include_str!`. The docsite and the macro's rustdoc say so.
