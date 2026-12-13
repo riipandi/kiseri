@@ -51,7 +51,8 @@ A contract, written only on request (`references/plan-example.md`): Objective, C
 - No placeholder or `TBD` in `awaiting-approval`: every decision is made and dated, or asked.
 - Validation is a command, probe, or count, never "works correctly".
 - Code plans run in the safe order (`references/refactor-sequence-example.md`): contracts, implementations, callers, tests, cleanup; the riskiest phase names its undo.
-- A phase runs only on the owner's go-ahead, which also authorizes its one commit with the plan's message. After the last phase, recommend the closing commit unless the owner already asked for it.
+- Writing a plan includes shipping it for review, without asking: commit it on the work branch (`feat/…`), push, open a draft pull request, then ask only the open picks.
+- A phase runs only on the owner's go-ahead, which names the phases it covers and authorizes each one's commit with the plan's message and its push to the plan's pull request. The closing ledger commit rides the last phase. Merging waits for the owner.
 - Mandatory phases: docs sync (`docsite/docs/`), agent docs sync, ledger close with handover, final validation; the test matrix is mandatory; E2E is recorded n/a when irrelevant.
 - Without an owner grant: nothing destructive (dropping a database, deleting a published crate version, moving a tag) runs without consent in the turn.
 - A finished plan moves to `archive/`; its index row moves too.
