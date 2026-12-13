@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-13T20:24:30+07:00
-updated: 2026-12-13T23:18:28+07:00
+updated: 2026-12-13T23:30:44+07:00
 phases:
     - id: 1
       title: Schema node tree and DDL compilation
@@ -37,8 +37,8 @@ phases:
       note: "Commits 4ce424b (the handover-00002 archive move; a staging slip left the rest out) and 558075f (the body). D50 to D58 in architecture.md (P1 to P11 as built, owner picks Q1 to Q4, the names approved beyond the plan, the lock fix), K34 to K52 repointed from plan P-numbers to the D-records and K53 added (status versus getMigrations); shape.md, rust.md, crates/AGENTS.md, the kiseri.rs and dialect_adapter.rs module docs synced; issue-00001 item 3 resolved (3567f16); issue-00003 resolved (2d12635) and archived; issue-00004 filed (status() reads the wrong schema when another schema holds the table, and the introspector hides only the default migration table name); roadmap Phase 2 landed and Phase 3 next; handover-00003 written and handover-00002 archived. The plan stays in-progress for phase 9; the coordinator archives it after final validation."
     - id: 9
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: matrix green (verify 538 + 47 doc tests, test-sqlite 119, test-pg 72 three runs in a row, hack, deny, docsite build, rumdl, cargo package --workspace); security-review of the quoting, data types, the AssertSqlSafe site, introspector and lock SQL found nothing (catalog and lock SQL are constants with bound values; rusqlite refuses a second statement in one prepare); `just hack` only checks, a `cargo hack test --each-feature` run also passed
 ---
 
 # Create tables and run migrations: schema builders, introspectors, and the Migrator

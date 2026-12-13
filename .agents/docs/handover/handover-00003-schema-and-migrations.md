@@ -1,10 +1,10 @@
 ---
-status: partial
+status: done
 created: 2026-12-13T23:18:28+07:00
 plan: plan-00003-schema-and-migrations
 ---
 
-# Handover: schema builders, introspectors, and the Migrator built; final validation open
+# Handover: schema builders, introspectors, and the Migrator landed and validated
 
 ## What this session did
 
@@ -12,7 +12,7 @@ Ran plan-00003 (roadmap Phase 2) on `feat/schema-and-migrations` (draft PR #12).
 
 Decisions are in `architecture.md`: D50 (schema builders), D51 (DDL nodes, strict data types), D52 (defaults, `E'...'` on Postgres), D53 (introspectors), D54 (migration locks, the polled Postgres lock), D55 (a migration is a value, SQL files), D56 (Rust migrations and `migrations!`, the `macros` feature), D57 (the Migrator), D58 (results through `Result`, `Irreversible`). The Kysely differences are K34 to K53. The owner picks Q1 to Q4 are in D50, D56, D58, and D53.
 
-Ledger moves: `issue-00001` item 3 is `resolved` (`3567f16`); `issue-00003` (the lock deadlock) is `resolved` (`2d12635`) and archived; `issue-00004` is new (two open items, with triggers); roadmap Phase 2 is `landed (plan-00003, 2d12635)` and Phase 3 is `next`; `handover-00002` moved to `archive/`; `index.md` has the rows. The plan stays `in-progress` until phase 9.
+Ledger moves: `issue-00001` item 3 is `resolved` (`3567f16`); `issue-00003` (the lock deadlock) is `resolved` (`2d12635`) and archived; `issue-00004` is new (two open items, with triggers); roadmap Phase 2 is `landed (plan-00003, 2d12635)` and Phase 3 is `next`; `handover-00002` moved to `archive/`; `index.md` has the rows. Phase 9 passed and the plan is archived (`archive/plan-00003-schema-and-migrations.md`).
 
 Docs: `guide/schema.md` and `guide/migrations.md` are new; the root README example creates its tables with the schema builders and still runs as a doc test of `kiseri-sqlite`; the changelog notes that `Dialect::create_introspector` is required and that `derive` is now `macros`. Every docsite snippet ran in a scratch crate under `/tmp` on in-memory SQLite and on Postgres (in a schema the scratch program created and dropped).
 
@@ -33,7 +33,7 @@ Docs: `guide/schema.md` and `guide/migrations.md` are new; the root README examp
 
 Open threads:
 
-1. Phase 9, final validation: the test matrix over the tree as it stands, `rust-verify-harden`, and `security-review` (the strict data types, the `E'...'` defaults, and the one `AssertSqlSafe` site for migration text touch quoting and raw SQL). Findings below medium go to an issue file. After it, archive `plans/plan-00003-schema-and-migrations.md` and move its `index.md` row.
+1. Phase 9 is done: the matrix is green and `security-review` found nothing. `just hack` runs `cargo hack check` only, while the matrix says "builds and tests"; a `cargo hack test --each-feature` run passed too. Whether the recipe should test is the owner's call.
 2. `issues/issue-00004-migrator-table-name-edges.md`: item 1 (`Migrator::status` read another schema's `kiseri_migration`) is resolved; item 2, the introspector hiding only the default table name, stays open with its trigger (Kysely filters only its default names too). It loses no data.
 3. The pull request for `feat/schema-and-migrations`; merging and cutting v0.1.0 wait for the owner. Release only after the core features are done.
 4. The timeout of the Postgres lock is an `Error::Driver` (an `io::ErrorKind::TimedOut`), to avoid a new public name; a `MigrationError::LockTimeout` variant is the alternative if the owner wants one. It has no test: waiting an hour is not testable without a configurable timeout.

@@ -15,7 +15,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | --- | --- | --- | --- | --- |
 | Phase 0 | AST and compiler | landed (plan-00001, 3c9873b) | `archive/plan-00001-ast-and-compiler.md` | 2026-12-12 |
 | Phase 1 | Execution | landed (plan-00002, cc04af3) | `archive/plan-00002-query-execution.md` | 2026-12-13 |
-| Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `plans/plan-00003-schema-and-migrations.md` | 2026-12-13 |
+| Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `archive/plan-00003-schema-and-migrations.md` | 2026-12-13 |
 | Phase 3 | CLI | next | — | 2026-12-13 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
