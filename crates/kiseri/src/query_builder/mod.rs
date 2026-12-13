@@ -20,6 +20,7 @@ pub use update_query_builder::UpdateQueryBuilder;
 use crate::dialect::DialectAdapter;
 use crate::driver::{CancelStrategy, Driver};
 use crate::executor::Pinned;
+use crate::introspection::DatabaseIntrospector;
 use crate::operation_node::{RootNode, SelectionNode};
 use crate::parser::reference_parser::IntoNames;
 use crate::parser::select_parser::parse_select_expression;
@@ -32,10 +33,9 @@ use crate::{Error, Result};
 #[derive(Clone)]
 pub(crate) struct QueryContext {
     pub(crate) compiler: Arc<dyn QueryCompiler>,
-    // Nothing reads it yet; plugins and the migrator will ask what the database supports.
-    #[allow(dead_code)]
     pub(crate) adapter: Arc<dyn DialectAdapter>,
     pub(crate) driver: Arc<dyn Driver>,
+    pub(crate) introspector: Arc<dyn DatabaseIntrospector>,
     pub(crate) cancel_strategy: CancelStrategy,
     /// The connection a transaction or a `connection` block holds; builders of the outer `Kiseri`
     /// have none and take one from the driver per query.

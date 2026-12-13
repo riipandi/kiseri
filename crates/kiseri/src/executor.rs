@@ -171,6 +171,51 @@ impl Pinned {
         result.and(released)
     }
 
+    /// Begins a transaction on the pinned connection and keeps the connection pinned, so a later
+    /// `commit_in_place` or `rollback_in_place` ends the transaction and the pin lives on.
+    pub(crate) async fn begin_in_place(self: &Arc<Self>, strategy: CancelStrategy) -> Result<()> {
+        let mut lease = Lease::pinned(self, strategy).await?;
+        let result = lease.begin().await;
+        let released = lease.finish().await;
+        result.and(released)
+    }
+
+    /// Commits the transaction `begin_in_place` began. Whatever the outcome the pin lives on:
+    /// after a failed commit the caller rolls back.
+    pub(crate) async fn commit_in_place(self: &Arc<Self>, strategy: CancelStrategy) -> Result<()> {
+        let mut lease = Lease::pinned(self, strategy).await?;
+        let result = lease.commit().await;
+        let released = lease.finish().await;
+        result.and(released)
+    }
+
+    /// Rolls back the transaction `begin_in_place` began and keeps the pin.
+    pub(crate) async fn rollback_in_place(self: &Arc<Self>, strategy: CancelStrategy) -> Result<()> {
+        let mut lease = Lease::pinned(self, strategy).await?;
+        let result = lease.rollback().await;
+        let released = lease.finish().await;
+        result.and(released)
+    }
+
+    /// Ends the pin and kills the session of an idle connection. For a holder that was dropped
+    /// while it owned session state (an advisory lock) that must not return to a pool.
+    pub(crate) fn kill_session(&self) {
+        let idle = {
+            let mut state = lock(&self.state);
+            match std::mem::replace(&mut state.slot, Slot::Taken) {
+                Slot::Free(connection) => Some(connection),
+                other => {
+                    state.slot = other;
+                    None
+                }
+            }
+        };
+        self.end(Status::Aborted);
+        if let Some(connection) = idle {
+            connection.abort_query(CancelStrategy::KillSession);
+        }
+    }
+
     /// Ends a `connection` block: gives an idle connection back to the driver. A connection that
     /// a stream still holds is dropped when the stream is.
     pub(crate) async fn close(self: &Arc<Self>) {
@@ -253,6 +298,16 @@ impl Lease {
         };
         self.in_flight = false;
         self.note(result.is_err());
+        result
+    }
+
+    async fn begin(&mut self) -> Result<()> {
+        let Some(connection) = self.connection.as_mut() else {
+            return Err(gone());
+        };
+        self.in_flight = true;
+        let result = connection.begin_transaction(TransactionSettings::default()).await;
+        self.in_flight = false;
         result
     }
 

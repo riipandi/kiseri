@@ -118,7 +118,9 @@ impl Drop for Fixture {
                 let (client, connection) = tokio_postgres::connect(&database_url(), NoTls).await.unwrap();
                 tokio::spawn(connection);
                 client
-                    .batch_execute(&format!(r#"drop schema if exists "{schema}" cascade"#))
+                    .batch_execute(&format!(
+                        r#"drop schema if exists "{schema}" cascade; drop schema if exists "{schema}_decoy" cascade"#
+                    ))
                     .await
                     .unwrap();
             });

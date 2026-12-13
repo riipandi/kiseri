@@ -1,6 +1,9 @@
 //! Mirrors Kysely's `RootOperationNode` in `query-compiler/query-compiler.ts`.
 
-use super::{DeleteQueryNode, InsertQueryNode, RawNode, SelectQueryNode, UpdateQueryNode};
+use super::{
+    AlterTableNode, CreateIndexNode, CreateTableNode, DeleteQueryNode, DropIndexNode, DropTableNode, InsertQueryNode,
+    RawNode, SelectQueryNode, UpdateQueryNode,
+};
 
 /// The top node of a query, what the compiler turns into SQL.
 ///
@@ -17,4 +20,14 @@ pub enum RootNode {
     Delete(Box<DeleteQueryNode>),
     /// Raw SQL.
     Raw(RawNode),
+    /// A `create table` statement.
+    CreateTable(Box<CreateTableNode>),
+    /// An `alter table` statement.
+    AlterTable(Box<AlterTableNode>),
+    /// A `drop table` statement.
+    DropTable(Box<DropTableNode>),
+    /// A `create index` statement.
+    CreateIndex(Box<CreateIndexNode>),
+    /// A `drop index` statement.
+    DropIndex(Box<DropIndexNode>),
 }

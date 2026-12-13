@@ -1,12 +1,17 @@
 //! Mirrors Kysely's `operation-node/operation-node-transformer.ts`.
 
 use super::{
-    AliasNode, AndNode, BinaryOperationNode, ColumnNode, ColumnUpdateNode, DefaultInsertValueNode, DeleteQueryNode,
-    ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode,
-    LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, ParensNode,
-    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReturningNode, RootNode, SchemableIdentifierNode,
+    AddColumnNode, AddConstraintNode, AliasNode, AlterColumnNode, AlterTableColumnAlterationNode, AlterTableNode,
+    AndNode, BinaryOperationNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
+    ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode,
+    DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode,
+    ForeignKeyConstraintNode, FromNode, GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode,
+    InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode,
+    ParensNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode,
+    ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode,
     SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
-    UnaryOperationNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhereNode,
+    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode,
+    WhereNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -25,6 +30,11 @@ pub trait OperationNodeTransformer {
             RootNode::Update(n) => RootNode::Update(Box::new(self.transform_update_query(*n))),
             RootNode::Delete(n) => RootNode::Delete(Box::new(self.transform_delete_query(*n))),
             RootNode::Raw(n) => RootNode::Raw(self.transform_raw(n)),
+            RootNode::CreateTable(n) => RootNode::CreateTable(Box::new(self.transform_create_table(*n))),
+            RootNode::AlterTable(n) => RootNode::AlterTable(Box::new(self.transform_alter_table(*n))),
+            RootNode::DropTable(n) => RootNode::DropTable(Box::new(self.transform_drop_table(*n))),
+            RootNode::CreateIndex(n) => RootNode::CreateIndex(Box::new(self.transform_create_index(*n))),
+            RootNode::DropIndex(n) => RootNode::DropIndex(Box::new(self.transform_drop_index(*n))),
         }
     }
 
@@ -52,6 +62,8 @@ pub trait OperationNodeTransformer {
             }
             ExpressionNode::Raw(n) => ExpressionNode::Raw(self.transform_raw(n)),
             ExpressionNode::SelectQuery(n) => ExpressionNode::SelectQuery(Box::new(self.transform_select_query(*n))),
+            ExpressionNode::DataType(n) => ExpressionNode::DataType(self.transform_data_type(n)),
+            ExpressionNode::OrderByItem(n) => ExpressionNode::OrderByItem(Box::new(self.transform_order_by_item(*n))),
         }
     }
 
@@ -385,5 +397,266 @@ pub trait OperationNodeTransformer {
     /// Rebuilds the `DefaultInsertValueNode` from its transformed children.
     fn transform_default_insert_value(&mut self, node: DefaultInsertValueNode) -> DefaultInsertValueNode {
         node
+    }
+
+    /// Rebuilds the `DataTypeNode` from its transformed children.
+    fn transform_data_type(&mut self, node: DataTypeNode) -> DataTypeNode {
+        node
+    }
+
+    /// Rebuilds the `DefaultValueNode` from its transformed children.
+    fn transform_default_value(&mut self, node: DefaultValueNode) -> DefaultValueNode {
+        DefaultValueNode {
+            default_value: self.transform_expression(node.default_value),
+        }
+    }
+
+    /// Rebuilds the `GeneratedNode` from its transformed children.
+    fn transform_generated(&mut self, node: GeneratedNode) -> GeneratedNode {
+        GeneratedNode {
+            expression: node.expression.map(|n| self.transform_expression(n)),
+            ..node
+        }
+    }
+
+    /// Rebuilds the `ReferencesNode` from its transformed children.
+    fn transform_references(&mut self, node: ReferencesNode) -> ReferencesNode {
+        ReferencesNode {
+            table: self.transform_table(node.table),
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+            on_delete: node.on_delete,
+            on_update: node.on_update,
+        }
+    }
+
+    /// Rebuilds the `CheckConstraintNode` from its transformed children.
+    fn transform_check_constraint(&mut self, node: CheckConstraintNode) -> CheckConstraintNode {
+        CheckConstraintNode {
+            expression: self.transform_expression(node.expression),
+            name: node.name.map(|n| self.transform_identifier(n)),
+        }
+    }
+
+    /// Rebuilds the `PrimaryKeyConstraintNode` from its transformed children.
+    fn transform_primary_key_constraint(&mut self, node: PrimaryKeyConstraintNode) -> PrimaryKeyConstraintNode {
+        PrimaryKeyConstraintNode {
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+            name: node.name.map(|n| self.transform_identifier(n)),
+            deferrable: node.deferrable,
+            initially_deferred: node.initially_deferred,
+        }
+    }
+
+    /// Rebuilds the `UniqueConstraintNode` from its transformed children.
+    fn transform_unique_constraint(&mut self, node: UniqueConstraintNode) -> UniqueConstraintNode {
+        UniqueConstraintNode {
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+            name: node.name.map(|n| self.transform_identifier(n)),
+            nulls_not_distinct: node.nulls_not_distinct,
+            deferrable: node.deferrable,
+            initially_deferred: node.initially_deferred,
+        }
+    }
+
+    /// Rebuilds the `ForeignKeyConstraintNode` from its transformed children.
+    fn transform_foreign_key_constraint(&mut self, node: ForeignKeyConstraintNode) -> ForeignKeyConstraintNode {
+        ForeignKeyConstraintNode {
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+            references: self.transform_references(node.references),
+            on_delete: node.on_delete,
+            on_update: node.on_update,
+            name: node.name.map(|n| self.transform_identifier(n)),
+            deferrable: node.deferrable,
+            initially_deferred: node.initially_deferred,
+        }
+    }
+
+    /// Rebuilds the given `ConstraintNode` by transforming the node it holds.
+    fn transform_constraint(&mut self, node: ConstraintNode) -> ConstraintNode {
+        match node {
+            ConstraintNode::PrimaryKey(n) => ConstraintNode::PrimaryKey(self.transform_primary_key_constraint(n)),
+            ConstraintNode::Unique(n) => ConstraintNode::Unique(self.transform_unique_constraint(n)),
+            ConstraintNode::Check(n) => ConstraintNode::Check(self.transform_check_constraint(n)),
+            ConstraintNode::ForeignKey(n) => ConstraintNode::ForeignKey(self.transform_foreign_key_constraint(n)),
+        }
+    }
+
+    /// Rebuilds the `ColumnDefinitionNode` from its transformed children.
+    fn transform_column_definition(&mut self, node: ColumnDefinitionNode) -> ColumnDefinitionNode {
+        ColumnDefinitionNode {
+            column: self.transform_column(node.column),
+            data_type: self.transform_expression(node.data_type),
+            references: node.references.map(|n| self.transform_references(n)),
+            default_to: node.default_to.map(|n| self.transform_default_value(n)),
+            check: node.check.map(|n| self.transform_check_constraint(n)),
+            generated: node.generated.map(|n| self.transform_generated(n)),
+            front_modifiers: node
+                .front_modifiers
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+            end_modifiers: node
+                .end_modifiers
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+            primary_key: node.primary_key,
+            auto_increment: node.auto_increment,
+            unique: node.unique,
+            not_null: node.not_null,
+            nulls_not_distinct: node.nulls_not_distinct,
+            if_not_exists: node.if_not_exists,
+        }
+    }
+
+    /// Rebuilds the `CreateTableNode` from its transformed children.
+    fn transform_create_table(&mut self, node: CreateTableNode) -> CreateTableNode {
+        CreateTableNode {
+            table: self.transform_table(node.table),
+            columns: node
+                .columns
+                .into_iter()
+                .map(|n| self.transform_column_definition(n))
+                .collect(),
+            constraints: node
+                .constraints
+                .into_iter()
+                .map(|n| self.transform_constraint(n))
+                .collect(),
+            front_modifiers: node
+                .front_modifiers
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+            end_modifiers: node
+                .end_modifiers
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+            select_query: node.select_query.map(|n| self.transform_expression(n)),
+            temporary: node.temporary,
+            if_not_exists: node.if_not_exists,
+            on_commit: node.on_commit,
+        }
+    }
+
+    /// Rebuilds the `DropTableNode` from its transformed children.
+    fn transform_drop_table(&mut self, node: DropTableNode) -> DropTableNode {
+        DropTableNode {
+            table: self.transform_table(node.table),
+            ..node
+        }
+    }
+
+    /// Rebuilds the `AddColumnNode` from its transformed children.
+    fn transform_add_column(&mut self, node: AddColumnNode) -> AddColumnNode {
+        AddColumnNode {
+            column: self.transform_column_definition(node.column),
+        }
+    }
+
+    /// Rebuilds the `DropColumnNode` from its transformed children.
+    fn transform_drop_column(&mut self, node: DropColumnNode) -> DropColumnNode {
+        DropColumnNode {
+            column: self.transform_column(node.column),
+            if_exists: node.if_exists,
+        }
+    }
+
+    /// Rebuilds the `RenameColumnNode` from its transformed children.
+    fn transform_rename_column(&mut self, node: RenameColumnNode) -> RenameColumnNode {
+        RenameColumnNode {
+            column: self.transform_column(node.column),
+            rename_to: self.transform_column(node.rename_to),
+        }
+    }
+
+    /// Rebuilds the `AlterColumnNode` from its transformed children.
+    fn transform_alter_column(&mut self, node: AlterColumnNode) -> AlterColumnNode {
+        AlterColumnNode {
+            column: self.transform_column(node.column),
+            data_type: node.data_type.map(|n| self.transform_expression(n)),
+            set_default: node.set_default.map(|n| self.transform_expression(n)),
+            drop_default: node.drop_default,
+            set_not_null: node.set_not_null,
+            drop_not_null: node.drop_not_null,
+        }
+    }
+
+    /// Rebuilds the `AddConstraintNode` from its transformed children.
+    fn transform_add_constraint(&mut self, node: AddConstraintNode) -> AddConstraintNode {
+        AddConstraintNode {
+            constraint: self.transform_constraint(node.constraint),
+        }
+    }
+
+    /// Rebuilds the `DropConstraintNode` from its transformed children.
+    fn transform_drop_constraint(&mut self, node: DropConstraintNode) -> DropConstraintNode {
+        DropConstraintNode {
+            constraint_name: self.transform_identifier(node.constraint_name),
+            ..node
+        }
+    }
+
+    /// Rebuilds the `RenameConstraintNode` from its transformed children.
+    fn transform_rename_constraint(&mut self, node: RenameConstraintNode) -> RenameConstraintNode {
+        RenameConstraintNode {
+            old_name: self.transform_identifier(node.old_name),
+            new_name: self.transform_identifier(node.new_name),
+        }
+    }
+
+    /// Rebuilds the `AlterTableNode` from its transformed children.
+    fn transform_alter_table(&mut self, node: AlterTableNode) -> AlterTableNode {
+        AlterTableNode {
+            table: self.transform_table(node.table),
+            rename_to: node.rename_to.map(|n| self.transform_table(n)),
+            set_schema: node.set_schema.map(|n| self.transform_identifier(n)),
+            column_alterations: node
+                .column_alterations
+                .into_iter()
+                .map(|n| match n {
+                    AlterTableColumnAlterationNode::AddColumn(n) => {
+                        AlterTableColumnAlterationNode::AddColumn(Box::new(self.transform_add_column(*n)))
+                    }
+                    AlterTableColumnAlterationNode::DropColumn(n) => {
+                        AlterTableColumnAlterationNode::DropColumn(self.transform_drop_column(n))
+                    }
+                    AlterTableColumnAlterationNode::RenameColumn(n) => {
+                        AlterTableColumnAlterationNode::RenameColumn(self.transform_rename_column(n))
+                    }
+                    AlterTableColumnAlterationNode::AlterColumn(n) => {
+                        AlterTableColumnAlterationNode::AlterColumn(self.transform_alter_column(n))
+                    }
+                })
+                .collect(),
+            add_constraint: node.add_constraint.map(|n| self.transform_add_constraint(n)),
+            drop_constraint: node.drop_constraint.map(|n| self.transform_drop_constraint(n)),
+            rename_constraint: node.rename_constraint.map(|n| self.transform_rename_constraint(n)),
+        }
+    }
+
+    /// Rebuilds the `CreateIndexNode` from its transformed children.
+    fn transform_create_index(&mut self, node: CreateIndexNode) -> CreateIndexNode {
+        CreateIndexNode {
+            name: self.transform_identifier(node.name),
+            table: node.table.map(|n| self.transform_table(n)),
+            columns: node.columns.into_iter().map(|n| self.transform_expression(n)).collect(),
+            using: node.using.map(|n| self.transform_raw(n)),
+            where_: node.where_.map(|n| self.transform_where(n)),
+            unique: node.unique,
+            if_not_exists: node.if_not_exists,
+            nulls_not_distinct: node.nulls_not_distinct,
+        }
+    }
+
+    /// Rebuilds the `DropIndexNode` from its transformed children.
+    fn transform_drop_index(&mut self, node: DropIndexNode) -> DropIndexNode {
+        DropIndexNode {
+            name: self.transform_schemable_identifier(node.name),
+            table: node.table.map(|n| self.transform_table(n)),
+            if_exists: node.if_exists,
+            cascade: node.cascade,
+        }
     }
 }

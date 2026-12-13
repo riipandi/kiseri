@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-13T21:06:10+07:00
+updated: 2026-12-13T23:22:08+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -12,7 +12,7 @@ kiseri (core, no async runtime)
      │       derefs to QueryCreator: select_from / insert_into / update_table / delete_from
      ▼
   builders      take `self`, return `Self`; `where_expr` and `having_expr` take an ExpressionBuilder
-     │            (schema builders later)
+     │            `schema()` starts the create, alter, and drop builders; `introspection()` reads tables
      ▼
   operation_node  one struct per node kind, RootNode and ExpressionNode as enums, owned and `Clone`
      ▼
@@ -27,7 +27,7 @@ kiseri (core, no async runtime)
                        Driver ── Connection ── QueryResult { rows, rows_affected, last_insert_id }
   Row           per-column `get::<T>(index | name)`, `FromRow`
   Migrator      per-migration transactions, batches, checksums, advisory lock
-  dialects      every compiler and adapter, introspectors later: SQLite (`?`), Postgres (`$n`)
+  dialects      every compiler, adapter, and introspector: SQLite (`?`), Postgres (`$n`)
 
 kiseri-macros    #[derive(FromRow)], migrations!(dir), later #[derive(Table)]
 kiseri-sqlite    rusqlite on a dedicated std thread, runtime-neutral channels
@@ -37,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, migrator, introspectors, plugins, the CLI commands, and the Turso and libSQL drivers are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The plugins, the CLI commands, and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Differences with Kysely
 
@@ -78,12 +78,33 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K31 | Unordered and missing migrations | Errors unless allowed | Same, plus SHA-256 checksums of applied files | D27, D28 |
 | K32 | Seeds | kysely-ctl: directory order, no transaction | Name order, each in a transaction | D29 |
 | K33 | CLI and config | kysely-ctl nested commands; `kysely.config.ts` | `<group>:<verb>` commands; `kiseri.toml` plus the environment, one per app | D12, D30, D32 |
+| K34 | Schema builder scope | Builders for MySQL and MSSQL options, views, schemas, types, materialized views | Only what SQLite or Postgres can run; views, schemas, types, and materialized views wait for roadmap Phase 4 | D50 |
+| K35 | Text defaults on Postgres | `'…'` with `'` doubled, wrong when `standard_conforming_strings` is off | `E'…'` with `\` and `'` doubled; SQLite keeps `'` doubling | D52 |
+| K36 | Invalid column definitions | Plain thrown errors (`on_delete` without `references`, `stored` without a generated expression) | `Error::InvalidColumnDefinition` from `compile()` | D51 |
+| K37 | DDL option words | Strings for foreign key actions, `on commit`, and `cascade`/`restrict` | Enums: `OnModifyForeignAction`, `OnCommitAction`, `DropConstraintModifier` | D50 |
+| K38 | Column and constraint callbacks | Optional callback argument (`addColumn(name, type, build?)`) | Two methods: `add_column` and `add_column_with`, likewise `drop_column_with`; expressions through `column_expr` and `as_expr` | D50 |
+| K39 | `renameConstraint` result | Returns the drop-constraint builder, whose `ifExists` fails | Returns `AlterTableExecutor` | D50 |
+| K40 | Postgres introspector query | `has_schema_privilege` by schema name; serial columns through `pg_get_serial_sequence` | By schema oid; auto-increment through `pg_depend`, so a schema dropped by another session mid-query does not fail the call | D53 |
+| K41 | SQLite introspector filter | `not like 'sqlite_%'` hides any table starting with `sqlite` plus one character | The underscore is escaped, so only `sqlite_` tables are hidden | D53 |
+| K42 | Migrator results | `MigrationResultSet { error, results }`, never throws; failed shows `Error`, the rest `NotExecuted` | `Result<Vec<MigrationResult>>`; `MigrationError::Failed` holds the results that finished | D58 |
+| K43 | Migration without `down` | Skipped on the way down, row kept | Validation fails with `MigrationError::Irreversible` before anything runs | D58 |
+| K44 | Applied-migration order | By timestamp and name, with clock-skew handling | By batch, then version; no clock enters the order | D57 |
+| K45 | Migration lock and bootstrap | Creates the tables, then takes the lock; a vestigial lock table | Takes the lock first, one table; a dropped run kills its session so the lock never returns to the pool | D54, D57 |
+| K46 | SQLite transactional DDL | `supportsTransactionalDdl` is `false` | `true`; a test proves DDL rolls back | D54 |
+| K47 | Migrator connection | Can run inside a caller's transaction | Takes `&Kiseri` and pins its own connection | D57 |
+| K48 | Down operations | `migrateTo(NO_MIGRATIONS)`; `migrateDown` one step | `reset()`; `migrate_down(n)`; `rollback_batch()` | D57 |
+| K49 | Migration hooks | None | `on_migrating`, `on_migrated`, `on_failed` | D33, D57 |
+| K50 | `executed_at` | An ISO string from the client clock | The database's `current_timestamp` | D57 |
+| K51 | Migration loading | Modules imported at run time; files without a migration export are skipped | `migrations!` embeds the folder at compile time and a bad name or missing `up` is a compile error; `read_sql_dir` reads `.sql` and fails on `.rs` | D55, D56 |
+| K52 | Waiting for the Postgres migration lock | One blocking `pg_advisory_lock` under a one-hour `lock_timeout`; the waiter's open snapshot deadlocks a holder running `create index concurrently` (`40P01`) | `pg_try_advisory_lock` in a loop with `pg_sleep(0.1)` between attempts, an hour at most (`std::time::Instant`); the timeout is an `Error::Driver` that names the lock; the statements select a boolean, since `void` has no `Value` | D54 |
+| K53 | Listing migrations | `getMigrations()` returns each migration with its `executedAt` | `status()` returns a state (applied, pending, changed, missing), the batch, and the time, and reads without creating the table or taking the lock | D58 |
+| K54 | Finding the migration table for `status()` | `#doesTableExist` matches a table of the name in any schema when the name has none, then reads it unqualified | Looks in the schema `ensure_table` creates it in (the current schema); a same-named table elsewhere is ignored | D57 |
 
 ## Decisions
 
 ### D1. Seven crates (owner, 2026-12-11)
 
-`kiseri`, `kiseri-macros`, `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql`, `kiseri-cli`. Folders match package names under `crates/`. The binary is `kiseri`; `cargo install kiseri-cli` installs it under that name. `kiseri-macros` exists because a proc-macro must live in its own crate; `kiseri` re-exports it behind a `derive` feature, as serde and sqlx do. `kiseri-libsql` is the remote Turso Cloud driver, kept apart from `kiseri-turso` so each crate wraps one library.
+`kiseri`, `kiseri-macros`, `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql`, `kiseri-cli`. Folders match package names under `crates/`. The binary is `kiseri`; `cargo install kiseri-cli` installs it under that name. `kiseri-macros` exists because a proc-macro must live in its own crate; `kiseri` re-exports it behind a `macros` feature (renamed from `derive` when `migrations!` joined the derive, D56), as serde and sqlx do. `kiseri-libsql` is the remote Turso Cloud driver, kept apart from `kiseri-turso` so each crate wraps one library.
 
 Rejected: a `kiseri-core` plus facade crate (nothing to re-export yet); remote Turso as a `libsql` feature of `kiseri-turso` (two libraries, and possibly two bundled SQLite builds, behind one crate).
 
@@ -265,7 +286,7 @@ create table kiseri_migration (
 );
 ```
 
-Locking: Postgres `pg_advisory_lock`, SQLite its single connection. Kysely creates `kysely_migration_lock` but neither adapter reads it (`research/kysely.md`, "Migrator details"). A database migrated by Kysely needs a one-time conversion.
+Locking: a Postgres advisory lock, polled with `pg_try_advisory_lock` (D54), and SQLite's single connection. Kysely creates `kysely_migration_lock` but neither adapter reads it (`research/kysely.md`, "Migrator details"). A database migrated by Kysely needs a one-time conversion.
 
 Rejected: Kysely's tables as they are (no batches or checksums); SQLx's table (no batches, keyed by version).
 
@@ -396,7 +417,7 @@ Rejected: a separate sealed `CustomOp` type (leaves `RawNode` constructible by a
 
 ### D39. Drivers plug into the core dialects; the driver owns the acquire timeout (owner, 2026-12-12)
 
-`SqliteDialect::new(driver)` and `PostgresDialect::new(driver)` stay in `kiseri` (D7) and take any `impl Driver` (`crates/kiseri/src/dialect/sqlite/sqlite_dialect.rs:23`); the `Dialect` trait gains `create_driver` and `default_cancel_strategy` (`crates/kiseri/src/dialect/dialect.rs:25`, `dialect.rs:29`). A driver crate builds only its driver: `SqliteDriver::open` and `in_memory`, `PostgresDriver::connect` and `from_pool`. `compile_only()` (`sqlite_dialect.rs:44`) keeps working: its driver, crate-private `NoDriver`, returns `Error::NoDriver` on acquire (`crates/kiseri/src/driver/no_driver.rs:12`), where Kysely's `DummyDriver` returns empty results and hides a missing driver.
+`SqliteDialect::new(driver)` and `PostgresDialect::new(driver)` stay in `kiseri` (D7) and take any `impl Driver` (`crates/kiseri/src/dialect/sqlite/sqlite_dialect.rs:24`); the `Dialect` trait gains `create_driver` and `default_cancel_strategy` (`crates/kiseri/src/dialect/dialect.rs:29`, `dialect.rs:33`). A driver crate builds only its driver: `SqliteDriver::open` and `in_memory`, `PostgresDriver::connect` and `from_pool`. `compile_only()` (`sqlite_dialect.rs:45`) keeps working: its driver, crate-private `NoDriver`, returns `Error::NoDriver` on acquire (`crates/kiseri/src/driver/no_driver.rs:12`), where Kysely's `DummyDriver` returns empty results and hides a missing driver.
 
 The contracts are in `crates/kiseri/src/driver/mod.rs`: `Driver` (`mod.rs:142`, `acquire_connection` and `release_connection`) and `DatabaseConnection` (`mod.rs:161`). Both are object-safe (D5): boxed futures and streams, no generic methods. A connection runs one `CompiledQuery` and returns `QueryResult { rows, num_affected_rows, insert_id }` (`mod.rs:121`), Kysely's `QueryResult` without `numChangedRows`, which only MySQL reports.
 
@@ -416,7 +437,7 @@ Rejected: type-state builders that change type on `returning` (doubles every wri
 
 ### D41. `Error` stays `Clone` and loses `PartialEq` (owner, 2026-12-12)
 
-`Error` (`crates/kiseri/src/error.rs:21`) is `Clone`, not `PartialEq`: a driver error has no equality, and `Clone` is what lets a builder return its stored input error from `compile(&self)`. It gains `Database(Arc<dyn DatabaseError>)` (`error.rs:73`), `NoResult`, `NoDriver`, `ConnectionBusy`, `TransactionAborted`, `TransactionCommitted`, `Cancelled`, `ColumnNotFound { column }`, `Decode { column, message }`, and `Driver(Arc<dyn std::error::Error + Send + Sync>)` for I/O and pool errors. The migration errors of D21 are not built yet. `Arc` is the `Clone` that the trait objects need. `DatabaseError` (`error.rs:124`) exposes `message`, `code`, `constraint`, `table`, `kind()` (`UniqueViolation`, `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `Other`), and `as_any` for downcasting to the driver's own type. Tests match a variant with `matches!`, never `assert_eq!` (`rust.md`, "Rust code").
+`Error` (`crates/kiseri/src/error.rs:21`) is `Clone`, not `PartialEq`: a driver error has no equality, and `Clone` is what lets a builder return its stored input error from `compile(&self)`. It gains `Database(Arc<dyn DatabaseError>)` (`error.rs:90`), `NoResult`, `NoDriver`, `ConnectionBusy`, `TransactionAborted`, `TransactionCommitted`, `Cancelled`, `ColumnNotFound { column }`, `Decode { column, message }`, and `Driver(Arc<dyn std::error::Error + Send + Sync>)` for I/O and pool errors. The migration errors of D21 are not built yet. `Arc` is the `Clone` that the trait objects need. `DatabaseError` (`error.rs:124`) exposes `message`, `code`, `constraint`, `table`, `kind()` (`UniqueViolation`, `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `Other`), and `as_any` for downcasting to the driver's own type. Tests match a variant with `matches!`, never `assert_eq!` (`rust.md`, "Rust code").
 
 Rejected: `Box` (loses `Clone`); one error type per crate (two types for one `?`); a separate `CompileError`.
 
@@ -439,13 +460,13 @@ Rejected: `Zoned` (Postgres stores no zone; a timestamp is the lossless form); `
 
 ### D44. `#[derive(FromRow)]`: SQLx's attributes in the `kiseri` namespace (owner, 2026-12-12)
 
-`#[derive(FromRow)]` is in `kiseri-macros` (`crates/kiseri-macros/src/from_row.rs:169`), re-exported by `kiseri` behind `derive`, and its attributes live in the `kiseri` namespace (`#[kiseri(rename_all = "camelCase")]`). The attribute set is SQLx's (`rename`, `rename_all`, `default`, `flatten`, `try_from`, `json`); errors point at the field span. Where it differs from SQLx:
+`#[derive(FromRow)]` is in `kiseri-macros` (`crates/kiseri-macros/src/from_row.rs:169`), re-exported by `kiseri` behind `macros`, and its attributes live in the `kiseri` namespace (`#[kiseri(rename_all = "camelCase")]`). The attribute set is SQLx's (`rename`, `rename_all`, `default`, `flatten`, `try_from`, `json`); errors point at the field span. Where it differs from SQLx:
 
 - Only structs with named fields; a tuple struct, an enum, or a union is a compile error at the item. SQLx's `skip` is not supported (kiseri has no per-field skip use yet). No tuple structs, no `skip`, and no container-level `default` in v0.1.0 (owner, 2026-12-12).
 - `default` is per field and fills a missing column only; a column that is present but fails to decode is still an error. SQLx's container-level `default` is not supported.
 - `flatten` reads the inner type through its own `FromRow` and combines only with `default`; `json` and `try_from` exclude each other, and a conflict is a compile error at the attribute.
 - `try_from = "Src"` reads the column as `Src` and calls `TryFrom<Src>`; the error's `Display` becomes `Error::Decode`'s message. There is no `Option` special case.
-- `json` reads the column as `serde_json::Value` (SQL `NULL` is JSON null, so only `Option<T>` fields accept it) and calls `serde_json::from_value`; its message names the target type and never the data. It needs kiseri's `json` feature and reaches `serde_json` through the hidden `kiseri::__private::serde_json` re-export (`crates/kiseri/src/lib.rs:67`), so a user crate needs no `serde_json` dependency (accepted, owner, 2026-12-12); the field type brings its own `serde::Deserialize`, so kiseri has no `serde` dependency.
+- `json` reads the column as `serde_json::Value` (SQL `NULL` is JSON null, so only `Option<T>` fields accept it) and calls `serde_json::from_value`; its message names the target type and never the data. It needs kiseri's `json` feature and reaches `serde_json` through the hidden `kiseri::__private::serde_json` re-export (`crates/kiseri/src/lib.rs:74`), so a user crate needs no `serde_json` dependency (accepted, owner, 2026-12-12); the field type brings its own `serde::Deserialize`, so kiseri has no `serde` dependency.
 - `lowercase` and `UPPERCASE` change case only and keep underscores, as SQLx does; the other rules split on `_`.
 - The generated code names the core crate as `::kiseri`, so tests of the derive are integration tests (`crates/kiseri/tests/from_row.rs`) and doc tests; `extern crate self as kiseri` would clash with the private `kiseri` module. The compile-fail cases are doc tests (`trybuild` is not approved), in `crates/kiseri/src/row.rs`.
 
@@ -496,7 +517,7 @@ Rejected: commands on `Driver` (the driver would have to find the connection's s
 
 ### D48. Cancellation: a strategy per query, a control connection on Postgres (owner, 2026-12-12)
 
-`CancelStrategy { IgnoreQuery, CancelQuery, KillSession }` (`crates/kiseri/src/driver/mod.rs:39`) is Kysely's `inflightQueryAbortStrategy`. The dialect sets the default (`SqliteDialect::cancel_strategy`, `Dialect::default_cancel_strategy`, `dialect.rs:29`) and `.cancel_strategy(..)` on a builder overrides it (`query_builder/mod.rs:237`). A lease dropped while a call is in flight hands its connection to `DatabaseConnection::abort_query(strategy)` (`mod.rs:198`; `Lease::drop`, `executor.rs:313`), which cannot wait: the driver starts the cancel and keeps the connection out of use until it is done, so a late cancel never hits the next caller's query. Where the build differs from the plan:
+`CancelStrategy { IgnoreQuery, CancelQuery, KillSession }` (`crates/kiseri/src/driver/mod.rs:39`) is Kysely's `inflightQueryAbortStrategy`. The dialect sets the default (`SqliteDialect::cancel_strategy`, `Dialect::default_cancel_strategy`, `dialect.rs:33`) and `.cancel_strategy(..)` on a builder overrides it (`query_builder/mod.rs:237`). A lease dropped while a call is in flight hands its connection to `DatabaseConnection::abort_query(strategy)` (`mod.rs:198`; `Lease::drop`, `executor.rs:313`), which cannot wait: the driver starts the cancel and keeps the connection out of use until it is done, so a late cancel never hits the next caller's query. Where the build differs from the plan:
 
 - Postgres `CancelQuery` runs `pg_cancel_backend(pid)` on a second pooled connection, a control connection (`abort`, `crates/kiseri-postgres/src/driver.rs:213`; `Backends::control`, `driver.rs:84`), and not through `tokio-postgres`'s cancel token. The token's `cancel_query` returns when the request is sent, not handled, and a stale cancel hit the next query with `Error::Cancelled` about once in twenty test runs; a function call returns after the signal is pending in the backend, which is deterministic. The token is only the fallback when the pool has no room for a control connection (a pool of one; it also opens a connection without TLS), and the connection is then discarded, never reused. Accepted, and documented in the rustdoc and `docsite/docs/guide/cancellation.md` (owner, 2026-12-12). The backend pid is read once per physical connection in `before_query` (`driver.rs:345`).
 - `KillSession` runs `pg_terminate_backend` the same way and always discards the connection.
@@ -510,3 +531,100 @@ Rejected: the `tokio-postgres` cancel token as the main path (the stale cancel a
 `UpdateQueryBuilder::set_expr(column, |eb| …)` (`crates/kiseri/src/query_builder/update_query_builder.rs:71`) builds the expression with an `ExpressionBuilder` and assigns it, the third `*_expr` method after `where_expr` and `having_expr` (D37). It closes the gap that the first plan found (`ExpressionBuilder` existed only inside two closures); "should update one row using an expression" is ported (`crates/kiseri/tests/update.rs:136`).
 
 Rejected: a public `ExpressionBuilder` constructor (a second way to build expressions outside builders).
+
+### D50. Schema builders: `QueryCreator::schema()`, Kysely's five statements, `_with` for options (owner, 2026-12-13)
+
+`QueryCreator::schema()` (`crates/kiseri/src/query_creator.rs:59`) returns `SchemaModule` (`crates/kiseri/src/schema/schema_module.rs:31`) with `create_table`, `alter_table`, `drop_table`, `create_index`, and `drop_index`. It sits on `QueryCreator`, not `Kiseri`, so `trx.schema()` and `conn.schema()` work through the deref and a migration can run DDL inside a transaction. Each builder takes `self`, has `compile()` and `execute() -> Result<()>` (one macro, `compile_methods`, `crates/kiseri/src/schema/mod.rs:47`), and keeps its first input error for `compile()` (D14). Every method of Kysely's table, column, index, and drop builders that SQLite or Postgres can run is ported; the MySQL and SQL Server only ones (`unsigned`, `modifyColumn`, `addIndex` and `dropIndex` on alter table, `identity`) and the view, schema, type, and materialized view builders are left out.
+
+Where kiseri differs from Kysely:
+
+- `addColumn(name, type, build?)` is two methods, `add_column` and `add_column_with` (owner pick Q1, D37), and the constraint builders and `drop_column` follow with `add_primary_key_constraint_with`, `add_unique_constraint_with`, `add_foreign_key_constraint_with`, and `drop_column_with`.
+- Foreign key actions, `on commit`, and `cascade` or `restrict` are enums: `OnModifyForeignAction`, `OnCommitAction`, `DropConstraintModifier` (`crates/kiseri/src/operation_node/references_node.rs:9`, `create_table_node.rs:9`, `drop_constraint_node.rs:9`).
+- `Error::InvalidColumnDefinition` (`crates/kiseri/src/error.rs:81`) replaces the plain thrown errors for `on_delete` without `references` and `stored` without a generating expression.
+- `rename_constraint` returns `AlterTableExecutor`: Kysely's return value has an `ifExists` that fails.
+- A column or index builder takes an expression through `column_expr`, `as_expr`, and `as_` (a `select` for `create table ... as`), the `_expr` split of D37.
+
+The owner approved these names, beyond the plan's wording, on 2026-12-13: `Error::InvalidColumnDefinition`, `OnModifyForeignAction`, `OnCommitAction`, `DropConstraintModifier`, `column_expr`, `as_expr`, `as_`, `drop_column_with` with `DropColumnBuilder`, `Introspection::get_tables_with`, `TableMetadata.is_foreign`, and `rename_constraint` returning `AlterTableExecutor`. `crates/kiseri/tests/schema.rs` ports 88 of Kysely's 147 `testSql` cases (its module doc lists the 59 skipped), and each builder runs on in-memory SQLite and on Postgres.
+
+Rejected: a schema method on `Kiseri` only (a migration runs inside a transaction); a hand-picked subset of the builders (every gap becomes a raw-SQL workaround in migrations); the callback always (`|col| col` on every plain column).
+
+### D51. DDL nodes, and data types that parse strictly (owner, 2026-12-13)
+
+`RootNode` has the variants `CreateTable`, `AlterTable`, `DropTable`, `CreateIndex`, and `DropIndex` (`crates/kiseri/src/operation_node/root_node.rs:12`), over one struct per node kind (`CreateTableNode`, `ColumnDefinitionNode`, `DataTypeNode`, `DefaultValueNode`, `GeneratedNode`, `ReferencesNode`, the constraint nodes, `AddColumnNode`, `DropColumnNode`, `RenameColumnNode`, `AlterColumnNode`, and the constraint add, drop, and rename nodes). Each has its arm in `OperationNodeTransformer` and `OperationNodeVisitor` and its visit in `DefaultQueryCompiler`, ported from `default-query-compiler.ts`. DDL takes no parameters, so a schema statement compiles with an empty parameter list.
+
+`DataTypeNode::new` (`crates/kiseri/src/operation_node/data_type_node.rs:87`) accepts Kysely's list in `data-type-parser.ts` (`integer`, `text`, `varchar(255)`, `numeric(10, 2)`, `timestamptz`, `jsonb`, `uuid`, the range types, and the rest) and a size only where Kysely allows one; any other text is `Error::InvalidDataType` from `compile()` (D16). Kysely's `parseDataTypeExpression` throws for text outside the list as well; kiseri returns the error from `compile()` instead (D14). A type outside the list is an `Expression` (`sql::raw("int4range")`), which carries `AssertSqlSafe` for dynamic text (D38).
+
+Rejected: any `&str` as raw SQL in a data type (reopens the hole D38 closed).
+
+### D52. Defaults are immediate values; text is `E'...'` on Postgres (owner, 2026-12-13)
+
+A column default and a partial-index condition write their value into the SQL, as in Kysely, since DDL binds nothing. `default_to(impl IntoOperand)` takes the value; text goes through a new compiler hook, `append_string_literal` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:67`), which doubles `'` and is what `sanitize_string_literal` calls (`:61`). The Postgres compiler overrides it to write `E'...'` with `\` and `'` doubled (`crates/kiseri/src/dialect/postgres/postgres_query_compiler.rs:22`), correct whatever `standard_conforming_strings` says, while SQLite has no backslash escapes and keeps `'` doubling. Bytes and a float that is not finite stay `Error::InvalidImmediateValue`. This fires the trigger of `issue-00001` item 3 (the first path that makes a text value immediate), which is now `resolved` (`3567f16`). Both dialects round-trip a text with `'` and `\` through a live `create table ... default` (`crates/kiseri-sqlite/tests/schema.rs`, `crates/kiseri-postgres/tests/schema.rs`).
+
+Rejected: refusing text defaults (the most common default); one escaping for both dialects (wrong on Postgres when `standard_conforming_strings` is off).
+
+### D53. Introspectors: `Dialect::create_introspector` and `db.introspection()` (owner, 2026-12-13; Q4)
+
+`Dialect::create_introspector() -> Arc<dyn DatabaseIntrospector>` is a required method (`crates/kiseri/src/dialect/dialect.rs:26`), and `QueryCreator::introspection()` (`query_creator.rs:67`) returns an `Introspection` that binds it to the creator (`crates/kiseri/src/introspection/mod.rs:111`), so `trx.introspection()` reads through the transaction. `get_schemas`, `get_tables`, and `get_tables_with(DatabaseMetadataOptions)` return Kysely's `SchemaMetadata`, `TableMetadata { name, schema, is_view, is_foreign, columns }`, and `ColumnMetadata { name, data_type, data_type_schema, is_nullable, is_auto_incrementing, has_default_value, comment }`. A `compile_only()` dialect fails with `Error::NoDriver`. The default result leaves out the migrator's table (`MIGRATION_TABLE`, `introspection/mod.rs:18`) and SQLite's `sqlite_` tables unless `with_internal_tables` is set.
+
+Where kiseri differs from Kysely's queries:
+
+- SQLite hides `sqlite_` tables with an escaped underscore; Kysely's `not like 'sqlite_%'` also hides a table such as `sqliteX` (`crates/kiseri/src/dialect/sqlite/sqlite_introspector.rs`).
+- Postgres checks `has_schema_privilege` by schema oid and finds an auto-increment column through `pg_depend`, so a schema that another session drops mid-query cannot fail the call; Kysely uses the schema name and `pg_get_serial_sequence`, which resolves the table by name (`crates/kiseri/src/dialect/postgres/postgres_introspector.rs`).
+- `TableMetadata.is_foreign` marks a Postgres foreign table (approved, D50).
+
+The introspector hides only the default migration table name: a migrator configured with `Migrator::table("x")` shows up in `get_tables` (`issue-00004`). Owner pick Q4: the introspectors stay in this plan, because roadmap Phase 2 names them and Phase 5 (codegen) needs them. Rejected: moving them to Phase 5 (the migrator does not need them).
+
+### D54. Migration locks on the adapter; Postgres polls `pg_try_advisory_lock` (owner, 2026-12-13)
+
+`DialectAdapter` gains `acquire_migration_lock` and `release_migration_lock` (`crates/kiseri/src/dialect/dialect_adapter.rs:29`, `:35`), taking the `QueryCreator` of the connection the migrator holds; the default takes no lock, which is right for SQLite's single connection (D24). `SqliteAdapter::supports_transactional_ddl` is `true` (`crates/kiseri/src/dialect/sqlite/sqlite_adapter.rs:21`): SQLite rolls DDL back, and a Migrator test proves it. Kysely's value is `false` out of caution.
+
+Postgres takes an advisory lock on Kysely's key (`LOCK_KEY`, `crates/kiseri/src/dialect/postgres/postgres_adapter.rs:12`) by polling `pg_try_advisory_lock` and sleeping `select pg_sleep(0.1)` on the server between attempts, for one hour at most (`LOCK_TIMEOUT`, `:15`, measured with `std::time::Instant`). The timeout is an `Error::Driver` (an `io::ErrorKind::TimedOut`) that names the lock and its key, so the fix adds no public name. Kysely's one blocking `pg_advisory_lock` under a `lock_timeout` keeps the waiter's snapshot open for the whole wait, and a holder running `create index concurrently` waits for every older snapshot: each waits for the other and Postgres reports `40P01`. A sleeping statement holds its snapshot for 100 ms at most and waits on no lock, so the cycle cannot form; core needs no timer. The cost is up to 100 ms of latency to take a released lock, and no fairness between waiters. `a_waiting_migrator_does_not_deadlock_create_index_concurrently` (`crates/kiseri-postgres/tests/migration.rs`) fails with `40P01` on the blocking statement and passes on the loop. The sleep selects a boolean from its `void` result, since `kiseri-postgres` cannot decode `void` into a `Value`.
+
+The Postgres migration tests still take turns through a static mutex. With it removed, five trial runs still failed in every run (after `Migrator::status` was fixed, D57): three tests read `pg_locks` for the whole database, time how quickly the lock comes back, or expect to take it first (`a_dropped_run_frees_the_lock_and_rolls_back`, `the_advisory_lock_is_held_during_a_run_and_released_after`, `a_waiting_migrator_does_not_deadlock_create_index_concurrently`), and another test's migrator holds the lock at the wrong moment. Those assertions are about one database, not one schema, so the mutex is the right isolation.
+
+Rejected: a lock table (D24); Kysely's blocking statement (the deadlock above, `issue-00003`); `lock_timeout` plus a retry (the waiter would still hold its snapshot).
+
+### D55. A migration is a value; SQL files split as goose splits them (owner, 2026-12-13)
+
+`Migration` (`crates/kiseri/src/migration/migration.rs:69`) holds a file name, a name, a version, a SHA-256 checksum, a transaction flag, and what it runs: SQL statements or Rust function pointers (`MigrationFn`). `Migration::sql(file, text)` and `Migration::rust(file, source, up)` never fail: a bad file name or SQL file is kept and the `Migrator` returns the error before it runs anything (D14). There is no provider trait: Kysely's `MigrationProvider` has one implementation per source and nothing else varies. Two sources make the list: `read_sql_dir(path)` (`crates/kiseri/src/migration/source.rs:27`, for a binary that reads `.sql` files at run time; other extensions are ignored and an `.rs` file is an error that points at `migrations!`) and `kiseri::migrations!` (D56).
+
+`parse_file_name` (`migration.rs:280`) reads the version from the digits before the first `_` and `sort_and_check` (`migration.rs:311`) sorts numerically and names both files of a duplicate (D11). The marker parser (`crates/kiseri/src/migration/sql_parser.rs:84`, ported from goose's `parser.go`) knows `Up`, `Down`, `NO TRANSACTION`, `StatementBegin`, and `StatementEnd`; outside a block a statement ends at a line whose last non-comment word ends with `;`. A missing `Up`, an unclosed block, an unknown marker, or an unfinished statement is `MigrationError::Parse { file, line, message }`. Each statement runs as its own `RootNode::Raw`, since Postgres prepares one statement at a time. File text is trusted developer input and is wrapped in `AssertSqlSafe` at one place (`crates/kiseri/src/migration/migrator.rs:618`).
+
+Where kiseri differs from Kysely: it sorts by numeric version, not `Object.keys().sort()` of the names (`migrator.ts:621`); it reads `.sql` files and fails on an `.rs` file, where Kysely's `FileMigrationProvider` imports JS modules and skips files with no migration export (`file-migration-provider.ts:37-69`); and it identifies a migration by version and checksum, where Kysely keys by name with no content hash (D11, D28).
+
+Rejected: Kysely's `MigrationProvider` trait; a byte-wise sort of names.
+
+### D56. Rust migrations are free functions embedded by `migrations!`; the feature is `macros` (owner, 2026-12-13; Q2)
+
+A Rust migration file defines `pub async fn up(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, optionally `down`, and `pub const TRANSACTION: bool = false;`. `kiseri::migrations!("dir")` (`crates/kiseri-macros/src/migrations.rs:39`) reads the folder at compile time against `CARGO_MANIFEST_DIR` (D32), mounts each `.rs` file with `#[path]` (the generated module allows `unreachable_pub` and `clippy::duplicate_mod`), finds `down` and `TRANSACTION` with `syn`, wraps the functions in boxed futures, and embeds the text with `include_str!`, so the checksum is the file text (D28) and an edit rebuilds the crate. `TRANSACTION` is read through the module so rustc checks its type. A `.sql` file becomes `Migration::sql(name, include_str!(file))`. A bad file name, a duplicate version, and a Rust file without `pub async fn up` are compile errors that name the file (9 unit tests in the macro and 3 `compile_fail` doc tests over `crates/kiseri/tests/fixtures`). The checksum is computed at run time in `kiseri` with `sha2`, so `kiseri-macros` gains no dependency beyond `syn`'s `full` feature.
+
+A file added to the folder is not seen until the crate rebuilds for another reason: `proc_macro::tracked::path` is still unstable on Rust 1.100 (E0658, rust-lang/rust#99515), while an edit to an existing file rebuilds through `include_str!`. The user's `build.rs` carries `println!("cargo:rerun-if-changed=migrations");`, and the macro's rustdoc and the docsite say so. The fixture `crates/kiseri-sqlite/tests/migrations` (one SQL, one Rust without `down`, one with `TRANSACTION = false`) runs through the Migrator in `crates/kiseri-sqlite/tests/migrations_macro.rs`; it lives in the driver crate because `kiseri` takes no driver dependency.
+
+Owner pick Q2: the `derive` feature is renamed `macros`, covering `#[derive(FromRow)]` and `migrations!` (sqlx's split), with no alias since nothing is released; the Migrator and `sha2` compile always, as Kysely ships its migrator in core. Where kiseri differs from Kysely: it embeds the folder at compile time, because a Rust binary cannot load code at run time (D8).
+
+Rejected: a `Migration` trait users implement (boxed futures in user code); keeping `derive` and adding a `migrations` feature; gating the Migrator and `sha2` behind `migrate`.
+
+### D57. The Migrator: one pinned connection, a transaction per migration (owner, 2026-12-13)
+
+`Migrator::new(&db, migrations)` (`crates/kiseri/src/migration/migrator.rs:121`) takes the instance and any `IntoIterator<Item = Migration>`; the setters are `table`, `allow_unordered`, `ignore_checksum`, `on_migrating`, `on_migrated`, and `on_failed` (D33; hooks are synchronous `Fn + Send + Sync`). Operations: `migrate_to_latest`, `migrate_up`, `migrate_down(n)`, `migrate_to(name)`, `rollback_batch`, `reset`, `status` (D25). A run (`run`, `migrator.rs:260`) pins one connection with the `KillSession` cancel strategy (`pin`, `:250`), takes the adapter's lock on it, creates the table with `create table if not exists` through the schema builder (`ensure_table`, `:299`), validates before it touches anything (`plan`, `:373`: missing, checksum, out of order, irreversible), then runs each migration and inserts its row (`executed_at` from the database's `current_timestamp`, `execution_time_ms` from `Instant`) in one transaction when the adapter allows it and the migration does not opt out (`run_step`, D26). The table is D24's. The `HeldLock` guard (`:106`) kills the session when a run is dropped between taking and releasing the lock, so a session lock never returns to the pool; with `CancelQuery` instead the next run hangs (mutation-checked).
+
+Where kiseri differs from Kysely:
+
+- One transaction per migration, with its row inside, where Kysely wraps the run in one when DDL is transactional (`migrator.ts:574-580`): one `create index concurrently` would turn transactions off for all (D26).
+- It sorts by numeric version and runs applied migrations in `(batch, version)` order, so no clock enters the order and Kysely's clock-skew code (`migrator.ts:621-683`, `837-851`) has no counterpart.
+- It takes the lock first and creates the one table inside it, so no race handling is needed; Kysely creates both tables before the lock and tolerates the race (`migrator.ts:394-474`).
+- `Migrator` takes `&Kiseri` and always pins a connection of its own, so it cannot join a caller's transaction (Kysely can, `migrator.ts:558-572`): the per-migration transaction and the session lock need a connection of their own.
+- `reset()`, `migrate_down(n)`, and `rollback_batch()` replace `migrateTo(NO_MIGRATIONS)` and the one-step `migrateDown` (`migrator.ts:203-315`).
+- `executed_at` is the database's `current_timestamp`, stored in a `timestamp` column (Postgres converts it in the session time zone), where Kysely stores an ISO string from the client clock (`migrator.ts:796-803`): the database clock is the single authority across machines.
+- Hooks exist; Kysely has none (D33).
+- `status()` finds the migration table where `ensure_table` creates it. A name without a schema is looked up in the connection's current schema (`current_schema()` on Postgres, the only schema on SQLite), where Kysely's `#doesTableExist` accepts a table of that name in any schema and then reads it unqualified, which finds another schema's table or fails with `42P01`. A decoy `kiseri_migration` in another schema is ignored (`status_ignores_a_same_named_table_in_another_schema`, `crates/kiseri-postgres/tests/migration.rs`). `Migrator::table("schema.name")` looks in that schema.
+
+Rejected: one transaction for the whole run (D26); Kysely's lock table (D24); a Migrator that joins the caller's transaction (it could not hold its lock and its connection for the run).
+
+### D58. Migration results return through `Result`; a rollback without `down` fails first (owner, 2026-12-13; Q3)
+
+Every operation returns `Result<Vec<MigrationResult>>` (`name`, `direction`, `batch`, `duration`; `crates/kiseri/src/migration/results.rs:37`). Failures are `Error::Migration(Arc<MigrationError>)` (`crates/kiseri/src/error.rs:87`), an enum (`crates/kiseri/src/migration/error.rs:16`): `Failed { migration, direction, cause, completed }` (the results before the failure), `ChecksumMismatch`, `OutOfOrder`, `Missing`, `DuplicateVersion`, `InvalidName`, `Irreversible`, `NotFound`, `Parse`, and `Io`. `status()` returns `Vec<MigrationStatus>` with a `MigrationState` of `Applied`, `Pending`, `Changed`, or `Missing`, the batch, and the time (`results.rs:68`); it reads only, creates no table, and takes no lock. Kysely returns `MigrationResultSet { error, results }` and never throws (`migrator.ts:317-338`), and its failed migration is listed as `Error` with the rest `NotExecuted`; a Rust caller wants `?`, and `Failed` carries what finished.
+
+Owner pick Q3: rolling back a migration without `down` fails validation with `MigrationError::Irreversible`, naming it, before anything runs, so a batch never half rolls back. Kysely skips such a migration and keeps its row (`migrator.ts:739-754`), which breaks D25's batch.
+
+Rejected: Kysely's result shape (an `Ok` that holds an error); the skip that keeps the row.

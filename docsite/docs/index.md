@@ -25,9 +25,9 @@ features:
   - title: Bound values, quoted names
     status: Unreleased
     details: Values are always sent as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.
-  - title: Migrations in SQL or Rust
-    status: Planned
-    details: Run migrations from SQL files or from Rust code, with the same migrator behind both.
+  - title: Schema builders and migrations
+    status: Unreleased
+    details: Create and alter tables from Rust, then run migrations from SQL files or from Rust code, in batches with checksums, with the same migrator behind both.
   - title: SQL stays visible
     status: Unreleased
     details: Every query compiles to text you can inspect without a database. There is no lazy loading and no identity map.

@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use super::{SqliteAdapter, SqliteQueryCompiler};
+use super::{SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler};
 use crate::dialect::{Dialect, DialectAdapter};
 use crate::driver::{CancelStrategy, Driver, NoDriver};
+use crate::introspection::DatabaseIntrospector;
 use crate::query_compiler::QueryCompiler;
 
 /// The SQLite dialect.
@@ -59,6 +60,10 @@ impl Dialect for SqliteDialect {
 
     fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
         Arc::new(SqliteAdapter)
+    }
+
+    fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
+        Arc::new(SqliteIntrospector)
     }
 
     fn create_driver(&self) -> Arc<dyn Driver> {

@@ -10,18 +10,20 @@ A dialect-aware SQL query builder for Rust. You build queries with method chains
 - The SQL compilers and adapters for SQLite and PostgreSQL. `Kiseri::new(SqliteDialect::new(driver))` runs queries; `Kiseri::new(PostgresDialect::compile_only())` and its SQLite twin only compile them.
 - The execute methods (`execute`, `execute_take_first`, `execute_as`, `stream`), `Row` and `FromRow`, transactions with savepoints, and query cancellation.
 - The traits a database driver implements (`Driver`, `DatabaseConnection`). This crate talks to no database by itself: add a driver crate.
-- Coming: the schema builders, plugins that rewrite a query before it compiles, and the migrator.
+- The schema builders (`create_table`, `alter_table`, `drop_table`, `create_index`, `drop_index`) and schema introspection (`db.introspection().get_tables()`).
+- The `Migrator`, which runs SQL and Rust migrations in batches, with checksums, a transaction per migration, and a lock on Postgres.
+- Coming: plugins that rewrite a query before it compiles.
 
 ## Features
 
-None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant with `From` and `FromValue` conversions; `derive` adds `#[derive(FromRow)]`; `tracing` logs each executed query as an event.
+None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant with `From` and `FromValue` conversions; `macros` adds `#[derive(FromRow)]` and `migrations!`; `tracing` logs each executed query as an event.
 
 | Feature | Adds | Crate |
 | --- | --- | --- |
 | `json` | `Value::Json` | `serde_json` |
 | `uuid` | `Value::Uuid` | `uuid` |
 | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, `Value::Timestamp` | `jiff` |
-| `derive` | `#[derive(FromRow)]`; its `#[kiseri(json)]` field attribute also needs `json` | `kiseri-macros` |
+| `macros` | `#[derive(FromRow)]` and `migrations!`; the derive's `#[kiseri(json)]` field attribute also needs `json` | `kiseri-macros` |
 | `tracing` | One event per executed query on the `kiseri::query` target (SQL, duration, rows, outcome); parameters only after `Kiseri::log_parameters(true)` | `tracing` |
 
 ## Drivers

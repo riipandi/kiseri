@@ -21,7 +21,7 @@ tokio.workspace = true
 
 [dev-dependencies]
 # `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
-kiseri = { workspace = true, features = ["derive"] }
+kiseri = { workspace = true, features = ["macros"] }
 serde_json.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 jiff.workspace = true

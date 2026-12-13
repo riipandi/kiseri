@@ -30,4 +30,6 @@ pub trait QueryCompiler: Send + Sync {
 }
 
 #[cfg(test)]
+mod ddl_tests;
+#[cfg(test)]
 mod tests;

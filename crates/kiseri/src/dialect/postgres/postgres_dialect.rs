@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use super::{PostgresAdapter, PostgresQueryCompiler};
+use super::{PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler};
 use crate::dialect::{Dialect, DialectAdapter};
 use crate::driver::{CancelStrategy, Driver, NoDriver};
+use crate::introspection::DatabaseIntrospector;
 use crate::query_compiler::QueryCompiler;
 
 /// The Postgres dialect.
@@ -59,6 +60,10 @@ impl Dialect for PostgresDialect {
 
     fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
         Arc::new(PostgresAdapter)
+    }
+
+    fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
+        Arc::new(PostgresIntrospector)
     }
 
     fn create_driver(&self) -> Arc<dyn Driver> {

@@ -30,7 +30,7 @@ For Postgres, build the instance from `PostgresDriver::connect(url)` and `Postgr
 
 ## A schema to run against
 
-Kiseri has no schema builders yet; they are the next step on the [roadmap](/guide/roadmap). Create your tables with your database's own tool (`sqlite3`, `psql`) or a migration tool. The examples use these two tables:
+The examples use these two tables. Create them with the [schema builders](/guide/schema), a [migration](/guide/migrations), or your database's own tool (`sqlite3`, `psql`):
 
 ```sql
 create table house (id integer primary key, name text not null unique);
@@ -238,7 +238,7 @@ When two columns share a name, the first one wins.
 
 ## Decode rows into a struct
 
-Turn on the `derive` feature of `kiseri` and derive `FromRow`. Each field is read from the column of the same name with `Row::get`:
+Turn on the `macros` feature of `kiseri` and derive `FromRow`. Each field is read from the column of the same name with `Row::get`:
 
 ```rust
 use kiseri::FromRow;
@@ -350,7 +350,7 @@ println!("{students:?}");
 [Student { first_name: "Hermione", house: "Gryffindor", owl: "", year: 5, spells: [Spell { name: "Alohomora" }], wand: Wand { wood: "Vine", core: "Dragon heartstring" } }]
 ```
 
-Here `first_name` reads the column `firstName`, and `owl` takes `String::default()` because the table has no such column. This snippet needs `kiseri` with `derive` and `json`, and `serde` with its `derive` feature.
+Here `first_name` reads the column `firstName`, and `owl` takes `String::default()` because the table has no such column. This snippet needs `kiseri` with `macros` and `json`, and `serde` with its `derive` feature.
 
 ## Streams
 

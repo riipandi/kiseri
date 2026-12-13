@@ -15,6 +15,7 @@ categories.workspace = true
 thiserror.workspace = true
 kiseri-macros = { workspace = true, optional = true }
 futures-core.workspace = true
+sha2.workspace = true
 jiff = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
@@ -25,8 +26,9 @@ tracing = { workspace = true, optional = true }
 json = ["dep:serde_json"]
 uuid = ["dep:uuid"]
 jiff = ["dep:jiff"]
-# Re-exports `#[derive(FromRow)]`; its `json` field attribute also needs the `json` feature.
-derive = ["dep:kiseri-macros"]
+# Re-exports `#[derive(FromRow)]` and `migrations!`; the `json` field attribute of the derive also needs the
+# `json` feature.
+macros = ["dep:kiseri-macros"]
 # One `tracing` event per executed query (`kiseri::query` target); parameters only with `Kiseri::log_parameters`.
 tracing = ["dep:tracing"]
 

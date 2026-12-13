@@ -1,5 +1,5 @@
-//! Mirrors Kysely's `kysely.ts`, without the schema module and plugins; the transaction methods
-//! are in `transaction.rs`.
+//! Mirrors Kysely's `kysely.ts`, without plugins; the schema builders are `QueryCreator::schema`
+//! and the transaction methods are in `transaction.rs`.
 
 use std::ops::Deref;
 
@@ -74,6 +74,7 @@ impl Kiseri {
             compiler: dialect.create_query_compiler(),
             adapter: dialect.create_adapter(),
             driver: dialect.create_driver(),
+            introspector: dialect.create_introspector(),
             cancel_strategy: dialect.default_cancel_strategy(),
             pinned: None,
             #[cfg(feature = "tracing")]

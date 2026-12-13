@@ -17,7 +17,7 @@ use crate::query_id::QueryId;
 use crate::{Error, Result};
 
 impl QueryContext {
-    fn pinned_to(&self, pinned: &Arc<Pinned>) -> QueryContext {
+    pub(crate) fn pinned_to(&self, pinned: &Arc<Pinned>) -> QueryContext {
         QueryContext {
             pinned: Some(Arc::clone(pinned)),
             ..self.clone()

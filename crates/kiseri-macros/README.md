@@ -2,14 +2,14 @@
 
 Procedural macros for [kiseri](https://crates.io/crates/kiseri).
 
-> **Status:** early. `#[derive(FromRow)]` works; `migrations!` is not written yet. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
+> **Status:** early. `#[derive(FromRow)]` and `migrations!` work. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 
 ## What it holds
 
 - `#[derive(FromRow)]`, which decodes a query row into a struct with named fields. It reads each field from the column of the same name, and `#[kiseri(...)]` attributes change that: `rename_all` on the struct, and `rename`, `default`, `flatten`, `try_from`, and `json` on a field.
-- `migrations!("migrations")` (planned), which embeds a folder of Rust migrations into your binary at compile time.
+- `migrations!("migrations")`, which embeds a folder of SQL and Rust migrations into your binary at compile time. Add `println!("cargo:rerun-if-changed=migrations");` to your `build.rs`, so a migration file you add is noticed.
 
-You do not depend on this crate directly. Turn on the `derive` feature of `kiseri` and use the macros from there.
+You do not depend on this crate directly. Turn on the `macros` feature of `kiseri` and use the macros from there.
 
 ## License
 

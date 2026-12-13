@@ -460,7 +460,7 @@ mod tests {
 
 /// Doc tests for `#[derive(FromRow)]`. A `compile_fail` block passes on any compile error, so the
 /// first block is the same shape that compiles, which shows the failing ones fail for their reason.
-#[cfg(all(doctest, feature = "derive"))]
+#[cfg(all(doctest, feature = "macros"))]
 mod derive_doctests {
     //! ```
     //! use kiseri::FromRow;

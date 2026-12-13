@@ -1,0 +1,168 @@
+//! Reading migrations from a folder at run time.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use super::migration::sort_and_check;
+use super::{Migration, MigrationError};
+use crate::Result;
+
+/// Reads the `.sql` files of `dir` as migrations, in version order. For a binary that reads its
+/// migrations at run time, such as the `kiseri` CLI.
+///
+/// Other files (a README, `.gitkeep`) and sub-folders are ignored. An `.rs` file is an error:
+/// a Rust binary cannot load code at run time, so a folder with Rust migrations is embedded with
+/// `kiseri::migrations!` instead. A file name that is not `<version>_<name>.sql`, a SQL file
+/// that does not follow the marker format, and two files with one version are errors that name
+/// the file.
+///
+/// ```no_run
+/// use kiseri::migration::read_sql_dir;
+///
+/// let migrations = read_sql_dir("migrations")?;
+/// # Ok::<(), kiseri::Error>(())
+/// ```
+///
+/// Since v0.1.0.
+pub fn read_sql_dir(dir: impl AsRef<Path>) -> Result<Vec<Migration>> {
+    let dir = dir.as_ref();
+    let io = |path: &Path, source: std::io::Error| MigrationError::Io {
+        path: path.display().to_string(),
+        source: Arc::new(source),
+    };
+    let mut migrations = Vec::new();
+    for entry in std::fs::read_dir(dir).map_err(|error| io(dir, error))? {
+        let path = entry.map_err(|error| io(dir, error))?.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(file) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if file.ends_with(".rs") {
+            return Err(MigrationError::InvalidName {
+                file: file.to_owned(),
+                message: String::from(
+                    "a Rust migration cannot be read at run time; embed the folder with `kiseri::migrations!`",
+                ),
+            }
+            .into());
+        }
+        if !file.ends_with(".sql") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).map_err(|error| io(&path, error))?;
+        migrations.push(Migration::sql(file, &text));
+    }
+    Ok(sort_and_check(migrations)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::Error;
+
+    /// A folder under the system temp dir, removed when the test ends.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(test: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("kiseri-read-sql-dir-{}-{test}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+
+        fn file(&self, name: &str, text: &str) {
+            fs::write(self.0.join(name), text).unwrap();
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    const SQL: &str = "-- +kiseri Up\nselect 1;\n";
+
+    fn migration_error(result: Result<Vec<Migration>>) -> MigrationError {
+        match result {
+            Err(Error::Migration(error)) => (*error).clone(),
+            other => panic!("expected a migration error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn reads_sql_files_in_version_order_and_skips_the_rest() {
+        let dir = Scratch::new("order");
+        dir.file("20261213120000_add_owl.sql", SQL);
+        dir.file("000002_add_house.sql", SQL);
+        dir.file("000001_create_wizard_table.sql", SQL);
+        dir.file("README.md", "Hogwarts migrations");
+        fs::create_dir(dir.0.join("archive")).unwrap();
+        let migrations = read_sql_dir(&dir.0).unwrap();
+        let names: Vec<_> = migrations.iter().map(Migration::name).collect();
+        assert_eq!(
+            names,
+            [
+                "000001_create_wizard_table",
+                "000002_add_house",
+                "20261213120000_add_owl"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_duplicate_version_names_both_files() {
+        let dir = Scratch::new("duplicate");
+        dir.file("000001_create_wizard.sql", SQL);
+        dir.file("000001_create_house.sql", SQL);
+        let error = migration_error(read_sql_dir(&dir.0));
+        assert!(matches!(&error, MigrationError::DuplicateVersion { version: 1, first, second }
+            if first == "000001_create_house.sql" && second == "000001_create_wizard.sql"));
+    }
+
+    #[test]
+    fn a_bad_file_name_is_an_error() {
+        let dir = Scratch::new("bad-name");
+        dir.file("create_wizard.sql", SQL);
+        assert!(matches!(
+            migration_error(read_sql_dir(&dir.0)),
+            MigrationError::InvalidName { file, .. } if file == "create_wizard.sql"
+        ));
+    }
+
+    #[test]
+    fn a_file_without_up_is_a_parse_error_naming_the_file() {
+        let dir = Scratch::new("no-up");
+        dir.file("000001_create_wizard.sql", "create table wizard (id integer);\n");
+        assert!(matches!(
+            migration_error(read_sql_dir(&dir.0)),
+            MigrationError::Parse { file, .. } if file == "000001_create_wizard.sql"
+        ));
+    }
+
+    #[test]
+    fn a_rust_file_points_at_the_macro() {
+        let dir = Scratch::new("rust-file");
+        dir.file("000001_create_wizard.sql", SQL);
+        dir.file("000002_seed_houses.rs", "pub async fn up() {}");
+        let error = migration_error(read_sql_dir(&dir.0));
+        assert!(matches!(&error, MigrationError::InvalidName { file, message }
+            if file == "000002_seed_houses.rs" && message.contains("kiseri::migrations!")));
+    }
+
+    #[test]
+    fn a_missing_folder_is_an_io_error() {
+        let dir = Scratch::new("missing");
+        let missing = dir.0.join("nowhere");
+        assert!(matches!(
+            migration_error(read_sql_dir(&missing)),
+            MigrationError::Io { path, .. } if path.ends_with("nowhere")
+        ));
+    }
+}

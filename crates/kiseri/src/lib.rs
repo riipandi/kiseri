@@ -7,7 +7,9 @@
 //!
 //! The crate is at an early stage: it has the query tree, values, errors, the SQLite and Postgres
 //! compilers, [`Kiseri`] with select, insert, update, and delete builders that compile what they
-//! build, and the [`driver`] contracts and the execute methods that run a query on a driver
+//! build, the [`schema`] builders (`create table`, `alter table`, `drop table`, `create index`,
+//! `drop index`), the [`migration`] module (SQL and Rust migrations, run by a [`Migrator`] with
+//! batches, checksums, and a lock), and the [`driver`] contracts and the execute methods that run a query on a driver
 //! (`kiseri-sqlite` and `kiseri-postgres` provide them). Queries run one by one, in a
 //! [`transaction`](Kiseri::transaction), or on a pinned [`connection`](Kiseri::connection), and
 //! `stream` yields rows one at a time. A dropped query future or stream is cancelled on the
@@ -17,8 +19,8 @@
 //!
 //! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
 //! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
-//! `Value::Timestamp` (`jiff`). `derive` re-exports `#[derive(FromRow)]` from `kiseri-macros`; its
-//! `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
+//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]` and `migrations!` from `kiseri-macros`; the
+//! derive's `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
 //! `serde::Deserialize`. `tracing` emits one `tracing` event per executed query, on the
 //! `kiseri::query` target: `DEBUG` when it succeeds and `ERROR` when it fails, with the SQL, the
 //! duration, the rows, the query id, and the outcome. Bound parameters are added only after
@@ -29,7 +31,9 @@ pub mod driver;
 mod error;
 mod executor;
 pub mod expression;
+pub mod introspection;
 mod kiseri;
+pub mod migration;
 pub mod operation_node;
 mod parser;
 pub mod query_builder;
@@ -40,6 +44,7 @@ mod query_id;
 mod query_log;
 mod raw_builder;
 mod row;
+pub mod schema;
 mod transaction;
 mod value;
 
@@ -47,9 +52,11 @@ pub use driver::{AccessMode, CancelStrategy, IsolationLevel};
 pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
 pub use expression::{Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
-#[cfg(feature = "derive")]
-pub use kiseri_macros::FromRow;
+#[cfg(feature = "macros")]
+pub use kiseri_macros::{FromRow, migrations};
+pub use migration::Migrator;
 pub use operation_node::Op;
+pub use parser::data_type_parser::IntoDataType;
 pub use parser::insert_values_parser::IntoRows;
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
 pub use parser::reference_parser::{IntoNames, IntoReference};
@@ -67,4 +74,34 @@ pub use value::Value;
 pub mod __private {
     #[cfg(feature = "json")]
     pub use serde_json;
+}
+
+/// Doc tests of `migrations!` over the folders in `tests/fixtures`: one that compiles, and the
+/// three mistakes the macro reports at compile time.
+#[cfg(all(doctest, feature = "macros"))]
+mod migrations_doctests {
+    /// ```
+    /// let migrations = kiseri::migrations!("tests/fixtures/migrations_ok");
+    /// assert_eq!(migrations[0].name(), "000001_create_wizard");
+    /// assert!(migrations[0].has_down());
+    /// ```
+    ///
+    /// A file name that is not `<version>_<name>`:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("tests/fixtures/migrations_bad_name");
+    /// ```
+    ///
+    /// Two files with one version:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("tests/fixtures/migrations_duplicate");
+    /// ```
+    ///
+    /// A Rust file without `up`:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("tests/fixtures/migrations_no_up");
+    /// ```
+    fn fixtures() {}
 }

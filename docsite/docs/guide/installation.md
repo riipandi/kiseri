@@ -31,10 +31,10 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 
 | Crate | What it is | In the repository |
 | --- | --- | --- |
-| `kiseri` | The query builders, the compiler for each dialect (SQLite, Postgres), rows, transactions, and the driver traits. The schema builders, plugins, and migrator are planned | Works |
+| `kiseri` | The query builders, the compiler for each dialect (SQLite, Postgres), rows, transactions, and the driver traits. The schema builders, schema introspection, and the migrator. Plugins are planned | Works |
 | `kiseri-sqlite` | SQLite driver, on `rusqlite` | Works |
 | `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` | Works |
-| `kiseri-macros` | `#[derive(FromRow)]`, re-exported by `kiseri` with the `derive` feature. The `migrations!` macro is planned | `FromRow` works |
+| `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases | No API yet |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | No API yet |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries | Prints its version |
@@ -51,7 +51,7 @@ Then add `kiseri` and the driver for your database as path dependencies. Check o
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["derive", "json", "uuid", "jiff"] }
+kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
 kiseri-sqlite = { path = "../kiseri/crates/kiseri-sqlite", features = ["json", "uuid", "jiff"] }
 ```
 
@@ -59,7 +59,7 @@ For Postgres, swap the driver and add tokio, which the Postgres driver needs. Th
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["derive", "json", "uuid", "jiff"] }
+kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
 kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
@@ -75,7 +75,7 @@ No feature is on by default. Each one adds a conversion, a derive, or logging:
 | `kiseri` | `json` | `Value::Json`, on `serde_json` |
 | `kiseri` | `uuid` | `Value::Uuid`, on `uuid` |
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, on `jiff` |
-| `kiseri` | `derive` | `#[derive(FromRow)]`. Its `#[kiseri(json)]` field attribute also needs `json` |
+| `kiseri` | `macros` | `#[derive(FromRow)]` and `migrations!`, which embeds a folder of [migrations](/guide/migrations#embed-a-folder-with-migrations). The derive's `#[kiseri(json)]` field attribute also needs `json` |
 | `kiseri` | `tracing` | One `tracing` event per query that runs: see [Logging queries](/guide/logging) |
 | `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
 
@@ -85,3 +85,4 @@ Turn on the same features on `kiseri` and on the driver you use. Without one, it
 
 - [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
 - [Running queries](/guide/running-queries) connects a driver and runs them.
+- [Schema builders](/guide/schema) create tables and indexes, and [migrations](/guide/migrations) run those changes in order.

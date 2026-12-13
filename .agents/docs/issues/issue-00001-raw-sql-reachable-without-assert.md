@@ -1,8 +1,8 @@
 ---
 status: considering
 created: 2026-12-12T18:17:14+07:00
-updated: 2026-12-12T23:17:19+07:00
-summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode), now sealed, and two compiler edges reachable only through hand-built nodes, which stay parked."
+updated: 2026-12-13T23:18:28+07:00
+summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode), now sealed, and two compiler edges reachable only through hand-built nodes: the text immediate is resolved (plan-00003 phase 1), the unary minus stays parked."
 count: 3
 ---
 
@@ -24,14 +24,14 @@ Found by the phase 8 security pass of plan-00001 (identifier quoting, literal es
 
 - status: considering (trigger: a builder method or plugin that makes a unary `-` node, such as an `eb.neg`)
   area: kiseri/query_compiler
-  summary: `unary_operation` writes no space after `-` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:576`), so `-` over an immediate `-1` compiles to `--1`, a line comment that swallows the rest of the statement (reproduced through `PostgresQueryCompiler` on a hand-built tree: `select --1 from wizard where secret = 1`). No builder makes a unary minus today and `sql::lit(-1)` is only reachable as an operand of a binary operator, which is spaced, so it is unreachable from the public builders. Kysely's compiler has the same code.
+  summary: `unary_operation` writes no space after `-` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:963`), so `-` over an immediate `-1` compiles to `--1`, a line comment that swallows the rest of the statement (reproduced through `PostgresQueryCompiler` on a hand-built tree: `select --1 from wizard where secret = 1`). No builder makes a unary minus today and `sql::lit(-1)` is only reachable as an operand of a binary operator, which is spaced, so it is unreachable from the public builders. Kysely's compiler has the same code.
   plan: none yet
   trigger: the first builder or plugin that builds `UnaryOperationNode` with `Op::Minus`; the fix is to write a space when the operand text starts with `-`, with a snapshot test per dialect.
 
 ## A text immediate escapes `'` only
 
-- status: considering (trigger: any helper or plugin that sets `immediate: true` on a `Value::Text`)
+- status: resolved (plan-00003 phase 1, `3567f16`; D52)
   area: kiseri/query_compiler
-  summary: `append_immediate_value` writes text as `'...'` with `'` doubled (`crates/kiseri/src/query_compiler/default_query_compiler.rs:78`). On Postgres with `standard_conforming_strings = off` a backslash also escapes. Unreachable from the builders: `sql::lit` and `eb.lit` reject text (`crates/kiseri/src/parser/value_parser.rs:37`) and `parse_value_binary_operation` marks only `Null` and `Bool` immediate. A plugin that edits the public `ValueNode.immediate` field could reach it.
-  plan: none yet
-  trigger: the first code path that makes a text value immediate; override `sanitize_string_literal` in the Postgres compiler (or reject text) before it lands.
+  summary: `append_immediate_value` writes text as `'...'` with `'` doubled (`crates/kiseri/src/query_compiler/default_query_compiler.rs:83`). On Postgres with `standard_conforming_strings = off` a backslash also escapes. Unreachable from the builders: `sql::lit` and `eb.lit` reject text (`crates/kiseri/src/parser/value_parser.rs:37`) and `parse_value_binary_operation` marks only `Null` and `Bool` immediate. A plugin that edits the public `ValueNode.immediate` field could reach it.
+  plan: plan-00003 phase 1 fired the trigger: a column default and a partial-index condition write text into the SQL. Text now goes through the `append_string_literal` hook (`crates/kiseri/src/query_compiler/default_query_compiler.rs:67`), which Postgres overrides to write `E'...'` with `\` and `'` doubled (`crates/kiseri/src/dialect/postgres/postgres_query_compiler.rs:22`); SQLite keeps `'` doubling. A text with `'` and `\` round-trips through a live `create table ... default` on both databases (`crates/kiseri-sqlite/tests/schema.rs`, `crates/kiseri-postgres/tests/schema.rs`).
+  trigger: none.

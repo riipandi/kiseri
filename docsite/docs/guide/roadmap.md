@@ -5,11 +5,11 @@ description: What kiseri builds first, in order.
 
 # Roadmap
 
-The order is the order of work, and each step builds on the one before it. Steps 1 and 2 have landed in the repository and are not released yet (the first release is v0.1.0); the rest is planned.
+The order is the order of work, and each step builds on the one before it. Steps 1 to 3 have landed in the repository and are not released yet (the first release is v0.1.0); the rest is planned.
 
 1. **The query tree and the SQL compilers.** Done, unreleased. The tree that every builder produces, and the compilers for SQLite and Postgres, tested against a reference set of expected SQL for each dialect. See the [query builder](/guide/query-builder).
 2. **Running queries.** Done, unreleased. Drivers for SQLite and Postgres, rows and `#[derive(FromRow)]`, transactions with savepoints, streams, and query cancellation. See [running queries](/guide/running-queries), [transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), and [cancellation](/guide/cancellation). The Turso and libSQL drivers come after SQLite and Postgres are complete.
-3. **Schema builders and migrations.** Next. Create and alter tables from Rust, and run migrations from SQL files or from Rust code.
+3. **Schema builders and migrations.** Done, unreleased. Create, alter, and drop tables and indexes from Rust, read a database's tables and columns, and run migrations from SQL files or from Rust code, in batches with checksums and a lock on Postgres. See [schema builders](/guide/schema) and [migrations](/guide/migrations).
 4. **The `kiseri` command.** Migrations, seeds, and one-off queries from the terminal.
 5. **A wider query surface.** CTEs, `on_conflict`, window functions, JSON helpers, and plugins.
 6. **An optional typed layer.** Generated from your database schema, building the same queries as the untyped builder.
