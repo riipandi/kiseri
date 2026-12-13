@@ -7,7 +7,8 @@
 //!
 //! The crate is at an early stage: it has the query tree, values, errors, the SQLite and Postgres
 //! compilers, [`Kiseri`] with select, insert, update, and delete builders that compile what they
-//! build, and the [`driver`] contracts and the execute methods that run a query on a driver
+//! build, the [`schema`] builders (`create table`, `alter table`, `drop table`, `create index`,
+//! `drop index`), and the [`driver`] contracts and the execute methods that run a query on a driver
 //! (`kiseri-sqlite` and `kiseri-postgres` provide them). Queries run one by one, in a
 //! [`transaction`](Kiseri::transaction), or on a pinned [`connection`](Kiseri::connection), and
 //! `stream` yields rows one at a time. A dropped query future or stream is cancelled on the
@@ -40,6 +41,7 @@ mod query_id;
 mod query_log;
 mod raw_builder;
 mod row;
+pub mod schema;
 mod transaction;
 mod value;
 
@@ -50,6 +52,7 @@ pub use kiseri::Kiseri;
 #[cfg(feature = "derive")]
 pub use kiseri_macros::FromRow;
 pub use operation_node::Op;
+pub use parser::data_type_parser::IntoDataType;
 pub use parser::insert_values_parser::IntoRows;
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
 pub use parser::reference_parser::{IntoNames, IntoReference};

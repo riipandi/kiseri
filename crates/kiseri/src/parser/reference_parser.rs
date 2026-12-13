@@ -1,5 +1,6 @@
 //! Mirrors Kysely's `parser/reference-parser.ts`.
 
+use super::order_by_parser::{OrderByDirection, parse_order_by_item};
 use super::{identifier, split_alias};
 use crate::operation_node::{
     AliasNode, ColumnNode, ExpressionNode, ReferenceColumn, ReferenceNode, SchemableIdentifierNode, SelectionNodeChild,
@@ -57,6 +58,19 @@ pub(crate) fn parse_aliased_string_reference(reference: &str) -> Result<Selectio
 pub(crate) fn parse_column_name(column: &str) -> ColumnNode {
     ColumnNode {
         column: identifier(column),
+    }
+}
+
+/// Parses `column`, `column asc`, and `column desc` for an index column; any other word after the
+/// name is an [`Error::InvalidOrderDirection`].
+pub(crate) fn parse_ordered_column_name(column: &str) -> Result<ExpressionNode> {
+    match column.split_once(' ') {
+        None => Ok(ExpressionNode::Column(parse_column_name(column))),
+        Some((name, direction)) => {
+            let direction = OrderByDirection::try_from(direction.trim())?;
+            let item = parse_order_by_item(ExpressionNode::Column(parse_column_name(name.trim())), Some(direction));
+            Ok(ExpressionNode::OrderByItem(Box::new(item)))
+        }
     }
 }
 

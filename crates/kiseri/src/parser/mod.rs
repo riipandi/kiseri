@@ -4,6 +4,8 @@
 //! error here, and the builders store the first one until `compile()`.
 
 pub(crate) mod binary_operation_parser;
+pub(crate) mod data_type_parser;
+pub(crate) mod default_value_parser;
 pub(crate) mod insert_values_parser;
 pub(crate) mod join_parser;
 pub(crate) mod order_by_parser;

@@ -1,12 +1,12 @@
 ---
 status: in-progress
 created: 2026-12-13T20:24:30+07:00
-updated: 2026-12-13T20:33:54+07:00
+updated: 2026-12-13T20:54:38+07:00
 phases:
     - id: 1
       title: Schema node tree and DDL compilation
-      status: pending
-      note: —
+      status: committed (3567f16)
+      note: DDL nodes, transformer and visitor arms, compiler visits, strict DataTypeNode (Error::InvalidDataType), E'...' text on Postgres through a new append_string_literal hook. Fires the trigger of issue-00001 item 3 (the ledger flip waits for phase 8). Live round trip on SQLite and Postgres through compiled nodes. Docs sync stays in phase 8, as the plan says.
     - id: 2
       title: Schema builders
       status: pending

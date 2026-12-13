@@ -75,6 +75,13 @@ pub enum Error {
         /// The data type as the caller wrote it.
         data_type: String,
     },
+    /// A column definition asks for something its other parts cannot give: `on_delete` or
+    /// `on_update` without `references`, or `stored` without a generating expression.
+    #[error("invalid column definition: {message}")]
+    InvalidColumnDefinition {
+        /// What is wrong.
+        message: String,
+    },
     /// The database rejected a query: a constraint failed, the SQL was invalid, and so on.
     #[error("database error: {0}")]
     Database(#[source] Arc<dyn DatabaseError>),
