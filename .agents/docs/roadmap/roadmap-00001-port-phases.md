@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-13T20:24:30+07:00
+updated: 2026-12-13T23:18:28+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -15,8 +15,8 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | --- | --- | --- | --- | --- |
 | Phase 0 | AST and compiler | landed (plan-00001, 3c9873b) | `archive/plan-00001-ast-and-compiler.md` | 2026-12-12 |
 | Phase 1 | Execution | landed (plan-00002, cc04af3) | `archive/plan-00002-query-execution.md` | 2026-12-13 |
-| Phase 2 | Schema and migrations | taken (plan-00003) | `plans/plan-00003-schema-and-migrations.md` | 2026-12-13 |
-| Phase 3 | CLI | waiting on Phase 2 | — | 2026-12-11 |
+| Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `plans/plan-00003-schema-and-migrations.md` | 2026-12-13 |
+| Phase 3 | CLI | next | — | 2026-12-13 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D47 | 2026-12-12 |
@@ -41,13 +41,13 @@ The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the 
 
 ## Phase 2: schema and migrations
 
-- status: taken (plan-00003) · updated 2026-12-13
+- status: landed (plan-00003, 2d12635) · updated 2026-12-13
 
 Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` (`kiseri_migration` table, batches, per-migration transactions, SHA-256 checksums, Postgres advisory lock), and two providers: single-file SQL migrations with `-- +kiseri Up`/`Down` markers, and Rust migrations embedded by `kiseri::migrations!`. Callable from the user's application and from the CLI, with hooks around each migration (D33).
 
 ## Phase 3: CLI
 
-- status: waiting on Phase 2
+- status: next · updated 2026-12-13
 
 The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app discovery for monorepos (D32), the destructive-command guard (D31), and `completions`; `kiseri-cli` also ships as a library whose clap commands, `Context`, and `execute` users embed in their own CLI (D33). The binary runs SQL migrations itself; for Rust migrations it delegates to the user's binary that calls `kiseri_cli::run`. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
 

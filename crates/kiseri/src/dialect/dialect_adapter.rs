@@ -1,5 +1,6 @@
-//! Mirrors Kysely's `dialect/dialect-adapter.ts`, without the lock options (kiseri keeps no lock
-//! table) and the flags the schema builders do not read.
+//! Mirrors Kysely's `dialect/dialect-adapter.ts`: the capability flags and the migration lock
+//! methods, without the lock options (kiseri keeps no lock table) and the flags the schema
+//! builders do not read.
 
 use std::future::ready;
 

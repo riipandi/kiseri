@@ -10,6 +10,7 @@ The published crates. Rules: `.agents/docs/rust.md`; decisions: `.agents/docs/ar
 - Public items are documented (`missing_docs` is an error under clippy); the rest is `pub(crate)` (`unreachable_pub = "deny"`). `unsafe` is denied.
 - Every crate shares the workspace version; `cargo publish --workspace` publishes them in dependency order.
 - A driver that wraps a synchronous library (`kiseri-sqlite`) keeps the connection on one `std::thread`, replies through a waker-based oneshot, streams through a bounded channel, and ties the connection's availability to the connection value. Traps: `.agents/docs/rust.md`, "Traps".
+- A migration runs on one pinned connection, in its own transaction with its recorded row (`rust.md`, "Rust code"); the Postgres lock is polled with `pg_try_advisory_lock`, never a blocking `pg_advisory_lock`, and a dropped run kills its session so the lock never returns to the pool. `kiseri::migrations!` needs `println!("cargo:rerun-if-changed=migrations");` in the user's `build.rs`: a macro cannot track a new file on Rust 1.100.
 - Query logging: core emits the `tracing` events (feature `tracing` on `kiseri`); a driver crate has no logging code and no feature for it.
 - Postgres binding and portals: a `Value` binds by the server's parameter type (`tokio-postgres` binds `i64` to `int8` only), and a portal needs a transaction (`rust.md`, "Traps").
 - Before claiming done: the `rust-verify-harden` skill.

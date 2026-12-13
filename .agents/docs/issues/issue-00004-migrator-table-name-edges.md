@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-13T22:10:00+07:00
-updated: 2026-12-13T22:10:00+07:00
+updated: 2026-12-13T23:18:28+07:00
 summary: "Two edges of the migrator's table name: status() reports a database as migrated when another schema holds a table of that name, and the introspector hides only the default table name, not the one set with Migrator::table."
 count: 2
 ---

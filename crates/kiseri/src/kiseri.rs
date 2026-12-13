@@ -1,5 +1,5 @@
-//! Mirrors Kysely's `kysely.ts`, without the schema module and plugins; the transaction methods
-//! are in `transaction.rs`.
+//! Mirrors Kysely's `kysely.ts`, without plugins; the schema builders are `QueryCreator::schema`
+//! and the transaction methods are in `transaction.rs`.
 
 use std::ops::Deref;
 
