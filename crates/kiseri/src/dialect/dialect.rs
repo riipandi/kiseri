@@ -1,9 +1,10 @@
-//! Mirrors Kysely's `dialect/dialect.ts`, without the introspector.
+//! Mirrors Kysely's `dialect/dialect.ts`.
 
 use std::sync::Arc;
 
 use super::DialectAdapter;
 use crate::driver::{CancelStrategy, Driver};
+use crate::introspection::DatabaseIntrospector;
 use crate::query_compiler::QueryCompiler;
 
 /// A database flavor: the compiler that writes its SQL and the adapter that states what it
@@ -20,6 +21,9 @@ pub trait Dialect: Send + Sync {
 
     /// Creates the adapter every query of one [`Kiseri`](crate::Kiseri) instance shares.
     fn create_adapter(&self) -> Arc<dyn DialectAdapter>;
+
+    /// Creates the introspector that reads the database's tables and columns.
+    fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector>;
 
     /// Creates the driver every query of one [`Kiseri`](crate::Kiseri) instance shares.
     fn create_driver(&self) -> Arc<dyn Driver>;

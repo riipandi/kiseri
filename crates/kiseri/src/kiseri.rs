@@ -74,6 +74,7 @@ impl Kiseri {
             compiler: dialect.create_query_compiler(),
             adapter: dialect.create_adapter(),
             driver: dialect.create_driver(),
+            introspector: dialect.create_introspector(),
             cancel_strategy: dialect.default_cancel_strategy(),
             pinned: None,
             #[cfg(feature = "tracing")]

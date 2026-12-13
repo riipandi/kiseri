@@ -30,6 +30,7 @@ pub mod driver;
 mod error;
 mod executor;
 pub mod expression;
+pub mod introspection;
 mod kiseri;
 pub mod operation_node;
 mod parser;

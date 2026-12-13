@@ -3,6 +3,9 @@
 use crate::query_builder::{
     DeleteQueryBuilder, InsertQueryBuilder, QueryContext, SelectQueryBuilder, UpdateQueryBuilder,
 };
+use std::sync::Arc;
+
+use crate::introspection::Introspection;
 use crate::schema::SchemaModule;
 
 /// Starts queries; [`Kiseri`](crate::Kiseri) dereferences to it.
@@ -55,5 +58,17 @@ impl QueryCreator {
     /// Since v0.1.0.
     pub fn schema(&self) -> SchemaModule {
         SchemaModule::new(self.context.clone())
+    }
+
+    /// Reads the database's schemas, tables, and columns. Inside a transaction,
+    /// `trx.introspection()` reads on its connection.
+    ///
+    /// Since v0.1.0.
+    pub fn introspection(&self) -> Introspection {
+        Introspection::new(Arc::clone(&self.context.introspector), self.clone())
+    }
+
+    pub(crate) fn context(&self) -> &QueryContext {
+        &self.context
     }
 }

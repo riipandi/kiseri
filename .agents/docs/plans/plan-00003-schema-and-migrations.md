@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-13T20:24:30+07:00
-updated: 2026-12-13T20:54:38+07:00
+updated: 2026-12-13T20:58:17+07:00
 phases:
     - id: 1
       title: Schema node tree and DDL compilation
@@ -9,8 +9,8 @@ phases:
       note: DDL nodes, transformer and visitor arms, compiler visits, strict DataTypeNode (Error::InvalidDataType), E'...' text on Postgres through a new append_string_literal hook. Fires the trigger of issue-00001 item 3 (the ledger flip waits for phase 8). Live round trip on SQLite and Postgres through compiled nodes. Docs sync stays in phase 8, as the plan says.
     - id: 2
       title: Schema builders
-      status: pending
-      note: —
+      status: committed (5ebbda6)
+      note: SchemaModule and the five builders (create_table, alter_table, drop_table, create_index, drop_index), add_column and add_column_with and the same _with split for constraints. tests/schema.rs ports 88 of Kysely's 147 testSql cases (59 skipped, listed in its module doc); each builder runs on in-memory SQLite and a real Postgres. New public names beyond the plan are listed in the phase report.
     - id: 3
       title: SQLite and Postgres introspectors
       status: pending
