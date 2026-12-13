@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-13T20:24:30+07:00
-updated: 2026-12-13T20:58:17+07:00
+updated: 2026-12-13T21:00:51+07:00
 phases:
     - id: 1
       title: Schema node tree and DDL compilation
@@ -13,8 +13,8 @@ phases:
       note: SchemaModule and the five builders (create_table, alter_table, drop_table, create_index, drop_index), add_column and add_column_with and the same _with split for constraints. tests/schema.rs ports 88 of Kysely's 147 testSql cases (59 skipped, listed in its module doc); each builder runs on in-memory SQLite and a real Postgres. New public names beyond the plan are listed in the phase report.
     - id: 3
       title: SQLite and Postgres introspectors
-      status: pending
-      note: —
+      status: committed (11cd804)
+      note: DatabaseIntrospector, Dialect::create_introspector, QueryCreator::introspection() returning an Introspection handle (get_schemas, get_tables, get_tables_with), plus is_foreign on TableMetadata. The Postgres query finds auto-increment through pg_depend and checks schema privilege by oid, so a concurrent drop of a schema cannot fail it. Tests on in-memory SQLite and Postgres, including a transaction.
     - id: 4
       title: Migration sources, SQL files, and checksums
       status: pending
