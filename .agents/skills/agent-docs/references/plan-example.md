@@ -55,8 +55,8 @@ phases:
 
 ## Execution rules
 
-- **Atomic commit per phase** is authorized; each phase's heading names its suggested commit message; the owner's per-phase go-ahead authorizes that phase's commit and nothing else.
-- **Execution waits for the owner's explicit "continue with phase N".** When the phases have all landed, the agent stops and recommends the closing commit message with its paths — it does not commit the closing state on its own.
+- **Atomic commit per phase**, each with the message its heading names, pushed to the plan's draft pull request; the owner's go-ahead names the phases it covers and authorizes their commits and pushes.
+- **Execution waits for the owner's go-ahead.** The closing ledger commit rides the last phase; merging the pull request waits for the owner's review.
 - <Project policies restated as the owner grants them — migration policy, reset consent, compatibility windows. Absent a grant: additive migrations, no destructive operation, compatibility kept.>
 - **The owner's parallel work is untouchable:** <the files and directories the owner named for this working session>.
 - **Per-phase validation runs before each phase's commit.**
