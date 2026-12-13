@@ -20,6 +20,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
+| `plans/plan-00004-cli-commands.md` | awaiting-approval: Roadmap Phase 3, the `kiseri` CLI (config and `.env` discovery, driver dispatch, migration, database, seed, and sql commands, Rust migrations through the user binary, the library for embedding); four owner picks open. |
 | `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
 | `research/rust-drivers.md` | tokio-postgres, pools, rusqlite, turso and libsql, support crates, runtime features; versions and traps. |
 | `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |
@@ -30,7 +31,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1. Phases 0 to 2 landed; Phase 3 (the CLI) is next. |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1. Phases 0 to 2 landed; Phase 3 (the CLI) is taken by plan-00004. |
 | `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reached SQL text without `AssertSqlSafe` (resolved by plan-00002 phase 1, `3bbb94f`), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (resolved by plan-00003 phase 1, `3567f16`); the unary minus stays parked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | The final audit of plan-00002: three low findings fixed (`b3f3782`), four low or informational items open with triggers (Postgres cleanup deadline, a dead SQLite worker, hot-path copies, integers in decode errors). |
 | `issues/issue-00004-migrator-table-name-edges.md` | Two edges of the migrator's table name: `status()` read another schema's table (resolved, plan-00003 follow-up), and the introspector hides only the default name (open, with its trigger; Kysely does the same). |
