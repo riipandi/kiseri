@@ -33,8 +33,6 @@ use crate::{Error, Result};
 #[derive(Clone)]
 pub(crate) struct QueryContext {
     pub(crate) compiler: Arc<dyn QueryCompiler>,
-    // Nothing reads it yet; plugins and the migrator will ask what the database supports.
-    #[allow(dead_code)]
     pub(crate) adapter: Arc<dyn DialectAdapter>,
     pub(crate) driver: Arc<dyn Driver>,
     pub(crate) introspector: Arc<dyn DatabaseIntrospector>,

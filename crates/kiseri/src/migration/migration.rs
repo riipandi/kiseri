@@ -21,10 +21,6 @@ pub type MigrationFn = for<'a> fn(&'a QueryCreator) -> BoxFuture<'a, Result<()>>
 const MAX_NAME_LENGTH: usize = 255;
 
 #[derive(Clone)]
-#[expect(
-    dead_code,
-    reason = "the statements and functions are read by the code that runs a migration"
-)]
 pub(crate) enum Kind {
     Sql {
         up: Vec<String>,
@@ -50,7 +46,7 @@ pub(crate) enum Kind {
 /// Two sources make migrations: [`read_sql_dir`](super::read_sql_dir) reads SQL files at run time,
 /// and `kiseri::migrations!` embeds both kinds at compile time. [`Migration::sql`] and
 /// [`Migration::rust`] build one from text and functions you hold. Like the builders, they never
-/// fail: a bad file name or SQL file is kept and returned by the `Migrator`
+/// fail: a bad file name or SQL file is kept and returned by the [`Migrator`](super::Migrator)
 /// before it runs anything.
 ///
 /// ```

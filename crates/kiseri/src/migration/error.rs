@@ -4,6 +4,9 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
+use super::{MigrationDirection, MigrationResult};
+use crate::Error;
+
 /// Why a migration could not be read, validated, or run. [`Error::Migration`](crate::Error::Migration)
 /// carries it.
 ///
@@ -39,6 +42,58 @@ pub enum MigrationError {
         line: usize,
         /// What is wrong.
         message: String,
+    },
+    /// A migration that ran failed. Its changes are rolled back when it ran in a transaction, and
+    /// the migrations before it keep theirs.
+    #[error("migration `{migration}` failed: {cause}")]
+    Failed {
+        /// The name of the migration that failed.
+        migration: String,
+        /// Whether it was going up or down.
+        direction: MigrationDirection,
+        /// What the database or the migration reported.
+        #[source]
+        cause: Box<Error>,
+        /// The migrations of this run that finished before it, in order.
+        completed: Vec<MigrationResult>,
+    },
+    /// An applied migration's file has changed since it ran. Restore it, or run with
+    /// `ignore_checksum`.
+    #[error("migration `{migration}` was applied with checksum {applied} but its file is now {current}")]
+    ChecksumMismatch {
+        /// The name of the migration.
+        migration: String,
+        /// The checksum recorded when it ran.
+        applied: String,
+        /// The checksum of the file now.
+        current: String,
+    },
+    /// A pending migration has a lower version than one that already ran. Renumber it, or run
+    /// with `allow_unordered`.
+    #[error("migration `{migration}` is pending but `{latest}`, a later version, already ran")]
+    OutOfOrder {
+        /// The pending migration.
+        migration: String,
+        /// The applied migration with the highest version.
+        latest: String,
+    },
+    /// An applied migration has no file.
+    #[error("migration `{migration}` was applied but its file is missing")]
+    Missing {
+        /// The name recorded in the migration table.
+        migration: String,
+    },
+    /// A rollback reaches a migration with no `down`, so nothing ran.
+    #[error("migration `{migration}` has no down, so it cannot be rolled back")]
+    Irreversible {
+        /// The migration that cannot be undone.
+        migration: String,
+    },
+    /// `migrate_to` named a migration that is neither applied nor pending.
+    #[error("no migration named `{name}`")]
+    NotFound {
+        /// The name asked for.
+        name: String,
     },
     /// A migration folder or file could not be read.
     #[error("cannot read `{path}`: {source}")]

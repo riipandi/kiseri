@@ -808,7 +808,7 @@ fn compilers_and_adapters_are_object_safe() {
     let adapters: Vec<Box<dyn DialectAdapter>> = vec![Box::new(PostgresAdapter), Box::new(SqliteAdapter)];
     assert!(adapters.iter().all(|a| a.supports_returning()));
     assert!(adapters[0].supports_transactional_ddl());
-    assert!(!adapters[1].supports_transactional_ddl());
+    assert!(adapters[1].supports_transactional_ddl());
 }
 
 #[test]

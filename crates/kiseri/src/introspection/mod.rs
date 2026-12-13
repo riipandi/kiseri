@@ -142,8 +142,8 @@ impl Introspection {
     }
 }
 
-/// Runs one of the introspectors' catalog statements. The text is a constant of the dialect, and
-/// the only value in it (the migrator's table name) is bound.
+/// Runs a statement the crate wrote itself: an introspector's catalog query or an adapter's lock
+/// statement. The text is a constant of the dialect, and a value in it is bound.
 pub(crate) async fn query(db: &QueryCreator, sql: &str, parameters: Vec<Value>) -> Result<Vec<Row>> {
     let query = CompiledQuery {
         sql: sql.to_owned(),
