@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K33), decision records (D1 to D49) with rejected alternatives, and the owner's decisions on the open items of plan-00002. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K51), decision records (D1 to D49) with rejected alternatives, and the owner's decisions on the open items of plan-00002. |
 
 ## Research
 

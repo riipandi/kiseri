@@ -78,6 +78,24 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K31 | Unordered and missing migrations | Errors unless allowed | Same, plus SHA-256 checksums of applied files | D27, D28 |
 | K32 | Seeds | kysely-ctl: directory order, no transaction | Name order, each in a transaction | D29 |
 | K33 | CLI and config | kysely-ctl nested commands; `kysely.config.ts` | `<group>:<verb>` commands; `kiseri.toml` plus the environment, one per app | D12, D30, D32 |
+| K34 | Schema builder scope | Builders for MySQL and MSSQL options, views, schemas, types, materialized views | Only what SQLite or Postgres can run; views, schemas, types, and materialized views wait for roadmap Phase 4 | plan-00003 P2 |
+| K35 | Text defaults on Postgres | `'…'` with `'` doubled, wrong when `standard_conforming_strings` is off | `E'…'` with `\` and `'` doubled; SQLite keeps `'` doubling | plan-00003 P4 |
+| K36 | Invalid column definitions | Plain thrown errors (`on_delete` without `references`, `stored` without a generated expression) | `Error::InvalidColumnDefinition` from `compile()` | plan-00003 phase 2 |
+| K37 | DDL option words | Strings for foreign key actions, `on commit`, and `cascade`/`restrict` | Enums: `OnModifyForeignAction`, `OnCommitAction`, `DropConstraintModifier` | plan-00003 phase 2 |
+| K38 | Column and constraint callbacks | Optional callback argument (`addColumn(name, type, build?)`) | Two methods: `add_column` and `add_column_with`, likewise `drop_column_with`; expressions through `column_expr` and `as_expr` | plan-00003 Q1 |
+| K39 | `renameConstraint` result | Returns the drop-constraint builder, whose `ifExists` fails | Returns `AlterTableExecutor` | plan-00003 phase 2 |
+| K40 | Postgres introspector query | `has_schema_privilege` by schema name; serial columns through `pg_get_serial_sequence` | By schema oid; auto-increment through `pg_depend`, so a schema dropped by another session mid-query does not fail the call | plan-00003 phase 3 |
+| K41 | SQLite introspector filter | `not like 'sqlite_%'` hides any table starting with `sqlite` plus one character | The underscore is escaped, so only `sqlite_` tables are hidden | plan-00003 phase 3 |
+| K42 | Migrator results | `MigrationResultSet { error, results }`, never throws; failed shows `Error`, the rest `NotExecuted` | `Result<Vec<MigrationResult>>`; `MigrationError::Failed` holds the results that finished | plan-00003 P11 |
+| K43 | Migration without `down` | Skipped on the way down, row kept | Validation fails with `MigrationError::Irreversible` before anything runs | plan-00003 Q3 |
+| K44 | Applied-migration order | By timestamp and name, with clock-skew handling | By batch, then version; no clock enters the order | plan-00003 P10 |
+| K45 | Migration lock and bootstrap | Creates the tables, then takes the lock; a vestigial lock table | Takes the lock first, one table; a dropped run kills its session so the lock never returns to the pool; the Postgres lock statement selects `pg_advisory_lock(..) is not null` | plan-00003 P6, phase 5 |
+| K46 | SQLite transactional DDL | `supportsTransactionalDdl` is `false` | `true`; a test proves DDL rolls back | plan-00003 P6 |
+| K47 | Migrator connection | Can run inside a caller's transaction | Takes `&Kiseri` and pins its own connection | plan-00003 P10 |
+| K48 | Down operations | `migrateTo(NO_MIGRATIONS)`; `migrateDown` one step | `reset()`; `migrate_down(n)`; `rollback_batch()` | plan-00003 P10 |
+| K49 | Migration hooks | None | `on_migrating`, `on_migrated`, `on_failed` | D33 |
+| K50 | `executed_at` | An ISO string from the client clock | The database's `current_timestamp` | plan-00003 P10 |
+| K51 | Migration loading | Modules imported at run time; files without a migration export are skipped | `migrations!` embeds the folder at compile time and a bad name or missing `up` is a compile error; `read_sql_dir` reads `.sql` and fails on `.rs` | plan-00003 P7, P9 |
 
 ## Decisions
 
@@ -439,7 +457,7 @@ Rejected: `Zoned` (Postgres stores no zone; a timestamp is the lossless form); `
 
 ### D44. `#[derive(FromRow)]`: SQLx's attributes in the `kiseri` namespace (owner, 2026-12-12)
 
-`#[derive(FromRow)]` is in `kiseri-macros` (`crates/kiseri-macros/src/from_row.rs:169`), re-exported by `kiseri` behind `derive`, and its attributes live in the `kiseri` namespace (`#[kiseri(rename_all = "camelCase")]`). The attribute set is SQLx's (`rename`, `rename_all`, `default`, `flatten`, `try_from`, `json`); errors point at the field span. Where it differs from SQLx:
+`#[derive(FromRow)]` is in `kiseri-macros` (`crates/kiseri-macros/src/from_row.rs:169`), re-exported by `kiseri` behind `macros`, and its attributes live in the `kiseri` namespace (`#[kiseri(rename_all = "camelCase")]`). The attribute set is SQLx's (`rename`, `rename_all`, `default`, `flatten`, `try_from`, `json`); errors point at the field span. Where it differs from SQLx:
 
 - Only structs with named fields; a tuple struct, an enum, or a union is a compile error at the item. SQLx's `skip` is not supported (kiseri has no per-field skip use yet). No tuple structs, no `skip`, and no container-level `default` in v0.1.0 (owner, 2026-12-12).
 - `default` is per field and fills a missing column only; a column that is present but fails to decode is still an error. SQLx's container-level `default` is not supported.
