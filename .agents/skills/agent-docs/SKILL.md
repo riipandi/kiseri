@@ -49,6 +49,7 @@ An archived file keeps its last status; its note says where live content went.
 A contract, written only on request (`references/plan-example.md`): Objective, Current state (verified `file:line`), Decisions (dated, rejected alternatives, cost), Execution rules, Phases (each with a checkable validation and a commit message), Test matrix, Out of scope.
 
 - No placeholder or `TBD` in `awaiting-approval`: every decision is made and dated, or asked.
+- A decision that departs from Kysely says so; when its phase lands, the difference becomes a row of "Differences with Kysely" in `architecture.md`.
 - Validation is a command, probe, or count, never "works correctly".
 - Code plans run in the safe order (`references/refactor-sequence-example.md`): contracts, implementations, callers, tests, cleanup; the riskiest phase names its undo.
 - Writing a plan includes shipping it for review, without asking: commit it on the work branch (`feat/…`), push, open a draft pull request, then ask only the open picks.
