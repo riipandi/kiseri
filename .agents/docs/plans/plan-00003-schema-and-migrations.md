@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-13T20:24:30+07:00
-updated: 2026-12-13T21:00:51+07:00
+updated: 2026-12-13T21:02:39+07:00
 phases:
     - id: 1
       title: Schema node tree and DDL compilation
@@ -59,7 +59,7 @@ Roadmap Phase 2 (`roadmap/roadmap-00001-port-phases.md`): after plan-00002 the f
 
 ## Decisions
 
-Proposed 2026-12-13; the owner's approval of this plan settles them. The owner approved P1 to P11 and the recommended answer to each of Q1 to Q4 on 2026-12-13.
+Proposed 2026-12-13; the owner's approval of this plan settles them. The owner approved P1 to P11 and the recommended answer to each of Q1 to Q4 on 2026-12-13. On 2026-12-13 the owner also approved the public names phases 1 to 3 added beyond the plan: `Error::InvalidColumnDefinition`, the enums `OnModifyForeignAction`, `OnCommitAction`, `DropConstraintModifier`, the methods `column_expr`, `as_expr`, `as_`, `drop_column_with` (with `DropColumnBuilder`), `Introspection::get_tables_with`, the field `TableMetadata.is_foreign`, and `rename_constraint` returning `AlterTableExecutor`.
 
 - **P1: `QueryCreator::schema()` returns `SchemaModule`** with `create_table`, `alter_table`, `drop_table`, `create_index`, `drop_index` (Kysely's `db.schema`). On `QueryCreator`, not `Kiseri`, so `trx.schema()` and `conn.schema()` work through the deref, as a Kysely transaction is a `Kysely`. Each builder takes `self`, has `compile()` and `execute() -> Result<()>`. Rejected: a schema method on `Kiseri` only (a migration runs inside a transaction).
 - **P2: port every method of Kysely's table, column, index, and drop builders that SQLite or Postgres can run.** Left out: MySQL or MSSQL only (`unsigned`, `modifyColumn`, `addIndex`/`dropIndex` on alter table, `identity`), and the builders for views, schemas, types, and materialized views (Phase 4). `autoincrement` compiles as Kysely's does per dialect. Rejected: a hand-picked subset (every gap becomes a raw-SQL workaround in migrations).
