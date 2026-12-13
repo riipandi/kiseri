@@ -30,7 +30,7 @@ rusqlite = { version = "0.44.0", features = ["bundled"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 uuid = { version = "1.29.3", default-features = false }
-syn = { version = "3.0.10", default-features = false, features = ["derive", "parsing", "printing", "proc-macro"] }
+syn = { version = "3.0.10", default-features = false, features = ["derive", "full", "parsing", "printing", "proc-macro"] }
 quote = "1.0.47"
 proc-macro2 = "1.0.107"
 kiseri = { version = "0.0.0", path = "crates/kiseri" }

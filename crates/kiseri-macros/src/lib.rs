@@ -1,9 +1,10 @@
 //! Procedural macros for `kiseri`: `#[derive(FromRow)]` and `migrations!`. Use them through `kiseri`'s
-//! `derive` feature rather than depending on this crate directly.
+//! `macros` feature rather than depending on this crate directly.
 //!
-//! Only `#[derive(FromRow)]` exists so far; the generated code names the core crate as `::kiseri`.
+//! The generated code names the core crate as `::kiseri`.
 
 mod from_row;
+mod migrations;
 
 use proc_macro::TokenStream;
 
@@ -38,6 +39,32 @@ use proc_macro::TokenStream;
 #[proc_macro_derive(FromRow, attributes(kiseri))]
 pub fn derive_from_row(input: TokenStream) -> TokenStream {
     match syn::parse::<syn::DeriveInput>(input).and_then(|input| from_row::expand(&input)) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.into_compile_error().into(),
+    }
+}
+
+/// Embeds the migrations of a folder at compile time, as a `Vec<kiseri::migration::Migration>`:
+/// `Migrator::new(&db, kiseri::migrations!("migrations"))`.
+///
+/// The path is relative to the manifest of the crate that calls the macro (`CARGO_MANIFEST_DIR`),
+/// so the same folder works from the application and from a CLI that runs its binary. Each
+/// `<version>_<name>.sql` file becomes a SQL migration with its text embedded. Each
+/// `<version>_<name>.rs` file is mounted as a module and must define
+/// `pub async fn up(db: &kiseri::QueryCreator) -> kiseri::Result<()>`; it may define a `down` with
+/// the same signature, and `pub const TRANSACTION: bool = false;` to run outside a transaction.
+/// Other files are ignored. A file name that does not parse, two files with one version, and a
+/// Rust file without `up` are compile errors that name the file.
+///
+/// The text of every file is embedded, so an edit rebuilds the crate and the checksum is the
+/// file's. A file added to the folder is not seen until the crate rebuilds for another reason,
+/// because tracking a folder from a macro is unstable on Rust 1.100; add
+/// `println!("cargo:rerun-if-changed=migrations");` to the crate's `build.rs`.
+///
+/// Since v0.1.0.
+#[proc_macro]
+pub fn migrations(input: TokenStream) -> TokenStream {
+    match syn::parse::<syn::LitStr>(input).and_then(|dir| migrations::expand(&dir)) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.into_compile_error().into(),
     }

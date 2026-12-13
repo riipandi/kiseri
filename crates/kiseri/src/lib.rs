@@ -19,8 +19,8 @@
 //!
 //! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
 //! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
-//! `Value::Timestamp` (`jiff`). `derive` re-exports `#[derive(FromRow)]` from `kiseri-macros`; its
-//! `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
+//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]` and `migrations!` from `kiseri-macros`; the
+//! derive's `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
 //! `serde::Deserialize`. `tracing` emits one `tracing` event per executed query, on the
 //! `kiseri::query` target: `DEBUG` when it succeeds and `ERROR` when it fails, with the SQL, the
 //! duration, the rows, the query id, and the outcome. Bound parameters are added only after
@@ -52,8 +52,8 @@ pub use driver::{AccessMode, CancelStrategy, IsolationLevel};
 pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
 pub use expression::{Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
-#[cfg(feature = "derive")]
-pub use kiseri_macros::FromRow;
+#[cfg(feature = "macros")]
+pub use kiseri_macros::{FromRow, migrations};
 pub use migration::Migrator;
 pub use operation_node::Op;
 pub use parser::data_type_parser::IntoDataType;
@@ -74,4 +74,34 @@ pub use value::Value;
 pub mod __private {
     #[cfg(feature = "json")]
     pub use serde_json;
+}
+
+/// Doc tests of `migrations!` over the folders in `tests/fixtures`: one that compiles, and the
+/// three mistakes the macro reports at compile time.
+#[cfg(all(doctest, feature = "macros"))]
+mod migrations_doctests {
+    /// ```
+    /// let migrations = kiseri::migrations!("tests/fixtures/migrations_ok");
+    /// assert_eq!(migrations[0].name(), "000001_create_wizard");
+    /// assert!(migrations[0].has_down());
+    /// ```
+    ///
+    /// A file name that is not `<version>_<name>`:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("tests/fixtures/migrations_bad_name");
+    /// ```
+    ///
+    /// Two files with one version:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("tests/fixtures/migrations_duplicate");
+    /// ```
+    ///
+    /// A Rust file without `up`:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("tests/fixtures/migrations_no_up");
+    /// ```
+    fn fixtures() {}
 }

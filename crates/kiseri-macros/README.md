@@ -9,7 +9,7 @@ Procedural macros for [kiseri](https://crates.io/crates/kiseri).
 - `#[derive(FromRow)]`, which decodes a query row into a struct with named fields. It reads each field from the column of the same name, and `#[kiseri(...)]` attributes change that: `rename_all` on the struct, and `rename`, `default`, `flatten`, `try_from`, and `json` on a field.
 - `migrations!("migrations")` (planned), which embeds a folder of Rust migrations into your binary at compile time.
 
-You do not depend on this crate directly. Turn on the `derive` feature of `kiseri` and use the macros from there.
+You do not depend on this crate directly. Turn on the `macros` feature of `kiseri` and use the macros from there.
 
 ## License
 

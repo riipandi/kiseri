@@ -1,6 +1,6 @@
 //! `#[derive(FromRow)]`: one test per attribute, over rows built by hand.
 
-#![cfg(feature = "derive")]
+#![cfg(feature = "macros")]
 
 use kiseri::{Error, FromRow, Row, Value};
 

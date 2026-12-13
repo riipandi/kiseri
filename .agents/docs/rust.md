@@ -6,7 +6,7 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
 ## Dependency direction
 
-- `kiseri` depends on no database driver and on one kiseri crate: `kiseri-macros`, optionally, behind its `derive` feature. `kiseri-macros` depends on no kiseri crate. Driver crates (`kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql`) depend on `kiseri`. `kiseri-cli` may depend on all of them.
+- `kiseri` depends on no database driver and on one kiseri crate: `kiseri-macros`, optionally, behind its `macros` feature. `kiseri-macros` depends on no kiseri crate. Driver crates (`kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql`) depend on `kiseri`. `kiseri-cli` may depend on all of them.
 - Runtime: `kiseri`, `kiseri-sqlite`, `kiseri-turso`, and `kiseri-macros` never depend on an async runtime (no `tokio::spawn`, no tokio types in public signatures). Only `kiseri-postgres` and `kiseri-cli` use tokio. The one exception is a dev-dependency: `kiseri-sqlite` has `tokio` so the README example's `#[tokio::main]` runs as a doc test; its own tests poll with a parked-thread `block_on`.
 - Every compiler, adapter, and introspector lives in `kiseri`, as in Kysely (`dialect/sqlite/`, `dialect/postgres/` hold both compiler and driver there; kiseri splits off only the driver). Shared SQL goes into the default compiler, and a dialect overrides a hook. A driver crate never depends on another driver crate.
 
