@@ -13,11 +13,11 @@ Kiseri can write one [`tracing`](https://docs.rs/tracing) event for each query i
 
 ## Turn it on
 
-Enable the `tracing` feature on `kiseri`, and add a subscriber of your choice. This one uses `tracing-subscriber`:
+Enable the `tracing` feature on `kiseri` (a local checkout, see [Installation](/guide/installation)), and add a subscriber of your choice. This one uses `tracing-subscriber`:
 
 ```toml
 [dependencies]
-kiseri = { git = "https://github.com/riipandi/kiseri", features = ["tracing"] }
+kiseri = { path = "../kiseri/crates/kiseri", features = ["tracing"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ```
 

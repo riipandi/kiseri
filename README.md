@@ -9,7 +9,7 @@ A SQL query builder for Rust. You build queries with method chains, kiseri turns
 
 Documentation: <https://riipandi.github.io/kiseri/>.
 
-> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so use a git dependency until v0.1.0. Schema builders, migrations, the CLI commands, and the Turso and libSQL drivers are not built. The [roadmap](#roadmap) lists what comes next.
+> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so depend on a local checkout until v0.1.0 (Cargo cannot fetch this repository as a `git` dependency, because it uses SHA-256 object IDs). Schema builders, migrations, the CLI commands, and the Turso and libSQL drivers are not built. The [roadmap](#roadmap) lists what comes next.
 
 ## Crates
 

@@ -8,7 +8,7 @@ description: What kiseri is, who it is for, and where the project stands.
 Kiseri is a SQL query builder for Rust. You build a query with method chains, kiseri turns it into a tree, and a dialect compiles that tree to SQL with bound parameters. There is no ORM and there are no hidden queries: the SQL you get is the SQL you asked for.
 
 :::warning Status
-Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres compilers, and drivers that run queries on both exist in the repository: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders and migrations come next. The published crates (0.0.0) have no API, so trying kiseri means a git dependency or a local checkout. Pages and features that are not built are marked **Planned**.
+Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres compilers, and drivers that run queries on both exist in the repository: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders and migrations come next. The published crates (0.0.0) have no API, so trying kiseri means a local checkout of the repository. Pages and features that are not built are marked **Planned**.
 :::
 
 ## Who it is for
@@ -38,7 +38,7 @@ Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by
 ## Next
 
 - [Comparison](/guide/comparison) sets kiseri next to SQLx, SeaQuery, and Diesel.
-- [Installation](/guide/installation) lists the CLI install channels, the crates, and how to add kiseri as a git dependency.
+- [Installation](/guide/installation) lists the CLI install channels, the crates, and how to add kiseri from a local checkout.
 - [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
 - [Running queries](/guide/running-queries) runs a query and reads its rows. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), [cancellation](/guide/cancellation), and [logging](/guide/logging) follow.
 - [Roadmap](/guide/roadmap) lists what comes first.
