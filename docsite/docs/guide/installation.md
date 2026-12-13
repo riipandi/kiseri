@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install the kiseri command, see which crates make up the library, and add kiseri and a driver to a project as a git dependency.
+description: Install the kiseri command, see which crates make up the library, and add kiseri and a driver to a project from a local checkout.
 ---
 
 # Installation
@@ -41,24 +41,30 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 
 ## Try the library
 
-`cargo add kiseri` gets 0.0.0 from crates.io, which has no API. Depend on the repository instead. Add `kiseri` and the driver for your database; pin a revision (`rev = "..."`) if you do not want a moving target, because names and signatures can change:
+`cargo add kiseri` gets 0.0.0 from crates.io, which has no API. Use a checkout of the repository instead. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories. Clone it next to your project with Git 2.29 or later:
+
+```sh
+git clone https://github.com/riipandi/kiseri
+```
+
+Then add `kiseri` and the driver for your database as path dependencies. Check out a tag or commit in the clone if you do not want a moving target, because names and signatures can change:
 
 ```toml
 [dependencies]
-kiseri = { git = "https://github.com/riipandi/kiseri", features = ["derive", "json", "uuid", "jiff"] }
-kiseri-sqlite = { git = "https://github.com/riipandi/kiseri", features = ["json", "uuid", "jiff"] }
+kiseri = { path = "../kiseri/crates/kiseri", features = ["derive", "json", "uuid", "jiff"] }
+kiseri-sqlite = { path = "../kiseri/crates/kiseri-sqlite", features = ["json", "uuid", "jiff"] }
 ```
 
 For Postgres, swap the driver and add tokio, which the Postgres driver needs. The SQLite driver runs on a thread of its own and needs no async runtime:
 
 ```toml
 [dependencies]
-kiseri = { git = "https://github.com/riipandi/kiseri", features = ["derive", "json", "uuid", "jiff"] }
-kiseri-postgres = { git = "https://github.com/riipandi/kiseri", features = ["json", "uuid", "jiff"] }
+kiseri = { path = "../kiseri/crates/kiseri", features = ["derive", "json", "uuid", "jiff"] }
+kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Or point at a local checkout with `kiseri = { path = "../kiseri/crates/kiseri" }`. Kiseri needs Rust 1.100 or later. Watch the [releases](https://github.com/riipandi/kiseri/releases) for the first one that ships the API.
+Kiseri needs Rust 1.100 or later. Watch the [releases](https://github.com/riipandi/kiseri/releases) for the first one that ships the API.
 
 ### Features
 
