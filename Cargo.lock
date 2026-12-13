@@ -344,6 +344,7 @@ dependencies = [
  "jiff",
  "kiseri-macros",
  "serde_json",
+ "sha2",
  "thiserror",
  "tracing",
  "uuid",

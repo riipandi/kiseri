@@ -82,6 +82,9 @@ pub enum Error {
         /// What is wrong.
         message: String,
     },
+    /// A migration could not be read or validated, or failed to run.
+    #[error("migration error: {0}")]
+    Migration(#[source] Arc<crate::migration::MigrationError>),
     /// The database rejected a query: a constraint failed, the SQL was invalid, and so on.
     #[error("database error: {0}")]
     Database(#[source] Arc<dyn DatabaseError>),
@@ -179,6 +182,12 @@ pub enum DatabaseErrorKind {
     CheckViolation,
     /// Any other failure.
     Other,
+}
+
+impl From<crate::migration::MigrationError> for Error {
+    fn from(error: crate::migration::MigrationError) -> Self {
+        Self::Migration(Arc::new(error))
+    }
 }
 
 /// Lets a builder take an [`Op`](crate::Op) and a string through one `TryInto<Op>` bound.

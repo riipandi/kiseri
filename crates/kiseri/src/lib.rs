@@ -32,6 +32,7 @@ mod executor;
 pub mod expression;
 pub mod introspection;
 mod kiseri;
+pub mod migration;
 pub mod operation_node;
 mod parser;
 pub mod query_builder;
