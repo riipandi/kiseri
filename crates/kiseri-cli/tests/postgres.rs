@@ -133,8 +133,10 @@ fn database_create_and_drop_quote_the_name() {
             .stderr
             .contains("does not exist")
     );
-    // `drop database if exists`: a second drop is not an error.
-    project.kiseri(&["database:drop"]).ok();
+    // A second drop is not an error, and says there was nothing to drop.
+    let again = project.kiseri(&["database:drop"]).ok();
+    assert!(again.stdout.starts_with("nothing to drop: database "), "{}", again.stdout);
+    assert!(again.stdout.contains("does not exist"), "{}", again.stdout);
 }
 
 #[test]

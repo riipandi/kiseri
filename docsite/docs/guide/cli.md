@@ -256,7 +256,7 @@ name                        state    batch  applied at
 000002_create_wizard_table  pending  -      -
 ```
 
-The state is `applied`, `pending`, `changed` (it ran, but its file changed since), or `missing` (it ran, but its file is gone). `applied at` is the database's own clock. A folder with no migrations prints `no migrations`.
+The state is `applied`, `pending`, `changed` (it ran, but its file changed since), or `missing` (it ran, but its file is gone). `applied at` is the database's own clock; on Postgres it also shows fractional seconds (`2026-12-14 06:16:37.123456`), so the sample above reads differently there. A folder with no migrations prints `no migrations`.
 
 ### migration:fix
 
@@ -300,7 +300,7 @@ created database /home/harry/hogwarts/hogwarts.db
 
 ### database:drop
 
-`kiseri database:drop [--force]` drops the database. On Postgres it runs `drop database if exists` through the `postgres` database, so a database that is already gone is not an error, but the server refuses while another session is connected to it. It refuses to drop `postgres` itself. On SQLite it deletes the file and its `-wal`, `-shm`, and `-journal` files, and prints `nothing to drop` when none exists. It checks the file first: one that does not start with the SQLite header (an empty file, which `database:create` writes, is fine) is an error and nothing is deleted, so a wrong path never removes someone else's file. It asks for [confirmation](#the-confirmation-on-destructive-commands) when the database is not local.
+`kiseri database:drop [--force]` drops the database. On Postgres it checks `pg_database` through the `postgres` database, then runs `drop database if exists`, so a database that is already gone is not an error: it prints `nothing to drop: database <name> does not exist`. The server refuses while another session is connected to it. It refuses to drop `postgres` itself. On SQLite it deletes the file and its `-wal`, `-shm`, and `-journal` files, and prints `nothing to drop: <path> does not exist` when none exists. It checks the file first: one that does not start with the SQLite header (an empty file, which `database:create` writes, is fine) is an error and nothing is deleted, so a wrong path never removes someone else's file. It asks for [confirmation](#the-confirmation-on-destructive-commands) when the database is not local.
 
 ```text
 dropped database /home/harry/hogwarts/hogwarts.db

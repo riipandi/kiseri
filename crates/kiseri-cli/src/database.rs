@@ -12,7 +12,7 @@ use crate::context::{Context, open_postgres};
 use crate::error::CliError;
 use crate::guard;
 use crate::migration::{self, Source};
-use crate::session::{Engine, Session, identifier, statement, table, word};
+use crate::session::{Engine, Session, identifier, statement, table, text, word};
 use crate::url::{PostgresAddress, Target, maintenance_url};
 
 /// The database every Postgres server has, where `create database` and `drop database` run.
@@ -67,6 +67,18 @@ async fn drop_database(target: &Target) -> Result<(), CliError> {
                 )));
             }
             let admin = open_postgres(&maintenance_url(url))?;
+            // The double cast makes the server truncate a name past 63 bytes, as `create database` did.
+            let found = admin
+                .run(&statement(
+                    "select 1 from pg_database where datname = cast(cast(",
+                    vec![text(&name), word(" as text) as name)")],
+                ))
+                .await?;
+            if found.rows.is_empty() {
+                say(&format!("nothing to drop: database {name} does not exist"));
+                return Ok(());
+            }
+            // `if exists` stays: another session may drop the database after the check.
             admin
                 .run(&statement("drop database if exists ", vec![identifier(&name)]))
                 .await?;

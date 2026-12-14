@@ -6,7 +6,9 @@ use std::sync::Arc;
 use kiseri::dialect::Dialect;
 use kiseri::driver::TransactionSettings;
 use kiseri::driver::{Driver, QueryResult};
-use kiseri::operation_node::{ExpressionNode, IdentifierNode, RawNode, RootNode, SchemableIdentifierNode, TableNode};
+use kiseri::operation_node::{
+    ExpressionNode, IdentifierNode, RawNode, RootNode, SchemableIdentifierNode, TableNode, ValueNode,
+};
 use kiseri::sql::AssertSqlSafe;
 use kiseri::{Kiseri, QueryCompiler, QueryId};
 
@@ -95,6 +97,14 @@ pub(crate) fn user_sql(text: &str) -> RootNode {
 /// A quoted name, such as the database in `create database <name>`.
 pub(crate) fn identifier(name: &str) -> ExpressionNode {
     ExpressionNode::Identifier(IdentifierNode { name: name.to_owned() })
+}
+
+/// A text value the compiler binds as a parameter, never writes into the SQL.
+pub(crate) fn text(value: &str) -> ExpressionNode {
+    ExpressionNode::Value(ValueNode {
+        value: kiseri::Value::Text(value.to_owned()),
+        immediate: false,
+    })
 }
 
 /// A quoted table or view name, with its schema when it has one.
