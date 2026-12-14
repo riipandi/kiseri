@@ -30,5 +30,10 @@ json = ["kiseri/json"]
 uuid = ["kiseri/uuid"]
 jiff = ["kiseri/jiff"]
 
+# Cargo builds an example without its features by default; this one needs the three value types.
+[[example]]
+name = "11_value_types"
+required-features = ["json", "uuid", "jiff"]
+
 [lints]
 workspace = true

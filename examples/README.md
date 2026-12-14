@@ -1,6 +1,6 @@
 # Examples
 
-Runnable programs that show kiseri against a real database. There are none yet: kiseri has no API to show until its first release.
+Runnable programs that show kiseri against a real database. There are no example crates yet. The SQLite examples, from a first query to migrations, are Cargo examples of `kiseri-sqlite`: see [`crates/kiseri-sqlite/examples/`](../crates/kiseri-sqlite/examples/README.md).
 
 ## Layout
 

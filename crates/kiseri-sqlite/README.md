@@ -32,6 +32,10 @@ let gryffindor = db
 
 The SQL itself is compiled by `kiseri`; this crate only executes it.
 
+## Examples
+
+Eleven runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/crates/kiseri-sqlite/examples) go from a first query to joins, transactions, raw SQL, migrations, and streaming. Run one with `cargo run -p kiseri-sqlite --example 01_basic`.
+
 ## License
 
 Licensed under either of [Apache License 2.0](https://github.com/riipandi/kiseri/blob/main/LICENSE-APACHE) or [MIT license](https://github.com/riipandi/kiseri/blob/main/LICENSE-MIT) at your option.
