@@ -1,0 +1,68 @@
+/* The query-flow diagram (ExecutionDiagram.tsx). Every color is a theme variable, so light and dark need no
+   rules of their own. The viewBox is 360 wide, so the text stays near 1:1 down to a 390px screen. */
+.k-flow {
+  max-width: 400px;
+  margin: 24px auto;
+}
+
+.k-flow svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--rp-font-family-base);
+}
+
+.k-flow__box rect {
+  fill: var(--rp-c-bg-soft);
+  stroke: var(--rp-c-divider);
+  stroke-width: 1;
+}
+
+.k-flow__box--edge rect {
+  stroke: var(--k-accent);
+  stroke-width: 1.5;
+}
+
+.k-flow__badge {
+  fill: var(--k-accent);
+}
+
+.k-flow__num {
+  fill: var(--k-on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.k-flow__title {
+  fill: var(--rp-c-text-0);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.k-flow__note {
+  fill: var(--rp-c-text-2);
+  font-size: 12px;
+}
+
+.k-flow__arrow {
+  stroke: var(--rp-c-text-3);
+  stroke-width: 1.5;
+}
+
+.k-flow__head {
+  fill: var(--rp-c-text-3);
+}
+
+/* A step that is not built: dashed, no fill, muted text. */
+.k-flow__planned rect {
+  fill: none;
+  stroke: var(--rp-c-text-3);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.k-flow__planned text {
+  fill: var(--rp-c-text-3);
+  font-size: 12px;
+}

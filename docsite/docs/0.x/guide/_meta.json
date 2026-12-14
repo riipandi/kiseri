@@ -6,6 +6,7 @@
   { "type": "divider" },
   { "type": "section-header", "label": "Core" },
   "query-builder",
+  "how-a-query-runs",
   "running-queries",
   "transactions",
   "schema",

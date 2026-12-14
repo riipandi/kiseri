@@ -2,6 +2,7 @@ import './index.css';
 import './layout.css';
 import './home.css';
 import './releases.css';
+import './flow.css';
 import './motion.css';
 import { useEffect } from 'react';
 import { Layout as BaseLayout } from '@rspress/core/theme-original';
