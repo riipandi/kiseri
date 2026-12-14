@@ -18,6 +18,8 @@ tokio-postgres = { workspace = true, optional = true }
 deadpool-postgres = { workspace = true, optional = true }
 # Cleanup that `Drop` cannot await (a rollback, a cancel) runs as a spawned task.
 tokio = { workspace = true, optional = true }
+async-io = { workspace = true, optional = true }
+async-net = { workspace = true, optional = true }
 
 [dev-dependencies]
 # `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
@@ -26,13 +28,19 @@ serde_json.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 jiff.workspace = true
 kiseri-conformance.workspace = true
+# The runtime tests and the integration tests (`#[tokio::test]`, a tokio mutex, timers).
+tokio = { workspace = true, features = ["macros", "rt", "io-util", "net", "sync", "time"] }
 
 [features]
-default = ["driver"]
+default = ["driver", "runtime-tokio"]
 # `PostgresDriver` and the libraries it wraps (`tokio-postgres`, `deadpool-postgres`, `tokio`). Without
 # it the crate is the dialect alone (compiler, adapter, introspector), which compiles Postgres SQL and
 # pulls in no database client.
 driver = ["dep:tokio-postgres", "dep:deadpool-postgres", "dep:tokio", "dep:futures-core"]
+# `TokioRuntime`, the tokio services behind the `Runtime` trait. On by default.
+runtime-tokio = ["driver", "tokio/rt", "tokio/net", "tokio/time"]
+# `SmolRuntime`, the same services on `async-io` and `async-net`. Additive with `runtime-tokio`.
+runtime-smol = ["driver", "dep:async-io", "dep:async-net"]
 # Each forwards to the core feature of the same name and, with `driver`, enables the matching native
 # Postgres type in `tokio-postgres`.
 json = ["kiseri/json", "tokio-postgres?/with-serde_json-1"]

@@ -1,12 +1,12 @@
 ---
 status: in-progress
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-15T01:47:02+07:00
+updated: 2026-12-15T01:57:30+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T01:57:30+07:00: the Runtime trait, Socket, TokioRuntime (a captured Handle, keepalive on, nodelay), SmolRuntime (async-io and async-net, a thread per spawned task driven by async_io::block_on, no executor crate; the socket adapter polls readiness through Async and std Read/Write, so no futures-io), features runtime-tokio (default) and runtime-smol; one shared check (tcp, refused connection, unix, spawn, sleep) runs on each runtime; just verify and just hack green"
     - id: 2
       title: Connections and the pool without deadpool-postgres
       status: pending
