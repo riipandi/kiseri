@@ -40,15 +40,10 @@ export function releaseSections() {
     for (const node of tree.children ?? []) {
       if (node.type === 'element' && node.tagName === 'h2') {
         const unreleased = textOf(node).includes('Unreleased');
-        const badge = element(
-          'span',
-          ['release__badge', unreleased ? 'release__badge--unreleased' : 'release__badge--latest'],
-          [],
-        );
-        // The first published release is the latest; Unreleased always sits above it.
-        const label = unreleased ? 'Unreleased' : seenRelease ? '' : 'Latest';
+        // The heading already says "Unreleased", so a badge only marks the newest published release.
+        const label = unreleased || seenRelease ? '' : 'Latest';
         if (!unreleased) seenRelease = true;
-        badge.children = label ? [{ type: 'text', value: label }] : [];
+        const badge = element('span', ['release__badge', 'release__badge--latest'], label ? [{ type: 'text', value: label }] : []);
         meta = element('div', ['release__meta'], [node]);
         body = element('div', ['release__body']);
         hasDate = false;

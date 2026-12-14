@@ -209,3 +209,8 @@
     align-self: center;
   }
 }
+
+/* Rspress has no per-page switch for the Copy Markdown button. */
+.rp-doc:has(.release) .rp-llms-container {
+  display: none;
+}
