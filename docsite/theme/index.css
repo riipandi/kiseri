@@ -54,15 +54,32 @@ html:not(.rp-dark):not(.dark) {
   --rp-code-block-bg: #f6f8fa;
   --rp-code-title-bg: #edf0f3;
 
-  --shiki-token-keyword: #0f766e;
-  --shiki-token-string: #9a3412;
-  --shiki-token-string-expression: #9a3412;
-  --shiki-token-function: #1e40af;
-  --shiki-token-constant: #6d28d9;
-  --shiki-token-parameter: #92400e;
-  --shiki-token-comment: #5f6b7a;
-  --shiki-token-punctuation: #3b4654;
-  --shiki-token-link: #0f766e;
+  /* Syntax tokens (TanStack Highlight's th-* classes). Teal for keywords, warm for strings. */
+  --th-keyword: #0f766e;
+  --th-string: #9a3412;
+  --th-function: #1e40af;
+  --th-command: #1e40af;
+  --th-number: #6d28d9;
+  --th-literal: #6d28d9;
+  --th-type: #92400e;
+  --th-variable: #92400e;
+  --th-attr: #92400e;
+  --th-property: #0e7490;
+  --th-heading: #0f766e;
+  --th-tag: #0f766e;
+  --th-selector: #0f766e;
+  --th-link: #0f766e;
+  --th-code-inline: #9a3412;
+  --th-comment: #5f6b7a;
+  --th-operator: #3b4654;
+  --th-meta: #5f6b7a;
+  --th-inserted: #15803d;
+  --th-deleted: #b91c1c;
+  --th-line-highlight: #14b8a620;
+  --th-line-inserted: #16a34a1f;
+  --th-line-deleted: #dc26261a;
+  --th-line-warning: #f59e0b26;
+  --th-line-error: #dc26261f;
 
   --rp-container-tip-text: #0f766e;
   --rp-container-tip-bg: #14b8a614;
@@ -112,16 +129,6 @@ html.dark {
   --rp-code-block-bg: #0f151c;
   --rp-code-title-bg: #141c25;
 
-  --shiki-token-keyword: #5eead4;
-  --shiki-token-string: #fdba74;
-  --shiki-token-string-expression: #fdba74;
-  --shiki-token-function: #93c5fd;
-  --shiki-token-constant: #c4b5fd;
-  --shiki-token-parameter: #fcd34d;
-  --shiki-token-comment: #7d8a98;
-  --shiki-token-punctuation: #9aa7b4;
-  --shiki-token-link: #5eead4;
-
   --rp-container-tip-text: #5eead4;
   --rp-container-tip-bg: #14b8a61a;
   --rp-container-tip-border: #14b8a64d;
@@ -138,6 +145,37 @@ html.dark {
   --rp-container-danger-bg: #ef44441a;
   --rp-container-danger-border: #ef44444d;
   --rp-container-danger-code-bg: #ef444426;
+}
+
+/* The home page demo panel is dark in both themes. */
+html.rp-dark,
+html.dark,
+.k-demo {
+  --th-keyword: #5eead4;
+  --th-string: #fdba74;
+  --th-function: #93c5fd;
+  --th-command: #93c5fd;
+  --th-number: #c4b5fd;
+  --th-literal: #c4b5fd;
+  --th-type: #fcd34d;
+  --th-variable: #fcd34d;
+  --th-attr: #fcd34d;
+  --th-property: #67e8f9;
+  --th-heading: #5eead4;
+  --th-tag: #5eead4;
+  --th-selector: #5eead4;
+  --th-link: #5eead4;
+  --th-code-inline: #fdba74;
+  --th-comment: #7d8a98;
+  --th-operator: #9aa7b4;
+  --th-meta: #7d8a98;
+  --th-inserted: #86efac;
+  --th-deleted: #fca5a5;
+  --th-line-highlight: #2dd4bf26;
+  --th-line-inserted: #4ade8024;
+  --th-line-deleted: #f8717126;
+  --th-line-warning: #fbbf2426;
+  --th-line-error: #f8717129;
 }
 
 /* Browser surfaces that would otherwise keep default styling. */
@@ -255,6 +293,61 @@ html {
 .rp-codeblock__content :where(pre) {
   padding-inline: 1.125rem;
 }
+
+/* Code tokens. The highlighter emits one tree for both themes; the --th-* variables switch it. */
+.th-keyword { color: var(--th-keyword); }
+.th-string { color: var(--th-string); }
+.th-function { color: var(--th-function); }
+.th-command { color: var(--th-command); }
+.th-number { color: var(--th-number); }
+.th-literal { color: var(--th-literal); }
+.th-type { color: var(--th-type); }
+.th-variable { color: var(--th-variable); }
+.th-attr { color: var(--th-attr); }
+.th-property { color: var(--th-property); }
+.th-heading { color: var(--th-heading); font-weight: 600; }
+.th-tag { color: var(--th-tag); }
+.th-selector { color: var(--th-selector); }
+.th-link { color: var(--th-link); }
+.th-code-inline { color: var(--th-code-inline); }
+.th-comment { color: var(--th-comment); }
+.th-operator { color: var(--th-operator); }
+.th-meta { color: var(--th-meta); }
+.th-inserted { color: var(--th-inserted); }
+.th-deleted { color: var(--th-deleted); }
+
+/* A line is a block only when a fence marks lines. It bleeds over the pre's side padding so a
+   marked line is a band across the whole block. */
+.th-line {
+  display: inline-block;
+  width: max-content;
+  min-width: calc(100% + 2.25rem);
+  margin-inline: -1.125rem;
+  padding-inline: 1.125rem;
+}
+
+.th-line--highlighted { background: var(--th-line-highlight); }
+.th-line--inserted { background: var(--th-line-inserted); }
+.th-line--deleted { background: var(--th-line-deleted); }
+.th-line--warning { background: var(--th-line-warning); }
+.th-line--error { background: var(--th-line-error); }
+
+/* Focus dims every other line until the block is hovered. */
+.th-code:has(.th-line--focused) .th-line:not(.th-line--focused) { opacity: 0.55; transition: opacity 0.15s; }
+.th-code:has(.th-line--focused):hover .th-line { opacity: 1; }
+
+.th-code--line-numbers code { counter-reset: th-line; }
+.th-code--line-numbers .th-line::before {
+  content: attr(data-line);
+  display: inline-block;
+  width: 2ch;
+  margin-right: 1rem;
+  color: var(--th-comment);
+  text-align: right;
+  user-select: none;
+}
+
+.th-decoration { text-decoration: underline wavy var(--th-deleted); text-underline-offset: 3px; }
 
 /* Callouts: hairline box, a node marks the title instead of a side stripe. */
 .rp-callout {

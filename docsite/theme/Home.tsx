@@ -1,6 +1,7 @@
 import { useFrontmatter } from '@rspress/core/runtime';
 import { Link } from '@rspress/core/theme-original';
-import type { ReactNode } from 'react';
+import { renderNodesToHtml, renderTokens } from '@tanstack/highlight/core';
+import { highlighter } from './highlight';
 
 interface Action {
   theme?: 'brand' | 'alt';
@@ -22,68 +23,23 @@ const installRows = [
 
 const repo = 'https://github.com/riipandi/kiseri';
 
-// Token helpers: one class per token kind, colored in home.css.
-const K = ({ children }: { children: ReactNode }) => <span className="k-tok-kw">{children}</span>;
-const S = ({ children }: { children: ReactNode }) => <span className="k-tok-str">{children}</span>;
-const F = ({ children }: { children: ReactNode }) => <span className="k-tok-fn">{children}</span>;
-const P = ({ children }: { children: ReactNode }) => <span className="k-tok-punct">{children}</span>;
-const V = ({ children }: { children: ReactNode }) => <span className="k-tok-param">{children}</span>;
+const rustExample = `let wizards = db
+    .select_from("wizard as w")
+    .inner_join("house as h", "h.id", "w.house_id")
+    .select(["w.first_name", "h.name as house"])
+    .and_where("h.name", "=", "Gryffindor")
+    .order_by("w.first_name")
+    .compile()?;`;
 
-function RustExample() {
-  return (
-    <code>
-      <K>let</K> wizards <P>=</P> db{'\n'}
-      {'    '}
-      <P>.</P>
-      <F>select_from</F>
-      <P>(</P>
-      <S>"wizard as w"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>inner_join</F>
-      <P>(</P>
-      <S>"house as h"</S>
-      <P>,</P> <S>"h.id"</S>
-      <P>,</P> <S>"w.house_id"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>select</F>
-      <P>([</P>
-      <S>"w.first_name"</S>
-      <P>,</P> <S>"h.name as house"</S>
-      <P>])</P>
-      {'\n    '}
-      <P>.</P>
-      <F>and_where</F>
-      <P>(</P>
-      <S>"h.name"</S>
-      <P>,</P> <S>"="</S>
-      <P>,</P> <S>"Gryffindor"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>order_by</F>
-      <P>(</P>
-      <S>"w.first_name"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>compile</F>
-      <P>()?;</P>
-    </code>
-  );
-}
+const sqlExample = `select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id" where "h"."name" = $1 order by "w"."first_name"`;
 
-function SqlExample() {
-  return (
-    <code>
-      <K>select</K> "w"."first_name", "h"."name" <K>as</K> "house" <K>from</K> "wizard" <K>as</K> "w" <K>inner join</K>{' '}
-      "house" <K>as</K> "h" <K>on</K> "h"."id" = "w"."house_id" <K>where</K> "h"."name" = <V>$1</V> <K>order by</K>{' '}
-      "w"."first_name"
-    </code>
-  );
+const paramsExample = '["Gryffindor"]';
+
+// The markup comes from the same highlighter the docs build uses, so the prerendered page and the
+// hydrated one match.
+function Highlighted({ code, lang }: { code: string; lang: string }) {
+  const html = renderNodesToHtml(renderTokens(highlighter.tokenize(code, { lang }).tokens));
+  return <code dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function Arrow() {
@@ -171,7 +127,7 @@ export function Home() {
             <div className="k-pane">
               <div className="k-pane__title">Rust</div>
               <pre className="k-pane__code" tabIndex={0} aria-label="Rust query builder example">
-                <RustExample />
+                <Highlighted code={rustExample} lang="rust" />
               </pre>
             </div>
             <div className="k-demo__seam" aria-hidden="true">
@@ -180,15 +136,11 @@ export function Home() {
             <div className="k-pane">
               <div className="k-pane__title">Postgres SQL</div>
               <pre className="k-pane__code k-pane__code--wrap" tabIndex={0} aria-label="Compiled Postgres SQL">
-                <SqlExample />
+                <Highlighted code={sqlExample} lang="sql" />
               </pre>
               <div className="k-pane__params">
                 <span>parameters</span>
-                <code>
-                  <P>[</P>
-                  <S>"Gryffindor"</S>
-                  <P>]</P>
-                </code>
+                <Highlighted code={paramsExample} lang="json" />
               </div>
             </div>
           </div>

@@ -184,6 +184,9 @@ importers:
       '@rspress/core':
         specifier: 2.2.0
         version: 2.2.0(@rspack/core@2.3.7(@swc/helpers@0.5.24))(micromark-util-types@2.0.3)(micromark@4.0.3)
+      '@tanstack/highlight':
+        specifier: 1.2.12
+        version: 1.2.12
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -392,6 +395,10 @@ packages:
 
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
+
+  '@tanstack/highlight@1.2.12':
+    resolution: {integrity: sha512-5QTL7DhqmzcVFVZhQmdrZyywI2L6hy0MX/lU1BJJarDrs7lARJnmt10MkZ9qHiPri8FSiHOtfjRSGnHOd6xnpw==}
+    engines: {node: '>=18'}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -1464,6 +1471,8 @@ snapshots:
   '@shikijs/vscode-textmate@10.1.0': {}
 
   '@swc/helpers@0.5.24': {}
+
+  '@tanstack/highlight@1.2.12': {}
 
   '@tybys/wasm-util@0.10.5':
     dependencies:

@@ -31,7 +31,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
   - Macros: `syn` 3, `quote`, `proc-macro2` (`kiseri-macros`).
   - CLI: `clap` (derive), `clap_complete`, `toml`, `serde`, and `serde_json` (writes the JSON of `kiseri sql`; owner, 2026-12-14). `kiseri-cli` turns on the `json`, `uuid`, and `jiff` features of `kiseri` and `kiseri-postgres` so Postgres columns of those types print. `.env` files are read by kiseri's own parser, not `dotenvy`.
   - Tests: `insta` for SQL snapshots.
-  - Docsite (dev dependencies, pinned exactly): `@fontsource-variable/geom` and `@fontsource-variable/jetbrains-mono`, the self-hosted fonts (owner, 2026-12-12).
+  - Docsite (dev dependencies, pinned exactly): `@fontsource-variable/geom` and `@fontsource-variable/jetbrains-mono`, the self-hosted fonts (owner, 2026-12-12); `@tanstack/highlight`, the syntax highlighter (owner, 2026-12-15).
 - No backward compatibility (early-stage project): a replaced name or shape is removed, not aliased.
 - Supply chain: `cargo deny check` (advisories, bans, licenses, sources; `deny.toml`) is part of `just verify`. `.github/dependabot.yml` opens one weekly pull request for cargo and one for GitHub Actions, minor and patch grouped, after a three-day cooldown.
 

@@ -1,4 +1,5 @@
 import { defineConfig } from '@rspress/core';
+import { rehypeHighlight } from './theme/rehypeHighlight';
 
 const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
@@ -30,6 +31,12 @@ export default defineConfig({
     ['meta', { property: 'og:image:alt', content: 'Kiseri: a SQL query builder for Rust' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
+  markdown: {
+    rehypePlugins: [rehypeHighlight],
+    // Rspress always runs Shiki before the plugins above. With no language loaded, no lazy
+    // loading, and no default language, it matches no block and leaves them for rehypeHighlight.
+    shiki: { langs: [], lazy: false, defaultLanguage: undefined },
+  },
   themeConfig: {
     socialLinks: [{ icon: 'github', mode: 'link', content: 'https://github.com/riipandi/kiseri' }],
     editLink: { docRepoBaseUrl: 'https://github.com/riipandi/kiseri/tree/main/docsite/docs' },
