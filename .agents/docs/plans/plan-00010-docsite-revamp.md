@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-15T03:09:38+07:00
-updated: 2026-12-15T03:09:38+07:00
+updated: 2026-12-15T03:11:38+07:00
 phases:
     - id: 1
       title: Versioned docs with a 0.x switcher
@@ -99,6 +99,10 @@ The owner also chose to delete `CHANGELOG.md`. The docsite release notes become 
   - `clarity` for the copy.
   - `agent-docs` for the ledger.
   - `playwright-cli` for screenshots.
+
+## Approval
+
+The owner approved every phase (1 to 6) on 2026-12-15.
 
 ## Execution rules
 
