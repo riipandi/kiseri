@@ -119,4 +119,4 @@ This snippet needs the `json`, `uuid`, and `jiff` features of `kiseri` and of `k
 
 ## Cancellation and transactions on SQLite
 
-A transaction starts with a plain `begin`. When a query's future or stream is dropped in the middle, `CancelQuery` and `KillSession` both interrupt the statement (SQLite has no session to kill), and `IgnoreQuery` lets it finish. SQLite rolls back an interrupted write, and the whole transaction when the write ran inside one. See [Cancellation](/guide/cancellation).
+A transaction starts with a plain `begin`. When a query's future or stream is dropped in the middle, `CancelQuery` and `KillSession` both interrupt the statement (SQLite has no session to kill), and `IgnoreQuery` lets it finish. SQLite rolls back an interrupted write, and the whole transaction when the write ran inside one. See [Cancellation](/guide/operations/cancellation).

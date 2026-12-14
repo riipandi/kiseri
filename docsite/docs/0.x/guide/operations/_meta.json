@@ -1,5 +1,5 @@
 [
-  { "type": "file", "name": "../errors" },
-  { "type": "file", "name": "../cancellation" },
-  { "type": "file", "name": "../logging" }
+  { "type": "file", "name": "errors", "label": "Errors" },
+  { "type": "file", "name": "cancellation", "label": "Cancellation" },
+  { "type": "file", "name": "logging", "label": "Logging" }
 ]

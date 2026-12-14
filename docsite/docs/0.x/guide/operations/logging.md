@@ -78,7 +78,7 @@ ERROR kiseri::query: sql="insert into \"house\" (\"name\") values (?)" duration_
 | `outcome` | `ok`, or the kind of the error (see below) |
 | `parameters` | The bound values, only when you ask for them (see below) |
 
-`outcome` is one of `ok`, `unique_violation`, `foreign_key_violation`, `not_null_violation`, `check_violation`, `database_error` (any other error the database reports), `cancelled`, `connection_busy`, `transaction_aborted`, `transaction_committed`, `driver_error`, or `error` (anything else, such as a row that fails to decode). A query that does not compile never reaches the database, so it has no event. They match the variants of [`Error`](/guide/errors).
+`outcome` is one of `ok`, `unique_violation`, `foreign_key_violation`, `not_null_violation`, `check_violation`, `database_error` (any other error the database reports), `cancelled`, `connection_busy`, `transaction_aborted`, `transaction_committed`, `driver_error`, or `error` (anything else, such as a row that fails to decode). A query that does not compile never reaches the database, so it has no event. They match the variants of [`Error`](/guide/operations/errors).
 
 The error message is never logged. A database can repeat the values of a failed statement in its message, and the message is the one place those values would leak into a log you did not mean to fill with them.
 
@@ -107,4 +107,4 @@ The setting belongs to the instance it was set on and to what you make from it: 
 - `begin`, `commit`, and `rollback` of a [transaction](/guide/transactions). A savepoint command runs as a query, so it is logged.
 - A failure to get a connection, such as `ConnectionBusy`. The event needs a query that ran.
 - A [stream](/guide/running-queries/streams) emits one event when it ends or fails, with the rows of the whole read. Its duration includes the time your code spends between chunks. A stream that you drop before its end emits no event.
-- A query that you cancel by dropping its future. See [Cancellation](/guide/cancellation).
+- A query that you cancel by dropping its future. See [Cancellation](/guide/operations/cancellation).

@@ -61,7 +61,7 @@ A database that ends a transaction on its own after a failed statement, as SQLit
 
 `before_query` runs before each query with the `CancelStrategy` that applies if the query is dropped: `IgnoreQuery`, `CancelQuery` (the default of a dialect), or `KillSession`. Use it to prepare what the strategy needs. The Postgres driver reads the backend process id once per connection, and only for the strategies that cancel.
 
-`abort_query` runs instead of `release_connection` when the future or stream that was running a query is dropped before it finished. It takes the connection with it, and it cannot wait. Start the cancellation the strategy asks for, and keep the connection out of use until that is done, because a late cancel must not hit the next caller's query. The default drops the connection, which is right for `IgnoreQuery` when dropping a connection frees it. [Cancellation](/guide/cancellation) shows what a user sees.
+`abort_query` runs instead of `release_connection` when the future or stream that was running a query is dropped before it finished. It takes the connection with it, and it cannot wait. Start the cancellation the strategy asks for, and keep the connection out of use until that is done, because a late cancel must not hit the next caller's query. The default drops the connection, which is right for `IgnoreQuery` when dropping a connection frees it. [Cancellation](/guide/operations/cancellation) shows what a user sees.
 
 ### Streaming
 
@@ -84,7 +84,7 @@ Map each failure to the `Error` variant that says what happened, so a caller can
 | A column holds a type that `Value` cannot, or a value fails to convert | `Error::Decode { column, message }`, naming the column |
 | Anything else: I/O, a closed connection, a pool error, a value that cannot be bound | `Error::Driver(Arc<dyn Error + Send + Sync>)`, with the cause as the source |
 
-`DatabaseError::kind` returns a `DatabaseErrorKind`: `UniqueViolation` (a primary key violation too), `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, or `Other`. The enum is `#[non_exhaustive]`. Postgres maps SQLSTATEs and SQLite maps extended result codes; do the same with your database's codes. [Errors](/guide/errors#databaseerror) shows what a user does with them, and `as_any` lets them downcast to your own type.
+`DatabaseError::kind` returns a `DatabaseErrorKind`: `UniqueViolation` (a primary key violation too), `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, or `Other`. The enum is `#[non_exhaustive]`. Postgres maps SQLSTATEs and SQLite maps extended result codes; do the same with your database's codes. [Errors](/guide/operations/errors#databaseerror) shows what a user does with them, and `as_any` lets them downcast to your own type.
 
 ## A sketch
 

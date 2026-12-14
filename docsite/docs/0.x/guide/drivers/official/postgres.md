@@ -154,7 +154,7 @@ let db = Kiseri::new(PostgresDialect::new(driver));
 
 - **Set `sslmode=require`.** The default mode is `prefer`, which uses TLS only when the server offers it. A server that answers "no" to the TLS request, or a machine in the middle that answers for it, makes the driver go on in the clear, and nothing fails. With `require`, a server without TLS is an error. The connector decides how strictly the certificate is checked (the host name, the trusted roots).
 - The connector is asked for a TLS session with the `host` of the connection string, also when `hostaddr` gives the address to dial, so a certificate is checked against the name.
-- The same connector secures the cancel request that a [pool of one](/guide/cancellation#postgres) sends. A driver built without `tls` sends that request in the clear.
+- The same connector secures the cancel request that a [pool of one](/guide/operations/cancellation#postgres) sends. A driver built without `tls` sends that request in the clear.
 
 ## Binding values by server type
 
@@ -304,6 +304,6 @@ println!("{}", letter.get::<jiff::Timestamp>("delivered_at")?);
 
 ## Transactions and cancellation on Postgres
 
-Transactions take an isolation level and an access mode: see [Transactions](/guide/transactions/manual#isolation-level-and-access-mode-postgres). A transaction dropped before it ends goes to a task that rolls it back before the pool hands its connection out again. Cancellation runs a `pg_cancel_backend` or `pg_terminate_backend` call on a second pooled connection: see [Cancellation](/guide/cancellation).
+Transactions take an isolation level and an access mode: see [Transactions](/guide/transactions/manual#isolation-level-and-access-mode-postgres). A transaction dropped before it ends goes to a task that rolls it back before the pool hands its connection out again. Cancellation runs a `pg_cancel_backend` or `pg_terminate_backend` call on a second pooled connection: see [Cancellation](/guide/operations/cancellation).
 
-Server errors come back as `Error::Database` with a [kind](/guide/errors#databaseerror) matched by SQLSTATE, plus the constraint and table the server names. `kiseri_postgres::PostgresError` gives the rest of the server's fields.
+Server errors come back as `Error::Database` with a [kind](/guide/operations/errors#databaseerror) matched by SQLSTATE, plus the constraint and table the server names. `kiseri_postgres::PostgresError` gives the rest of the server's fields.
