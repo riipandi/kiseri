@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-15T03:09:38+07:00
-updated: 2026-12-15T03:55:00+07:00
+updated: 2026-12-15T04:10:00+07:00
 phases:
     - id: 1
       title: Versioned docs with a 0.x switcher
@@ -66,8 +66,17 @@ phases:
         handover-00010 written, handover-00009 archived.
     - id: 6
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: >-
+        Green, no commit of its own. just docsite-build and rumdl check clean; link crawl 23 pages,
+        1369 links, 0 broken; the version switcher on all 22 pages with /guide/introduction at 200;
+        the release.yml awk on v0.0.0 gives 12 lines; layout measured compact (container 1280,
+        sidebar 240, outline 200) and wide (1400, 260, 200) in light and dark, 390px without a
+        horizontal scroll, the stored layout applied before first paint on reload; landing CTAs,
+        star count (ok, 403, offline, bad body, cached revisit), install copy, and demo tabs checked;
+        just verify green (735 tests, the README doc test, cargo deny). The only CHANGELOG hits left
+        are this plan, the index and handover rows, the line in shape.md and CONTRIBUTING.md that
+        says it is gone, and .git internals.
 ---
 
 # Revamp the docsite: versions, release notes, layout, and landing page
