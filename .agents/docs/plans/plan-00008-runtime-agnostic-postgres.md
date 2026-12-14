@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-15T02:12:51+07:00
+updated: 2026-12-15T02:15:23+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
@@ -14,11 +14,11 @@ phases:
     - id: 3
       title: The driver builder replaces from_pool
       status: pending
-      note: "blocked on issue-00006: the builder's tls(connector) cannot take a MakeTlsConnect without tokio-postgres's runtime feature; the owner picks an option first"
+      note: "runs after phase 4; blocked on issue-00006: the builder's tls(connector) cannot take a MakeTlsConnect without tokio-postgres's runtime feature; the owner picks an option first"
     - id: 4
       title: A deadline for cleanup tasks
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T02:15:23+07:00: ran before phase 3 (phase 3 waits on issue-00006 and phase 4 does not need the builder), so phase 3 runs after phase 4; spawn_cleanup races the whole cleanup task against a 30 s CLEANUP_DEADLINE (500 ms under cfg(test)) through Runtime::sleep and the stored runtime, expiry drops the task and Held closes the client, the control connection of a cancel is held too; test: a TCP proxy that stops forwarding on command, a pool of one, an open transaction dropped, the client held before the deadline and gone within it, the next checkout a fresh working connection, on tokio and on smol (fails with the deadline removed); just verify, hack, test-sqlite, test-pg x3 green; issue-00002's cleanup item resolved"
     - id: 5
       title: The conformance suite on smol
       status: pending

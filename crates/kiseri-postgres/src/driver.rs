@@ -21,13 +21,20 @@ use tokio_postgres::{Config, Error as PgError, Portal, Row as PgRow, RowStream, 
 use crate::bind::Param;
 use crate::decode::decode_row;
 use crate::error::map_error;
-use crate::pool::{Client, Manager, Pool};
+use crate::pool::{Client, Manager, Pool, with_timeout};
 #[cfg(feature = "runtime-tokio")]
 use crate::runtime::TokioRuntime;
 
 /// How long `connect` waits for a free connection, for a new one to open, and for a recycled one
 /// to answer, before the query fails.
 const POOL_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How long a cleanup task (a rollback, a cancel) may run before its connection is closed instead
+/// of returned to the pool.
+#[cfg(not(test))]
+const CLEANUP_DEADLINE: Duration = Duration::from_secs(30);
+#[cfg(test)]
+const CLEANUP_DEADLINE: Duration = Duration::from_millis(500);
 
 /// A PostgreSQL driver: a pool of `tokio-postgres` connections.
 ///
@@ -220,12 +227,18 @@ impl Drop for Held {
 
 /// Runs `cleanup` on the pool's runtime with the pooled client. A runtime that cannot run it
 /// drops the task, and the client is closed (see [`Held`]): the server ends the session and rolls
-/// back.
+/// back. A cleanup still running after `CLEANUP_DEADLINE` (a connection that stalls, such as a
+/// dead network with no reset) is dropped the same way, so a stalled link cannot hold the pool's
+/// connections for as long as the operating system waits.
 fn spawn_cleanup<Fut>(backends: &Backends, client: Client, cleanup: impl FnOnce(Held) -> Fut)
 where
     Fut: Future<Output = ()> + Send + 'static,
 {
-    backends.spawn(Box::pin(cleanup(Held(Some(client)))));
+    let runtime = Arc::clone(backends.pool.manager().runtime());
+    let cleanup = cleanup(Held(Some(client)));
+    backends.spawn(Box::pin(async move {
+        with_timeout(&*runtime, Some(CLEANUP_DEADLINE), cleanup).await;
+    }));
 }
 
 /// Removes the client from the pool and closes it; the pool opens a fresh one when it needs one.
@@ -286,13 +299,17 @@ async fn abort(client: Held, backends: Arc<Backends>, strategy: CancelStrategy, 
 /// Runs `pg_cancel_backend(pid)` or `pg_terminate_backend(pid)` on another pooled connection, as
 /// Kysely's control client does. False when no such connection is available or the call failed.
 async fn signal_backend(backends: &Backends, function: &str, pid: i32) -> bool {
-    match backends.control().await {
-        Some(control) => control
-            .execute(&format!("select {function}($1)"), &[&pid])
-            .await
-            .is_ok(),
-        None => false,
-    }
+    let Some(control) = backends.control().await else {
+        return false;
+    };
+    // Held, so a cleanup that runs out of time closes this connection too, mid-statement.
+    let control = Held(Some(control));
+    let sent = control
+        .execute(&format!("select {function}($1)"), &[&pid])
+        .await
+        .is_ok();
+    control.release();
+    sent
 }
 
 /// `begin`, or `start transaction` with the isolation level and access mode, as Kysely does.
@@ -706,3 +723,6 @@ async fn read_chunk(
     }
     Ok((rows, stream.rows_affected()))
 }
+
+#[cfg(test)]
+mod tests;

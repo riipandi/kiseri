@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-15T02:12:51+07:00
+updated: 2026-12-15T02:15:23+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -34,7 +34,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 3 landed (Phase 3, the CLI, by plan-00004); RI-6 and RI-7 are parked from Phase 3. |
-| `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), two items open with triggers (the Postgres cleanup deadline, plan-00008 phase 4; the hot-path copies, measured by `just bench`, numbers in the file). Open. |
+| `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), one item open with a trigger (the hot-path copies, measured by `just bench`, numbers in the file). Open. |
 | `issues/issue-00006-tls-connector-trait-needs-the-runtime-feature.md` | open: `MakeTlsConnect` needs `tokio-postgres`'s `runtime` feature, which plan-00008 turns off, so the builder's `tls(connector)` needs a pick (a kiseri trait, a `tls` feature, or `runtime` back on). |
 | `handover/handover-00008-and-where-and-kebab-markers.md` | partial: what plan-00009 landed per commit (phases 1 to 4: `and_where` and the kebab-case markers, K72, D8, D37), the ledger moves, open threads (phase 5, the final validation; plan-00008 awaiting approval; issue-00002's two considering items), and the traps (the stale-name grep matches the new names; `grep` skips hidden directories; markers are lowercase). |
 | `archive/handover-00007-open-issue-items.md` | partial, superseded by handover-00008 (its open threads are settled): what plan-00007 landed per commit (phases 1 to 3 and 5 to 8; phase 4 moved to plan-00008), K70 and K71, the ledger moves, and the traps (`grep` skips hidden directories; a new public field breaks struct literals in the docs). |
