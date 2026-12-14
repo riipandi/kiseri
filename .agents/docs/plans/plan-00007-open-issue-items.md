@@ -1,12 +1,12 @@
 ---
 status: approved
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T22:11:45+07:00
+updated: 2026-12-14T22:13:01+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
-      status: pending
-      note: —
+      status: done
+      note: "`unary_operation` spaces a `-` before an operand that starts with `-`; snapshots on both dialects; K70; issue-00001 resolved"
     - id: 2
       title: Decode errors name the variant, not the integer
       status: pending

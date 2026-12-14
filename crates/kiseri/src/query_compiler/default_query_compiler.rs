@@ -964,8 +964,16 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         self.operator(&node.operator)?;
         if node.operator.operator != Op::Minus {
             self.append(" ");
+            return self.expression(&node.operand);
         }
-        self.expression(&node.operand)
+        // `-` over text that starts with `-` (the immediate `-1`) would otherwise write `--`, a
+        // line comment that swallows the rest of the statement.
+        let start = self.sql.len();
+        self.expression(&node.operand)?;
+        if self.sql[start..].starts_with('-') {
+            self.sql.insert(start, ' ');
+        }
+        Ok(())
     }
 }
 

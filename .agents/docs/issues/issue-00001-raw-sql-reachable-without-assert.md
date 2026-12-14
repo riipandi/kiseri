@@ -1,8 +1,8 @@
 ---
 status: considering
 created: 2026-12-12T18:17:14+07:00
-updated: 2026-12-13T23:18:28+07:00
-summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode), now sealed, and two compiler edges reachable only through hand-built nodes: the text immediate is resolved (plan-00003 phase 1), the unary minus stays parked."
+updated: 2026-12-14T22:12:54+07:00
+summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode), now sealed, and two compiler edges reachable only through hand-built nodes: the text immediate is resolved (plan-00003 phase 1), the unary minus is resolved (plan-00007 phase 1)."
 count: 3
 ---
 
@@ -22,11 +22,12 @@ Found by the phase 8 security pass of plan-00001 (identifier quoting, literal es
 
 ## Unary minus before a negative immediate writes a SQL comment
 
-- status: considering (trigger: a builder method or plugin that makes a unary `-` node, such as an `eb.neg`)
+- status: resolved (plan-00007 phase 1; K70)
   area: kiseri/query_compiler
   summary: `unary_operation` writes no space after `-` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:963`), so `-` over an immediate `-1` compiles to `--1`, a line comment that swallows the rest of the statement (reproduced through `PostgresQueryCompiler` on a hand-built tree: `select --1 from wizard where secret = 1`). No builder makes a unary minus today and `sql::lit(-1)` is only reachable as an operand of a binary operator, which is spaced, so it is unreachable from the public builders. Kysely's compiler has the same code.
-  plan: none yet
-  trigger: the first builder or plugin that builds `UnaryOperationNode` with `Op::Minus`; the fix is to write a space when the operand text starts with `-`, with a snapshot test per dialect.
+  plan: plan-00007 phase 1 fixed it ahead of the trigger: `unary_operation` writes a space when the operand's text starts with `-` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:963`).
+  evidence: `unary_minus_over_a_negative_immediate_is_spaced` (`crates/kiseri/tests/query_compiler.rs:556`) asserts text and parameters through `PostgresQueryCompiler` and `SqliteQueryCompiler`: `- -1`, `-$1` and `-?`, `- -"id"`; `just verify` green.
+  trigger: none.
 
 ## A text immediate escapes `'` only
 
