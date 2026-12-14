@@ -213,6 +213,18 @@ fn rollback_to_keeps_the_named_migration() {
         .kiseri(&["migration:rollback", "--to", "000009_azkaban"])
         .failed();
     assert!(unknown.stderr.contains("000009_azkaban"), "{}", unknown.stderr);
+
+    // 000002 and 000003 are pending now: a rollback never applies them.
+    let pending = project
+        .kiseri(&["migration:rollback", "--to", "000003_create_spell_table"])
+        .failed();
+    assert!(
+        pending.stderr.contains("000003_create_spell_table") && pending.stderr.contains("not applied"),
+        "{}",
+        pending.stderr
+    );
+    assert!(pending.stdout.is_empty(), "{}", pending.stdout);
+    assert_tables(&project, &["kiseri_migration", "wizard"]);
 }
 
 #[test]

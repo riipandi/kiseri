@@ -146,7 +146,7 @@ pub enum MigrationCommand {
         /// Roll back this many migrations instead of the last batch
         #[arg(long, value_name = "N", conflicts_with = "to")]
         step: Option<usize>,
-        /// Roll back until this migration is the last one applied
+        /// Roll back until this applied migration is the last one applied; a migration that is not applied is an error
         #[arg(long, value_name = "NAME")]
         to: Option<String>,
         /// Do not compare the checksums of applied migrations

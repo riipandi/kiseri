@@ -64,6 +64,18 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             ignore_checksum,
         } => {
             let migrator = migrator(context, source, false, *ignore_checksum)?;
+            if let (None, Some(name)) = (step, to) {
+                // `migrate_to` applies a pending target; a rollback never applies anything.
+                let status = migrator.status().await?;
+                if status
+                    .iter()
+                    .any(|entry| entry.name == *name && entry.state == MigrationState::Pending)
+                {
+                    return Err(CliError::Invalid(format!(
+                        "cannot roll back to `{name}`: it is not applied; `--to` names a migration that stays applied"
+                    )));
+                }
+            }
             let undone = match (step, to) {
                 (Some(steps), _) => migrator.migrate_down(*steps).await?,
                 (None, Some(name)) => migrator.migrate_to(name).await?,

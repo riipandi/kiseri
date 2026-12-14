@@ -223,7 +223,7 @@ On Postgres, a second migrator that starts while another holds the migration loc
 | --- | --- |
 | no flag | The last batch, whole |
 | `--step 2` | The last two applied migrations |
-| `--to 000001_create_house_table` | Everything newer than that migration, so it is the last one applied. If that migration is still pending, the command applies migrations up to it instead |
+| `--to 000001_create_house_table` | Everything newer than that migration, so it is the last one applied. A migration that is not applied (pending, or no such name) is an error, and nothing runs: `--to` never applies a migration |
 
 `--step` and `--to` cannot be combined. A rollback that reaches a migration with no `Down` section fails before it changes anything, so a batch is never half undone. It prints `rolled back  <name>  (<n> ms)` per migration, or `nothing to roll back`.
 
