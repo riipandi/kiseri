@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-15T02:45:33+07:00
+updated: 2026-12-15T02:49:53+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
@@ -33,8 +33,8 @@ phases:
       note: "2026-12-15T02:45:33+07:00: D67 (supersedes D2's Postgres and runtime clauses and D46's pool clauses; records P1 to P7, Q5, Q6, and the rejected options), D2 and D46 marked and fixed in place, the other deadpool-postgres and from_pool mentions fixed (target shape, D65, the CLI driver-features record, K73's reference), rust-drivers.md verdicts (deadpool-postgres dropped, deadpool core adopted), rust.md, crates/AGENTS.md, shape.md, the index rows and counts (D1 to D67, K1 to K73), roadmap RI-3 and RI-4 landed, handover-00009 written and handover-00008 archived; the stale grep leaves only history lines that describe the replacement; rumdl check . green"
     - id: 8
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "`just verify` (735 tests), `just test-sqlite`, `just test-pg` three runs (90 conformance cases on smol, the same on tokio), `just hack`, `cargo package --workspace` green; the smol build without `tls` has tokio with `io-util`, `sync`, `bytes`, `default` only; the CLI live run was done in phase 3; `rust.md` lines on TLS and decode errors brought up to date"
 ---
 
 # Run the Postgres driver on any async runtime
