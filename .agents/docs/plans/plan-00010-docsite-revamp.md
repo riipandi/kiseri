@@ -1,12 +1,20 @@
 ---
 status: in-progress
 created: 2026-12-15T03:09:38+07:00
-updated: 2026-12-15T03:11:38+07:00
+updated: 2026-12-15T03:18:25+07:00
 phases:
     - id: 1
       title: Versioned docs with a 0.x switcher
-      status: pending
-      note: —
+      status: done
+      note: >-
+        Verified in @rspress/core 2.2.0: version folders are the only content Rspress scans
+        (docs/0.x); the default version has no URL prefix, so every URL is unchanged (55 output
+        files identical, link crawl 0 broken before and after). Its own switcher renders only from
+        two versions (NavVersions: items.length > 1), so theme/VersionSwitcher.tsx draws the same
+        dropdown for one version. A page outside the version folders routes, but the other
+        versions' nav and switcher link to a missing /<version>/ copy, so releases.md goes in the
+        default version folder (phase 2). Quirk: the default version's own switcher entry drops the
+        first path segment of the current page (CONTRIBUTING.md, Adding a version).
     - id: 2
       title: Release notes move into the docsite
       status: pending
