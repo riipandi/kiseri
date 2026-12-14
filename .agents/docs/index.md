@@ -20,6 +20,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
+| `plans/plan-00007-open-issue-items.md` | awaiting-approval: settle the open items of issues 1, 2, and 4 (unary minus spacing, decode error text, dead SQLite worker cancel threads, a Postgres cleanup deadline, `DatabaseMetadataOptions::migration_table`, hot-path timings); owner picks decided 2026-12-14; awaiting the phase go-ahead. |
 | `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
 | `research/rust-drivers.md` | tokio-postgres, pools, rusqlite, turso and libsql, support crates, runtime features; versions and traps. |
 | `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |
