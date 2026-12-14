@@ -32,6 +32,6 @@ features:
     status: Unreleased
     details: Every query compiles to text you can inspect without a database. There is no lazy loading and no identity map.
   - title: The kiseri command
-    status: Placeholder
-    details: Install it with Homebrew, cargo-binstall, or cargo install. `kiseri init` and `kiseri completions` work; the migration, seed, database, and sql commands are not implemented yet.
+    status: Unreleased
+    details: Run and roll back migrations, seed a database, create or drop it, and run one-off queries from the terminal. Configured by kiseri.toml and DATABASE_URL, and a project that embeds Rust migrations can add the same commands to its own CLI.
 ---

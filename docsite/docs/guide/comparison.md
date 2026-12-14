@@ -35,8 +35,8 @@ Checked against SQLx 0.9.1, SeaQuery 1.0.2, and Diesel 2.4.1 on 2026-12-12. Each
 | --- | --- | --- | --- | --- |
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | SQL files, embedded with `migrate!`. Reversible ones are `.up.sql` and `.down.sql` pairs | Not in SeaQuery. SeaORM's `sea-orm-migration` writes migrations in Rust, with `up` and `down` | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code. Each runs in its own transaction by default |
 | Rollback | The last batch, the last N, or back to a named migration | `sqlx migrate revert`, for reversible migrations | `migrate down`, or `-n` for the last N, from `sea-orm-cli` | `diesel migration revert` runs the most recent `down.sql`. `redo` reverts and reapplies it |
-| CLI | `kiseri`: migrations, seeds, database commands, one-off queries. Planned | `sqlx-cli`: `database create`, `migrate`, and `prepare` for the offline query cache | None in SeaQuery. `sea-orm-cli` runs migrations and generates entities | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
-| Maturity | Unreleased. The tree, the compilers, the SQLite and Postgres drivers, the schema builders, and the migrator are in the repository; the CLI is not | 0.9.1, published 2026-11-18. Not yet 1.0 | 1.0.2, published 2026-08-12 | 2.4.1, published 2026-12-04 |
+| CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the kiseri command](/guide/cli) | `sqlx-cli`: `database create`, `migrate`, and `prepare` for the offline query cache | None in SeaQuery. `sea-orm-cli` runs migrations and generates entities | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
+| Maturity | Unreleased. The tree, the compilers, the SQLite and Postgres drivers, the schema builders, the migrator, and the CLI are in the repository | 0.9.1, published 2026-11-18. Not yet 1.0 | 1.0.2, published 2026-08-12 | 2.4.1, published 2026-12-04 |
 
 ## When each is the better choice
 
@@ -46,7 +46,7 @@ Pick SQLx when you want to write SQL yourself and have the compiler check it. `q
 
 ### SeaQuery
 
-Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, transactions, schema builders, and a migrator with the builder, and plans plugins and a CLI to follow, with SQLite and Postgres as the first two databases.
+Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, transactions, schema builders, and a migrator with the builder, and a CLI with it, and plans plugins to follow, with SQLite and Postgres as the first two databases.
 
 ### Diesel
 
