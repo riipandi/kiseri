@@ -14,7 +14,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | A difference from Kysely, deliberate or forced, found while planning, porting, or testing | `architecture.md`, a row of "Differences with Kysely" pointing at its record |
 | A path, tool, or command | `shape.md` |
 | Findings from reading upstream code (Kysely, SQLx, other prior art) | `research/` |
-| A public item | its rustdoc, and `README.md` when the front page example changes |
+| A public item | its rustdoc, and the docsite page that shows it |
 | A user-visible change (API, emitted SQL, CLI) | an entry on the release notes page, `docsite/docs/0.x/releases.md` ("Release notes" below) |
 | Any user-visible change (a feature, a fix, a status change) | the pages of `docsite/docs/` that describe it, in the same change, with every Rust snippet run before it lands |
 | A change that removes or adds a known limit (a feature that lands, a trade-off that changes, a new gap found) | `docsite/docs/0.x/guide/limitations.md`, in the same commit; the page is the one list of what kiseri cannot do, and the release notes only record what changed |
