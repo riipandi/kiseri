@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-14T00:51:31+07:00
-updated: 2026-12-14T13:21:09+07:00
+updated: 2026-12-14T13:44:58+07:00
 phases:
     - id: 1
       title: CLI library, config discovery, and driver dispatch
@@ -37,8 +37,8 @@ phases:
       note: "committed 2026-12-14 as docs: record the CLI as built and close plan-00004; D12, D33, D61 refined to the tree, roadmap Phase 3 landed with RI-6 (Rust seeds) and RI-7 (Windows runner) parked, handover-00004 written (partial until phase 9), handover-00003 archived; the plan stays here until phase 9 passes"
     - id: 9
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-14, matrix green at f18eac3: just verify (702 tests, 49 doctests), just test-sqlite (122), just test-pg three runs (247 each), just hack (286 runs), just deny, just docsite-build, rumdl, cargo package --workspace (7 crates); live SQLite and Postgres runs match guide/cli.md, no scratch databases left. security-review findings fixed in b2441cd (guard follows tokio-postgres host, hostaddr, and @ parsing and fails closed; mask_url; control characters escaped in sql output; TOML errors carry no values; SQLite drop checks the header; the runner command is printed and split before ${VAR} expansion); review mismatches fixed in 7cc5ef9 (rollback --to refuses a pending target) and f18eac3 (command doc comments no longer reach an embedder's help); 1468a1a prints nothing to drop for a missing Postgres database. Branch synced with main in merge 5352d1a (MigrationError::LockTimeout, 780fbed). The owner kept the remote guard to D31's commands.""
 ---
 
 # Ship the `kiseri` CLI: config, migration, seed, database, and sql commands
