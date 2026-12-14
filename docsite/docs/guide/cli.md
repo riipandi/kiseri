@@ -213,6 +213,8 @@ An applied file that was edited is an error as well, and `migration:status` show
 error: migration error: migration `000001_create_house_table` was applied with checksum f6fd0bae7dbf28175cc026c0927e4d1e101d6a671f63a4ce6c6ce0a728d93f3b but its file is now bd1d58ab8265d3f41b46afd50d70c0d928303504ff8e126e477adf9cb3ecda0a
 ```
 
+On Postgres, a second migrator that starts while another holds the migration lock waits for it, and gives up after an hour with `waited 3600s for the migration lock and gave up: another migrator holds it` (`MigrationError::LockTimeout`) before it touches the database. SQLite has one connection and takes no lock.
+
 ### migration:rollback
 
 `kiseri migration:rollback [--step <N> | --to <NAME>] [--ignore-checksum]` undoes migrations newest first, running each `Down` section.

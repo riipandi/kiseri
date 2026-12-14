@@ -37,9 +37,8 @@ Open threads:
 2. `migration:rollback --to <name>` is `Migrator::migrate_to`, so a pending target is applied; its help text says only "roll back". Decide whether to reword the help or refuse a pending target (D60 records the behavior).
 3. An embedder that flattens `SeedCommand` into its own `#[derive(Parser)]` sees that enum's doc comment, "The `seed:` commands. Since v0.1.0.", as its own `--help` text, even with `#[command(about = ...)]` set. The doc comments of the exported enums carry the `Since` line the repository requires, which suggests clap reads the enum's doc comment as the command's about text. The fix is in how those comments are written, not in the guide; the cause is unconfirmed.
 4. `execute` reads only the `.sql` files of the folder. A project with Rust migrations has no way to embed them in its own clap CLI except `kiseri_cli::run`, whose command line is kiseri's. D33 first promised embedded migrations in `Context`; widening `execute` is a public API decision.
-5. The Postgres lock timeout is still an `Error::Driver` (handover-00003, thread 4); `MigrationError::LockTimeout` does not exist, so no doc names it.
-6. Postgres has no TLS in the CLI (RI-4 parks it), and `sqlite::memory:` with `--seed` runs the seeds on a second, empty database. Both are in the guide's known limits.
-7. The pull request for `feat/cli-commands` (#14); merging and cutting v0.1.0 wait for the owner.
+5. Postgres has no TLS in the CLI (RI-4 parks it), and `sqlite::memory:` with `--seed` runs the seeds on a second, empty database. Both are in the guide's known limits.
+6. The pull request for `feat/cli-commands` (#14); merging and cutting v0.1.0 wait for the owner.
 
 The traps:
 
