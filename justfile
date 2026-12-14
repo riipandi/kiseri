@@ -149,10 +149,10 @@ doc *args: kache
 deny:
     cargo deny check
 
-[doc('Check every feature of every crate on its own (needs cargo-hack)')]
+[doc('Test every feature of every crate on its own (needs cargo-hack)')]
 [group('quality')]
 hack: kache
-    cargo hack check --workspace --each-feature --no-dev-deps
+    cargo hack test --workspace --each-feature
 
 [doc('The full gate before a change claims done')]
 [group('quality')]

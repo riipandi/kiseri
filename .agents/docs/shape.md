@@ -73,7 +73,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`; `just` loads `.env` only when it exists, so export the variable otherwise); runs `kiseri-postgres` and `kiseri-cli`, ignored tests too, with `--all-features` so the `json`, `uuid`, and `jiff` tests run. The CLI tests create their own uniquely named databases on that server with `database:create` and drop them with `database:drop` |
 | Docs | `just doc` | rustdoc, `-D warnings` |
 | Supply chain | `just deny` | `cargo deny check` |
-| Features | `just hack` | `cargo hack --each-feature`, once crates have features |
+| Features | `just hack` | `cargo hack test --each-feature`: every feature of every crate, built and tested on its own |
 | All | `just verify` | format-check, check, lint, test, doc, deny |
 | Containers | `just compose-up`, `compose-down`, `compose-psql`, `compose-logs`, `compose-cleanup`; `just docker-build [tag]`, `just docker-run [tag] <args>` | Postgres for `just test-pg`; `compose-up` waits for the health check. `docker-run` mounts the working directory at `/work` and passes `DATABASE_URL` through |
 | Docsite | `just docsite-dev`, `just docsite-build` | needs Node 22.12+ and pnpm; both run `pnpm install --frozen-lockfile` in `docsite/` first |

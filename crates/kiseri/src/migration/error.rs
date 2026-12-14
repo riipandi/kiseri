@@ -95,6 +95,15 @@ pub enum MigrationError {
         /// The name asked for.
         name: String,
     },
+    /// Another migrator held the migration lock for the whole wait, so this run gave up before
+    /// it touched the database. Only Postgres waits for the lock; SQLite has one connection.
+    ///
+    /// Since v0.1.0.
+    #[error("waited {waited:?} for the migration lock and gave up: another migrator holds it")]
+    LockTimeout {
+        /// How long the run waited.
+        waited: std::time::Duration,
+    },
     /// A migration folder or file could not be read.
     #[error("cannot read `{path}`: {source}")]
     Io {
@@ -104,4 +113,22 @@ pub enum MigrationError {
         #[source]
         source: Arc<std::io::Error>,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn a_lock_timeout_says_how_long_it_waited() {
+        let error = MigrationError::LockTimeout {
+            waited: Duration::from_secs(3600),
+        };
+        assert_eq!(
+            error.to_string(),
+            "waited 3600s for the migration lock and gave up: another migrator holds it"
+        );
+    }
 }
