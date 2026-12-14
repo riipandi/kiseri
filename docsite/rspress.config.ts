@@ -65,6 +65,8 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    // Runs the theme switch inside a View Transition; theme/motion.css turns Rspress's circular reveal into a short cross-fade.
+    enableAppearanceAnimation: true,
     socialLinks: [{ icon: 'github', mode: 'link', content: 'https://github.com/riipandi/kiseri' }],
     editLink: { docRepoBaseUrl: 'https://github.com/riipandi/kiseri/tree/main/docsite/docs' },
   },

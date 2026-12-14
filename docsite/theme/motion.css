@@ -1,0 +1,201 @@
+/* Motion for the docs chrome. Every rule lives under the no-preference query, so reduced motion keeps
+   the plain state changes. `html.k-motion` is added a couple of frames after mount (index.tsx), so the
+   state the page loads in, a stored wide layout or the active sidebar row, never animates in.
+   Only color, background, opacity and transform move; nothing here changes layout. */
+
+@media (prefers-reduced-motion: no-preference) {
+  html:root {
+    --k-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --k-dur-fast: 120ms;
+    --k-dur: 150ms;
+    --k-dur-slow: 200ms;
+  }
+
+  /* Header links: the color eases between quiet, hover and current; the dropdown chevron turns with it. */
+  html.k-motion header.rp-nav .rp-nav-menu__item__container {
+    transition: color var(--k-dur) ease, border-color var(--k-dur) ease;
+  }
+
+  html.k-motion header.rp-nav .rp-nav-menu__item__icon {
+    transition: transform var(--k-dur-slow) var(--k-ease-out);
+  }
+
+  /* Search box. */
+  html.k-motion header.rp-nav .rp-search-button {
+    transition: border-color var(--k-dur) ease, background-color var(--k-dur) ease;
+  }
+
+  html.k-motion header.rp-nav .rp-search-button:hover {
+    background-color: var(--rp-c-bg-mute);
+  }
+
+  html.k-motion header.rp-nav .rp-search-button:focus-visible {
+    border-color: var(--k-focus);
+  }
+
+  /* Icon buttons: a hover background, and a small press. */
+  html.k-motion header.rp-nav .rp-switch-appearance,
+  html.k-motion header.rp-nav .rp-nav__others .rp-social-links,
+  html.k-motion .k-width-toggle {
+    transition: background-color var(--k-dur) ease, color var(--k-dur) ease, transform var(--k-dur-fast) var(--k-ease-out);
+  }
+
+  html.k-motion header.rp-nav .rp-switch-appearance:active,
+  html.k-motion header.rp-nav .rp-nav__others .rp-social-links:active,
+  html.k-motion .k-width-toggle:active {
+    transform: scale(0.95);
+  }
+
+  /* The width toggle's two icons cross-fade, the incoming one growing in from slightly small. */
+  html.k-motion .k-width-toggle > svg {
+    transition: opacity var(--k-dur-slow) var(--k-ease-out), transform var(--k-dur-slow) var(--k-ease-out);
+  }
+
+  /* Dropdowns (version switcher): fade and slide 4px. Closing is quicker than opening. */
+  html.k-motion .rp-hover-group {
+    transition: opacity var(--k-dur-fast) ease-out, transform var(--k-dur-fast) ease-out, visibility 0s linear var(--k-dur-fast);
+  }
+
+  html.k-motion .rp-nav-menu__item:hover > .rp-hover-group--hidden,
+  html.k-motion .rp-nav-hamburger:hover > .rp-hover-group--hidden {
+    transition: opacity var(--k-dur-slow) var(--k-ease-out), transform var(--k-dur-slow) var(--k-ease-out), visibility 0s;
+  }
+
+  html.k-motion .rp-hover-group__item {
+    transition: background-color var(--k-dur) ease, opacity var(--k-dur) ease;
+  }
+
+  /* Sidebar: rows fade their background; the active tint and bar ease in as the page changes. The group's
+     chevron and its rows open and close in Rspress's own inline styles (a rotate and a grid-rows
+     transition, both 200ms ease-out). */
+  html.k-motion .rp-sidebar-item {
+    transition: color var(--k-dur) ease, background-color var(--k-dur) ease;
+  }
+
+  /* The bars exist on every row at opacity 0 (same geometry as the active ones in index.css), so the
+     active state is an opacity change and an empty pseudo never joins the row's flex layout. */
+  html.k-motion .rp-sidebar-item::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--rp-c-brand);
+    opacity: 0;
+    transition: opacity var(--k-dur-slow) var(--k-ease-out);
+  }
+
+  html.k-motion .rp-sidebar-item--group-item .rp-sidebar-item__left::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: -8px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--rp-c-brand);
+    opacity: 0;
+    transition: opacity var(--k-dur-slow) var(--k-ease-out);
+  }
+
+  html.k-motion .rp-sidebar-item--active::before,
+  html.k-motion .rp-sidebar-item--group-item.rp-sidebar-item--active .rp-sidebar-item__left::before {
+    opacity: 1;
+  }
+
+  /* Content. */
+  html.k-motion .rp-doc a.rp-link:not(.rp-header-anchor) {
+    transition: text-decoration-color var(--k-dur) ease, color var(--k-dur) ease;
+  }
+
+  html.k-motion .rp-doc :is(h1, h2, h3, h4, h5, h6) .rp-header-anchor {
+    transition: opacity var(--k-dur-slow) var(--k-ease-out), color var(--k-dur) ease;
+  }
+
+  /* The copy button fades in with the block, and stays for keyboard focus; the check swaps in. */
+  html.k-motion .rp-code-button-group__button {
+    transition: opacity var(--k-dur-slow) var(--k-ease-out);
+  }
+
+  html.k-motion .rp-codeblock__content:focus-within .rp-code-button-group__button {
+    opacity: 1;
+  }
+
+  html.k-motion .rp-code-button-group__icon {
+    transition: opacity var(--k-dur) var(--k-ease-out), transform var(--k-dur) var(--k-ease-out), color var(--k-dur) ease;
+  }
+
+  /* Release notes disclosure: the chevron turns, the opened content fades in. */
+  html.k-motion .release__body summary {
+    transition: background-color var(--k-dur) ease;
+  }
+
+  html.k-motion .release__body summary::before {
+    transition: transform var(--k-dur-slow) var(--k-ease-out);
+  }
+
+  html.k-motion .release__body details[open] > :not(summary) {
+    animation: k-fade-in var(--k-dur-slow) var(--k-ease-out) both;
+  }
+
+  /* Outline: the marker is a pseudo-element Rspress shows on the active item, not one that travels, so
+     it fades and the text changes color. */
+  html.k-motion .rp-toc-item__text,
+  html.k-motion .rp-toc-item__text code {
+    transition: color var(--k-dur) ease;
+  }
+
+  html.k-motion .rp-toc-item::before {
+    content: '';
+    display: block;
+    position: absolute;
+    top: 0;
+    left: calc(-1 * var(--rp-outline-padding-x));
+    width: 1px;
+    height: 100%;
+    background-color: var(--rp-c-brand);
+    opacity: 0;
+    transition: opacity var(--k-dur-slow) var(--k-ease-out);
+  }
+
+  html.k-motion .rp-toc-item--active::before {
+    opacity: 1;
+  }
+
+  /* Footer links. */
+  html.k-motion .k-sitefooter a:not(.k-sitefooter__logo) {
+    transition: color var(--k-dur) ease;
+  }
+
+  /* A keyboard focus ring fades in instead of snapping on. */
+  html.k-motion :focus-visible {
+    animation: k-focus-in var(--k-dur) ease-out;
+  }
+
+  /* Theme switch: Rspress runs the switch inside a View Transition (themeConfig.enableAppearanceAnimation)
+     and draws a circular reveal. This swaps that for a short cross-fade of the whole page. The repeated
+     class outranks Rspress's own selectors whatever order the stylesheets load in. */
+  html.rp-appearance-transition.rp-appearance-transition.rp-appearance-transition::view-transition-old(root) {
+    z-index: 1;
+    animation: none;
+  }
+
+  html.rp-appearance-transition.rp-appearance-transition.rp-appearance-transition::view-transition-new(root) {
+    z-index: 2;
+    animation: k-fade-in var(--k-dur-slow) ease-out both;
+  }
+
+  @keyframes k-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes k-focus-in {
+    from {
+      outline-color: transparent;
+    }
+  }
+}

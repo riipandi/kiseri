@@ -130,7 +130,6 @@
   font-weight: 600;
   cursor: pointer;
   list-style: none;
-  transition: background-color 0.15s ease;
 }
 
 .release__body summary::-webkit-details-marker {
@@ -145,7 +144,6 @@
   border-right: 2px solid var(--rp-c-text-3);
   border-bottom: 2px solid var(--rp-c-text-3);
   transform: rotate(-45deg);
-  transition: transform 0.15s ease;
 }
 
 .release__body details[open] > summary::before {

@@ -200,7 +200,6 @@ html {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--rp-c-link) 40%, transparent);
   text-underline-offset: 3px;
-  transition: text-decoration-color 0.15s;
 }
 
 .rp-doc a.rp-link:not(.rp-header-anchor):hover {
@@ -317,6 +316,15 @@ html .rp-doc a:not(pre, .rp-not-doc *) > code {
 .rp-codeblock .shiki.has-highlighted .line.highlighted.warning {
   background-color: color-mix(in srgb, var(--rp-container-warning-text) 16%, transparent);
   box-shadow: none;
+}
+
+/* The copy check grows in from half size, not from nothing (Rspress starts it at scale 0). */
+.rp-code-button-group__button .rp-code-copy-button__icon--success {
+  transform: translate(-50%, -50%) scale(0.5);
+}
+
+.rp-code-button-group__button.rp-code-copy-button--copied .rp-code-copy-button__icon--success {
+  transform: translate(-50%, -50%) scale(1);
 }
 
 /* Callouts: hairline box, a node marks the title instead of a side stripe. */
