@@ -8,11 +8,49 @@ use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Row, Value};
 
 use crate::Fixture;
 
+mod introspect;
+mod migration;
+mod schema;
 mod stream;
 mod transaction;
 
+pub use introspect::*;
+pub use migration::*;
+pub use schema::*;
 pub use stream::*;
 pub use transaction::*;
+
+/// The tables the seed makes; a case that lists tables leaves them out.
+const SEED_TABLES: [&str; 4] = ["artifact", "house", "spell", "wizard"];
+
+/// The tables and views of the case's own schema, as the introspector reports them.
+async fn tables_of(
+    f: &Fixture,
+    options: kiseri::introspection::DatabaseMetadataOptions,
+) -> Vec<kiseri::introspection::TableMetadata> {
+    f.db.introspection()
+        .get_tables_with(options)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|table| table.schema == f.schema)
+        .collect()
+}
+
+/// The sorted names of the tables and views the case made, the migration table included.
+async fn table_names(f: &Fixture) -> Vec<String> {
+    let options = kiseri::introspection::DatabaseMetadataOptions {
+        with_internal_tables: true,
+    };
+    let mut names: Vec<String> = tables_of(f, options)
+        .await
+        .into_iter()
+        .map(|table| table.name)
+        .filter(|name| !SEED_TABLES.contains(&name.as_str()))
+        .collect();
+    names.sort();
+    names
+}
 
 fn names(rows: &[Row]) -> Vec<String> {
     rows.iter()

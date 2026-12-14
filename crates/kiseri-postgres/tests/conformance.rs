@@ -42,7 +42,8 @@ impl Harness for Postgres {
         // Two connections, the most a case may rely on: a case that checks a connection is freed
         // repeats three times, so a leak runs the pool dry.
         let schema = common::Fixture::with_seed(2, Duration::from_secs(1), seed::POSTGRES).await;
-        Fixture::new(schema.db.clone(), schema.driver.clone(), Self::profile(), schema)
+        let name = schema.schema.clone();
+        Fixture::new(schema.db.clone(), schema.driver.clone(), Self::profile(), schema).in_schema(name)
     }
 }
 

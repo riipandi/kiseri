@@ -4,7 +4,8 @@ use std::any::Any;
 use std::future::{Future, poll_fn};
 
 use kiseri::driver::{Driver, QueryResult};
-use kiseri::{CompiledQuery, Kiseri, Result};
+use kiseri::operation_node::{RawNode, RootNode};
+use kiseri::{CompiledQuery, Kiseri, QueryId, Result};
 
 /// The intended differences between drivers. A case asserts the behavior its field names, so a driver
 /// that differs says how here instead of skipping a case.
@@ -57,6 +58,9 @@ pub struct Fixture {
     pub driver: Box<dyn Driver>,
     /// What this driver does differently.
     pub profile: Profile,
+    /// The schema the case's tables live in, as `TableMetadata::schema` reports it: `None` where the
+    /// database has no schemas (SQLite), the per-case schema on Postgres.
+    pub schema: Option<String>,
     // Dropped after `db`, so a guard can remove the database once the connections are gone.
     _guard: Box<dyn Any>,
 }
@@ -69,8 +73,31 @@ impl Fixture {
             db,
             driver: Box::new(driver),
             profile,
+            schema: None,
             _guard: Box::new(guard),
         }
+    }
+
+    /// Names the schema the case's tables live in.
+    pub fn in_schema(mut self, schema: impl Into<String>) -> Self {
+        self.schema = Some(schema.into());
+        self
+    }
+
+    /// Runs statements as written, one query each, on one connection: setup the builders cannot
+    /// express (a view).
+    pub async fn run(&self, statements: &[&'static str]) -> Result<()> {
+        let mut connection = self.driver.acquire_connection().await?;
+        for sql in statements {
+            let query = CompiledQuery {
+                sql: (*sql).to_owned(),
+                parameters: Vec::new(),
+                query: RootNode::Raw(RawNode::new(*sql, Vec::new())),
+                query_id: QueryId::new(),
+            };
+            connection.execute_query(&query).await?;
+        }
+        self.driver.release_connection(connection).await
     }
 
     /// What `query` yields through the driver, chunk by chunk, until the stream ends. The connection
