@@ -21,5 +21,6 @@
   { "type": "dir", "name": "comparison", "label": "Comparison", "collapsible": true, "collapsed": true },
   "contributing",
   "limitations",
-  "roadmap"
+  "roadmap",
+  "plugins"
 ]

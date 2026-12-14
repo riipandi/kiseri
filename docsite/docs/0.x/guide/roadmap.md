@@ -11,7 +11,7 @@ The order is the order of work, and each step builds on the one before it. Steps
 2. **Running queries.** Done, unreleased. Drivers for SQLite and Postgres, rows and `#[derive(FromRow)]`, transactions with savepoints, streams, and query cancellation. See [running queries](/guide/running-queries), [transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), and [cancellation](/guide/cancellation). The Turso and libSQL drivers come after SQLite and Postgres are complete.
 3. **Schema builders and migrations.** Done, unreleased. Create, alter, and drop tables and indexes from Rust, read a database's tables and columns, and run migrations from SQL files or from Rust code, in batches with checksums and a lock on Postgres. See [schema builders](/guide/schema) and [migrations](/guide/migrations).
 4. **The `kiseri` command.** Done, unreleased. Migrations, seeds, databases, and one-off queries from the terminal, configured by `kiseri.toml` and the environment, with Rust migrations run through your own binary. See [the `kiseri` command](/guide/cli). Not in it: TLS to Postgres, Rust seeds, and Turso and libSQL.
-5. **A wider query surface.** CTEs, `on_conflict`, window functions, JSON helpers, and plugins.
+5. **A wider query surface.** CTEs, `on_conflict`, window functions, JSON helpers, and [plugins](/guide/plugins).
 6. **An optional typed layer.** Generated from your database schema, building the same queries as the untyped builder.
 
 Follow progress in the [repository](https://github.com/riipandi/kiseri) and the [release notes](/releases).
