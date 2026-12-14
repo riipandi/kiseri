@@ -19,6 +19,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 | How a query is written | Method chains with string table and column names | Method chains with `Expr`, and strings or `Iden` types for names |
 | Compile-time checking | None in the untyped builder. An optional typed layer is planned | Dynamic by design: statements are assembled at runtime |
 | Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | Statements are backend-neutral: pass a `PostgresQueryBuilder` or another backend to `build` |
+| Filter method | `and_where`, and a second call joins with `and`. See [Why `and_where`](/guide/query-builder#why-and_where) | `and_where`, which also joins with `and` |
 | Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | Custom expressions with `Expr::cust_with_values`, and a `raw_query!` macro with named parameters |
 | The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. Plugins that rewrite it before it compiles are planned | An AST. The `audit` feature reports which tables a statement reads and writes |
 

@@ -106,6 +106,35 @@ delete from "spell" where "wizard_id" = $1
 
 Select queries also take `select_all`, `distinct`, `left_join` and the other joins, `group_by`, `having`, `limit`, and `offset`.
 
+## Why `and_where`
+
+The filter method of the select, update, and delete builders is `and_where`, not `where`:
+
+- **`where` is a Rust keyword.** It cannot be a method name, and `where_` with a trailing underscore reads awkwardly.
+- **The name says what chaining does.** A second call joins with `and`, so `.and_where("last_name", "=", "Potter").and_where("age", ">", 17)` produces `where "last_name" = $1 and "age" > $2`.
+- **`having` keeps its name**, because it is not a keyword. Its calls join with `and` the same way.
+- **There is no `or_where`.** For `or`, group the conditions in a closure with `and_where_expr` and `eb.or`:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from("wizard")
+    .select(["first_name"])
+    .and_where_expr(|eb| eb.or([eb.cmp("year", "=", 4), eb.cmp("last_name", "=", "Diggory")]))
+    .compile()?;
+println!("{}", query.sql);
+```
+
+```text
+select "first_name" from "wizard" where ("year" = $1 or "last_name" = $2)
+```
+
+SeaQuery uses the same `and_where` name. Kysely, which Kiseri takes its shape from, calls the method `where`.
+
 ## Errors surface from `compile()`
 
 The builder methods never fail, so a chain stays a chain. A mistake in the input, such as an operator that does not exist, a reference that cannot be parsed, or a `select` with nothing selected, is kept and returned by `compile()` as an `Error`. The first mistake wins:
