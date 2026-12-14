@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: approved
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T20:52:55+07:00
+updated: 2026-12-14T22:11:45+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -73,6 +73,10 @@ Three issue files still carry open or parked items that the owner wants settled 
   - Postgres with one statement repeated, with the extra prepare in place.
 
   The numbers go into issue-00002, and the item stays `considering` with a trigger based on them. No statement cache is built in this plan.
+
+## Approval
+
+The owner approved every remaining phase (1 to 3 and 5 to 9) on 2026-12-14. Phase 4 stays cancelled; it moved to plan-00008.
 
 ## Owner picks (decided 2026-12-14)
 
