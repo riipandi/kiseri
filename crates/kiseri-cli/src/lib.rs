@@ -18,6 +18,7 @@ mod guard;
 mod migration;
 mod runner;
 mod session;
+mod sql;
 mod url;
 
 use std::ffi::OsString;

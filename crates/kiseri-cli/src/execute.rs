@@ -10,6 +10,7 @@ use crate::context::Context;
 use crate::database;
 use crate::error::CliError;
 use crate::migration::{self, Source};
+use crate::sql;
 
 /// Runs one command against `context`, printing its result to stdout. Migrations are read from the
 /// `.sql` files of the migrations folder; a folder with Rust migrations is the business of
@@ -30,7 +31,7 @@ pub(crate) async fn execute_with(command: &Command, context: &Context, source: &
         Command::Migration(command) => migration::execute(command, context, source).await,
         Command::Seed(command) => Err(CliError::NotImplemented(seed_name(command))),
         Command::Database(command) => database::execute(command, context, source).await,
-        Command::Sql { .. } => Err(CliError::NotImplemented("sql")),
+        Command::Sql { query, json } => sql::execute(context, query, *json).await,
     }
 }
 

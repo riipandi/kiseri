@@ -436,6 +436,7 @@ dependencies = [
  "kiseri-postgres",
  "kiseri-sqlite",
  "serde",
+ "serde_json",
  "tokio",
  "toml",
 ]

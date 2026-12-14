@@ -37,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, the `migration:` and `database:` commands run, and Rust migrations run through a runner (D60 to D62); seeds and `sql` are not written yet. The plugins and the Turso and libSQL drivers are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, the `migration:` and `database:` commands run, and Rust migrations run through a runner (D60 to D62); `sql` runs one statement (D63); seeds are not written yet. The plugins and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Differences with Kysely
 
@@ -109,6 +109,7 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K62 | Running Rust migrations from the CLI | kysely-ctl imports the migration modules at run time | The `kiseri` binary cannot load Rust: a folder with a `.rs` file sends every command that runs migrations to `[migrations] runner`, a user binary that calls `kiseri_cli::run`; without `runner` the command fails naming the key | D8, D61 |
 | K63 | Database lifecycle | kysely-ctl has no `database` commands | `database:create`, `drop`, and `reset`: Postgres through the `postgres` maintenance database with the name quoted as an identifier, SQLite as a file with its `-wal`, `-shm`, and `-journal`; `sqlite::memory:` and the maintenance database are refused | D12, D62 |
 | K64 | Fresh start | kysely-ctl has no equivalent | `migration:fresh` drops every table and view of the current schema (Postgres `cascade`, SQLite with `foreign_keys` off), then runs every migration; types, sequences, functions, other schemas, and materialized views that depend on no dropped table stay | D12, D62 |
+| K65 | One-off queries | kysely-ctl has no command that runs SQL | `kiseri sql "<query>"` runs one statement and prints an aligned text table (header, rule, rows, `(N rows)`), or with `--json` one array of row objects in column order; a statement without rows prints `N rows affected` | D12, D63 |
 
 ## Decisions
 
@@ -684,3 +685,17 @@ Postgres `database:create` and `drop` connect to the `postgres` database of the 
 Where this differs from kysely-ctl: K63 and K64.
 
 Rejected: a public raw-execution method on `Kiseri` (a new public API for two commands; `Session` stays inside the CLI); dropping and recreating the schema or the SQLite file for `fresh` (needs schema ownership, loses grants; the owner's pick Q4); `drop database ... with (force)` (it ends other people's sessions; the user can end them or pass nothing and read the server's message); connecting to `template1` for maintenance (the plan names `postgres`).
+
+### D63. `kiseri sql` runs one statement through a `Session` and prints it as text or JSON (owner, 2026-12-14; Q3)
+
+The query text goes to the database as written, inside a raw node marked `AssertSqlSafe`: it is the argument the user typed on their own command line, as with `psql -c`, so it carries no parameters and nothing in it is assembled from other input (`crates/kiseri-cli/src/sql.rs`). The statement runs on the `Session` of D62, so a SQLite file or a Postgres server is reached the way every other command reaches it, with no guard: `sql` can run any statement, and a local or remote database is the user's to choose.
+
+A result with rows prints as a text table: the column names, a rule of dashes, one line per row, and `(N rows)`. Each column is padded to its widest cell (counted in characters) and separated by two spaces; the last is not padded. A line break, carriage return, or tab inside a text cell shows as `\n`, `\r`, `\t` so a row stays one line. Cells: `NULL`, `true` and `false`, integers, floats in Rust's `Debug` form (`1.0`, so a real stays recognisable), text as is, and a blob as `\x` and lowercase hex, the form Postgres prints a `bytea` in. A `numeric` column is the exact decimal text the Postgres driver decodes. Without rows, a statement the driver counted prints `N rows affected` (`1 row affected` for one) and any other (a `select` that matched nothing) prints `(0 rows)`; the result carries no column names when it has no rows, so an empty table has no header.
+
+`--json` prints one line: an array with one object per row, keys in column order. `serde_json` escapes the strings and writes the numbers, but the objects are joined by hand, because its map type sorts keys alphabetically and would merge a column name that repeats (`select 1 as n, 2 as n`); here both stay. A float that is NaN or infinite becomes `null`, the way `serde_json` writes it; a blob is the `\x` hex string. When the statement returned no rows, stdout is `[]` so a script can always parse it, and the affected count goes to stderr as `N rows affected`.
+
+A failure is the `error:` line of D59 with exit code 1, carrying the database's own message (`near "selct": syntax error`). A column type the Postgres driver cannot decode (a `timestamptz` without the `jiff` feature) fails with the driver's message; cast it in the query (`now()::text`). The CLI does not turn on the `json`, `uuid`, or `jiff` features of the drivers.
+
+Where this differs from kysely-ctl: K65.
+
+Rejected: building the objects with `serde_json::Map` (loses column order and repeated names); the `preserve_order` feature of `serde_json` (a new transitive dependency, and still merges repeated names); printing the count in the JSON array itself (the output stops being an array of rows); asking the guard before a write (the command cannot tell a `select` from a `drop` without parsing SQL).

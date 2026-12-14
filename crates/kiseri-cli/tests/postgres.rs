@@ -193,3 +193,53 @@ fn fresh_drops_the_tables_and_views_of_the_current_schema_only() {
     // Another schema is not the current one: its table stays.
     assert_eq!(database.tables_in("azkaban"), ["prisoner"]);
 }
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn sql_prints_each_kind_of_value_as_a_table_and_as_json() {
+    let (project, _database) = project("pg_sql");
+    let query = "select 'Harry'::text as first_name, 42 as house_points, 11.5::float8 as wand, \
+                 true as alive, null::text as owl, '\\x01ff'::bytea as photo, 1.50::numeric as galleons";
+    let table = project.kiseri(&["sql", query]).ok();
+    assert_eq!(
+        table.lines(),
+        [
+            "first_name  house_points  wand  alive  owl   photo   galleons",
+            "----------  ------------  ----  -----  ----  ------  --------",
+            "Harry       42            11.5  true   NULL  \\x01ff  1.50",
+            "(1 row)",
+        ]
+    );
+    let json = project.kiseri(&["sql", query, "--json"]).ok();
+    assert_eq!(
+        json.stdout,
+        "[{\"first_name\":\"Harry\",\"house_points\":42,\"wand\":11.5,\"alive\":true,\"owl\":null,\
+         \"photo\":\"\\\\x01ff\",\"galleons\":\"1.50\"}]\n"
+    );
+}
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn sql_counts_affected_rows_and_reports_the_server_message_on_an_error() {
+    let (project, database) = project("pg_sql_write");
+    project
+        .kiseri(&["sql", "create table wizard (id integer primary key, first_name text)"])
+        .ok();
+    assert_eq!(
+        project
+            .kiseri(&["sql", "insert into wizard values (1, 'Harry'), (2, 'Hermione')"])
+            .ok()
+            .lines(),
+        ["2 rows affected"]
+    );
+    assert_eq!(
+        project
+            .kiseri(&["sql", "update wizard set first_name = 'Ron' where id = 2"])
+            .ok()
+            .lines(),
+        ["1 row affected"]
+    );
+    let run = project.kiseri(&["sql", "selct 1"]).failed();
+    assert!(run.stderr.contains("syntax error"), "{}", run.stderr);
+    assert_eq!(database.tables(), ["wizard"]);
+}
