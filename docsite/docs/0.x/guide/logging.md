@@ -106,5 +106,5 @@ The setting belongs to the instance it was set on and to what you make from it: 
 
 - `begin`, `commit`, and `rollback` of a [transaction](/guide/transactions). A savepoint command runs as a query, so it is logged.
 - A failure to get a connection, such as `ConnectionBusy`. The event needs a query that ran.
-- A [stream](/guide/running-queries#streams) emits one event when it ends or fails, with the rows of the whole read. Its duration includes the time your code spends between chunks. A stream that you drop before its end emits no event.
+- A [stream](/guide/running-queries/streams) emits one event when it ends or fails, with the rows of the whole read. Its duration includes the time your code spends between chunks. A stream that you drop before its end emits no event.
 - A query that you cancel by dropping its future. See [Cancellation](/guide/cancellation).

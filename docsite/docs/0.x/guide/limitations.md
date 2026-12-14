@@ -24,7 +24,7 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 
 - **No compile-time checks.** Tables and columns are strings. A typo is an error from the database when the query runs, not from the Rust compiler. A typed layer generated from your schema is planned.
 - **Joins take one equality.** `inner_join`, `left_join`, `right_join`, and `full_join` join on `left = right`. An inner join can move extra conditions into `and_where`; an outer join with several conditions is not possible yet.
-- **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder#raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli#sql), or send it through `rusqlite` or `tokio-postgres` directly.
+- **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder#raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli/sql), or send it through `rusqlite` or `tokio-postgres` directly.
 - **Not built yet:** common table expressions (`with`), `on_conflict` (upsert), set operations (`union`), `case`, window functions, JSON helpers, and [plugins](/guide/plugins).
 
 ## Postgres driver

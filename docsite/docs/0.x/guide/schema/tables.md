@@ -1,24 +1,15 @@
 ---
-title: Schema builders
-description: Create, alter, and drop tables and indexes from Rust, read a database's tables and columns, and see the SQL each builder compiles to on SQLite and Postgres.
+title: Tables
+description: Create, alter, and drop tables, choose data types and defaults, see the SQL each builder compiles to, and run DDL in a transaction.
 ---
 
-# Schema builders
+# Tables
 
 :::warning Unreleased
-The schema builders work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0.
+The schema builders work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
 :::
 
-`db.schema()` starts the statements that change a database's structure: `create_table`, `alter_table`, `drop_table`, `create_index`, and `drop_index`. They work like the query builders. A builder takes `self` and returns the next one, `compile()` gives the SQL, and `execute()` runs it.
-
-The snippets run inside an `async fn` that returns `kiseri::Result<()>`, on an in-memory SQLite database. A snippet that shows Postgres says so. To change a schema as part of a release, put these calls in a [migration](/guide/migrations).
-
-```rust
-use kiseri::Kiseri;
-use kiseri_sqlite::{SqliteDialect, SqliteDriver};
-
-let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
-```
+The snippets use the `db` of [the overview](/guide/schema), an in-memory SQLite database, and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 ## Create a table
 
@@ -175,44 +166,6 @@ alter table "wizard" add constraint "wizard_house_fk" foreign key ("house_id") r
 
 `alter_column` takes a closure with `set_data_type`, `set_default`, `drop_default`, `set_not_null`, and `drop_not_null`. The constraint methods are `add_unique_constraint`, `add_check_constraint`, `add_primary_key_constraint`, `add_foreign_key_constraint`, `drop_constraint`, and `rename_constraint`. Chaining two `add_column` calls writes one statement with two clauses, which Postgres accepts and SQLite rejects, so on SQLite run one change per statement.
 
-## Indexes
-
-```rust
-db.schema()
-    .create_index("student_last_name_idx")
-    .on("student")
-    .columns(["last_name", "first_name"])
-    .execute()
-    .await?;
-
-db.schema()
-    .drop_index("student_last_name_idx")
-    .if_exists()
-    .execute()
-    .await?;
-```
-
-`create_index` also has `unique`, `if_not_exists`, `nulls_not_distinct`, `column_expr` for an expression, `using` for an index type on Postgres, and `and_where` for a partial index. The condition of `and_where` is written into the SQL, like a default:
-
-```rust
-let query = pg
-    .schema()
-    .create_index("wizard_wand_idx")
-    .if_not_exists()
-    .unique()
-    .on("wizard")
-    .column("wand")
-    .and_where("wand", "is not", sql::raw("null"))
-    .compile()?;
-println!("{}", query.sql);
-```
-
-```text
-create unique index if not exists "wizard_wand_idx" on "wizard" ("wand") where "wand" is not null
-```
-
-`drop_index` takes `if_exists` and `cascade`. Postgres creates an index without blocking writes with `create index concurrently`, which the builder does not write. Run that statement from a [migration that opts out of its transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction).
-
 ## Drop a table
 
 ```rust
@@ -239,54 +192,3 @@ db.transaction(async |trx| {
 })
 .await?;
 ```
-
-## Read the schema
-
-`db.introspection()` reads what a database holds. `get_tables()` returns each table and view with its columns, and `get_schemas()` lists the schemas of a database that has them.
-
-```rust
-for table in db.introspection().get_tables().await? {
-    println!("{} (view: {})", table.name, table.is_view);
-    for column in &table.columns {
-        println!("  {} {} nullable={}", column.name, column.data_type, column.is_nullable);
-    }
-}
-```
-
-On SQLite it prints:
-
-```text
-artifact (view: false)
-  id INTEGER nullable=true
-  name TEXT nullable=true
-house (view: false)
-  id INTEGER nullable=true
-  name TEXT nullable=false
-```
-
-A column carries `name`, `data_type`, `data_type_schema`, `is_nullable`, `is_auto_incrementing`, `has_default_value`, and `comment`. The type is the name the database reports, so Postgres says `int4` where you wrote `integer`. A table carries `name`, `schema`, `is_view`, `is_foreign`, and `columns`.
-
-`get_tables()` leaves out the migrator's own table (`kiseri_migration`) and SQLite's internal `sqlite_` tables. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() })` includes them. The call runs through whichever handle you call it on, so `trx.introspection()` sees the uncommitted changes of a transaction.
-
-If you renamed the migrator's table with `.table(...)`, tell the introspector the same name through `migration_table`, or it lists that table like any other. It takes `table` or `schema.table`, as `.table(...)` does:
-
-```rust
-use kiseri::introspection::DatabaseMetadataOptions;
-
-db.schema().create_table("spell_log").add_column("name", "text").execute().await?;
-db.schema().create_table("wizard").add_column("name", "text").execute().await?;
-
-let options = DatabaseMetadataOptions {
-    migration_table: Some("spell_log".to_owned()),
-    ..Default::default()
-};
-for table in db.introspection().get_tables_with(options).await? {
-    println!("{}", table.name);
-}
-```
-
-`spell_log` is left out and `wizard` is listed. With `migration_table` set, `kiseri_migration` is no longer hidden, so a table of that name shows. On Postgres a name without a schema hides that table in every schema, and `schema.table` hides it in that schema only. SQLite has no schemas: `main.spell_log` hides `spell_log`, and any other schema name hides nothing. `with_internal_tables: true` lists every table whatever `migration_table` says. A name that is empty or has more than two parts gives `Error::InvalidReference`.
-
-## What is not here yet
-
-The builders cover tables and indexes. Views, schemas, custom types, and comments are on the [roadmap](/guide/roadmap); until then, run that SQL from a migration as a raw statement. MySQL and SQL Server only options are left out.

@@ -34,9 +34,9 @@ let scratch = Kiseri::new(SqliteDialect::new(memory));
 
 `rusqlite` is synchronous, so the driver keeps its one connection on a dedicated thread (named `kiseri-sqlite`) and sends it commands. A query's future waits for the reply without blocking your async executor, and the crate needs no async runtime: any executor works, and so does a hand-written `block_on`.
 
-There is one connection, so a second caller waits for it. When the acquire timeout passes first, the caller gets `Error::ConnectionBusy`. The connection is free again as soon as the value that holds it is dropped, including a query future that was cancelled in the middle. This is why the outer `Kiseri` used [inside a transaction](/guide/transactions#the-outer-instance-inside-a-transaction) returns `ConnectionBusy` instead of hanging.
+There is one connection, so a second caller waits for it. When the acquire timeout passes first, the caller gets `Error::ConnectionBusy`. The connection is free again as soon as the value that holds it is dropped, including a query future that was cancelled in the middle. This is why the outer `Kiseri` used [inside a transaction](/guide/transactions/dropped#the-outer-instance-inside-a-transaction) returns `ConnectionBusy` instead of hanging.
 
-A write returns its `insert_id` (`last_insert_rowid`) and its row count (`changes`) in the [result summary](/guide/running-queries#write-results). SQLite ignores the isolation level and the access mode of a transaction.
+A write returns its `insert_id` (`last_insert_rowid`) and its row count (`changes`) in the [result summary](/guide/running-queries/execute#write-results). SQLite ignores the isolation level and the access mode of a transaction.
 
 ## How SQLite stores values
 

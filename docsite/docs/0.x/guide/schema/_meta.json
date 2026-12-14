@@ -1,0 +1,5 @@
+[
+  { "type": "file", "name": "tables", "label": "Tables" },
+  { "type": "file", "name": "indexes", "label": "Indexes" },
+  { "type": "file", "name": "introspection", "label": "Read the schema" }
+]

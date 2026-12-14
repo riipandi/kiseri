@@ -33,14 +33,14 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 | --- | --- | --- | --- |
 | [`sqlite-filtering-and-sorting`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-filtering-and-sorting/src/main.rs) | Filter with `and_where`, sort, page with `limit` and `offset`, and fetch a single row. | SQLite | [Query builder](/guide/query-builder) |
 | [`sqlite-joins`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-joins/src/main.rs) | Join tables with aliases, keep unmatched rows with a left join, and group with `having`. | SQLite | [Query builder](/guide/query-builder) |
-| [`sqlite-insert-update-delete`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-insert-update-delete/src/main.rs) | Write rows, get generated values back with `returning`, and read the counts a write reports. | SQLite | [Running queries](/guide/running-queries#write-results) |
+| [`sqlite-insert-update-delete`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-insert-update-delete/src/main.rs) | Write rows, get generated values back with `returning`, and read the counts a write reports. | SQLite | [Running queries](/guide/running-queries/execute#write-results) |
 | [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Choose the right way to write raw SQL, and bind or quote anything that comes from outside. | SQLite | [Query builder](/guide/query-builder#raw-sql) |
 
 ## Rows and types
 
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
-| [`sqlite-from-row`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-from-row/src/main.rs) | Decode rows into your own structs with `#[derive(FromRow)]` and its field attributes. | SQLite | [Running queries](/guide/running-queries#decode-rows-into-a-struct) |
+| [`sqlite-from-row`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-from-row/src/main.rs) | Decode rows into your own structs with `#[derive(FromRow)]` and its field attributes. | SQLite | [Running queries](/guide/running-queries/from-row) |
 | [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | Store JSON, UUID, and date and time values, and read them back as Rust types. | SQLite | [SQLite driver](/guide/drivers/official/sqlite#how-sqlite-stores-values) |
 
 ## Transactions and streaming
@@ -48,7 +48,7 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
 | [`sqlite-transactions`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-transactions/src/main.rs) | Commit or roll back in a closure, or end a transaction yourself and use a savepoint. | SQLite | [Transactions](/guide/transactions) |
-| [`sqlite-streaming`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-streaming/src/main.rs) | Read a large result in chunks with `stream`, and stop early. | SQLite | [Running queries](/guide/running-queries#streams) |
+| [`sqlite-streaming`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-streaming/src/main.rs) | Read a large result in chunks with `stream`, and stop early. | SQLite | [Running queries](/guide/running-queries/streams) |
 
 ## Schema and migrations
 
@@ -63,8 +63,8 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
-| [`cli-migrate-runner`](https://github.com/riipandi/kiseri/blob/main/examples/cli-migrate-runner/src/main.rs) | A `migrate` binary that lets `kiseri migration:run` reach Rust migrations through a runner. | None | [The `kiseri` command](/guide/cli#rust-migrations) |
+| [`cli-migrate-runner`](https://github.com/riipandi/kiseri/blob/main/examples/cli-migrate-runner/src/main.rs) | A `migrate` binary that lets `kiseri migration:run` reach Rust migrations through a runner. | None | [The `kiseri` command](/guide/cli/migrations#rust-migrations) |
 
-`cli-migrate-runner` is not a database walkthrough. It is the `migrate` binary that [Rust migrations through a runner](/guide/cli#rust-migrations) describe, and the CLI tests use it as their runner; run it with `cargo run -p example-cli-migrate-runner -- migration:status`.
+`cli-migrate-runner` is not a database walkthrough. It is the `migrate` binary that [Rust migrations through a runner](/guide/cli/migrations#rust-migrations) describe, and the CLI tests use it as their runner; run it with `cargo run -p example-cli-migrate-runner -- migration:status`.
 
 To add an example, see [Contributing](/guide/contributing) (the "Adding an example" section).

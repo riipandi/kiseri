@@ -1,0 +1,188 @@
+---
+title: The Kiseri command
+description: Install the kiseri binary, a first session, the flags every command takes, the list of commands with the page for each, and what the command cannot do yet.
+---
+
+# The `kiseri` command
+
+:::warning Unreleased
+The commands on this page work in the repository on SQLite and Postgres. Nothing is released yet: the `kiseri` binary that Homebrew and crates.io carry today (0.0.0) only prints its version, so [build it from a checkout](#install). Names and flags can change before v0.1.0.
+:::
+
+`kiseri` runs migrations, seeds, and one-off queries from a terminal, and creates or drops databases. It adds no migration logic of its own: every migration command drives the [`Migrator`](/guide/migrations), and the CLI supplies the flags, the configuration, the output, and a confirmation on destructive commands.
+
+Commands are named `<group>:<verb>`, such as `migration:run` or `seed:create`.
+
+The commands are split by what you are doing. Each page below covers one group, and the table under [Commands](#commands) links to every command.
+
+| Page | Read it when |
+| --- | --- |
+| [Configuration](/guide/cli/configuration) | You set up `kiseri.toml`, the `.env` file, or the database URL, or run `init` |
+| [Migration commands](/guide/cli/migrations) | You create, run, roll back, or inspect migrations, or run Rust migrations through your own binary |
+| [Seeds](/guide/cli/seeds) | You write or run seed files |
+| [Database commands](/guide/cli/database) | You create, drop, or reset a database, and want to know when `kiseri` asks for confirmation |
+| [The `sql` command](/guide/cli/sql) | You run one statement and print the result |
+| [Completions and exit codes](/guide/cli/completions) | You set up shell completion, or script against the exit codes |
+| [Embedding and features](/guide/cli/embedding) | You take the commands into your own CLI, or build the binary with one driver |
+
+## Install
+
+Until v0.1.0, install the binary from a checkout of the repository. A `git` dependency does not work, because the repository uses Git's SHA-256 object format and Cargo can fetch only SHA-1 repositories (see [Installation](/guide/installation#try-the-library)).
+
+```sh
+git clone https://github.com/riipandi/kiseri
+cargo install --path kiseri/crates/kiseri-cli
+kiseri --version
+```
+
+```text
+kiseri 0.0.0
+```
+
+The binary carries both drivers. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
+
+## A first run
+
+This session creates a SQLite database with two tables, loads some rows, and reads them back. The paths that commands print are absolute; the examples show them under `/home/harry/hogwarts`.
+
+```sh
+mkdir hogwarts && cd hogwarts
+kiseri init
+```
+
+```text
+created /home/harry/hogwarts/kiseri.toml
+created /home/harry/hogwarts/migrations
+```
+
+`kiseri init` writes a `kiseri.toml` with every key commented out, and an empty `migrations/` folder. Put the database in a `.env` file beside it, so the connection string stays out of version control:
+
+```sh
+echo 'DATABASE_URL=sqlite:hogwarts.db' > .env
+kiseri migration:create create_house_table
+kiseri migration:create create_wizard_table
+```
+
+```text
+created /home/harry/hogwarts/migrations/000001_create_house_table.sql
+created /home/harry/hogwarts/migrations/000002_create_wizard_table.sql
+```
+
+Each file is a template made from its name. Fill in both sections of each file:
+
+```sql
+-- +kiseri-up
+create table house (
+    id integer primary key,
+    name text not null unique
+);
+
+-- +kiseri-down
+drop table house;
+```
+
+```sql
+-- +kiseri-up
+create table wizard (
+    id integer primary key,
+    first_name text not null,
+    last_name text not null,
+    house_id integer references house (id)
+);
+
+-- +kiseri-down
+drop table wizard;
+```
+
+Run them and check where each one stands:
+
+```sh
+kiseri migration:run
+kiseri migration:status
+```
+
+```text
+migrated  000001_create_house_table  (0 ms)
+migrated  000002_create_wizard_table  (0 ms)
+name                        state    batch  applied at
+000001_create_house_table   applied  1      2026-12-14 06:16:37
+000002_create_wizard_table  applied  1      2026-12-14 06:16:37
+```
+
+Add a seed, run it, and query the result:
+
+```sh
+kiseri seed:create sort_houses
+```
+
+Write the rows into `seeds/sort_houses.sql`. A seed has no markers, and it should be safe to run twice, because nothing records that it ran:
+
+```sql
+insert or ignore into house (id, name) values (1, 'Gryffindor'), (2, 'Ravenclaw');
+insert or ignore into wizard (id, first_name, last_name, house_id) values
+    (1, 'Harry', 'Potter', 1),
+    (2, 'Hermione', 'Granger', 1),
+    (3, 'Luna', 'Lovegood', 2);
+```
+
+```sh
+kiseri seed:run
+kiseri sql "select w.first_name, w.last_name, h.name as house from wizard w join house h on h.id = w.house_id order by w.id"
+```
+
+```text
+seeded  sort_houses  (0 ms)
+first_name  last_name  house
+----------  ---------  ----------
+Harry       Potter     Gryffindor
+Hermione    Granger    Gryffindor
+Luna        Lovegood   Ravenclaw
+(3 rows)
+```
+
+## Global flags
+
+Three flags work on every command, before or after its name.
+
+| Flag | Meaning |
+| --- | --- |
+| `-c, --config <FILE>` | Use this config file instead of the nearest `kiseri.toml`. A relative path is relative to the working directory |
+| `-C <DIR>` | Run as if started in this directory |
+| `--database-url <URL>` | Connect to this database, ahead of every other source of the URL |
+
+`kiseri --version` prints the version, and `kiseri help <command>` or `kiseri <command> --help` prints a command's flags.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| [`init`](/guide/cli/configuration#init) | Write `kiseri.toml` and an empty migrations folder |
+| [`completions <shell>`](/guide/cli/completions#completions) | Print a shell completion script |
+| [`migration:create <name>`](/guide/cli/migrations#migrationcreate) | Write a new migration file |
+| [`migration:run`](/guide/cli/migrations#migrationrun) | Apply every pending migration |
+| [`migration:rollback`](/guide/cli/migrations#migrationrollback) | Roll back the last batch, the last N, or back to a named migration |
+| [`migration:reset`](/guide/cli/migrations#migrationreset) | Roll back every migration |
+| [`migration:fresh`](/guide/cli/migrations#migrationfresh) | Drop every table and view, then run every migration |
+| [`migration:status`](/guide/cli/migrations#migrationstatus) | List every migration with its state |
+| [`migration:fix`](/guide/cli/migrations#migrationfix) | Renumber timestamp migrations into the sequence |
+| [`seed:create <name>`](/guide/cli/seeds#seedcreate) | Write a new seed file |
+| [`seed:run`](/guide/cli/seeds#seedrun) | Run the seeds in name order |
+| [`database:create`](/guide/cli/database#databasecreate) | Create the database the URL names |
+| [`database:drop`](/guide/cli/database#databasedrop) | Drop it |
+| [`database:reset`](/guide/cli/database#databasereset) | Drop it, create it again, and run every migration |
+| [`sql <query>`](/guide/cli/sql) | Run one statement and print the result |
+
+## Known limits
+
+- **No TLS to Postgres.** The CLI connects to Postgres in plain text. Traffic to a remote server, passwords included, is not encrypted, and a URL with `sslmode=require` fails with the driver's error. Use the CLI against a local server, through an SSH tunnel, or inside a private network.
+- **`migration:fresh` leaves some objects behind.** It drops the tables and views of the current schema. Types, sequences, functions, other schemas, and a materialized view that depends on none of the dropped tables stay. Use `database:reset` when you need all of them gone.
+- **`sqlite::memory:` with `--seed` uses a second database.** A seed runs on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file for `--seed`.
+- **Seeds are SQL only.** There is no Rust seed. A migration that fills a table in Rust works as a seed that runs once.
+- **The runner is untested on Windows.** Handing Rust migrations to `[migrations] runner` has been run only on macOS and Linux.
+- **Turso and libSQL are not supported.** Their driver crates have no API yet, so no URL scheme selects them.
+
+## Where to go next
+
+- [Migrations](/guide/migrations) covers the file format, the `Migrator`, batches, checksums, and the migration table that every command above works on.
+- [Drivers](/guide/drivers) explains the SQLite and Postgres drivers the commands open.
+- [Installation](/guide/installation) lists the install channels and the crates.
