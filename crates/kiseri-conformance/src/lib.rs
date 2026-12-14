@@ -1,4 +1,4 @@
-//! The behavior suite every kiseri driver runs.
+//! The behavior suite every Kiseri driver runs.
 //!
 //! A case is an `async fn` over a [`Fixture`]: a `Kiseri` on a fresh database holding the shared
 //! [`seed`], and the [`Profile`] of the driver under test. A driver crate implements [`Harness`] in

@@ -225,7 +225,7 @@ fn poll_once<F: Future>(future: Pin<&mut F>) -> bool {
     future.poll(&mut Context::from_waker(Waker::noop())).is_ready()
 }
 
-/// A user error type that kiseri errors convert into.
+/// A user error type that Kiseri errors convert into.
 #[derive(Debug)]
 enum SpellError {
     Kiseri(Error),

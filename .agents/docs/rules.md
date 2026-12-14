@@ -68,6 +68,10 @@ No emoji in docs or Markdown files (README, the release notes, `.agents/`, skill
 - Kysely is MIT (Copyright (c) 2022 Sami Koskimäki). kiseri follows its structure, not its text; `README.md` credits Kysely in "Acknowledgements". Human docs, rustdoc, and crate descriptions never call kiseri a port of anything (owner, 2026-12-11). Copying a large block verbatim (a test fixture, an introspection query) needs the MIT notice next to it.
 - Human docs (README, the docsite, rustdoc, crate descriptions) may say kiseri feels familiar to Kysely users, and credit Kysely and other reference libraries as inspiration or the source of a concept, in an acknowledgements section. They never call kiseri a port or claim parity with Kysely. One exception: the docsite's comparison section (`docsite/docs/0.x/guide/comparison/`) may compare kiseri with other Rust database libraries (SQLx, SeaQuery, Diesel) and with hand-written SQL on its own drivers (`rusqlite`, `tokio-postgres`) when every fact comes from the library's own README, docs, or source, and the page records the versions and the date it was checked. Everywhere else, reference libraries other than Kysely appear only as inspiration in the acknowledgements (owner, 2026-12-12).
 
+## Product name
+
+Product name: "Kiseri" in prose; `kiseri` for the crate, the command, and anything that is code.
+
 ## Sample data
 
 Every made-up value (test fixtures, doc examples, table and column names in snapshots, seed rows) names people, places, and things from Dan Brown's novels (Robert Langdon, Sophie Neveu, Leigh Teabing, Katherine Solomon, Vittoria Vetra, the Louvre, CERN) or Harry Potter (Hermione Granger, Harry Potter, Albus Dumbledore, Minerva McGonagall, Hogwarts, Gringotts, Diagon Alley). Never `John Doe`, `Jane`, `Alice`/`Bob`, `foo`/`bar`, `test@`, `dummy`, or lorem ipsum.

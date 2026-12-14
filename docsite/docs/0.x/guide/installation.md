@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install the kiseri command, see which crates make up the library, and add kiseri and a driver to a project from a local checkout.
+description: Install the Kiseri command, see which crates make up the library, and add Kiseri and a driver to a project from a local checkout.
 ---
 
 # Installation
@@ -23,7 +23,7 @@ Check the install:
 kiseri --version
 ```
 
-[The kiseri command](/guide/cli) lists every command, the `kiseri.toml` keys, and how the binary finds the database.
+[The `kiseri` command](/guide/cli) lists every command, the `kiseri.toml` keys, and how the binary finds the database.
 
 ## The crates
 
@@ -37,7 +37,7 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 | `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases | No API yet |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | No API yet |
-| `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands | Works. See [the kiseri command](/guide/cli) |
+| `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands | Works. See [the `kiseri` command](/guide/cli) |
 
 ## Try the library
 
@@ -90,4 +90,4 @@ Turn on the same value features on `kiseri` and on the driver crate you use. Wit
 - [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
 - [Running queries](/guide/running-queries) connects a driver and runs them.
 - [Schema builders](/guide/schema) create tables and indexes, and [migrations](/guide/migrations) run those changes in order.
-- [The kiseri command](/guide/cli) runs migrations and seeds from a terminal.
+- [The `kiseri` command](/guide/cli) runs migrations and seeds from a terminal.

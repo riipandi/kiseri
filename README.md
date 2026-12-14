@@ -11,12 +11,12 @@
   <a href="https://github.com/riipandi/kiseri/graphs/contributors"><img src="https://img.shields.io/badge/Contributions-welcome-gray.svg" alt="Contributions welcome"></a>
 </p>
 
-A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, kiseri compiles them to SQL with bound parameters, and runs it on SQLite or Postgres. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
+A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite or Postgres. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
 > [!WARNING]
 > Kiseri is unreleased. The crates on crates.io (0.0.0) only reserve the names. Until v0.1.0, try it from a local checkout: the [installation guide][installation] shows how, and [Limitations][limitations] lists what it does not do yet.
 
-## Why kiseri
+## Why Kiseri
 
 - **See the SQL.** Every query compiles to the exact SQL and parameters it will send, before anything runs.
 - **One API, two databases.** The same chain compiles for SQLite and Postgres.
@@ -26,7 +26,7 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain meth
 
 ## Get started
 
-- [Introduction][introduction]: what kiseri is, with a first query.
+- [Introduction][introduction]: what Kiseri is, with a first query.
 - [Installation][installation]: the crates, their features, and the CLI.
 - [Query builder][query-builder]: how a chain becomes SQL.
 - [Examples][examples]: thirteen small programs you can run from a checkout.

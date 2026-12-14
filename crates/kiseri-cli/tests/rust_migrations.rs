@@ -226,7 +226,7 @@ fn a_runner_that_starts_kiseri_again_stops_instead_of_looping() {
         ),
     );
     let run = project.kiseri(&["migration:status"]).failed();
-    assert!(run.stderr.contains("the runner started kiseri again"), "{}", run.stderr);
+    assert!(run.stderr.contains("the runner started Kiseri again"), "{}", run.stderr);
 }
 
 #[test]

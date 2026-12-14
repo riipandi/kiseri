@@ -1,9 +1,9 @@
 ---
-title: The kiseri command
-description: Every kiseri command and flag, the kiseri.toml keys, how the database URL and .env are found, the confirmation on destructive commands, Rust migrations, and embedding the commands in your own CLI.
+title: The Kiseri command
+description: Every Kiseri command and flag, the kiseri.toml keys, how the database URL and .env are found, the confirmation on destructive commands, Rust migrations, and embedding the commands in your own CLI.
 ---
 
-# The kiseri command
+# The `kiseri` command
 
 :::warning Unreleased
 The commands on this page work in the repository on SQLite and Postgres. Nothing is released yet: the `kiseri` binary that Homebrew and crates.io carry today (0.0.0) only prints its version, so [build it from a checkout](#install). Names and flags can change before v0.1.0.
@@ -346,7 +346,7 @@ How a value prints:
 | UUID | Hyphenated | A string |
 | JSON, `jsonb` | Compact, keys sorted | A nested value, not a string |
 
-Dates, UUIDs, and JSON come from Postgres columns. SQLite stores them as plain text or blobs and returns them that way. A Postgres column type kiseri has no value for fails with the driver's message; casting it in the query (`::text`) is the way around that.
+Dates, UUIDs, and JSON come from Postgres columns. SQLite stores them as plain text or blobs and returns them that way. A Postgres column type `kiseri` has no value for fails with the driver's message; casting it in the query (`::text`) is the way around that.
 
 A statement that returns no rows prints differently in the two modes. A statement the database counted (an `insert`, `update`, `delete`, or DDL) reports its count, and any other statement, such as a `select` that matched nothing, reports no rows. The JSON array stays on stdout so a script can always parse it, and the count goes to stderr:
 
@@ -394,11 +394,11 @@ An unknown key is an error, so a typo such as `databse_url` never silently falls
 
 ### Finding the file
 
-kiseri uses the nearest `kiseri.toml` at or above the working directory, as rustfmt does, and `-c <file>` names one instead. A Cargo workspace can hold several apps, each with its own `kiseri.toml`, and `-C <dir>` starts in one of them from the root. Every relative path in a config, and the `.env` file, is relative to the folder that holds the `kiseri.toml`, never to the working directory. Without a config file, the working directory stands in.
+`kiseri` uses the nearest `kiseri.toml` at or above the working directory, as rustfmt does, and `-c <file>` names one instead. A Cargo workspace can hold several apps, each with its own `kiseri.toml`, and `-C <dir>` starts in one of them from the root. Every relative path in a config, and the `.env` file, is relative to the folder that holds the `kiseri.toml`, never to the working directory. Without a config file, the working directory stands in.
 
 ### `${VAR}`
 
-Any string value may read the environment with `${NAME}`. kiseri looks in the process environment first, then in the `.env` beside the config. A variable that is set in neither is an error that names it. A `$` that is not followed by `{` stays as it is, since passwords contain it. There is no default-value syntax. `database_url` is expanded only when a command connects, so an unset variable there does not block `migration:create`.
+Any string value may read the environment with `${NAME}`. `kiseri` looks in the process environment first, then in the `.env` beside the config. A variable that is set in neither is an error that names it. A `$` that is not followed by `{` stays as it is, since passwords contain it. There is no default-value syntax. `database_url` is expanded only when a command connects, so an unset variable there does not block `migration:create`.
 
 ```toml
 database_url = "sqlite:${DB_FILE}"
@@ -406,7 +406,7 @@ database_url = "sqlite:${DB_FILE}"
 
 ### The `.env` file
 
-kiseri reads one `.env`, the one beside the config, with its own small parser. The process environment wins over it. The rules:
+`kiseri` reads one `.env`, the one beside the config, with its own small parser. The process environment wins over it. The rules:
 
 - One `KEY=VALUE` per line. An `export` prefix is allowed.
 - A `#` starts a comment only at the start of a line. In an unquoted value it stays part of the value, and the value runs to the end of the line.
@@ -444,7 +444,7 @@ An error shows a URL with its password replaced by `***`.
 
 ## The confirmation on destructive commands
 
-`migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres server. A database counts as local, and needs no confirmation, when it is a SQLite file or `sqlite::memory:`, or a Postgres URL that can only reach this machine: every host (in the URL and in any `host=` parameter) is `localhost`, an address in `127.0.0.0/8`, `::1`, a Unix socket directory, or absent, and every `hostaddr=` is a loopback address. kiseri reads the URL the way the driver does, and a URL it cannot read the same way (an `@` after the credentials, a malformed host) counts as remote.
+`migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres server. A database counts as local, and needs no confirmation, when it is a SQLite file or `sqlite::memory:`, or a Postgres URL that can only reach this machine: every host (in the URL and in any `host=` parameter) is `localhost`, an address in `127.0.0.0/8`, `::1`, a Unix socket directory, or absent, and every `hostaddr=` is a loopback address. `kiseri` reads the URL the way the driver does, and a URL it cannot read the same way (an `@` after the credentials, a malformed host) counts as remote.
 
 Against any other host, the command prints the host and the database and waits for you to type the database name. A name that does not match changes nothing:
 
@@ -479,10 +479,10 @@ The `kiseri` binary cannot load Rust code, so it cannot run a Rust migration its
 When the migrations folder holds a `.rs` file, the commands that run migrations (`migration:run`, `rollback`, `reset`, `fresh`, `status`, and `database:reset`) start `[migrations] runner` and exit with its exit code. `migration:create` and `migration:fix` only touch files and never delegate. Without a `runner` the command fails and names the key:
 
 ```text
-error: /home/harry/hogwarts/migrations holds Rust migrations, which the kiseri binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = "cargo run --bin migrate --"`
+error: /home/harry/hogwarts/migrations holds Rust migrations, which the `kiseri` binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = "cargo run --bin migrate --"`
 ```
 
-The runner is split into words the way a shell splits them, but no shell runs it: quotes group words, a backslash outside quotes takes the next character, and nothing is expanded except `${VAR}`, which is read inside each word after the split, so a value with spaces stays one word. An unclosed quote is an error when the config loads. Before it starts the runner, kiseri prints the command to stderr (`running cargo run --bin migrate -- -c /home/harry/hogwarts/kiseri.toml migration:run`), with the password of any database URL hidden. It starts in the config directory with your command line, minus `-c` and `-C`, and the config file it found as `-c <absolute path>`. A runner that starts `kiseri` again fails instead of looping.
+The runner is split into words the way a shell splits them, but no shell runs it: quotes group words, a backslash outside quotes takes the next character, and nothing is expanded except `${VAR}`, which is read inside each word after the split, so a value with spaces stays one word. An unclosed quote is an error when the config loads. Before it starts the runner, `kiseri` prints the command to stderr (`running cargo run --bin migrate -- -c /home/harry/hogwarts/kiseri.toml migration:run`), with the password of any database URL hidden. It starts in the config directory with your command line, minus `-c` and `-C`, and the config file it found as `-c <absolute path>`. A runner that starts `kiseri` again fails instead of looping.
 
 The binary the runner starts calls `kiseri_cli::run` with the migrations. This `src/bin/migrate.rs` embeds a folder with `migrations!` (see [Migrations](/guide/migrations#embed-a-folder-with-migrations)), which needs the `macros` feature of `kiseri` and the `build.rs` that page describes:
 
@@ -513,7 +513,7 @@ rolled back  000001_create_house_table  (0 ms)
 `run` takes the same command line as `kiseri` and prints the same output, so you can also call your binary directly: `cargo run --bin migrate -- migration:status`. It returns the exit code to hand back from `main`.
 
 :::warning Trust the config
-The runner is a command line read from `kiseri.toml`, and kiseri finds that file by walking up from the working directory, so it may sit in a parent folder. In a folder that holds Rust migrations, `migration:run`, `rollback`, `reset`, `fresh`, `status`, and `database:reset` execute it. Treat the `kiseri.toml` of a repository you cloned like a Makefile: read its `runner` before you run a migration command there.
+The runner is a command line read from `kiseri.toml`, and `kiseri` finds that file by walking up from the working directory, so it may sit in a parent folder. In a folder that holds Rust migrations, `migration:run`, `rollback`, `reset`, `fresh`, `status`, and `database:reset` execute it. Treat the `kiseri.toml` of a repository you cloned like a Makefile: read its `runner` before you run a migration command there.
 :::
 
 ## Embedding the commands in your own CLI

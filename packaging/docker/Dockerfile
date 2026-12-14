@@ -22,7 +22,7 @@ RUN --mount=type=cache,id=kiseri-cargo-registry,target=/usr/local/cargo/registry
 # Distroless: glibc and CA certificates, no shell or package manager.
 FROM gcr.io/distroless/cc-debian13:${DISTROLESS_TAG} AS runner
 LABEL org.opencontainers.image.source="https://github.com/riipandi/kiseri"
-LABEL org.opencontainers.image.description="The kiseri command: migrations, seeds, and one-off queries"
+LABEL org.opencontainers.image.description="The Kiseri command: migrations, seeds, and one-off queries"
 LABEL org.opencontainers.image.licenses="MIT OR Apache-2.0"
 
 COPY --from=builder --chown=root:root --chmod=0755 /usr/local/bin/kiseri /usr/local/bin/kiseri

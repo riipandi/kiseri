@@ -1,13 +1,13 @@
 ---
 title: Kiseri and SeaQuery
-description: How kiseri compares with SeaQuery, a query builder that builds SQL and leaves running it to you, and which fits which job.
+description: How Kiseri compares with SeaQuery, a query builder that builds SQL and leaves running it to you, and which fits which job.
 ---
 
 # Kiseri and SeaQuery
 
-SeaQuery is a released query builder that makes an AST and runs nothing, and it is the base of SeaORM. This page sets it next to kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
+SeaQuery is a released query builder that makes an AST and runs nothing, and it is the base of SeaORM. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other kiseri cell exists in the repository today.
+Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
 
 Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
@@ -37,7 +37,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 | --- | --- | --- |
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | Not in SeaQuery. SeaORM's `sea-orm-migration` writes migrations in Rust, with `up` and `down` |
 | Rollback | The last batch, the last N, or back to a named migration | `migrate down`, or `-n` for the last N, from `sea-orm-cli` |
-| CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the kiseri command](/guide/cli) | None in SeaQuery. `sea-orm-cli` runs migrations and generates entities |
+| CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | None in SeaQuery. `sea-orm-cli` runs migrations and generates entities |
 | Maturity | Unreleased. The tree, the dialects, the SQLite and Postgres drivers, the schema builders, the migrator, and the CLI are in the repository | 1.0.2, published 2026-08-12 |
 
 ## When SeaQuery is the better choice
@@ -50,4 +50,4 @@ Checked on 2026-12-12:
 
 - SeaQuery 1.0.2: [crates.io](https://crates.io/crates/sea-query), the [README](https://github.com/SeaQL/sea-query), and the [docs](https://docs.rs/sea-query/1.0.2/sea_query/). For migrations, [`sea-orm-migration`](https://crates.io/crates/sea-orm-migration) 2.0.4 and its [README](https://github.com/SeaQL/sea-orm/tree/master/sea-orm-migration).
 
-The kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

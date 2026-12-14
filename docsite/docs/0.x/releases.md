@@ -1,6 +1,6 @@
 ---
 title: Release notes
-description: What changed in each kiseri release, newest first, and what is waiting for the next one.
+description: What changed in each Kiseri release, newest first, and what is waiting for the next one.
 sidebar: false
 ---
 
@@ -21,7 +21,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run the Postgres driver on tokio, smol, or any runtime you implement: [Drivers](/guide/drivers).
 - Use transactions and savepoints, stream large results, and cancel a query by dropping it: [Transactions](/guide/transactions).
 - Create and alter tables, read a database's schema, and run migrations from SQL or Rust: [Migrations](/guide/migrations).
-- Run migrations, seeds, and one-off queries from the terminal: [The kiseri command](/guide/cli).
+- Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
 <summary>All changes (95)</summary>
@@ -96,7 +96,7 @@ Everything here is in the repository and not published yet. You can build querie
 
 **CLI**
 
-- Add `kiseri init`, which writes `kiseri.toml` and a migrations folder, and `kiseri completions <shell>`. See [The kiseri command](/guide/cli). ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `kiseri init`, which writes `kiseri.toml` and a migrations folder, and `kiseri completions <shell>`. See [The `kiseri` command](/guide/cli). ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add the database from `--database-url`, `database_url` in `kiseri.toml`, or `DATABASE_URL` in the environment or a `.env` file beside the config. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add `kiseri.toml` discovery: the nearest one at or above the working directory (`-c` names one, `-C` changes directory). Values may read `${VAR}`, and an unknown key is an error. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add URL schemes that pick the driver: `postgres://`, `postgresql://`, `sqlite:<path>`, and `sqlite::memory:`. Each driver is a Cargo feature of `kiseri-cli`, both on by default. Postgres connections have no TLS. ([#14](https://github.com/riipandi/kiseri/pull/14))
@@ -122,7 +122,7 @@ Everything here is in the repository and not published yet. You can build querie
 
 **Postgres**
 
-- Add `PostgresDriver::connect(url)` (a pooled, TLS-free connection on tokio) and `PostgresDriver::builder(url)`, which run kiseri queries on PostgreSQL. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `PostgresDriver::connect(url)` (a pooled, TLS-free connection on tokio) and `PostgresDriver::builder(url)`, which run Kiseri queries on PostgreSQL. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add parameter binding by the type the server reports (`i64` to `int2`, `int4`, or `int8`, and `f64` to `float4`, `float8`, or `numeric`), and binary decoding of rows by column type. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `DatabaseErrorKind` mapping by SQLSTATE, and `PostgresError` for the rest. Its text leaves out the server's `DETAIL` and `HINT`, which name the row's values; `db_error()` still returns them. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `stream_query`, which reads a portal inside a transaction. ([#8](https://github.com/riipandi/kiseri/pull/8))
@@ -135,7 +135,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add a bounded timeout, 5 seconds by default, to every wait for a connection and every connection attempt. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
 - Add the `tls` feature (off by default). It takes a connector from `postgres-native-tls` or `tokio-postgres-rustls`, secures the cancel request as well, and leaves `sslmode` in the connection string in charge of how strict TLS is. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
 - Add an advisory lock for migrations, polled with `pg_try_advisory_lock` so a waiting migrator cannot deadlock one that runs `create index concurrently`. A wait of an hour ends in `MigrationError::LockTimeout`. ([#12](https://github.com/riipandi/kiseri/pull/12), [#15](https://github.com/riipandi/kiseri/pull/15))
-- Breaking: replace `PostgresDriver::from_pool(pool)` with `PostgresDriver::builder(url)`. The pool is kiseri's own, on `deadpool`'s core and the `Runtime` trait, so no third-party pool type is part of the API and `deadpool-postgres` is gone. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Breaking: replace `PostgresDriver::from_pool(pool)` with `PostgresDriver::builder(url)`. The pool is Kiseri's own, on `deadpool`'s core and the `Runtime` trait, so no third-party pool type is part of the API and `deadpool-postgres` is gone. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
 - Change the background cleanup task (a rollback, a cancel) to have a 30 second deadline. A stalled connection is closed and never goes back to the pool. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
 
 **Turso/libSQL**

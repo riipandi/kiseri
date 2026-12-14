@@ -1,4 +1,4 @@
-//! Mapping `rusqlite` errors to kiseri's.
+//! Mapping `rusqlite` errors to Kiseri's.
 
 use std::any::Any;
 use std::fmt;

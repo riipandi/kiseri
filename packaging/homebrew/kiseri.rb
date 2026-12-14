@@ -1,7 +1,7 @@
 # The formula template for riipandi/homebrew-tap (Formula/kiseri.rb). The release workflow fills its placeholders
 # (the version and the four archives' SHA-256 sums), attaches the result to the release, and pushes it to the tap.
 class Kiseri < Formula
-  desc "Command-line tool for the kiseri SQL query builder: migrations, seeds, and one-off queries"
+  desc "Command-line tool for the Kiseri SQL query builder: migrations, seeds, and one-off queries"
   homepage "https://github.com/riipandi/kiseri"
   license any_of: ["MIT", "Apache-2.0"]
 

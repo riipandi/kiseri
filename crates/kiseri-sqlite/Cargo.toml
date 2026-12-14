@@ -1,6 +1,6 @@
 [package]
 name = "kiseri-sqlite"
-description = "SQLite dialect for the kiseri SQL query builder"
+description = "SQLite dialect for the Kiseri SQL query builder"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

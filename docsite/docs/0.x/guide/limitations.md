@@ -1,11 +1,11 @@
 ---
 title: Limitations
-description: What kiseri does not do yet, and the trade-offs it makes on purpose.
+description: What Kiseri does not do yet, and the trade-offs it makes on purpose.
 ---
 
 # Limitations
 
-This page lists what kiseri cannot do today, so you can decide before you depend on it. Some items are planned (see the [roadmap](/guide/roadmap)), and some are trade-offs kiseri makes on purpose.
+This page lists what Kiseri cannot do today, so you can decide before you depend on it. Some items are planned (see the [roadmap](/guide/roadmap)), and some are trade-offs Kiseri makes on purpose.
 
 ## Release status
 

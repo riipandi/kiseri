@@ -1,6 +1,6 @@
 # kiseri-macros
 
-Procedural macros for [kiseri](https://crates.io/crates/kiseri).
+Procedural macros for [Kiseri](https://crates.io/crates/kiseri).
 
 > **Status:** early. `#[derive(FromRow)]` and `migrations!` work. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 

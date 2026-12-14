@@ -1,6 +1,6 @@
 [package]
 name = "kiseri-postgres"
-description = "PostgreSQL dialect for the kiseri SQL query builder"
+description = "PostgreSQL dialect for the Kiseri SQL query builder"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
