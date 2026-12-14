@@ -1,49 +1,96 @@
 //! The shared behavior suite on Postgres: one schema per case, dropped when the case ends.
 //!
-//! Ignored by default; `just test-pg` runs it with `--include-ignored`.
+//! It runs once on tokio and once on smol, so both runtimes meet the same contract. Ignored by
+//! default; `just test-pg` runs it with `--include-ignored`.
 
-#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
+#![cfg(all(feature = "driver", any(feature = "runtime-tokio", feature = "runtime-smol")))]
 
 mod common;
 
-use std::future::Future;
-use std::time::Duration;
+use kiseri_conformance::{Fixture, Profile};
 
-use kiseri_conformance::{Fixture, Harness, Profile, seed};
-
-struct Postgres;
-
-impl Harness for Postgres {
-    fn profile() -> Profile {
-        Profile {
-            reports_insert_id: false,
-            native_value_types: true,
-            unique_violation_code: "23505",
-            primary_key_violation_code: "23505",
-            missing_table_code: "42P01",
-            single_connection: false,
-            transaction_settings: true,
-            aborts_after_error: true,
-            endless_number: "(select 1000000 + count(*) from pg_sleep(30))",
-            slow_number: "(select 1000000 + count(*) from pg_sleep(1.2))",
-        }
-    }
-
-    fn block_on<T>(future: impl Future<Output = T>) -> T {
-        tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap()
-            .block_on(future)
-    }
-
-    async fn seeded() -> Fixture {
-        // Two connections, the most a case may rely on: a case that checks a connection is freed
-        // repeats three times, so a leak runs the pool dry.
-        let schema = common::Fixture::with_seed(2, Duration::from_secs(1), seed::POSTGRES).await;
-        let name = schema.schema.clone();
-        Fixture::new(schema.db.clone(), schema.driver.clone(), Self::profile(), schema).in_schema(name)
+fn profile() -> Profile {
+    Profile {
+        reports_insert_id: false,
+        native_value_types: true,
+        unique_violation_code: "23505",
+        primary_key_violation_code: "23505",
+        missing_table_code: "42P01",
+        single_connection: false,
+        transaction_settings: true,
+        aborts_after_error: true,
+        endless_number: "(select 1000000 + count(*) from pg_sleep(30))",
+        slow_number: "(select 1000000 + count(*) from pg_sleep(1.2))",
     }
 }
 
-kiseri_conformance::conformance_tests!(Postgres, #[ignore = "needs DATABASE_URL"]);
+/// A fixture on `runtime`: two connections, the most a case may rely on (a case that checks a
+/// connection is freed repeats three times, so a leak runs the pool dry), waiting one second.
+async fn seeded(runtime: impl kiseri_postgres::Runtime) -> Fixture {
+    let schema = common::Fixture::with_seed_on(
+        runtime,
+        2,
+        std::time::Duration::from_secs(1),
+        kiseri_conformance::seed::POSTGRES,
+    )
+    .await;
+    let name = schema.schema.clone();
+    Fixture::new(schema.db.clone(), schema.driver.clone(), profile(), schema).in_schema(name)
+}
+
+/// The suite on tokio, on a current-thread runtime per case.
+#[cfg(feature = "runtime-tokio")]
+mod tokio_runtime {
+    use std::future::Future;
+
+    use kiseri_conformance::{Fixture, Harness, Profile};
+
+    struct Postgres;
+
+    impl Harness for Postgres {
+        fn profile() -> Profile {
+            super::profile()
+        }
+
+        fn block_on<T>(future: impl Future<Output = T>) -> T {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(future)
+        }
+
+        async fn seeded() -> Fixture {
+            super::seeded(kiseri_postgres::TokioRuntime::new()).await
+        }
+    }
+
+    kiseri_conformance::conformance_tests!(Postgres, #[ignore = "needs DATABASE_URL"]);
+}
+
+/// The suite on smol: `SmolRuntime` for the driver and `async_io::block_on` for the case, with no
+/// tokio runtime on the test thread.
+#[cfg(feature = "runtime-smol")]
+mod smol_runtime {
+    use std::future::Future;
+
+    use kiseri_conformance::{Fixture, Harness, Profile};
+
+    struct Postgres;
+
+    impl Harness for Postgres {
+        fn profile() -> Profile {
+            super::profile()
+        }
+
+        fn block_on<T>(future: impl Future<Output = T>) -> T {
+            async_io::block_on(future)
+        }
+
+        async fn seeded() -> Fixture {
+            super::seeded(kiseri_postgres::SmolRuntime::new()).await
+        }
+    }
+
+    kiseri_conformance::conformance_tests!(Postgres, #[ignore = "needs DATABASE_URL"]);
+}

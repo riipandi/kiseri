@@ -4,11 +4,14 @@
 
 #![allow(dead_code)]
 
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use kiseri::Kiseri;
-use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
+#[cfg(feature = "runtime-tokio")]
+use kiseri_postgres::TokioRuntime;
+use kiseri_postgres::{PostgresDialect, PostgresDriver, Runtime};
 use tokio_postgres::NoTls;
 use tokio_postgres::config::Host;
 
@@ -45,18 +48,42 @@ pub(crate) fn database_url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL must point at the test database (see .env.example)")
 }
 
-/// A plain `tokio-postgres` client for `url`, outside the driver, whose connection runs on the
-/// current tokio runtime.
+/// A plain `tokio-postgres` client for `url`, outside the driver. Its connection runs on the
+/// current tokio runtime, or on a runtime of the test binary's own when the test runs on another
+/// one (the smol harness), so the helpers work under either.
 pub(crate) async fn raw_client(url: &str) -> tokio_postgres::Client {
-    let config: tokio_postgres::Config = url.parse().unwrap();
-    let Some(Host::Tcp(host)) = config.get_hosts().first() else {
-        panic!("DATABASE_URL must name a TCP host");
-    };
-    let port = config.get_ports().first().copied().unwrap_or(5432);
-    let stream = tokio::net::TcpStream::connect((host.as_str(), port)).await.unwrap();
-    let (client, connection) = config.connect_raw(stream, NoTls).await.unwrap();
-    tokio::spawn(connection);
-    client
+    static BACKGROUND: OnceLock<tokio::runtime::Handle> = OnceLock::new();
+    let handle = tokio::runtime::Handle::try_current().unwrap_or_else(|_| {
+        BACKGROUND
+            .get_or_init(|| {
+                let (sender, receiver) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let runtime = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .unwrap();
+                    sender.send(runtime.handle().clone()).unwrap();
+                    runtime.block_on(std::future::pending::<()>());
+                });
+                receiver.recv().unwrap()
+            })
+            .clone()
+    });
+    let url = url.to_owned();
+    handle
+        .spawn(async move {
+            let config: tokio_postgres::Config = url.parse().unwrap();
+            let Some(Host::Tcp(host)) = config.get_hosts().first() else {
+                panic!("DATABASE_URL must name a TCP host");
+            };
+            let port = config.get_ports().first().copied().unwrap_or(5432);
+            let stream = tokio::net::TcpStream::connect((host.as_str(), port)).await.unwrap();
+            let (client, connection) = config.connect_raw(stream, NoTls).await.unwrap();
+            tokio::spawn(connection);
+            client
+        })
+        .await
+        .unwrap()
 }
 
 /// A schema made for one test, a pool whose connections use it, and a `Kiseri` over that pool.
@@ -67,21 +94,30 @@ pub(crate) struct Fixture {
 }
 
 impl Fixture {
+    #[cfg(feature = "runtime-tokio")]
     pub(crate) async fn new() -> Self {
         Self::with_pool_size(8).await
     }
 
+    #[cfg(feature = "runtime-tokio")]
     pub(crate) async fn with_pool_size(max_size: usize) -> Self {
         Self::with_pool(max_size, Duration::from_millis(300)).await
     }
 
     /// A pool of `max_size` connections whose callers wait at most `wait` for a free one.
+    #[cfg(feature = "runtime-tokio")]
     pub(crate) async fn with_pool(max_size: usize, wait: Duration) -> Self {
         Self::with_seed(max_size, wait, &[SCHEMA_SQL]).await
     }
 
     /// Like `with_pool`, with the statements of `seed` run in the new schema instead of the default tables.
+    #[cfg(feature = "runtime-tokio")]
     pub(crate) async fn with_seed(max_size: usize, wait: Duration, seed: &[&str]) -> Self {
+        Self::with_seed_on(TokioRuntime::new(), max_size, wait, seed).await
+    }
+
+    /// Like `with_seed`, with the driver on `runtime`.
+    pub(crate) async fn with_seed_on(runtime: impl Runtime, max_size: usize, wait: Duration, seed: &[&str]) -> Self {
         let url = database_url();
         let schema = format!("kiseri_pg_{}_{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst));
         let client = raw_client(&url).await;
@@ -99,7 +135,7 @@ impl Fixture {
             if url.contains('?') { '&' } else { '?' }
         );
         let driver = PostgresDriver::builder(&url)
-            .runtime(TokioRuntime::new())
+            .runtime(runtime)
             .max_size(max_size)
             .wait_timeout(wait)
             .build()

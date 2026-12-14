@@ -133,7 +133,7 @@ test *args: kache
 test-sqlite *args: kache
     cargo test -p kiseri-sqlite -p kiseri-turso --all-features {{ args }}
 
-[doc('Postgres integration tests against DATABASE_URL (see .env.example)')]
+[doc('Postgres integration tests against DATABASE_URL (see .env.example); the conformance suite runs on tokio and on smol')]
 [group('quality')]
 test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }

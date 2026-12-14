@@ -73,6 +73,9 @@ impl PostgresDriverBuilder {
     /// with [`Error::ConnectionBusy`]. A connection that is being opened is not a wait for a
     /// free one: it is bounded by the [connect timeout](Self::connect_timeout).
     ///
+    /// A wait always has a limit: the default is 5 s, and there is no way to wait for ever, so a
+    /// pool that is stuck fails its callers instead of hanging them.
+    ///
     /// Since v0.1.0.
     pub fn wait_timeout(mut self, timeout: Duration) -> Self {
         self.wait_timeout = timeout;
@@ -82,6 +85,8 @@ impl PostgresDriverBuilder {
     /// The longest one attempt to open a connection to one host takes: name lookup, TLS, and
     /// login included. A `connect_timeout` in the connection string applies too, and the shorter
     /// of the two wins.
+    ///
+    /// An attempt always has a limit: the default is 5 s, and there is no way to turn it off.
     ///
     /// Since v0.1.0.
     pub fn connect_timeout(mut self, timeout: Duration) -> Self {

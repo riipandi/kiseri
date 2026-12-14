@@ -711,5 +711,6 @@ async fn read_chunk(
     Ok((rows, stream.rows_affected()))
 }
 
-#[cfg(test)]
+// Its tests need a runtime to run on.
+#[cfg(all(test, any(feature = "runtime-tokio", feature = "runtime-smol")))]
 mod tests;

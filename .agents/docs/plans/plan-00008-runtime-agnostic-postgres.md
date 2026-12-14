@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-15T02:30:11+07:00
+updated: 2026-12-15T02:50:00+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
@@ -21,8 +21,8 @@ phases:
       note: "2026-12-15T02:15:23+07:00: ran before phase 3 (phase 3 waits on issue-00006 and phase 4 does not need the builder), so phase 3 runs after phase 4; spawn_cleanup races the whole cleanup task against a 30 s CLEANUP_DEADLINE (500 ms under cfg(test)) through Runtime::sleep and the stored runtime, expiry drops the task and Held closes the client, the control connection of a cancel is held too; test: a TCP proxy that stops forwarding on command, a pool of one, an open transaction dropped, the client held before the deadline and gone within it, the next checkout a fresh working connection, on tokio and on smol (fails with the deadline removed); just verify, hack, test-sqlite, test-pg x3 green; issue-00002's cleanup item resolved"
     - id: 5
       title: The conformance suite on smol
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T02:50:00+07:00: tests/conformance.rs holds one harness per runtime in the modules tokio_runtime (current-thread tokio, TokioRuntime) and smol_runtime (async_io::block_on, SmolRuntime), each behind its runtime feature, so the macro's conformance module does not collide and no macro change was needed; the shared fixture opens its raw clients on the current tokio runtime or, when none runs (smol), on a background current-thread runtime of the test binary; every case passes on both: 180 tests (90 per runtime) green, test-pg x3 417 passed each; just test-pg already runs both because it passes --all-features, so the recipe is unchanged (its doc line says so), and CI's Postgres job runs the same command, so it needed no new job (a comment says so); the tests of driver.rs are gated on a runtime feature, which removed 12 dead-code warnings from the driver-only hack run; just verify and hack green"
     - id: 6
       title: Docsite sync
       status: pending
@@ -113,7 +113,9 @@ kiseri says it is runtime-agnostic, and today that is true for `kiseri` and `kis
 
 ## Approval
 
-The owner approved phases 1 to 4 on 2026-12-15. Phases 5 to 8 wait for a later go-ahead.
+The owner approved phases 1 to 4 on 2026-12-15, and phases 5 to 8 the same day (2026-12-15), with this pick:
+
+- **Q6:** `wait_timeout` and `connect_timeout` stay a bounded `Duration` with a default of 5 s. Rejected: an unbounded wait (`Option<Duration>`, or a zero that means no limit). A wait always has a timeout, so a stuck pool fails its callers instead of hanging them. K73 and the builder's rustdoc say so.
 
 ## Execution rules
 
