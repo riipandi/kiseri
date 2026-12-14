@@ -241,8 +241,8 @@ impl DerefMut for PooledClient {
 
 /// Opens, checks, and closes the pool's connections.
 ///
-/// A connection that is not closed is "recycled" by checking that it is still open, which is
-/// what `deadpool-postgres` did with its default recycling method: it sends no query.
+/// A connection that is not closed is "recycled" by checking that it is still open: no query is
+/// sent, so a link that died without a reset is only found by the next query.
 pub(crate) struct Manager {
     config: Config,
     runtime: Arc<dyn Runtime>,
