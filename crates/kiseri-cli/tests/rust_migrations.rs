@@ -1,5 +1,5 @@
 //! Rust migrations: a folder with `.rs` files hands the `migration:` commands to the configured
-//! runner, here the `migrate` example, which calls `kiseri_cli::run` with embedded migrations.
+//! runner, here the `migrate` binary of `examples/cli-migrate-runner`, which calls `kiseri_cli::run` with embedded migrations.
 
 #![cfg(feature = "sqlite")]
 #![cfg(unix)]
@@ -12,9 +12,9 @@ use std::sync::OnceLock;
 
 use common::{CREATE_WIZARD, Project, run};
 
-/// The built `migrate` example. Cargo builds examples when a whole package is tested, not for
-/// `--test <name>`, so build it here and ask cargo where the binary went; a build that is up to
-/// date returns at once.
+/// The built `migrate` binary of the `example-cli-migrate-runner` package. That package is not a
+/// dependency of `kiseri-cli`, so cargo does not build it for a test run: build it here and ask
+/// cargo where the binary went; a build that is up to date returns at once.
 fn migrate_example() -> &'static PathBuf {
     static BUILT: OnceLock<PathBuf> = OnceLock::new();
     BUILT.get_or_init(|| {
@@ -22,17 +22,17 @@ fn migrate_example() -> &'static PathBuf {
         build.args([
             "build",
             "--quiet",
-            "--example",
-            "migrate",
             "-p",
-            "kiseri-cli",
+            "example-cli-migrate-runner",
+            "--bin",
+            "migrate",
             "--message-format=json",
         ]);
         if !cfg!(debug_assertions) {
             build.arg("--release");
         }
         let output = build.output().unwrap();
-        assert!(output.status.success(), "cargo build --example migrate failed");
+        assert!(output.status.success(), "cargo build -p example-cli-migrate-runner failed");
         String::from_utf8_lossy(&output.stdout)
             .lines()
             .filter(|line| line.contains(r#""reason":"compiler-artifact""#) && line.contains(r#""name":"migrate""#))
@@ -40,7 +40,7 @@ fn migrate_example() -> &'static PathBuf {
                 let rest = line.split(r#""executable":""#).nth(1)?;
                 Some(PathBuf::from(rest.split('"').next()?))
             })
-            .expect("cargo reported no executable for the migrate example")
+            .expect("cargo reported no executable for the migrate runner")
     })
 }
 
