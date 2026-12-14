@@ -5,10 +5,34 @@ const repo = 'https://github.com/riipandi/kiseri';
 const installCommand = 'cargo add kiseri kiseri-sqlite';
 
 const hero = {
-  title: 'A query builder for Rust that reads like SQL',
-  tagline:
-    'Runtime-agnostic and database-agnostic. Chain methods, see the exact SQL they compile to, and run it on SQLite or Postgres. No ORM, no hidden queries.',
+  lines: ['Write queries in Rust.', 'See the SQL they run.'],
+  tagline: 'A query builder for SQLite and Postgres, with no ORM and no hidden queries.',
 };
+
+// Every fact links to the page that backs it.
+const trust = [
+  ['No unsafe of its own', '/guide/introduction'],
+  ['tokio, smol, or your own runtime', '/guide/drivers#postgres'],
+  ['MIT or Apache-2.0', `${repo}#license`],
+  ['Known limitations', '/guide/limitations'],
+] as const;
+
+const transactionExample = `let id = db.transaction(async |trx| {
+    let harry = trx
+        .insert_into("wizard")
+        .values([("first_name", "Harry".into()), ("last_name", "Potter".into())])
+        .returning("id")
+        .execute_take_first_or_throw()
+        .await?;
+    let id: i64 = harry.get("id")?;
+    trx.insert_into("owl")
+        .values([("name", "Hedwig".into()), ("wizard_id", id.into())])
+        .execute_result()
+        .await?;
+    Ok::<_, Error>(id)
+})
+.await?;
+println!("wizard {id} has an owl");`;
 
 const features = [
   {
@@ -57,9 +81,9 @@ const compare = [
 
 type Dialect = 'postgres' | 'sqlite';
 
-const dialects: Record<Dialect, { label: string; type: string; placeholder: string }> = {
-  postgres: { label: 'Postgres', type: 'PostgresDialect', placeholder: '$1' },
-  sqlite: { label: 'SQLite', type: 'SqliteDialect', placeholder: '?' },
+const dialects: Record<Dialect, { label: string; placeholder: string }> = {
+  postgres: { label: 'Postgres', placeholder: '$1' },
+  sqlite: { label: 'SQLite', placeholder: '?' },
 };
 
 // Token helpers: one class per token kind, colored in home.css.
@@ -69,57 +93,29 @@ const F = ({ children }: { children: ReactNode }) => <span className="k-tok-fn">
 const P = ({ children }: { children: ReactNode }) => <span className="k-tok-punct">{children}</span>;
 const V = ({ children }: { children: ReactNode }) => <span className="k-tok-param">{children}</span>;
 
-function RustExample({ dialect }: { dialect: Dialect }) {
+// A small tokenizer for the Rust snippets: strings, keywords, called names, and punctuation.
+const tokenRe = /("[^"]*"|\b(?:let|async|await|Ok)\b|\b[a-z_][a-z0-9_]*(?=\()|[()[\]{}.,;:=|?<>]+)/g;
+
+function highlight(src: string): ReactNode[] {
+  return src.split(tokenRe).map((part, i) => {
+    if (i % 2 === 0) return part;
+    if (part.startsWith('"')) return <S key={i}>{part}</S>;
+    if (/^(?:let|async|await|Ok)$/.test(part)) return <K key={i}>{part}</K>;
+    if (/^\w+$/.test(part)) return <F key={i}>{part}</F>;
+    return <P key={i}>{part}</P>;
+  });
+}
+
+function RustExample() {
   return (
     <code>
-      <K>let</K> db <P>=</P> Kiseri<P>::</P>
-      <F>new</F>
-      <P>(</P>
-      {dialects[dialect].type}
-      <P>::</P>
-      <F>compile_only</F>
-      <P>());</P>
-      {'\n\n'}
-      <K>let</K> query <P>=</P> db{'\n'}
-      {'    '}
-      <P>.</P>
-      <F>select_from</F>
-      <P>(</P>
-      <S>"wizard as w"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>inner_join</F>
-      <P>(</P>
-      <S>"house as h"</S>
-      <P>,</P> <S>"h.id"</S>
-      <P>,</P> <S>"w.house_id"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>select</F>
-      <P>([</P>
-      <S>"w.first_name"</S>
-      <P>,</P> <S>"h.name as house"</S>
-      <P>])</P>
-      {'\n    '}
-      <P>.</P>
-      <F>and_where</F>
-      <P>(</P>
-      <S>"h.name"</S>
-      <P>,</P> <S>"="</S>
-      <P>,</P> <S>"Gryffindor"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>order_by</F>
-      <P>(</P>
-      <S>"w.first_name"</S>
-      <P>)</P>
-      {'\n    '}
-      <P>.</P>
-      <F>compile</F>
-      <P>()?;</P>
+      {highlight(`let query = db
+    .select_from("wizard as w")
+    .inner_join("house as h", "h.id", "w.house_id")
+    .select(["w.first_name", "h.name as house"])
+    .and_where("h.name", "=", "Gryffindor")
+    .order_by("w.first_name")
+    .compile()?;`)}
     </code>
   );
 }
@@ -171,37 +167,9 @@ const StarIcon = () => (
   </svg>
 );
 
-function QueryTree() {
-  const rows = [
-    [34, 'from wizard as w'],
-    [108, 'inner join house as h'],
-    [192, 'where h.name = $1'],
-    [266, 'order by w.first_name'],
-  ] as const;
-  return (
-    <svg className="k-tree" viewBox="0 0 400 300" role="presentation" aria-hidden="true">
-      {rows.map(([y]) => (
-        <path key={y} d={`M30 150H100V${y}H182`} />
-      ))}
-      <circle cx="30" cy="150" r="6" className="k-tree__root" />
-      <text x="30" y="132" className="k-tree__label k-tree__label--root" textAnchor="start">
-        select
-      </text>
-      {rows.map(([y, label]) => (
-        <g key={label}>
-          <circle cx="182" cy={y} r="4.5" className="k-tree__node" />
-          <text x="198" y={y + 4.5} className="k-tree__label">
-            {label}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 // The copy button writes to the clipboard and says so for a moment. Where the clipboard is blocked, it
 // selects the text instead, so the reader can press the copy shortcut.
-function CopyLine({ text, prompt = true }: { text: string; prompt?: boolean }) {
+function CopyLine({ text, prompt = true, quiet = false }: { text: string; prompt?: boolean; quiet?: boolean }) {
   const [copied, setCopied] = useState(false);
   const codeRef = useRef<HTMLElement>(null);
   const timer = useRef<number>(0);
@@ -226,7 +194,7 @@ function CopyLine({ text, prompt = true }: { text: string; prompt?: boolean }) {
   };
 
   return (
-    <div className="k-copy">
+    <div className={quiet ? 'k-copy k-copy--quiet' : 'k-copy'}>
       <code ref={codeRef} className="k-copy__text" data-prompt={prompt ? '$' : undefined}>
         {text}
       </code>
@@ -331,25 +299,21 @@ function Demo() {
             </button>
           ))}
         </div>
-        <span className="k-demo__note">The compiler&apos;s real output. Unreleased: names can change before v0.1.0.</span>
       </div>
       <div className="k-demo__panes" role="tabpanel" id="k-demo-panel" aria-labelledby={`k-tab-${dialect}`}>
         <div className="k-pane">
           <div className="k-pane__title">Rust</div>
           <pre className="k-pane__code" tabIndex={0} aria-label="Rust query builder example">
-            <RustExample dialect={dialect} />
+            <RustExample />
           </pre>
         </div>
-        <div className="k-demo__seam" aria-hidden="true">
-          <Arrow />
-        </div>
         <div className="k-pane">
-          <div className="k-pane__title">{dialects[dialect].label} SQL</div>
+          <div className="k-pane__title">SQL</div>
           <pre className="k-pane__code k-pane__code--wrap" tabIndex={0} aria-label={`Compiled ${dialects[dialect].label} SQL`}>
             <SqlExample dialect={dialect} />
           </pre>
           <div className="k-pane__params">
-            <span>parameters</span>
+            <span>Parameters</span>
             <code>
               <P>[</P>
               <F>Text</F>
@@ -364,9 +328,27 @@ function Demo() {
   );
 }
 
+function RunExample() {
+  return (
+    <div className="k-demo__frame">
+      <div className="k-demo__bar">
+        <span className="k-demo__note">SQLite, in a transaction</span>
+      </div>
+      <pre className="k-pane__code k-pane__code--tight" tabIndex={0} aria-label="Rust transaction example">
+        <code>{highlight(transactionExample)}</code>
+      </pre>
+      <div className="k-pane__params">
+        <span>Output</span>
+        <code>wizard 1 has an owl</code>
+      </div>
+    </div>
+  );
+}
+
 function HomeMarkdown() {
-  const lines = [`# Kiseri`, '', `${hero.title}.`, '', `> ${hero.tagline}`, '', '- [Get started](/guide/introduction)', `- [Star on GitHub](${repo})`, ''];
+  const lines = [`# Kiseri`, '', `${hero.lines.join(' ')}`, '', `> ${hero.tagline}`, '', '- [Get started](/guide/introduction)', `- [Star on GitHub](${repo})`, ''];
   lines.push('Unreleased: the crates on crates.io (0.0.0) have no API. [Try it from a checkout](/guide/installation#try-the-library) until v0.1.0.', '');
+  lines.push(trust.map(([text, href]) => `[${text}](${href})`).join(' · '), '');
   lines.push('## Built around', '');
   for (const f of features) lines.push(`- **${f.title}**: ${f.text} ${f.links.map(([label, href]) => `[${label}](${href})`).join(', ')}`);
   lines.push('', '## What works today', '');
@@ -385,7 +367,11 @@ export function Home() {
       <section className="k-hero k-wrap" aria-labelledby="k-hero-title">
         <div className="k-hero__copy">
           <h1 id="k-hero-title" className="k-hero__title">
-            {hero.title}
+            {hero.lines.map((line, i) => (
+              <span key={line} className={i ? 'k-hero__line k-hero__line--accent' : 'k-hero__line'}>
+                {line}{' '}
+              </span>
+            ))}
           </h1>
           <p className="k-hero__tagline">{hero.tagline}</p>
           <div className="k-hero__actions">
@@ -396,22 +382,39 @@ export function Home() {
             <StarButton stars={stars} />
           </div>
           <div className="k-hero__install">
-            <CopyLine text={installCommand} />
-            <p className="k-hero__unreleased">
-              <span className="k-tag k-tag--live">Unreleased</span> The crates on crates.io (0.0.0) have no API yet, so this works from v0.1.0. Until
-              then, <Link href="/guide/installation#try-the-library">try it from a checkout</Link>.
-            </p>
+            <CopyLine text={installCommand} quiet />
+            <Link href="/guide/installation#try-the-library" className="k-tag k-tag--live" title="The crates on crates.io (0.0.0) have no API yet. Try it from a checkout.">
+              Unreleased
+            </Link>
           </div>
         </div>
-        <QueryTree />
+        <div className="k-hero__demo">
+          <Demo />
+        </div>
       </section>
 
-      <section className="k-demo k-wrap" aria-labelledby="k-demo-title">
-        <h2 id="k-demo-title" className="k-section__title">
-          Query in, SQL out
-        </h2>
-        <p className="k-section__lead">Pick a dialect. The query is the same chain; the compiler changes only what the database needs.</p>
-        <Demo />
+      <div className="k-wrap">
+        <ul className="k-trust" aria-label="Facts">
+          {trust.map(([text, href]) => (
+            <li key={text}>
+              {href.startsWith('/') ? <Link href={href}>{text}</Link> : <a href={href}>{text}</a>}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <section className="k-run k-wrap" aria-labelledby="k-run-title">
+        <div className="k-run__copy">
+          <h2 id="k-run-title" className="k-section__title">
+            Run the same chain
+          </h2>
+          <p className="k-section__lead">
+            Point it at a driver and it executes. A transaction commits when the closure returns <code>Ok</code> and rolls back on <code>Err</code>, and{' '}
+            <code>returning</code> hands back the new id. Read more in <Link href="/guide/transactions">Transactions</Link> and{' '}
+            <Link href="/guide/running-queries">Running queries</Link>.
+          </p>
+        </div>
+        <RunExample />
       </section>
 
       <section className="k-section k-wrap" aria-labelledby="k-features-title">
