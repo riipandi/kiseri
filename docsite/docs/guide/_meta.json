@@ -1,1 +1,26 @@
-["introduction", { "type": "dir", "name": "comparison", "label": "Comparison" }, "installation", "query-builder", "running-queries", "transactions", "schema", "migrations", "examples", "cli", "drivers", "errors", "cancellation", "logging", "roadmap"]
+[
+  { "type": "section-header", "label": "Get Started" },
+  "introduction",
+  "installation",
+  "examples",
+  { "type": "divider" },
+  { "type": "section-header", "label": "Core" },
+  "query-builder",
+  "running-queries",
+  "transactions",
+  "schema",
+  "migrations",
+  { "type": "divider" },
+  { "type": "section-header", "label": "Drivers and Runtime" },
+  "drivers",
+  "errors",
+  "cancellation",
+  "logging",
+  { "type": "divider" },
+  { "type": "section-header", "label": "Tooling" },
+  "cli",
+  { "type": "divider" },
+  { "type": "section-header", "label": "Project" },
+  { "type": "dir", "name": "comparison", "label": "Comparison", "collapsible": true, "collapsed": true },
+  "roadmap"
+]
