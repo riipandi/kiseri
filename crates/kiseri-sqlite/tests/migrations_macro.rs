@@ -19,6 +19,7 @@ fn database() -> Kiseri {
 fn tables(db: &Kiseri) -> Vec<String> {
     let mut names: Vec<_> = block_on(db.introspection().get_tables_with(DatabaseMetadataOptions {
         with_internal_tables: true,
+        ..Default::default()
     }))
     .unwrap()
     .into_iter()

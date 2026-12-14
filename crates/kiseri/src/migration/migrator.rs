@@ -352,6 +352,7 @@ impl Migrator {
             .introspection()
             .get_tables_with(crate::introspection::DatabaseMetadataOptions {
                 with_internal_tables: true,
+                ..Default::default()
             })
             .await?;
         let exists = tables.iter().any(|table| {

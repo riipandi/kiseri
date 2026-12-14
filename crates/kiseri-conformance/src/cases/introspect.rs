@@ -78,11 +78,47 @@ pub async fn the_migration_table_is_left_out_unless_asked(f: &Fixture) {
         &tables_of(
             f,
             DatabaseMetadataOptions {
-                with_internal_tables: true
+                with_internal_tables: true,
+                ..Default::default()
             }
         )
         .await
     ));
+}
+
+pub async fn a_renamed_migration_table_is_left_out_instead(f: &Fixture) {
+    for name in ["kiseri_migration", "schema_history"] {
+        f.db.schema()
+            .create_table(name)
+            .add_column_with("name", "text", |col| col.primary_key())
+            .execute()
+            .await
+            .unwrap();
+    }
+    let listed = async |options: DatabaseMetadataOptions| -> (bool, bool) {
+        let tables = tables_of(f, options).await;
+        let has = |name: &str| tables.iter().any(|table| table.name == name);
+        (has("kiseri_migration"), has("schema_history"))
+    };
+    let renamed = |name: &str, with_internal_tables: bool| DatabaseMetadataOptions {
+        with_internal_tables,
+        migration_table: Some(name.to_owned()),
+    };
+
+    assert_eq!(listed(renamed("schema_history", false)).await, (true, false));
+    assert_eq!(listed(renamed("schema_history", true)).await, (true, true));
+    // The qualified form names this case's schema (`main` on SQLite), where the table lives.
+    let home = f.schema.as_deref().unwrap_or("main");
+    assert_eq!(listed(renamed(&format!("{home}.schema_history"), false)).await, (true, false));
+    // Another schema holds no such table here, so nothing is left out.
+    assert_eq!(listed(renamed("elsewhere.schema_history", false)).await, (true, true));
+
+    let error =
+        f.db.introspection()
+            .get_tables_with(renamed("a.b.c", false))
+            .await
+            .unwrap_err();
+    assert!(matches!(error, Error::InvalidReference { .. }), "{error:?}");
 }
 
 pub async fn introspection_reads_through_a_transaction_and_sees_its_ddl(f: &Fixture) {

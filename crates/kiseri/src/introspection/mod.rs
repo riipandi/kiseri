@@ -36,10 +36,17 @@ pub trait DatabaseIntrospector: Send + Sync {
 /// What `get_tables` includes.
 ///
 /// Since v0.1.0.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DatabaseMetadataOptions {
-    /// Include the table the migrator keeps (`kiseri_migration`), which is left out by default.
+    /// Include the table the migrator keeps, which is left out by default.
     pub with_internal_tables: bool,
+    /// The name of the migrator's table, as `table` or `schema.table` (what `Migrator::table`
+    /// takes), when it is not `kiseri_migration`. `None` leaves out `kiseri_migration`; `Some`
+    /// leaves out that table instead, so a table that happens to be called `kiseri_migration`
+    /// shows. A bare name matches in every schema; a qualified one only in its schema. SQLite has
+    /// no schemas: `main.name` leaves out `name`, and another schema leaves out nothing, since
+    /// only the `main` database is read. `with_internal_tables` lists every table either way.
+    pub migration_table: Option<String>,
 }
 
 /// A schema.

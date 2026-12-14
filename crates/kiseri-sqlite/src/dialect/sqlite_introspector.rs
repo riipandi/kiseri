@@ -8,7 +8,7 @@ use kiseri::introspection::{
 };
 use kiseri::migration::DEFAULT_MIGRATION_TABLE;
 use kiseri::sql::AssertSqlSafe;
-use kiseri::{QueryCreator, Result, Value};
+use kiseri::{Error, QueryCreator, Result, Value};
 
 /// Reads SQLite's `sqlite_master` and `pragma_table_info`.
 ///
@@ -47,27 +47,38 @@ macro_rules! columns_sql {
     };
 }
 
-fn tables_sql(options: DatabaseMetadataOptions) -> &'static str {
-    if options.with_internal_tables {
-        tables_sql!("")
-    } else {
+fn tables_sql(hidden: &Option<String>) -> &'static str {
+    if hidden.is_some() {
         tables_sql!(" and name != ?")
+    } else {
+        tables_sql!("")
     }
 }
 
-fn columns_sql(options: DatabaseMetadataOptions) -> &'static str {
-    if options.with_internal_tables {
-        columns_sql!("")
-    } else {
+fn columns_sql(hidden: &Option<String>) -> &'static str {
+    if hidden.is_some() {
         columns_sql!(" and name != ?")
+    } else {
+        columns_sql!("")
     }
 }
 
-fn parameters(options: DatabaseMetadataOptions) -> Vec<Value> {
+/// The table `get_tables` leaves out, if any. `main` is the only schema read, so a name qualified
+/// with any other schema hides nothing; the name is bound, never put in the statement.
+fn hidden_table(options: &DatabaseMetadataOptions) -> Result<Option<String>> {
     if options.with_internal_tables {
-        Vec::new()
-    } else {
-        vec![Value::from(DEFAULT_MIGRATION_TABLE)]
+        return Ok(None);
+    }
+    let reference = options.migration_table.as_deref().unwrap_or(DEFAULT_MIGRATION_TABLE);
+    let parts: Vec<&str> = reference.split('.').map(str::trim).collect();
+    match parts[..] {
+        [name] if !name.is_empty() => Ok(Some(name.to_owned())),
+        [schema, name] if !schema.is_empty() && !name.is_empty() => {
+            Ok(schema.eq_ignore_ascii_case("main").then(|| name.to_owned()))
+        }
+        _ => Err(Error::InvalidReference {
+            reference: reference.to_owned(),
+        }),
     }
 }
 
@@ -101,8 +112,10 @@ impl DatabaseIntrospector for SqliteIntrospector {
         options: DatabaseMetadataOptions,
     ) -> BoxFuture<'a, Result<Vec<TableMetadata>>> {
         Box::pin(async move {
-            let tables = query(db, AssertSqlSafe(tables_sql(options)), parameters(options)).await?;
-            let rows = query(db, AssertSqlSafe(columns_sql(options)), parameters(options)).await?;
+            let hidden = hidden_table(&options)?;
+            let parameters = || hidden.iter().map(|name| Value::from(name.as_str())).collect();
+            let tables = query(db, AssertSqlSafe(tables_sql(&hidden)), parameters()).await?;
+            let rows = query(db, AssertSqlSafe(columns_sql(&hidden)), parameters()).await?;
 
             let mut columns_by_table: HashMap<String, Vec<Column>> = HashMap::new();
             for row in &rows {

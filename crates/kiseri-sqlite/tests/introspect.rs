@@ -199,6 +199,7 @@ fn sqlite_internal_tables_are_left_out_even_when_internal_tables_are_asked_for()
     assert_eq!(
         names(DatabaseMetadataOptions {
             with_internal_tables: true,
+            ..Default::default()
         }),
         expected
     );

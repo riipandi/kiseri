@@ -41,6 +41,7 @@ async fn tables_of(
 async fn table_names(f: &Fixture) -> Vec<String> {
     let options = kiseri::introspection::DatabaseMetadataOptions {
         with_internal_tables: true,
+        ..Default::default()
     };
     let mut names: Vec<String> = tables_of(f, options)
         .await

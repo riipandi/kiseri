@@ -82,6 +82,7 @@ macro_rules! conformance_tests {
                 ddl_runs_inside_a_transaction_and_rolls_back_with_it,
                 introspection_lists_tables_views_and_columns,
                 the_migration_table_is_left_out_unless_asked,
+                a_renamed_migration_table_is_left_out_instead,
                 introspection_reads_through_a_transaction_and_sees_its_ddl,
                 the_migration_table_has_the_recorded_columns,
                 migrate_to_latest_runs_every_pending_migration_in_one_batch,

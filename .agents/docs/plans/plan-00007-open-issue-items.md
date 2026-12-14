@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T22:16:57+07:00
+updated: 2026-12-14T23:50:46+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -21,8 +21,8 @@ phases:
       note: moved to plan-00008 (owner, 2026-12-14), which adds the deadline through the runtime trait's timer instead of tokio's `time` feature
     - id: 5
       title: The introspector hides a renamed migration table
-      status: pending
-      note: —
+      status: done
+      note: "`DatabaseMetadataOptions::migration_table` hides the configured table in both introspectors (name bound; `schema.table` form; SQLite honors `main` only); conformance case on both drivers; K71; issue-00004 resolved"
     - id: 6
       title: Measure the hot-path copies and the prepare round trip
       status: pending
