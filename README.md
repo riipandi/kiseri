@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docsite/brand/logo-wordmark-dark.svg">
-    <img src="docsite/brand/logo-wordmark.svg" alt="Kiseri" height="48">
-  </picture>
+  <img src="docsite/brand/logo-wordmark-any.svg" alt="Kiseri" height="48">
 </h1>
 
 <p align="center">
