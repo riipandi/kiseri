@@ -1,7 +1,7 @@
 {
   "name": "Kiseri",
   "short_name": "Kiseri",
-  "description": "A SQL query builder for Rust.",
+  "description": "A runtime-agnostic, database-agnostic SQL query builder for Rust.",
   "start_url": "/kiseri/",
   "scope": "/kiseri/",
   "display": "browser",
