@@ -1,85 +1,15 @@
-//! DDL against a real Postgres (`DATABASE_URL`), in the per-test schema.
+//! DDL only Postgres has (identity and generated columns, deferrable constraints, temporary tables,
+//! `cascade`, access methods), in the per-test schema (`DATABASE_URL`). The schema builders every
+//! driver shares run in `conformance.rs`.
 
 #![cfg(feature = "driver")]
 
 mod common;
 
-use kiseri::driver::Driver;
-use kiseri::operation_node::*;
+use kiseri::Error;
 use kiseri::operation_node::{OnCommitAction, OnModifyForeignAction};
-use kiseri::{Error, QueryCompiler, QueryId, Value};
-use kiseri_postgres::PostgresQueryCompiler;
 
 use common::Fixture;
-
-fn ident(name: &str) -> IdentifierNode {
-    IdentifierNode { name: name.into() }
-}
-
-/// A one-column table whose text default holds a quote and a backslash.
-fn spell_with_default(default: &str) -> RootNode {
-    RootNode::CreateTable(Box::new(CreateTableNode {
-        table: TableNode {
-            table: SchemableIdentifierNode {
-                schema: None,
-                identifier: ident("spell_note"),
-            },
-        },
-        columns: vec![ColumnDefinitionNode {
-            column: ColumnNode {
-                column: ident("incantation"),
-            },
-            data_type: ExpressionNode::DataType(DataTypeNode::new("text").unwrap()),
-            references: None,
-            primary_key: false,
-            auto_increment: false,
-            unique: false,
-            not_null: false,
-            default_to: Some(DefaultValueNode {
-                default_value: ExpressionNode::Value(ValueNode {
-                    value: Value::from(default),
-                    immediate: true,
-                }),
-            }),
-            check: None,
-            generated: None,
-            front_modifiers: vec![],
-            end_modifiers: vec![],
-            nulls_not_distinct: false,
-            if_not_exists: false,
-        }],
-        constraints: vec![],
-        temporary: false,
-        if_not_exists: false,
-        on_commit: None,
-        front_modifiers: vec![],
-        end_modifiers: vec![],
-        select_query: None,
-    }))
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn a_text_default_with_a_quote_and_a_backslash_round_trips() {
-    let incantation = r"Expecto \ 'Patronum'; drop table house --";
-    let fixture = Fixture::new().await;
-    let query = PostgresQueryCompiler
-        .compile_query(&spell_with_default(incantation), QueryId::new())
-        .unwrap();
-    let mut connection = fixture.driver.acquire_connection().await.unwrap();
-    connection.execute_query(&query).await.unwrap();
-    fixture.driver.release_connection(connection).await.unwrap();
-
-    let db = &fixture.db;
-    db.insert_into("spell_note").default_values().execute().await.unwrap();
-    let rows = db
-        .select_from("spell_note")
-        .select("incantation")
-        .execute()
-        .await
-        .unwrap();
-    assert_eq!(rows[0].get::<String>("incantation").unwrap(), incantation);
-}
 
 async fn table_names(fixture: &Fixture) -> Vec<String> {
     fixture
@@ -98,7 +28,7 @@ async fn table_names(fixture: &Fixture) -> Vec<String> {
 
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn create_table_runs_with_columns_defaults_and_constraints() {
+async fn create_table_takes_identity_generated_and_deferrable_columns() {
     let fixture = Fixture::new().await;
     let db = &fixture.db;
     db.schema()
@@ -145,30 +75,7 @@ async fn create_table_runs_with_columns_defaults_and_constraints() {
 
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn a_text_default_round_trips_through_the_builders() {
-    let incantation = r"Expecto \ 'Patronum'; drop table house --";
-    let fixture = Fixture::new().await;
-    let db = &fixture.db;
-    db.schema()
-        .create_table("spell_note")
-        .add_column_with("incantation", "text", |col| col.default_to(incantation))
-        .execute()
-        .await
-        .unwrap();
-    db.insert_into("spell_note").default_values().execute().await.unwrap();
-    let rows = db
-        .select_from("spell_note")
-        .select("incantation")
-        .execute()
-        .await
-        .unwrap();
-    assert_eq!(rows[0].get::<String>("incantation").unwrap(), incantation);
-    assert!(table_names(&fixture).await.contains(&"house".to_owned()));
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn create_table_as_temporary_and_drop_table_run() {
+async fn temporary_tables_drop_on_commit_and_drop_table_cascades() {
     let fixture = Fixture::new().await;
     let db = &fixture.db;
     db.schema()
@@ -181,14 +88,6 @@ async fn create_table_as_temporary_and_drop_table_run() {
         .execute()
         .await
         .unwrap();
-    let rows = db
-        .select_from("slytherin")
-        .select("first_name")
-        .execute()
-        .await
-        .unwrap();
-    assert_eq!(rows[0].get::<String>("first_name").unwrap(), "Draco");
-
     db.transaction(async |trx| {
         trx.schema()
             .create_table("scratch")
@@ -206,8 +105,6 @@ async fn create_table_as_temporary_and_drop_table_run() {
     .unwrap();
 
     db.schema().drop_table("slytherin").cascade().execute().await.unwrap();
-    db.schema().drop_table("slytherin").if_exists().execute().await.unwrap();
-    assert!(db.schema().drop_table("slytherin").execute().await.is_err());
     assert!(!table_names(&fixture).await.contains(&"slytherin".to_owned()));
 }
 
@@ -321,13 +218,12 @@ async fn alter_table_runs_columns_and_constraints() {
 
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn indexes_run_and_enforce_uniqueness() {
+async fn indexes_take_an_access_method_and_drop_with_cascade() {
     let fixture = Fixture::new().await;
     let db = &fixture.db;
     db.schema()
         .create_index("wizard_name_index")
         .unique()
-        .if_not_exists()
         .on("wizard")
         .using("btree")
         .columns(["first_name", "last_name desc"])
@@ -335,14 +231,6 @@ async fn indexes_run_and_enforce_uniqueness() {
         .execute()
         .await
         .unwrap();
-    db.schema()
-        .create_index("wizard_lower_name_index")
-        .on("wizard")
-        .column_expr(kiseri::sql::raw("(lower(last_name))"))
-        .execute()
-        .await
-        .unwrap();
-
     let duplicate = db
         .insert_into("wizard")
         .values([
@@ -354,18 +242,10 @@ async fn indexes_run_and_enforce_uniqueness() {
         .await
         .unwrap_err();
     assert!(matches!(duplicate, Error::Database(e) if e.kind() == kiseri::DatabaseErrorKind::UniqueViolation));
-
-    db.schema().drop_index("wizard_name_index").execute().await.unwrap();
     db.schema()
-        .drop_index("wizard_lower_name_index")
+        .drop_index("wizard_name_index")
         .if_exists()
         .cascade()
-        .execute()
-        .await
-        .unwrap();
-    db.schema()
-        .drop_index("wizard_lower_name_index")
-        .if_exists()
         .execute()
         .await
         .unwrap();

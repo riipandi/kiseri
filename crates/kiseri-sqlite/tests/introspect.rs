@@ -1,4 +1,5 @@
-//! Kysely's `introspect.test.ts` for SQLite, over an in-memory database.
+//! Kysely's `introspect.test.ts` for SQLite, over an in-memory database: the exact type names and
+//! what SQLite calls an auto-incrementing key. What every driver shares runs in `conformance.rs`.
 
 #![cfg(feature = "driver")]
 
@@ -182,16 +183,10 @@ fn a_composite_or_non_integer_key_is_not_auto_incrementing() {
 }
 
 #[test]
-fn sqlite_internal_tables_and_the_migration_table_are_left_out_unless_asked() {
+fn sqlite_internal_tables_are_left_out_even_when_internal_tables_are_asked_for() {
+    // `castle` has autoincrement keys, so `sqlite_sequence` exists.
     let (driver, db) = castle();
-    block_on(run(
-        &driver,
-        &[
-            "create table kiseri_migration (name text primary key)",
-            "create table sqliteer (id integer)",
-        ],
-    ))
-    .unwrap();
+    block_on(run(&driver, &["create table sqliteer (id integer)"])).unwrap();
     let names = |options: DatabaseMetadataOptions| -> Vec<String> {
         block_on(db.introspection().get_tables_with(options))
             .unwrap()
@@ -199,31 +194,14 @@ fn sqlite_internal_tables_and_the_migration_table_are_left_out_unless_asked() {
             .map(|table| table.name)
             .collect()
     };
-    let default = names(DatabaseMetadataOptions::default());
-    assert_eq!(default, ["broom", "broom_names", "owl", "sqliteer", "wizard"]);
-    let with_internal = names(DatabaseMetadataOptions {
-        with_internal_tables: true,
-    });
+    let expected = ["broom", "broom_names", "owl", "sqliteer", "wizard"];
+    assert_eq!(names(DatabaseMetadataOptions::default()), expected);
     assert_eq!(
-        with_internal,
-        ["broom", "broom_names", "kiseri_migration", "owl", "sqliteer", "wizard"]
+        names(DatabaseMetadataOptions {
+            with_internal_tables: true,
+        }),
+        expected
     );
-}
-
-#[test]
-fn introspection_reads_through_a_transaction() {
-    let (_driver, db) = castle();
-    let names = block_on(db.transaction(async |trx| {
-        trx.schema()
-            .create_table("scroll")
-            .add_column("title", "text")
-            .execute()
-            .await?;
-        let tables = trx.introspection().get_tables().await?;
-        Ok::<_, kiseri::Error>(tables.into_iter().map(|table| table.name).collect::<Vec<_>>())
-    }))
-    .unwrap();
-    assert!(names.contains(&"scroll".to_owned()));
 }
 
 #[test]

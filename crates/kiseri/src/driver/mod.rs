@@ -163,8 +163,9 @@ pub trait DatabaseConnection: Send {
     fn execute_query<'a>(&'a mut self, query: &'a CompiledQuery) -> BoxFuture<'a, Result<QueryResult>>;
 
     /// Runs `query` and yields its rows in chunks of at most `chunk_size`, each chunk a
-    /// [`QueryResult`], as Kysely's `streamQuery` does. The connection stays busy until the
-    /// stream ends or is dropped.
+    /// [`QueryResult`], as Kysely's `streamQuery` does. A statement that returns no rows
+    /// yields one chunk with no rows and its `num_affected_rows`, which Kysely does not. The
+    /// connection stays busy until the stream ends or is dropped.
     fn stream_query<'a>(
         &'a mut self,
         query: &'a CompiledQuery,

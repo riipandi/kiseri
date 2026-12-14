@@ -18,6 +18,7 @@ rusqlite = { workspace = true, optional = true }
 
 [dev-dependencies]
 jiff.workspace = true
+kiseri-conformance.workspace = true
 kiseri = { workspace = true, features = ["macros"] }
 serde_json.workspace = true
 # Runs `main` of the front page example in its doc test; the driver itself needs no runtime.

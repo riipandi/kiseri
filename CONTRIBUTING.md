@@ -45,6 +45,27 @@ Mark anything that is not built yet as **Planned**; the site never presents unbu
 
 Test data uses names from Harry Potter and Dan Brown's novels (`wizard`, `house`, `Hermione Granger`), never `foo` or `John Doe`.
 
+## Drivers
+
+Every driver runs the same behavior suite, so a behavior one driver proves is proven on all of them. The suite is the workspace crate `crates/kiseri-conformance` (`publish = false`). A case is an `async fn` over a `Fixture`: a `Kiseri` on a fresh database that holds the shared `house`, `wizard`, and `spell` tables, plus the driver's `Profile`. The cases cover query execution, values, error kinds, transactions, streams, cancellation, schema, introspection, and the migrator.
+
+To add a driver, write `tests/conformance.rs` in its crate, with `kiseri-conformance` as a dev-dependency:
+
+1. Implement `Harness`. `block_on` runs a future on the driver's runtime. `seeded` builds a fresh database, runs the seed for the driver's SQL (`seed::SQLITE` or `seed::POSTGRES`; add one for a new dialect), and returns a `Fixture`. The driver holds one connection or a pool of two, because a case may rely on no more than that. Drop the database again when the case ends: put the schema or temporary file in the fixture's guard.
+2. Fill the `Profile`. Each field names one way drivers differ on purpose, such as whether an insert reports the new row's id, whether a failed statement aborts the transaction, or the error codes of a unique violation and a missing table. A case asserts the behavior its field says, so a driver that differs says how there. A difference with no field is not skipped: add a field, or fix the driver.
+3. Call `kiseri_conformance::conformance_tests!(YourHarness)`. It generates one `#[test]` per case, so a failure names the case. Attributes after the type go on every test, as the Postgres suite does with `#[ignore = "needs DATABASE_URL"]`. The cases for `json`, `uuid`, and `jiff` are generated only when the driver crate enables the feature of that name.
+
+Write a new case in `kiseri-conformance` when the behavior is one every driver should have, and read the driver's differences from the `Profile`; never copy it into a driver's own tests. What only one driver can show stays in that crate's `tests/`: the SQLite worker and acquire timeouts, the Postgres pool, the advisory lock, and `create index concurrently`. A driver test that a new case replaces is deleted in the same change.
+
+Run the suite for one driver, or all of them:
+
+```sh
+just test-sqlite                                          # SQLite and Turso
+just test-pg                                              # Postgres, needs DATABASE_URL
+cargo test -p kiseri-sqlite --all-features --test conformance
+cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored
+```
+
 ## Pull requests
 
 1. Branch from `main`.

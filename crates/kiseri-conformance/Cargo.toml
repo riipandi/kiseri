@@ -1,0 +1,22 @@
+[package]
+name = "kiseri-conformance"
+description = "The behavior suite every kiseri driver runs; not published"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+# The cases for the value types and `#[derive(FromRow)]` always compile; a driver's tests run them only
+# when its own feature of the same name is on (`conformance_tests!` gates them).
+futures-core.workspace = true
+kiseri = { workspace = true, features = ["macros", "json", "uuid", "jiff"] }
+jiff.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
