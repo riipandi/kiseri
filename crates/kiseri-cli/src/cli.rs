@@ -54,7 +54,10 @@ pub struct Cli {
 /// `#[command(flatten)]` the ones it wants.
 ///
 /// Since v0.1.0.
+// The enum's doc comment is rustdoc only: clap would copy it into the about text of a CLI that
+// flattens the enum.
 #[derive(Debug, Subcommand)]
+#[command(about = None, long_about = None)]
 pub enum Command {
     /// Write a commented `kiseri.toml` and an empty `migrations/` folder here.
     ///
@@ -105,7 +108,10 @@ pub enum Command {
 /// The `migration:` commands.
 ///
 /// Since v0.1.0.
+// The enum's doc comment is rustdoc only: clap would copy it into the about text of a CLI that
+// flattens the enum.
 #[derive(Debug, Subcommand)]
+#[command(about = None, long_about = None)]
 pub enum MigrationCommand {
     /// Write a new migration file.
     ///
@@ -196,7 +202,10 @@ pub enum MigrationCommand {
 /// The `seed:` commands.
 ///
 /// Since v0.1.0.
+// The enum's doc comment is rustdoc only: clap would copy it into the about text of a CLI that
+// flattens the enum.
 #[derive(Debug, Subcommand)]
+#[command(about = None, long_about = None)]
 pub enum SeedCommand {
     /// Write a new seed file.
     ///
@@ -221,7 +230,10 @@ pub enum SeedCommand {
 /// The `database:` commands.
 ///
 /// Since v0.1.0.
+// The enum's doc comment is rustdoc only: clap would copy it into the about text of a CLI that
+// flattens the enum.
 #[derive(Debug, Subcommand)]
+#[command(about = None, long_about = None)]
 pub enum DatabaseCommand {
     /// Create the database the URL names.
     ///
