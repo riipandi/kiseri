@@ -1,0 +1,115 @@
+---
+status: awaiting-approval
+created: 2026-12-14T18:22:18+07:00
+updated: 2026-12-14T18:40:00+07:00
+phases:
+    - id: 1
+      title: Conformance harness and query execution cases
+      status: pending
+      note: —
+    - id: 2
+      title: Values, row decoding, and error kinds
+      status: pending
+      note: —
+    - id: 3
+      title: Transactions and connection pinning
+      status: pending
+      note: —
+    - id: 4
+      title: Streams and cancellation
+      status: pending
+      note: —
+    - id: 5
+      title: Schema, introspection, and migrator cases
+      status: pending
+      note: —
+    - id: 6
+      title: Contributor docs and docsite sync
+      status: pending
+      note: —
+    - id: 7
+      title: Agent docs sync, ledger close, handover
+      status: pending
+      note: —
+    - id: 8
+      title: Final validation
+      status: pending
+      note: —
+---
+
+# Run one behavior suite against every driver
+
+## Objective
+
+Every driver crate writes its own integration tests today, so the SQLite and Postgres suites overlap without matching: a behavior proven on one driver is unproven on the other, and the Turso and libSQL drivers would copy the SQLite tests a third and fourth time. This plan writes the driver-facing behavior once, as cases generic over a harness, and runs it against SQLite and Postgres, with every intended difference between drivers declared in one profile instead of implied by a missing test. SQL-text tests (`crates/kiseri/tests/`) and driver-only behavior (the SQLite worker, the Postgres pool and advisory lock) stay where they are; the plan adds no public API to a published crate.
+
+## Current state (verified in the tree, 2026-12-14)
+
+- **Two hand-written suites.** `crates/kiseri-sqlite/tests/` holds 102 tests (`connection`, `execute`, `introspect`, `migration`, `migrations_macro`, `schema`, `stream`, `transaction`, `values`); `crates/kiseri-postgres/tests/` holds 63 (`introspect`, `migration`, `postgres`, `schema`, `transaction`), counted with `grep -c '#\[test\]\|#\[tokio::test'`.
+- **The same behavior, tested on one side only.** SQLite tests an empty stream, a zero chunk size, a failing statement ending a stream, a statement without rows streaming its counts, take-first variants, a null condition, syntax and missing-table error kinds, decode errors naming the column, and a second statement in one query (`kiseri-sqlite/tests/stream.rs:68-105`, `execute.rs:94-358`); Postgres has none of these. Postgres tests a failed statement undone by a savepoint and a closure that swallows the error (`kiseri-postgres/tests/transaction.rs:187,316`); SQLite has neither.
+- **Different seeds.** SQLite seeds `house (id, name, founder)`, `wizard (…, year)`, `spell (id, name, incantation)` (`kiseri-sqlite/tests/common/mod.rs:57-66`); Postgres seeds `wizard (…, age)` and `spell (…, mana, power)` in a schema per test (`kiseri-postgres/tests/common/mod.rs`). A case cannot be shared until the data is.
+- **Different runners.** SQLite tests are plain `#[test]` functions driving futures with a hand-written `block_on` (`kiseri-sqlite/tests/common/mod.rs:16`); Postgres tests are `#[tokio::test]`, run with `--include-ignored` against `DATABASE_URL` (`justfile` `test-pg`).
+- **Kysely runs one suite over every dialect.** `DIALECTS` (`test/node/src/test-setup.ts:109` at the pinned commit `5c32a230`) drives each test file, which loops `for (const dialect of DIALECTS)` (`transaction.test.ts:40`) and branches on the dialect where behavior differs. This plan follows that shape.
+- **Empty drivers.** `kiseri-turso` and `kiseri-libsql` expose no API yet; they will be the first drivers written against the suite.
+
+## Decisions
+
+- **P1 (2026-12-14): cases are `async fn`s generic over a `Harness` trait; a `conformance_tests!` macro turns each into one test per driver.** The harness gives a fresh seeded `Kiseri` per case (SQLite: in memory, or a file where a case needs two connections; Postgres: a schema per case, as `common/mod.rs` does now) and runs a future on the driver's runtime (SQLite: the existing `block_on`; Postgres: a tokio runtime). One generated `#[test]` per case keeps failures named by case and lets nextest run them in parallel. Rejected: one `#[test]` looping over all cases (the first failure hides the rest); a `Box<dyn Fn>` registry (loses the test names).
+- **P2 (2026-12-14): one seed for every driver.** `house`, `wizard`, `spell`, with the same columns and rows on each driver, written as each dialect's DDL text in the suite (types differ: `integer primary key` against `int4 generated always as identity`). Cases read the seed through the builders, so they never hard-code a dialect.
+- **P3 (2026-12-14): differences are declared in a `Profile`, not skipped.** The harness returns a `Profile` whose fields name each intended difference: `single_connection` (the outer `db` inside a transaction returns `ConnectionBusy` on SQLite and takes another connection on Postgres, D6), `transaction_settings` (isolation level and access mode reach Postgres; SQLite ignores them), `aborts_after_error` (Postgres refuses statements after a failure until a rollback or savepoint), `cancels_on_server` (Postgres cancels with `pg_cancel_backend`; SQLite interrupts its worker), and the storage of `uuid`, `json`, and dates (a 16-byte blob and text on SQLite, native types on Postgres). A case asserts the behavior its profile names, so a new driver that differs must say how. Every field cites the `architecture.md` decision or K-row that already records the difference; a field with no record is a new difference and gets a K-row in its phase.
+- **P4 (2026-12-14): a duplicate test is deleted when its case lands.** Each phase removes the driver tests its cases replace and keeps the driver-only ones (SQLite worker ordering and acquire timeouts, Postgres pool timeouts, the advisory lock, `create index concurrently`, `kill session` and the pool). Each phase note lists which tests moved and which stayed, so the count of behaviors never drops.
+- **P5 (2026-12-14): a gap the suite exposes is fixed in its own commit when it is small, otherwise filed.** Running a SQLite-only case on Postgres (or the reverse) may fail. A fix of a few lines lands as `fix(<crate>): …` before the phase commit, with the case as its test; anything larger goes to `.agents/docs/issues/` and the case asserts the current behavior with a comment naming the trap, never `#[ignore]`.
+- **No Kysely difference expected.** The suite is test code and follows Kysely's own structure; it changes no behavior. A difference a case uncovers is recorded as a K-row in the phase that finds it.
+
+## Owner picks (decided 2026-12-14)
+
+- **Q1: a new workspace crate `crates/kiseri-conformance`** with `publish = false`, a dev-dependency of each driver crate; the owner granted the new crate. Rejected: a `conformance` module in `kiseri` behind a feature (test helpers become published API); files included with `#[path]` (a driver crate's packaged tests stop building).
+- **Q2: not published.** `publish = false` until a driver outside this repository needs it; the harness will change while Turso and libSQL are written. Rejected: publishing with the first release (freezes the harness early).
+
+## Shape and enforcement points
+
+| What | Where | The record |
+| --- | --- | --- |
+| How to add a driver to the suite | `CONTRIBUTING.md`, a "Drivers" section | implement `Harness`, call `conformance_tests!`, fill the `Profile` |
+| The suite as a test layer | `.agents/docs/rust.md`, "Tests"; `shape.md`, layout and commands | which tests live in the suite, which stay per driver |
+| The decision | `architecture.md`, a new D entry (P1 to P5 as built) | the harness, the profile, the deletion rule |
+| Profile fields | `architecture.md`, each field next to the decision or K-row it restates | no new difference without a K-row |
+
+## Execution rules
+
+- **Atomic commit per phase**, each with the message its heading names, pushed to this plan's draft pull request; the owner's go-ahead names the phases it covers.
+- **Execution waits for the owner's go-ahead.** The closing ledger commit rides the last phase; merging waits for the owner.
+- **No product change without a failing case**: product code changes only under P5, each in its own `fix` commit.
+- **No new dependency.** The suite uses what the driver crates already use (`tokio`, `kiseri` with `macros`, `serde_json`, `uuid`, `jiff`).
+- **Tests never touch a database they did not create**: Postgres cases create and drop their own schema, as today.
+- **Per-phase validation runs before each phase's commit**: `just verify`, `just test-sqlite`, `just test-pg`, and `just hack` (the value-type cases are feature-gated).
+
+## Phases
+
+1. **Conformance harness and query execution cases.** The `kiseri-conformance` crate (Q1, `publish = false`), `Harness`, `Profile`, `conformance_tests!`, the shared seed, both driver harnesses; cases for select with join, where, order, limit, and offset; group by, having, distinct, `in`; a null condition; take-first variants; insert, update, and delete counts; `returning`. Delete the replaced tests in `kiseri-sqlite/tests/execute.rs` and `kiseri-postgres/tests/postgres.rs`. Validation: every case passes on both drivers; the phase note lists moved and kept tests; `grep` shows no case left in both places. _Commit: `test: run query execution cases against every driver`._
+2. **Values, row decoding, and error kinds.** Core `Value` round trips and the `json`, `uuid`, and `jiff` variants behind their features (storage per `Profile`); text with quotes and Unicode is bound; `#[derive(FromRow)]` through `execute_as`; decode errors naming the column; syntax, missing table, unique, primary key, foreign key, not null, and check violations mapped to `DatabaseErrorKind`; a second statement in one query is rejected. Validation: both drivers, with and without the value features (`just hack`). _Commit: `test: check values, row decoding, and error kinds on every driver`._
+3. **Transactions and connection pinning.** Commit on `Ok`, rollback on `Err` and on a user error; nested savepoints; a failed statement undone by a savepoint (`aborts_after_error`); a closure that swallows an error; a savepoint name cannot carry SQL; settings (`transaction_settings`); dropped transaction and dropped transaction future; committed, rolled back, and aborted transactions refusing more use; the outer `db` inside a transaction (`single_connection`); a `connection` block pins one connection. Validation: both drivers. _Commit: `test: check transactions and connection pinning on every driver`._
+4. **Streams and cancellation.** Every row one at a time, `stream_as`, bounded chunks over ten thousand rows, an empty result, a zero chunk size, a failing statement ending the stream, a statement without rows, a stream inside a transaction, a dropped stream freeing the connection; a dropped long query interrupted (`cancels_on_server`), `IgnoreQuery` letting a statement finish. Validation: both drivers; the long-query cases finish within their existing time bounds. _Commit: `test: check streams and cancellation on every driver`._
+5. **Schema, introspection, and migrator cases.** Create table with columns, defaults, and constraints; a text default with a quote and a backslash; create table as, drop table; the alter table forms both dialects support; indexes enforcing uniqueness; DDL inside a transaction; schema names and table metadata through the introspector, the migration table hidden unless asked; the `Migrator`'s batches, rollback forms, a failing migration leaving no row and no DDL, `NO TRANSACTION`, checksums, out-of-order and missing migrations, status, hooks, Rust migrations, a configurable table name, two migrators at once. Validation: both drivers; the Postgres-only lock and `create index concurrently` tests still pass in place. _Commit: `test: check schema, introspection, and migrations on every driver`._
+6. **Contributor docs and docsite sync.** `CONTRIBUTING.md` gains the "Drivers" section (P1 to P3 in a contributor's words, with the commands). The docsite has no page for contributors and the suite changes no user-visible behavior; `docsite/docs/guide/drivers.md` gets one sentence saying every driver passes the same behavior suite, only if a sentence there would otherwise claim less. Validation: `just docsite-build`, `rumdl check`. _Commit: `docs: explain how a driver joins the conformance suite`._
+7. **Agent docs sync, ledger close, handover.** `architecture.md` D entry and any K-row a case uncovered; `rust.md` "Tests"; `shape.md`; issues filed under P5; index rows; handover-00005. Validation: claims diff-checked against the tree; `grep -c '^- status'` agrees with the index. _Commit: `docs: record the driver conformance suite and close plan-00005`._
+8. **Final validation.** The matrix below over the tree as it stands. _Commit: none if green._
+
+## Test matrix
+
+| What | How | Green |
+| --- | --- | --- |
+| Suite on SQLite | `just test-sqlite` | every case, plus the SQLite-only tests |
+| Suite on Postgres | `just test-pg`, three runs in a row | every case, plus the Postgres-only tests; no flake |
+| Full workspace | `just verify` | 0 warnings, all tests |
+| Features | `just hack` | value cases with and without `json`, `uuid`, `jiff` |
+| Coverage kept | the phase notes' moved and kept lists against the 102 SQLite and 63 Postgres tests at the start | no behavior dropped |
+| Packaging | `cargo package --workspace` | every published crate packages; the suite crate is not published (Q2) |
+| E2E | n/a: the suite is the integration layer | — |
+
+## Explicitly out of scope
+
+- Turso and libSQL drivers; they join the suite when they are written.
+- SQL-text tests in `crates/kiseri/tests/` (already ported from Kysely per file).
+- CLI tests in `crates/kiseri-cli/tests/`.
+- Publishing the suite (Q2).
