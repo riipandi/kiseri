@@ -17,6 +17,27 @@ pkg-url = "{ repo }/releases/download/v{ version }/kiseri-{ version }-{ target }
 bin-dir = "kiseri-{ version }-{ target }/{ bin }{ binary-ext }"
 pkg-fmt = "tgz"
 
+[lib]
+name = "kiseri_cli"
+path = "src/lib.rs"
+
+# Each driver is a feature so an embedder compiles only the database it uses; a URL whose driver is
+# compiled out fails and names the feature.
+[features]
+default = ["postgres", "sqlite"]
+postgres = ["dep:kiseri-postgres"]
+sqlite = ["dep:kiseri-sqlite"]
+
+[dependencies]
+kiseri.workspace = true
+kiseri-postgres = { workspace = true, optional = true }
+kiseri-sqlite = { workspace = true, optional = true }
+clap.workspace = true
+clap_complete.workspace = true
+serde.workspace = true
+toml.workspace = true
+tokio.workspace = true
+
 [[bin]]
 name = "kiseri"
 path = "src/main.rs"

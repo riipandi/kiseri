@@ -33,5 +33,5 @@ features:
     details: Every query compiles to text you can inspect without a database. There is no lazy loading and no identity map.
   - title: The kiseri command
     status: Placeholder
-    details: Install it with Homebrew, cargo-binstall, or cargo install. It prints its version and has no commands yet.
+    details: Install it with Homebrew, cargo-binstall, or cargo install. `kiseri init` and `kiseri completions` work; the migration, seed, database, and sql commands are not implemented yet.
 ---

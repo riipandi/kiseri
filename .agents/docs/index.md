@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-13T23:30:44+07:00
+updated: 2026-12-14T10:50:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -20,7 +20,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00004-cli-commands.md` | awaiting-approval: Roadmap Phase 3, the `kiseri` CLI (config and `.env` discovery, driver dispatch, migration, database, seed, and sql commands, Rust migrations through the user binary, the library for embedding); owner picks decided 2026-12-14; awaiting the phase go-ahead. |
+| `plans/plan-00004-cli-commands.md` | in-progress (phase 1 done): Roadmap Phase 3, the `kiseri` CLI (config and `.env` discovery, driver dispatch, migration, database, seed, and sql commands, Rust migrations through the user binary, the library for embedding); owner picks decided 2026-12-14; phase 1 (library, config, driver dispatch, `init`, `completions`) landed, the owner approves each later phase. |
 | `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
 | `research/rust-drivers.md` | tokio-postgres, pools, rusqlite, turso and libsql, support crates, runtime features; versions and traps. |
 | `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |

@@ -2,7 +2,7 @@
 
 The `kiseri` command for [kiseri](https://crates.io/crates/kiseri): migrations, seeds, and one-off queries.
 
-> **Status:** early scaffold. The binary only prints its version. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
+> **Status:** early. `kiseri init` and `kiseri completions <shell>` work; the migration, seed, database, and sql commands are declared but not implemented yet. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 
 ## Install
 

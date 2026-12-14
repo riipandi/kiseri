@@ -5,7 +5,7 @@ description: Install the kiseri command, see which crates make up the library, a
 
 # Installation
 
-Kiseri is unreleased. The published crates (0.0.0) have no API, and the binary prints its version and nothing else. The library exists in the repository: the query builder, the SQLite and Postgres compilers, and drivers that run queries on both. [Below](#try-the-library) is how to use it before the first release (v0.1.0).
+Kiseri is unreleased. The published crates (0.0.0) have no API, and the binary has only `init` and `completions`; its migration, seed, database, and sql commands are not implemented yet. The library exists in the repository: the query builder, the SQLite and Postgres compilers, and drivers that run queries on both. [Below](#try-the-library) is how to use it before the first release (v0.1.0).
 
 ## The CLI
 
@@ -37,7 +37,7 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 | `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases | No API yet |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | No API yet |
-| `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries | Prints its version |
+| `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries | `init` and `completions` only |
 
 ## Try the library
 

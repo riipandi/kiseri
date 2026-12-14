@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-13T23:22:08+07:00
+updated: 2026-12-14T10:50:00+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
@@ -69,3 +69,4 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 - `turso` stays at an exact version with `default-features = false`: its default build fails on Rust 1.100 and installs a `mimalloc` global allocator into the user's binary.
 - The binary `kiseri` and the library `kiseri` share a name, so the bin target sets `doc = false`; otherwise `cargo doc` writes both to `target/doc/kiseri/` and fails at random.
 - A path dependency between workspace crates needs a `version` before `cargo publish`; `[workspace.dependencies]` carries both.
+- `kiseri-cli`: a secret reaches the terminal only through an error or a `Debug`, so `CliError` never holds a `.env` value, `GlobalArgs` and `Context` print the URL through `mask_url`, a `kiseri.toml` parse error leaves out the source line, and `Context` keeps the environment private. `Context::resolve` snapshots the process environment, and the unit tests pass their own map to `resolve_in` instead of setting variables (`set_var` is unsafe in edition 2024). The database URL resolves lazily (`Context::target`), because most commands do not connect and an unset `${VAR}` in `database_url` must not block them. A driver crate is an optional dependency behind the feature of its name; `just hack` checks `kiseri-cli` with each feature alone and with none.

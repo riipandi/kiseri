@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-13T23:18:28+07:00
+updated: 2026-12-14T10:50:00+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -15,7 +15,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `crates/kiseri-turso/` | Turso driver on `turso`. Scaffold only; deferred until SQLite and Postgres are done. |
 | `crates/kiseri-libsql/` | libSQL driver on `libsql` (remote Turso Cloud). Scaffold only; deferred. |
 | `crates/kiseri-postgres/` | Postgres driver on `tokio-postgres` and `deadpool-postgres`: `driver.rs` (`PostgresDriver`, the pooled connection, the portal stream), `bind.rs` (`ToSql for Value` by server type), `decode.rs` (binary rows into `Value`s), `error.rs` (`PostgresError`, SQLSTATE kinds). Features `json`, `uuid`, `jiff` forward to `kiseri` and to the native `tokio-postgres` types. `driver.rs` also holds the transaction commands, `spawn_cleanup`, and `abort`. `tests/postgres.rs`, `tests/transaction.rs`, `tests/schema.rs`, `tests/introspect.rs`, and `tests/migration.rs` (the Migrator against a real database, including the advisory lock and `create index concurrently`; its tests take turns through a static mutex) run against `DATABASE_URL` (ignored by default; `just test-pg` runs them with `--all-features`) over the per-test schema in `tests/common/mod.rs`. |
-| `crates/kiseri-cli/` | The `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`); a `kiseri_cli` library target is planned (reusable commands). Prints its version; no commands yet. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
+| `crates/kiseri-cli/` | The `kiseri_cli` library and the `kiseri` binary (`[[bin]] name = "kiseri"`, `doc = false`, `main` calls `kiseri_cli::main()`). `cli.rs` (`Cli`, `GlobalArgs`, `Command`, `MigrationCommand`, `SeedCommand`, `DatabaseCommand`), `config.rs` (`kiseri.toml` shape, the `init` template), `context.rs` (`Context`: discovery, `.env`, `${VAR}`, the database URL; `context/tests.rs`), `dotenv.rs` (the `.env` parser), `url.rs` (scheme dispatch, `mask_url`), `execute.rs` (`execute`, `init`, completions), `error.rs` (`CliError`). Features `postgres` and `sqlite`, both default, gate the driver crates. Only `init` and `completions` run; the other commands return `CliError::NotImplemented`. `[package.metadata.binstall]` points cargo-binstall at the release archives. `[package.metadata.binstall]` points cargo-binstall at the release archives. |
 | `crates/*/README.md` | Each crate's crates.io page (`readme = "README.md"`). Links are absolute (crates.io, GitHub) because crates.io does not resolve paths outside the package. |
 | `examples/` | Runnable examples, one crate each (`example-<folder>`, `publish = false`). None yet; `examples/README.md` holds the convention. The first example adds `"examples/*"` to the workspace `members`: Cargo fails on a member glob that matches nothing. |
 | `compose.yaml` | Local test databases (`docker compose` finds it at the root, so the `compose-*` recipes pass no `-f`): Postgres (`kiseri`/`kiseri`, databases `kiseri_test` and `kiseri_dev`, port `${PGSQL_PORT:-5432}`). Adapted from saka's `compose-dev.yaml`, Postgres only. |

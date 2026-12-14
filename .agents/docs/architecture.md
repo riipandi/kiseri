@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-13T23:22:08+07:00
+updated: 2026-12-14T10:50:00+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -37,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The plugins, the CLI commands, and the Turso and libSQL drivers are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); only `init` and `completions` run. The plugins and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Differences with Kysely
 
@@ -99,6 +99,8 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K52 | Waiting for the Postgres migration lock | One blocking `pg_advisory_lock` under a one-hour `lock_timeout`; the waiter's open snapshot deadlocks a holder running `create index concurrently` (`40P01`) | `pg_try_advisory_lock` in a loop with `pg_sleep(0.1)` between attempts, an hour at most (`std::time::Instant`); the timeout is an `Error::Driver` that names the lock; the statements select a boolean, since `void` has no `Value` | D54 |
 | K53 | Listing migrations | `getMigrations()` returns each migration with its `executedAt` | `status()` returns a state (applied, pending, changed, missing), the batch, and the time, and reads without creating the table or taking the lock | D58 |
 | K54 | Finding the migration table for `status()` | `#doesTableExist` matches a table of the name in any schema when the name has none, then reads it unqualified | Looks in the schema `ensure_table` creates it in (the current schema); a same-named table elsewhere is ignored | D57 |
+| K55 | CLI configuration sources | kysely-ctl loads `kysely.config.ts` through c12, which also reads `.env.<environment>` files and merges layers | One `kiseri.toml` (nearest, walking up), one `.env` beside it, read by kiseri's own parser; the URL is the first of `--database-url`, the config, the process environment, the `.env`; an unknown key is an error; no `.env.<environment>` | D59 |
+| K56 | Drivers in the CLI | kysely-ctl runs the dialect the TypeScript config constructs | The URL scheme picks the driver; each driver is a Cargo feature of `kiseri-cli` (`postgres`, `sqlite`, both default), and a URL whose driver is compiled out fails naming the feature | D59 |
 
 ## Decisions
 
@@ -628,3 +630,13 @@ Every operation returns `Result<Vec<MigrationResult>>` (`name`, `direction`, `ba
 Owner pick Q3: rolling back a migration without `down` fails validation with `MigrationError::Irreversible`, naming it, before anything runs, so a batch never half rolls back. Kysely skips such a migration and keeps its row (`migrator.ts:739-754`), which breaks D25's batch.
 
 Rejected: Kysely's result shape (an `Ok` that holds an error); the skip that keeps the row.
+
+### D59. The CLI resolves a `Context` from `kiseri.toml`, a `.env`, and the database URL (owner, 2026-12-14; Q1)
+
+`kiseri-cli` is a library (`kiseri_cli`) and the `kiseri` binary, whose `main` calls `kiseri_cli::main()` (`crates/kiseri-cli/src/lib.rs`). `Cli` is `GlobalArgs` (`-c, --config`, `-C`, `--database-url`, all `global`) plus a `Command`; the migration, seed, and database groups are separate enums that carry their colon names (`#[command(name = "migration:run")]`), so a user flattens the ones they want. `Context::resolve(&GlobalArgs)` (`context.rs`) does D32's discovery: `-C` moves the working directory (canonicalized), `-c` names the file relative to it, otherwise the nearest `kiseri.toml` at or above it; every relative path (`dir`, a SQLite file) resolves against the config's directory, or the working directory without a config. `kiseri.toml` has `deny_unknown_fields` at every level, and a parse error carries the line and the parser's message, never the source line, which could be the URL. The `.env` is read only beside the config (or in the working directory without one), by kiseri's own parser (`dotenv.rs`): `KEY=VALUE`, an `export` prefix, own-line `#` comments, single quotes literal, double quotes with `\n`, `\"`, `\\`, an unquoted value to the end of the line (a `#` stays), an error with the line number and never a value for a malformed line. `${NAME}` in a config string reads the process environment, then the `.env`; an unset name is an error naming it, a lone `$` stays, and `database_url` expands only when no flag overrides it, so an unset variable there does not block `migration:create`. The URL is the first of the flag, `database_url`, `DATABASE_URL` in the process environment, `DATABASE_URL` in the `.env`. `init` and `completions` use a context that reads no config, so a broken file above the directory cannot block them (`Context::bare`).
+
+The scheme picks the driver (`url.rs`): `postgres://` and `postgresql://` open `PostgresDriver::connect`, `sqlite:<path>`, `sqlite://<path>`, and `sqlite::memory:` open `SqliteDriver`; anything else is an error that lists the schemes and shows the URL only through `mask_url` (the password of the userinfo and a `password=` query value become `***`; text that is not a `://` URL is never echoed). Each driver is a Cargo feature, `postgres` and `sqlite`, on by default (owner pick Q1); `Context::connect` fails naming the feature when the driver is compiled out. `CliError` prints as `error: <message>` with its source chain; exit codes are 0, 1 for a failed command, and 2 for clap's usage errors. A command of a later phase returns `CliError::NotImplemented`.
+
+Where this differs from kysely-ctl: K55 and K56.
+
+Rejected: both drivers always compiled in (every embedder would build `tokio-postgres` and `deadpool-postgres`); `dotenvy` and the `config` crates (D30); reading `.env` files up the tree (D32: the one beside the config wins); expanding `${VAR}` only in `database_url` (D30 says values).

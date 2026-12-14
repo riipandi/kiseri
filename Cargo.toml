@@ -35,10 +35,16 @@ quote = "1.0.47"
 proc-macro2 = "1.0.107"
 kiseri = { version = "0.0.0", path = "crates/kiseri" }
 kiseri-macros = { version = "0.0.0", path = "crates/kiseri-macros" }
+kiseri-postgres = { version = "0.0.0", path = "crates/kiseri-postgres" }
+kiseri-sqlite = { version = "0.0.0", path = "crates/kiseri-sqlite" }
 tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
 deadpool-postgres = { version = "0.15.0", default-features = false, features = ["rt_tokio_1"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tokio = { version = "1.54.2", default-features = false, features = ["macros", "rt"] }
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+clap_complete = "4.6.12"
+toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse"] }
+serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
 
 # Line tables keep backtraces readable while cutting debug info, so dev builds link faster and cache smaller.
 [profile.dev]
