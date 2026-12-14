@@ -191,7 +191,6 @@ impl FromValue for bool {
             Value::Bool(b) => Ok(*b),
             Value::I64(0) => Ok(false),
             Value::I64(1) => Ok(true),
-            Value::I64(_) => Err("expected bool, found an integer".to_owned()),
             _ => mismatch(value, "bool"),
         }
     }
@@ -348,7 +347,7 @@ mod tests {
     fn integer_decode_errors_leave_the_number_out() {
         assert_eq!(
             bool::from_value(&Value::I64(1234)),
-            Err("expected bool, found an integer".to_owned())
+            Err("expected bool, found integer".to_owned())
         );
         let message = i8::from_value(&Value::I64(1234)).unwrap_err();
         assert!(!message.contains("1234"), "{message}");

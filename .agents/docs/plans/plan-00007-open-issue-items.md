@@ -60,7 +60,7 @@ Three issue files still carry open or parked items that the owner wants settled 
 
 - **P1: a unary minus is followed by a space when its operand's text starts with `-`.** Text that does not start with `-` stays as it is (`-x`), so no existing snapshot changes. This differs from Kysely, which writes `--1`, so it gets a K-row.
 
-- **P2: decode errors for `bool` and the integers say `found an integer`.** They no longer show the number. This matches the other decode messages, and no database value reaches a log.
+- **P2: decode errors for `bool` and the integers say `found integer`.** They no longer show the number, and `bool` words it through `mismatch` like every other type. This matches the other decode messages, and no database value reaches a log.
 
 - **P3: a cancel thread ends when the worker is gone.** It ends once its send to the worker fails, or once the driver marks the worker dead in `Inner`; the executor picks whichever needs less code. The test kills the worker through a `#[cfg(test)]` hook in the crate's unit tests, never through a public item.
 
