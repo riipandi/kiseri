@@ -10,6 +10,7 @@ use crate::cli::GlobalArgs;
 use crate::config::{Config, Naming};
 use crate::dotenv;
 use crate::error::CliError;
+use crate::session::Session;
 use crate::url::{Target, mask_url};
 
 const CONFIG_FILE: &str = "kiseri.toml";
@@ -256,10 +257,15 @@ impl Context {
     ///
     /// Since v0.1.0.
     pub fn connect(&self) -> Result<Kiseri, CliError> {
+        Ok(self.open()?.db)
+    }
+
+    /// `connect`, plus a way to run the DDL the schema builders lack.
+    pub(crate) fn open(&self) -> Result<Session, CliError> {
         match self.target()? {
-            Target::Postgres(url) => connect_postgres(&url),
-            Target::SqliteMemory => connect_sqlite(None),
-            Target::SqliteFile(path) => connect_sqlite(Some(&path)),
+            Target::Postgres(url) => open_postgres(&url),
+            Target::SqliteMemory => open_sqlite(None),
+            Target::SqliteFile(path) => open_sqlite(Some(&path)),
         }
     }
 
@@ -312,30 +318,33 @@ fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {
 }
 
 #[cfg(feature = "postgres")]
-fn connect_postgres(url: &str) -> Result<Kiseri, CliError> {
+pub(crate) fn open_postgres(url: &str) -> Result<Session, CliError> {
     use kiseri::dialect::postgres::PostgresDialect;
     use kiseri_postgres::PostgresDriver;
-    Ok(Kiseri::new(PostgresDialect::new(PostgresDriver::connect(url)?)))
+    Ok(Session::new(
+        PostgresDialect::new(PostgresDriver::connect(url)?),
+        crate::session::Engine::Postgres,
+    ))
 }
 
 #[cfg(not(feature = "postgres"))]
-fn connect_postgres(_: &str) -> Result<Kiseri, CliError> {
+pub(crate) fn open_postgres(_: &str) -> Result<Session, CliError> {
     Err(missing_driver("Postgres", "postgres"))
 }
 
 #[cfg(feature = "sqlite")]
-fn connect_sqlite(path: Option<&Path>) -> Result<Kiseri, CliError> {
+fn open_sqlite(path: Option<&Path>) -> Result<Session, CliError> {
     use kiseri::dialect::sqlite::SqliteDialect;
     use kiseri_sqlite::SqliteDriver;
     let driver = match path {
         Some(path) => SqliteDriver::open(path)?,
         None => SqliteDriver::in_memory()?,
     };
-    Ok(Kiseri::new(SqliteDialect::new(driver)))
+    Ok(Session::new(SqliteDialect::new(driver), crate::session::Engine::Sqlite))
 }
 
 #[cfg(not(feature = "sqlite"))]
-fn connect_sqlite(_: Option<&Path>) -> Result<Kiseri, CliError> {
+fn open_sqlite(_: Option<&Path>) -> Result<Session, CliError> {
     Err(missing_driver("SQLite", "sqlite"))
 }
 

@@ -148,47 +148,75 @@ pub(crate) const CREATE_WIZARD: &str = "-- +kiseri Up\ncreate table wizard (id i
 pub(crate) const CREATE_HOUSE: &str = "-- +kiseri Up\ncreate table house (id integer primary key, name text not null);\n\n-- +kiseri Down\ndrop table house;\n";
 pub(crate) const CREATE_SPELL: &str = "-- +kiseri Up\ncreate table spell (id integer primary key, name text not null);\n\n-- +kiseri Down\ndrop table spell;\n";
 
-/// A Postgres database this test created, dropped when the value drops. Its name carries the
-/// process id, a counter, and the clock, so no two runs share one.
+/// Runs one statement against the SQLite database of a project, through the library.
+#[cfg(feature = "sqlite")]
+pub(crate) fn sqlite_execute(project: &Project, sql: &'static str) {
+    use kiseri::dialect::Dialect;
+    use kiseri::dialect::sqlite::SqliteDialect;
+    use kiseri::operation_node::{RawNode, RootNode};
+
+    let dialect = SqliteDialect::new(kiseri_sqlite::SqliteDriver::open(project.dir.join("hogwarts.db")).unwrap());
+    let query = dialect
+        .create_query_compiler()
+        .compile_query(&RootNode::Raw(RawNode::new(sql, Vec::new())), kiseri::QueryId::new())
+        .unwrap();
+    let driver = dialect.create_driver();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let mut connection = driver.acquire_connection().await.unwrap();
+        connection.execute_query(&query).await.unwrap();
+        driver.release_connection(connection).await.unwrap();
+    });
+}
+
+/// A Postgres database name on the `DATABASE_URL` server that no other run uses, created and
+/// dropped through `kiseri database:create` and `database:drop`. It is dropped when the value
+/// drops, whether or not the test created it.
 #[cfg(feature = "postgres")]
 pub(crate) struct ScratchDatabase {
     pub(crate) url: String,
-    name: String,
-    admin_url: String,
 }
 
 #[cfg(feature = "postgres")]
 impl ScratchDatabase {
-    /// Creates a database on the server `DATABASE_URL` names.
-    pub(crate) fn create(prefix: &str) -> Self {
+    /// Reserves a name made of `prefix`, the process, a counter, and the clock, and appends
+    /// `suffix` (which may need quoting as an identifier) to it. Nothing is created yet.
+    pub(crate) fn reserve(prefix: &str, suffix: &str) -> Self {
         let base = std::env::var("DATABASE_URL").expect("DATABASE_URL must name the Postgres server for these tests");
-        let name = unique(prefix).replace('-', "_");
-        let scratch = Self {
-            url: with_database(&base, &name),
-            admin_url: with_database(&base, "postgres"),
-            name,
-        };
-        scratch.execute("create database ", None);
-        scratch
+        let name = format!("{}{suffix}", unique(prefix).replace('-', "_"));
+        Self {
+            url: with_database(&base, &percent_encode(&name)),
+        }
     }
 
-    fn execute(&self, sql: &'static str, suffix: Option<&'static str>) {
+    /// Reserves a name and creates the database.
+    pub(crate) fn create(prefix: &str) -> Self {
+        let database = Self::reserve(prefix, "");
+        database.cli(&["database:create"]).ok();
+        database
+    }
+
+    fn cli(&self, args: &[&str]) -> Run {
+        let mut all = vec!["--database-url", self.url.as_str()];
+        all.extend_from_slice(args);
+        run(&std::env::temp_dir(), &all)
+    }
+
+    /// Runs one statement in the database.
+    pub(crate) fn execute(&self, sql: &'static str) {
         use kiseri::dialect::Dialect;
         use kiseri::dialect::postgres::PostgresDialect;
-        use kiseri::driver::Driver;
-        use kiseri::operation_node::{ExpressionNode, IdentifierNode, RawNode, RootNode};
-        use kiseri::{CompiledQuery, QueryId};
+        use kiseri::operation_node::{RawNode, RootNode};
 
-        let mut parameters = vec![ExpressionNode::Identifier(IdentifierNode {
-            name: self.name.clone(),
-        })];
-        parameters.extend(suffix.map(|text| ExpressionNode::Raw(RawNode::new(text, Vec::new()))));
-        let node = RootNode::Raw(RawNode::new(sql, parameters));
-        let query: CompiledQuery = PostgresDialect::compile_only()
+        let dialect = PostgresDialect::new(kiseri_postgres::PostgresDriver::connect(&self.url).unwrap());
+        let query = dialect
             .create_query_compiler()
-            .compile_query(&node, QueryId::new())
+            .compile_query(&RootNode::Raw(RawNode::new(sql, Vec::new())), kiseri::QueryId::new())
             .unwrap();
-        let driver = kiseri_postgres::PostgresDriver::connect(&self.admin_url).unwrap();
+        let driver = dialect.create_driver();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -202,6 +230,10 @@ impl ScratchDatabase {
 
     /// The tables and views in the `public` schema, the migration table included.
     pub(crate) fn tables(&self) -> Vec<String> {
+        self.tables_in("public")
+    }
+
+    pub(crate) fn tables_in(&self, schema: &str) -> Vec<String> {
         use kiseri::dialect::postgres::PostgresDialect;
         use kiseri::introspection::DatabaseMetadataOptions;
 
@@ -217,7 +249,7 @@ impl ScratchDatabase {
             }))
             .unwrap()
             .into_iter()
-            .filter(|table| table.schema.as_deref() == Some("public"))
+            .filter(|table| table.schema.as_deref() == Some(schema))
             .map(|table| table.name)
             .collect();
         tables.sort();
@@ -228,16 +260,31 @@ impl ScratchDatabase {
 #[cfg(feature = "postgres")]
 impl Drop for ScratchDatabase {
     fn drop(&mut self) {
-        // `force` ends any session the failed test left open.
-        self.execute("drop database if exists ", Some(" with (force)"));
+        // The server may still be closing the last session of a test's connection; try again.
+        for _ in 0..50 {
+            if self.cli(&["database:drop", "--force"]).code == 0 {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
     }
 }
 
-/// `url` with its path replaced by `/<database>`; the query string stays.
+/// `url` with its path replaced by `/<database>` (already percent-encoded); the query string stays.
 #[cfg(feature = "postgres")]
-fn with_database(url: &str, database: &str) -> String {
+pub(crate) fn with_database(url: &str, database: &str) -> String {
     let (scheme, rest) = url.split_once("://").expect("DATABASE_URL is a postgres:// URL");
     let (authority, tail) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
     let query = tail.find('?').map_or("", |at| &tail[at..]);
     format!("{scheme}://{authority}/{database}{query}")
+}
+
+#[cfg(feature = "postgres")]
+fn percent_encode(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'-' | b'.' => (byte as char).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
 }

@@ -7,12 +7,14 @@ mod fix;
 
 use std::io::{self, Write};
 
+use kiseri::Kiseri;
 use kiseri::migration::{
     Migration, MigrationDirection, MigrationResult, MigrationState, MigrationStatus, Migrator, read_sql_dir,
 };
 
 use crate::cli::MigrationCommand;
 use crate::context::Context;
+use crate::database;
 use crate::error::CliError;
 use crate::guard;
 
@@ -70,8 +72,27 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             print_status(&migrator.status().await?);
             Ok(())
         }
-        MigrationCommand::Fresh { .. } => Err(CliError::NotImplemented("migration:fresh")),
+        MigrationCommand::Fresh { seed, force } => {
+            if *seed {
+                return Err(CliError::NotImplemented("migration:fresh --seed"));
+            }
+            // The files are read first, so a bad folder fails before anything is dropped.
+            let migrations = source.load(context)?;
+            guard::confirm(&context.target()?, "drop every table and view of the database", *force)?;
+            let session = context.open()?;
+            database::drop_everything(&session, context.migration_table()).await?;
+            let migrator = build(context, &session.db, migrations, false, false);
+            nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
+            Ok(())
+        }
     }
+}
+
+/// Applies every pending migration, as `migration:run` does.
+pub(crate) async fn migrate(context: &Context, source: &Source) -> Result<(), CliError> {
+    let migrator = migrator(context, source, false, false)?;
+    nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
+    Ok(())
 }
 
 /// A migrator over the migration files, wired to print one line per migration as it finishes.
@@ -84,12 +105,21 @@ fn migrator(
 ) -> Result<Migrator, CliError> {
     let migrations = source.load(context)?;
     let db = context.connect()?;
-    let migrator = Migrator::new(&db, migrations)
+    Ok(build(context, &db, migrations, allow_unordered, ignore_checksum))
+}
+
+fn build(
+    context: &Context,
+    db: &Kiseri,
+    migrations: Vec<Migration>,
+    allow_unordered: bool,
+    ignore_checksum: bool,
+) -> Migrator {
+    Migrator::new(db, migrations)
         .table(context.migration_table())
         .allow_unordered(context.allow_unordered() || allow_unordered)
         .ignore_checksum(ignore_checksum)
-        .on_migrated(report);
-    Ok(migrator)
+        .on_migrated(report)
 }
 
 fn report(result: &MigrationResult) {

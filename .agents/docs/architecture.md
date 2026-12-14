@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T11:11:05+07:00
+updated: 2026-12-14T11:16:11+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -37,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, and the `migration:` commands except `fresh` run, and Rust migrations run through a runner (D60, D61). The plugins and the Turso and libSQL drivers are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, the `migration:` and `database:` commands run, and Rust migrations run through a runner (D60 to D62); seeds and `sql` are not written yet. The plugins and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Differences with Kysely
 
@@ -105,8 +105,10 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K58 | Migration list | `migrate list` | `migration:status` prints a table of name, state (applied, pending, changed, missing), batch, and the database's time | D58, D60 |
 | K59 | New migration file | `migrate make` writes a TypeScript template under a millisecond prefix | A SQL (or `--rust`) template picked from the name: create-table, alter-table, or empty; a snake-case name is required; an existing file is never overwritten | D11, D60 |
 | K60 | Renumbering timestamp files | None | `migration:fix` renames timestamp-versioned files into the sequence and warns for a renamed file the table already records | D11, D60 |
-| K61 | Guard on destructive commands | None | `migration:reset` (and later `migration:fresh`, `database:drop`, `database:reset`) asks for the database name unless it is local or `--force` is given; a non-terminal stdin without `--force` fails before connecting | D31, D60 |
+| K61 | Guard on destructive commands | None | `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` ask for the database name unless it is local or `--force` is given; a non-terminal stdin without `--force` fails before connecting | D31, D60 |
 | K62 | Running Rust migrations from the CLI | kysely-ctl imports the migration modules at run time | The `kiseri` binary cannot load Rust: a folder with a `.rs` file sends every command that runs migrations to `[migrations] runner`, a user binary that calls `kiseri_cli::run`; without `runner` the command fails naming the key | D8, D61 |
+| K63 | Database lifecycle | kysely-ctl has no `database` commands | `database:create`, `drop`, and `reset`: Postgres through the `postgres` maintenance database with the name quoted as an identifier, SQLite as a file with its `-wal`, `-shm`, and `-journal`; `sqlite::memory:` and the maintenance database are refused | D12, D62 |
+| K64 | Fresh start | kysely-ctl has no equivalent | `migration:fresh` drops every table and view of the current schema (Postgres `cascade`, SQLite with `foreign_keys` off), then runs every migration; types, sequences, functions, and other schemas stay | D12, D62 |
 
 ## Decisions
 
@@ -670,3 +672,15 @@ Rejected: a `--step` or `--to` on `migration:reset` (it is all of them; `rollbac
 Where this differs from kysely-ctl: K62.
 
 Rejected: passing the raw command line unchanged (a relative `-C` breaks in the runner's directory); a shell (`sh -c`) to run the runner (quoting and portability become the user's problem, and `${VAR}` already covers the environment); delegating only for `.rs` files whose names parse as migrations (the binary would then run the SQL files of a mixed folder and skip the Rust ones; any `.rs` file counts, as in `read_sql_dir`); `execve` instead of waiting (no Windows form).
+
+### D62. `database:` commands and `migration:fresh` run DDL through a `Session` (owner, 2026-12-14; P9, Q4)
+
+The schema builders have no `create database`, `drop view`, or `pragma`, and `Kiseri` has no public raw-execution method, so the CLI's `Session` (`crates/kiseri-cli/src/session.rs`) keeps the driver and compiler of the dialect it built the `Kiseri` from (`Dialect::create_driver`, `create_query_compiler`) and runs a statement as a `RawNode`: a fixed `&'static str` followed by nodes, where every name is an `IdentifierNode` or `TableNode` that the dialect's compiler quotes (`"` doubled) and the only other text is a literal word such as cascade. No name is ever put into SQL text by the CLI. `Context::open` returns the `Session`; `connect` is its `Kiseri`.
+
+Postgres `database:create` and `drop` connect to the `postgres` database of the same server: `maintenance_url` replaces the path and drops a `dbname` parameter and keeps the rest of the URL as written, so the password is never parsed or printed. The name is `PostgresAddress::database` (the `dbname` parameter, the path, else the user, as libpq). `create database <name>` fails with the server's error when it exists; `drop database if exists <name>` does not, and dropping `postgres` itself is refused before connecting. SQLite `create` makes the file with `create_new` (and its folders) and fails when it exists; `drop` removes the file and its `-wal`, `-shm`, and `-journal`, and says `nothing to drop` when none is there. `sqlite::memory:` is refused for both: it lives inside one process. `database:reset` is drop, create, and `migration:run` over the same source, so Rust migrations go through the runner as the other commands do.
+
+`migration:fresh` (owner pick Q4) reads the migration files first, so a bad folder fails before anything is dropped, then asks the guard, then lists the tables and views with `DatabaseMetadataOptions { with_internal_tables: true }` (the introspector hides only a table named `kiseri_migration`, and the configured table is dropped in any case) and drops the views, then the tables, each `if exists` with a line `dropped  <name>`. On Postgres only objects in `current_schema()` count, each is schema-qualified and dropped with `cascade` (a foreign table with `drop foreign table`); on SQLite `foreign_keys` is read, turned off for the drops, and set back, because `drop table` on a parent with child rows fails with it on. A migration table in another schema (`audit.kiseri_migration`) is dropped explicitly. The migrations then run on the same session. `--seed` returns `NotImplemented` before anything is dropped.
+
+Where this differs from kysely-ctl: K63 and K64.
+
+Rejected: a public raw-execution method on `Kiseri` (a new public API for two commands; `Session` stays inside the CLI); dropping and recreating the schema or the SQLite file for `fresh` (needs schema ownership, loses grants; the owner's pick Q4); `drop database ... with (force)` (it ends other people's sessions; the user can end them or pass nothing and read the server's message); connecting to `template1` for maintenance (the plan names `postgres`).

@@ -4,9 +4,10 @@ use std::path::Path;
 
 use clap::CommandFactory;
 
-use crate::cli::{Cli, Command, DatabaseCommand, SeedCommand};
+use crate::cli::{Cli, Command, SeedCommand};
 use crate::config::TEMPLATE;
 use crate::context::Context;
+use crate::database;
 use crate::error::CliError;
 use crate::migration::{self, Source};
 
@@ -28,7 +29,7 @@ pub(crate) async fn execute_with(command: &Command, context: &Context, source: &
         }
         Command::Migration(command) => migration::execute(command, context, source).await,
         Command::Seed(command) => Err(CliError::NotImplemented(seed_name(command))),
-        Command::Database(command) => Err(CliError::NotImplemented(database_name(command))),
+        Command::Database(command) => database::execute(command, context, source).await,
         Command::Sql { .. } => Err(CliError::NotImplemented("sql")),
     }
 }
@@ -37,14 +38,6 @@ fn seed_name(command: &SeedCommand) -> &'static str {
     match command {
         SeedCommand::Create { .. } => "seed:create",
         SeedCommand::Run { .. } => "seed:run",
-    }
-}
-
-fn database_name(command: &DatabaseCommand) -> &'static str {
-    match command {
-        DatabaseCommand::Create => "database:create",
-        DatabaseCommand::Drop { .. } => "database:drop",
-        DatabaseCommand::Reset { .. } => "database:reset",
     }
 }
 

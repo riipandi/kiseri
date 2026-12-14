@@ -115,6 +115,42 @@ impl PostgresAddress {
     }
 }
 
+/// The URL of the `postgres` maintenance database on the same server: the path becomes `/postgres`
+/// and a `dbname` parameter is dropped, so everything else (user, password, host, port, `sslmode`)
+/// stays as written. `create database` and `drop database` run there, since a session cannot
+/// drop the database it is connected to.
+pub(crate) fn maintenance_url(url: &str) -> String {
+    let url = url.trim();
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let (tail, fragment) = match tail.split_once('#') {
+        Some((tail, fragment)) => (tail, Some(fragment)),
+        None => (tail, None),
+    };
+    let query = tail
+        .split_once('?')
+        .map(|(_, query)| {
+            query
+                .split('&')
+                .filter(|pair| !pair.starts_with("dbname="))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let query = query.join("&");
+    let mut out = format!("{scheme}://{authority}/postgres");
+    if !query.is_empty() {
+        out.push('?');
+        out.push_str(&query);
+    }
+    if let Some(fragment) = fragment {
+        out.push('#');
+        out.push_str(fragment);
+    }
+    out
+}
+
 /// The host of one `host[:port]` entry, without brackets or port.
 fn host_of(entry: &str) -> String {
     if let Some(inner) = entry.strip_prefix('[') {
@@ -332,5 +368,22 @@ mod tests {
     #[test]
     fn percent_decoding_leaves_a_malformed_escape() {
         assert_eq!(percent_decode("a%2Fb%zz%4"), "a/b%zz%4");
+    }
+
+    #[test]
+    fn the_maintenance_url_keeps_everything_but_the_database() {
+        assert_eq!(
+            maintenance_url("postgres://harry:wand@db.example.com:5433/hogwarts?sslmode=disable&dbname=azkaban"),
+            "postgres://harry:wand@db.example.com:5433/postgres?sslmode=disable"
+        );
+        assert_eq!(maintenance_url("postgres://localhost"), "postgres://localhost/postgres");
+        assert_eq!(
+            maintenance_url("postgres://harry@localhost/hogwarts#top"),
+            "postgres://harry@localhost/postgres#top"
+        );
+        assert_eq!(
+            maintenance_url("postgres://harry@/hogwarts?host=/var/run/postgresql"),
+            "postgres://harry@/postgres?host=/var/run/postgresql"
+        );
     }
 }

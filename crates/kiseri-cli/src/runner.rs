@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::cli::{Command as Cmd, MigrationCommand};
+use crate::cli::{Command as Cmd, DatabaseCommand, MigrationCommand};
 use crate::context::Context;
 use crate::error::CliError;
 
@@ -26,7 +26,7 @@ pub(crate) fn needed(command: &Cmd, migrations_dir: &Path) -> bool {
                 | MigrationCommand::Reset { .. }
                 | MigrationCommand::Fresh { .. }
                 | MigrationCommand::Status
-        )
+        ) | Cmd::Database(DatabaseCommand::Reset { .. })
     );
     runs_migrations && holds_rust_file(migrations_dir)
 }

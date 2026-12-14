@@ -2,7 +2,7 @@
 
 The `kiseri` command for [kiseri](https://crates.io/crates/kiseri): migrations, seeds, and one-off queries.
 
-> **Status:** early. `kiseri init`, `kiseri completions <shell>`, and the `migration:` commands (`create`, `run`, `rollback`, `reset`, `status`, `fix`) work, and a folder with Rust migrations runs through your own binary (`kiseri_cli::run`); `migration:fresh`, the seed, database, and sql commands are declared but not implemented yet. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
+> **Status:** early. `kiseri init`, `kiseri completions <shell>`, the `migration:` commands (`create`, `run`, `rollback`, `reset`, `fresh`, `status`, `fix`), and the `database:` commands (`create`, `drop`, `reset`) work, and a folder with Rust migrations runs through your own binary (`kiseri_cli::run`); the seed and sql commands are declared but not implemented yet. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 
 ## Install
 

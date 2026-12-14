@@ -1,5 +1,5 @@
-//! The `migration:` commands against Postgres, each test in a database of its own. Run with
-//! `just test-pg`, which sets `DATABASE_URL`.
+//! The `migration:` and `database:` commands against Postgres, each test in a database of its own.
+//! Run with `just test-pg`, which sets `DATABASE_URL`.
 
 #![cfg(feature = "postgres")]
 
@@ -105,4 +105,91 @@ fn fix_flags_a_renamed_migration_that_already_ran() {
         "{}",
         run.stderr
     );
+}
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn database_create_and_drop_quote_the_name() {
+    // A name that is only safe when it is quoted as one identifier.
+    let database = ScratchDatabase::reserve("pg_quote", " \"great hall\"; drop table wizard; --");
+    let project = Project::with_url("pg-quote", &database.url);
+    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+
+    let created = project.kiseri(&["database:create"]).ok();
+    assert!(created.stdout.starts_with("created database "), "{}", created.stdout);
+    assert!(created.stdout.contains("great hall"), "{}", created.stdout);
+    let again = project.kiseri(&["database:create"]).failed();
+    assert!(again.stderr.contains("already exists"), "{}", again.stderr);
+
+    project.kiseri(&["migration:run"]).ok();
+    assert_eq!(database.tables(), ["kiseri_migration", "wizard"]);
+
+    let dropped = project.kiseri(&["database:drop"]).ok();
+    assert!(dropped.stdout.starts_with("dropped database "), "{}", dropped.stdout);
+    assert!(
+        project
+            .kiseri(&["migration:status"])
+            .failed()
+            .stderr
+            .contains("does not exist")
+    );
+    // `drop database if exists`: a second drop is not an error.
+    project.kiseri(&["database:drop"]).ok();
+}
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn database_reset_drops_creates_and_migrates() {
+    let (project, database) = project("pg_reset");
+    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.kiseri(&["migration:run"]).ok();
+    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.kiseri(&["migration:run"]).ok();
+    database.execute("create table azkaban (id integer)");
+
+    let run = project.kiseri(&["database:reset"]).ok();
+    assert!(run.stdout.contains("dropped database"), "{}", run.stdout);
+    assert!(run.stdout.contains("created database"), "{}", run.stdout);
+    assert_eq!(database.tables(), ["house", "kiseri_migration", "wizard"]);
+    let status = project.kiseri(&["migration:status"]).ok();
+    assert_eq!(status.lines()[2].split_whitespace().nth(2), Some("1"), "{}", status.stdout);
+}
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn database_drop_refuses_the_maintenance_database() {
+    let base = std::env::var("DATABASE_URL").unwrap();
+    let project = Project::sqlite("pg-maintenance");
+    let url = common::with_database(&base, "postgres");
+    let run = project.kiseri(&["--database-url", &url, "database:drop"]).failed();
+    assert!(run.stderr.contains("refusing to drop `postgres`"), "{}", run.stderr);
+}
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn fresh_drops_the_tables_and_views_of_the_current_schema_only() {
+    let (project, database) = project("pg_fresh");
+    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.kiseri(&["migration:run"]).ok();
+    database.execute("create table house (id integer primary key)");
+    database.execute("create table prefect (id integer primary key, house_id integer references house (id))");
+    database.execute("insert into house values (1)");
+    database.execute("insert into prefect values (1, 1)");
+    database.execute("create view prefect_house as select house_id from prefect");
+    database.execute("create schema azkaban");
+    database.execute("create table azkaban.prisoner (id integer)");
+    project.write("migrations/000002_create_spell_table.sql", CREATE_SPELL);
+
+    let run = project.kiseri(&["migration:fresh"]).ok();
+    for dropped in ["prefect_house", "prefect", "house", "wizard", "kiseri_migration"] {
+        assert!(
+            run.stdout.contains(&format!("dropped  {dropped}\n")),
+            "{dropped}: {}",
+            run.stdout
+        );
+    }
+    assert!(run.stdout.contains("migrated  000002_create_spell_table"), "{}", run.stdout);
+    assert_eq!(database.tables(), ["kiseri_migration", "spell", "wizard"]);
+    // Another schema is not the current one: its table stays.
+    assert_eq!(database.tables_in("azkaban"), ["prisoner"]);
 }

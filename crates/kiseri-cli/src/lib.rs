@@ -10,12 +10,14 @@
 mod cli;
 mod config;
 mod context;
+mod database;
 mod dotenv;
 mod error;
 mod execute;
 mod guard;
 mod migration;
 mod runner;
+mod session;
 mod url;
 
 use std::ffi::OsString;
