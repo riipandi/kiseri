@@ -1,7 +1,7 @@
 ---
 status: awaiting-approval
 created: 2026-12-14T18:22:18+07:00
-updated: 2026-12-14T18:22:18+07:00
+updated: 2026-12-14T18:40:00+07:00
 phases:
     - id: 1
       title: Conformance harness and query execution cases
@@ -61,18 +61,10 @@ Every driver crate writes its own integration tests today, so the SQLite and Pos
 - **P5 (2026-12-14): a gap the suite exposes is fixed in its own commit when it is small, otherwise filed.** Running a SQLite-only case on Postgres (or the reverse) may fail. A fix of a few lines lands as `fix(<crate>): …` before the phase commit, with the case as its test; anything larger goes to `.agents/docs/issues/` and the case asserts the current behavior with a comment naming the trap, never `#[ignore]`.
 - **No Kysely difference expected.** The suite is test code and follows Kysely's own structure; it changes no behavior. A difference a case uncovers is recorded as a K-row in the phase that finds it.
 
-## Owner picks (open)
+## Owner picks (decided 2026-12-14)
 
-Q1. Unclear: where the shared suite lives. A wrong pick means either a crate to rename later or test helpers in a published API.
-
-1. A new workspace crate `crates/kiseri-conformance` with `publish = false`, a dev-dependency of each driver crate. The repository rule says a new crate needs your word. [recommended: the suite gets its own dependencies (tokio, the `macros` feature) without touching published crates, and the Turso and libSQL crates depend on it the same way]
-2. A `conformance` module in `kiseri` behind a Cargo feature: no new crate, but test helpers become public, documented, versioned API of the core crate.
-3. Plain files under `crates/kiseri/tests/conformance/` that each driver's tests include with `#[path]`: no crate and no API, but a driver crate's tests then read files outside its own directory, so its packaged tests do not build.
-
-Q2. Unclear: whether third-party driver authors get the suite. A wrong pick means publishing a crate we must then keep stable, or a later rename.
-
-1. Not now: `publish = false`; revisit when someone writes a driver outside this repository. [recommended: the harness will change while Turso and libSQL are written; publishing freezes it early]
-2. Publish it with the first release, so any `Driver` implementation can prove itself.
+- **Q1: a new workspace crate `crates/kiseri-conformance`** with `publish = false`, a dev-dependency of each driver crate; the owner granted the new crate. Rejected: a `conformance` module in `kiseri` behind a feature (test helpers become published API); files included with `#[path]` (a driver crate's packaged tests stop building).
+- **Q2: not published.** `publish = false` until a driver outside this repository needs it; the harness will change while Turso and libSQL are written. Rejected: publishing with the first release (freezes the harness early).
 
 ## Shape and enforcement points
 
@@ -94,7 +86,7 @@ Q2. Unclear: whether third-party driver authors get the suite. A wrong pick mean
 
 ## Phases
 
-1. **Conformance harness and query execution cases.** The suite (Q1), `Harness`, `Profile`, `conformance_tests!`, the shared seed, both driver harnesses; cases for select with join, where, order, limit, and offset; group by, having, distinct, `in`; a null condition; take-first variants; insert, update, and delete counts; `returning`. Delete the replaced tests in `kiseri-sqlite/tests/execute.rs` and `kiseri-postgres/tests/postgres.rs`. Validation: every case passes on both drivers; the phase note lists moved and kept tests; `grep` shows no case left in both places. _Commit: `test: run query execution cases against every driver`._
+1. **Conformance harness and query execution cases.** The `kiseri-conformance` crate (Q1, `publish = false`), `Harness`, `Profile`, `conformance_tests!`, the shared seed, both driver harnesses; cases for select with join, where, order, limit, and offset; group by, having, distinct, `in`; a null condition; take-first variants; insert, update, and delete counts; `returning`. Delete the replaced tests in `kiseri-sqlite/tests/execute.rs` and `kiseri-postgres/tests/postgres.rs`. Validation: every case passes on both drivers; the phase note lists moved and kept tests; `grep` shows no case left in both places. _Commit: `test: run query execution cases against every driver`._
 2. **Values, row decoding, and error kinds.** Core `Value` round trips and the `json`, `uuid`, and `jiff` variants behind their features (storage per `Profile`); text with quotes and Unicode is bound; `#[derive(FromRow)]` through `execute_as`; decode errors naming the column; syntax, missing table, unique, primary key, foreign key, not null, and check violations mapped to `DatabaseErrorKind`; a second statement in one query is rejected. Validation: both drivers, with and without the value features (`just hack`). _Commit: `test: check values, row decoding, and error kinds on every driver`._
 3. **Transactions and connection pinning.** Commit on `Ok`, rollback on `Err` and on a user error; nested savepoints; a failed statement undone by a savepoint (`aborts_after_error`); a closure that swallows an error; a savepoint name cannot carry SQL; settings (`transaction_settings`); dropped transaction and dropped transaction future; committed, rolled back, and aborted transactions refusing more use; the outer `db` inside a transaction (`single_connection`); a `connection` block pins one connection. Validation: both drivers. _Commit: `test: check transactions and connection pinning on every driver`._
 4. **Streams and cancellation.** Every row one at a time, `stream_as`, bounded chunks over ten thousand rows, an empty result, a zero chunk size, a failing statement ending the stream, a statement without rows, a stream inside a transaction, a dropped stream freeing the connection; a dropped long query interrupted (`cancels_on_server`), `IgnoreQuery` letting a statement finish. Validation: both drivers; the long-query cases finish within their existing time bounds. _Commit: `test: check streams and cancellation on every driver`._
