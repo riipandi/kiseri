@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T03:09:38+07:00
-updated: 2026-12-15T03:48:15+07:00
+updated: 2026-12-15T03:55:00+07:00
 phases:
     - id: 1
       title: Versioned docs with a 0.x switcher
@@ -57,8 +57,13 @@ phases:
         type and title.
     - id: 5
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: >-
+        shape.md already carried the docsite layout from phases 1 to 4 and gains the Limitations
+        page; rules.md gains the rule that a change adding or removing a known limit edits
+        limitations.md in the same commit; AGENTS.md (the Audience line) was fixed in phase 2;
+        CONTRIBUTING.md describes the release notes, the Limitations page, and the theme files.
+        handover-00010 written, handover-00009 archived.
     - id: 6
       title: Final validation
       status: pending

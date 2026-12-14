@@ -17,6 +17,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | A public item | its rustdoc, and `README.md` when the front page example changes |
 | A user-visible change (API, emitted SQL, CLI) | an entry on the release notes page, `docsite/docs/0.x/releases.md` ("Release notes" below) |
 | Any user-visible change (a feature, a fix, a status change) | the pages of `docsite/docs/` that describe it, in the same change, with every Rust snippet run before it lands |
+| A change that removes or adds a known limit (a feature that lands, a trade-off that changes, a new gap found) | `docsite/docs/0.x/guide/limitations.md`, in the same commit; the page is the one list of what kiseri cannot do, and the release notes only record what changed |
 | A CLI command, flag, or config key | `docsite/docs/` (the Rspress site, published to GitHub Pages) and the command's `--help` |
 | Product purpose, users, principles | `PRODUCT.md` |
 | Setup or contribution steps | `CONTRIBUTING.md` |

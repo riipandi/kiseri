@@ -41,6 +41,10 @@ Code blocks show line numbers, except `text` and `sh` blocks and one-line blocks
 
 Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
+The release notes are a page of the site, `docsite/docs/0.x/releases.md`, and there is no `CHANGELOG.md`. The [Limitations](https://riipandi.github.io/kiseri/guide/limitations) page (`docsite/docs/0.x/guide/limitations.md`) lists what kiseri cannot do yet; a change that adds or removes a limit edits that page in the same pull request.
+
+The theme is in `docsite/theme/`. `layout.css` holds the compact and wide widths, and the header button in `WidthToggle.tsx` switches between them (the choice is kept in `localStorage`). `Home.tsx` and `home.css` are the landing page, `SiteFooter.tsx` is the footer, and `releases.css` lays out the release notes. None of it adds a dependency; check a change at 390px, in both widths, and in light and dark.
+
 #### Adding a version
 
 The docs are versioned: each version is a folder under `docsite/docs/` (today `0.x/`), and `multiVersion` in `docsite/rspress.config.ts` names them. The `default` version is served without a prefix (`/guide/introduction`); every other version is served under its folder name (`/0.x/guide/introduction`). Only `docsite/docs/public/` sits outside the version folders; a page outside them has no valid link from the other versions' switcher or navigation.
