@@ -229,17 +229,6 @@ export function Home() {
         </dl>
       </section>
 
-      <footer className="k-footer k-wrap">
-        <p className="k-footer__license">
-          Licensed under <a href={`${repo}/blob/main/LICENSE-MIT`}>MIT</a> or{' '}
-          <a href={`${repo}/blob/main/LICENSE-APACHE`}>Apache-2.0</a>, at your option.
-        </p>
-        <nav className="k-footer__links" aria-label="Project">
-          <a href={repo}>GitHub</a>
-          <Link href="/releases">Release notes</Link>
-          <Link href="/guide/introduction#acknowledgements">Acknowledgements</Link>
-        </nav>
-      </footer>
     </div>
   );
 }

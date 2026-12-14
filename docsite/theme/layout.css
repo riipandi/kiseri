@@ -1,0 +1,344 @@
+/* Page chrome: one container for the header, the docs, and the footer. The widths are variables, so the
+   compact and wide layouts differ by a handful of values and the three parts always share their edges.
+   `html:root` outranks Rspress's own `:root` variables whatever the stylesheet order. */
+
+html:root {
+  --k-sidebar: 240px;
+  --k-content: 720px;
+  --k-outline: 200px;
+  --k-pad: 60px;
+  --rp-nav-height: 60px;
+  --rp-sidebar-width: var(--k-sidebar);
+  --rp-outline-width: var(--k-outline);
+  --rp-content-padding-x: var(--k-pad);
+  --rp-content-max-width: calc(var(--k-content) + 2 * var(--k-pad));
+  --k-container: calc(var(--k-sidebar) + var(--k-content) + 2 * var(--k-pad) + var(--k-outline));
+  /* Side space of the container. Percentages resolve against the element's own containing block (the
+     page width without the scrollbar), so the left and right edges stay symmetric. */
+  --k-gutter: max(20px, calc((100% - var(--k-container)) / 2));
+  --rp-sidebar-margin-left: var(--k-gutter);
+  --rp-outline-margin-right: var(--k-gutter);
+}
+
+/* Wide only differs where there is room for it, which is also where the header shows its toggle. */
+@media (min-width: 1360px) {
+  html[data-layout='wide']:root {
+    --k-sidebar: 260px;
+    --k-content: 860px;
+  }
+}
+
+@media (max-width: 1279px) {
+  html:root {
+    --k-pad: 36px;
+  }
+}
+
+@media (max-width: 768px) {
+  html:root {
+    --k-pad: 24px;
+  }
+}
+
+/* Header */
+header.rp-nav {
+  height: var(--rp-nav-height);
+  padding-inline: var(--k-gutter);
+}
+
+header.rp-nav .rp-nav__left {
+  gap: 14px;
+}
+
+header.rp-nav .rp-nav__right {
+  gap: 4px;
+}
+
+header.rp-nav .rp-nav__title__link {
+  gap: 10px;
+  font-size: 1.0625rem;
+}
+
+header.rp-nav .rp-nav__title__logo {
+  min-width: 0;
+  margin-right: 0;
+}
+
+/* The theme toggle and GitHub sit in a group Rspress hides below 1281px, behind the hamburger. They are
+   small enough to stay inline from 1024px, so the group dissolves and its children join the row. */
+@media (min-width: 1024px) {
+  header.rp-nav .rp-nav__others {
+    display: contents;
+  }
+
+  header.rp-nav .rp-nav-menu__divider {
+    display: none;
+  }
+
+  header.rp-nav .rp-nav-hamburger__md {
+    display: none;
+  }
+}
+
+/* Search */
+header.rp-nav .rp-search-button {
+  min-width: 168px;
+  height: 36px;
+  margin-right: 16px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--rp-radius);
+  background: var(--rp-c-bg-soft);
+  backdrop-filter: none;
+}
+
+header.rp-nav .rp-search-button:hover {
+  border-color: var(--rp-c-text-3);
+}
+
+header.rp-nav .rp-search-button__hotkey {
+  padding: 0 6px;
+  border: 1px solid var(--rp-c-divider-light);
+  background: var(--rp-c-bg);
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* Links: quiet until current, then brand colored. */
+header.rp-nav .rp-nav-menu--right {
+  --rp-nav-menu-item-gap: 28px;
+  margin-right: 12px;
+}
+
+header.rp-nav .rp-nav-menu__item__container {
+  color: var(--rp-c-text-2);
+  font-size: 0.9375rem;
+  transition: color 0.15s;
+}
+
+header.rp-nav .rp-nav-menu__item:hover .rp-nav-menu__item__container,
+header.rp-nav .rp-nav-menu__item--active .rp-nav-menu__item__container {
+  color: var(--rp-c-link);
+  font-size: 0.9375rem;
+}
+
+/* Version switcher: a chip beside the logo. */
+header.rp-nav .kiseri-version-switcher {
+  margin: 0;
+  height: auto;
+}
+
+header.rp-nav .kiseri-version-switcher .rp-nav-menu__item {
+  height: auto;
+}
+
+header.rp-nav .kiseri-version-switcher .rp-nav-menu__item__container {
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: var(--rp-radius);
+  color: var(--rp-c-text-1);
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.8125rem;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+header.rp-nav .kiseri-version-switcher .rp-nav-menu__item:hover .rp-nav-menu__item__container {
+  border-color: var(--rp-c-text-3);
+  color: var(--rp-c-text-0);
+  font-size: 0.8125rem;
+}
+
+/* Icon buttons: the width toggle, the theme switch, and GitHub share one 36px target. */
+header.rp-nav .rp-switch-appearance,
+header.rp-nav .rp-nav__others .rp-social-links,
+.k-width-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  border-radius: var(--rp-radius);
+  color: var(--rp-c-text-2);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+header.rp-nav .rp-switch-appearance:hover,
+header.rp-nav .rp-nav__others .rp-social-links:hover,
+.k-width-toggle:hover {
+  background: var(--rp-c-bg-mute);
+  color: var(--rp-c-text-0);
+}
+
+header.rp-nav .rp-switch-appearance svg {
+  width: 20px;
+  height: 20px;
+}
+
+header.rp-nav .rp-nav__others .rp-social-links__item {
+  height: auto;
+}
+
+.k-width-toggle {
+  display: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.k-width-toggle[aria-pressed='true'] {
+  color: var(--rp-c-link);
+  background: var(--rp-c-brand-tint);
+}
+
+.k-width-toggle__contract,
+html[data-layout='wide'] .k-width-toggle__expand {
+  display: none;
+}
+
+html[data-layout='wide'] .k-width-toggle__contract {
+  display: block;
+}
+
+/* The toggle changes nothing below the width where the wide layout starts. It lands after the links
+   and before the theme switch. */
+@media (min-width: 1360px) {
+  .k-width-toggle {
+    display: grid;
+  }
+}
+
+header.rp-nav .rp-nav-menu--right {
+  order: 1;
+}
+
+.k-width-toggle {
+  order: 2;
+}
+
+header.rp-nav .rp-switch-appearance {
+  order: 3;
+}
+
+header.rp-nav .rp-nav__others .rp-social-links {
+  order: 4;
+}
+
+header.rp-nav .rp-nav-hamburger {
+  order: 5;
+}
+
+/* Docs layout */
+html:root {
+  --rp-outline-padding-x: 16px;
+}
+
+/* The sidebar's first row lines up with the logo above it, and the sidebar holds its own hairline. */
+@media (min-width: 1280px) {
+  .rp-doc-layout__container > .rp-doc-layout__sidebar {
+    padding-left: 0;
+    padding-right: 16px;
+  }
+}
+
+.rp-doc-layout__outline {
+  box-shadow: none;
+}
+
+/* Footer */
+.k-sitefooter {
+  margin-top: 48px;
+  padding: 48px var(--k-gutter) 28px;
+  border-top: 1px solid var(--rp-c-divider-light);
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+}
+
+.k-sitefooter__main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 32px 64px;
+}
+
+.k-sitefooter__brand {
+  max-width: 28ch;
+}
+
+.k-sitefooter__brand p {
+  margin: 12px 0 0;
+  line-height: 1.6;
+}
+
+.k-sitefooter__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--rp-c-text-0);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.k-sitefooter__logo-dark,
+.rp-dark .k-sitefooter__logo-light {
+  display: none;
+}
+
+.rp-dark .k-sitefooter__logo-dark {
+  display: block;
+}
+
+.k-sitefooter__cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 72px;
+}
+
+.k-sitefooter__col h2 {
+  margin: 0 0 12px;
+  color: var(--rp-c-text-0);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.k-sitefooter__col ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.k-sitefooter a:not(.k-sitefooter__logo) {
+  color: var(--rp-c-text-2);
+  transition: color 0.15s;
+}
+
+.k-sitefooter a:not(.k-sitefooter__logo):hover {
+  color: var(--rp-c-link);
+}
+
+.k-sitefooter__legal {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rp-c-divider-light);
+}
+
+.k-sitefooter__legal p {
+  margin: 0;
+}
+
+.k-sitefooter__legal a {
+  text-decoration: underline;
+  text-decoration-color: var(--rp-c-divider);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .k-sitefooter {
+    padding-top: 36px;
+  }
+}

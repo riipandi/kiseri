@@ -19,6 +19,9 @@ export default defineConfig({
   logo: { light: '/logo.svg', dark: '/logo-dark.svg', width: 28, height: 28 },
   logoText: 'Kiseri',
   head: [
+    // Sets the stored width layout (compact or wide) before the first paint, so the page never flashes
+    // between the two. theme/WidthToggle.tsx owns the key and the attribute.
+    `<script>try{var l=localStorage.getItem('kiseri-layout');document.documentElement.dataset.layout=l==='wide'?'wide':'compact'}catch(e){document.documentElement.dataset.layout='compact'}</script>`,
     ['link', { rel: 'icon', href: `${base}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
     ['link', { rel: 'manifest', href: `${base}site.webmanifest` }],

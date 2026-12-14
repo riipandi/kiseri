@@ -1,12 +1,11 @@
 /* The release notes page. Each release is a row: a sticky meta column (version, date, badge) beside
    its content. The row markup comes from the page's own build step; only this page has `.release`. */
 
-/* No sidebar here. Drop the slot Rspress keeps for it and centre the text and the outline as one
-   group in the layout, and let the sticky meta scroll with the page (`overflow-x: auto` on the doc
-   column would make it the scroll container). */
+/* No sidebar here. Drop the slot Rspress keeps for it, let the text fill the shared container up to the
+   outline, and let the sticky meta scroll with the page (`overflow-x: auto` on the doc column would make
+   it the scroll container). */
 .rp-doc-layout__container:has(.release) {
-  justify-content: center;
-  padding-inline: 2rem;
+  padding-inline: var(--k-gutter);
   box-sizing: border-box;
 }
 
@@ -15,8 +14,9 @@
 }
 
 .rp-doc-layout__container:has(.release) > .rp-doc-layout__doc {
-  flex: 0 1 62rem;
-  max-width: 62rem;
+  flex: 1 1 0;
+  max-width: none;
+  min-width: 0;
   overflow: visible;
 }
 
@@ -25,7 +25,7 @@
 }
 
 .rp-doc-layout__container:has(.release) .rp-doc-layout__doc-container {
-  padding-inline: 0;
+  padding-inline: 0 var(--k-pad);
 }
 
 .rp-doc > .release {

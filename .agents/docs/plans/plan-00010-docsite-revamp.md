@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T03:09:38+07:00
-updated: 2026-12-15T03:31:52+07:00
+updated: 2026-12-15T03:41:13+07:00
 phases:
     - id: 1
       title: Versioned docs with a 0.x switcher
@@ -28,8 +28,19 @@ phases:
         absolute for the GitHub Release; CHANGELOG.md is deleted.
     - id: 3
       title: Docs layout, header, and footer with a width toggle
-      status: pending
-      note: —
+      status: done
+      note: >-
+        Rspress sizes its layout from --rp-sidebar-width, --rp-content-max-width, and
+        --rp-outline-width, so theme/layout.css only sets those (compact 240 + 720 + 200, wide 260 +
+        860 + 200, 60px content padding) and one --k-gutter used by the header, the docs, the
+        releases page, and the footer; no Rspress component is replaced. At 1440px the compact
+        container measures 1280 (header, sidebar, and outline edges match) and the wide one 1400:
+        the 20px minimum gutter keeps the full 1440 for viewports from 1480px. The wide layout and
+        its toggle start at 1360px, below which they would change nothing. The toggle
+        (WidthToggle.tsx) sets data-layout on html and stores it under kiseri-layout; a head script
+        in rspress.config.ts applies it before the first paint. The theme switch and GitHub stay in
+        the header down to 1024px (Rspress hides them below 1281px). Version switcher: a chip,
+        hidden under 769px with the other menu items.
     - id: 4
       title: Landing page
       status: pending

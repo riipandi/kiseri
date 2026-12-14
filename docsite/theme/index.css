@@ -429,8 +429,3 @@ html {
     animation-iteration-count: 1 !important;
   }
 }
-
-/* Version switcher: sits beside the nav links; the built-in menu's `.rp-nav-menu` rules do the rest. */
-.kiseri-version-switcher {
-  margin-left: 20px;
-}
