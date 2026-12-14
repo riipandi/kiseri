@@ -1,18 +1,18 @@
 # Release
 
-The kiseri release. A release is a changelog section, a version bump, and a tag; the tag runs `.github/workflows/release.yml`, which builds the `kiseri` archives, publishes the GitHub Release, pushes `Formula/kiseri.rb` to `riipandi/homebrew-tap`, and runs `cargo publish --workspace`. All crates share one version (`version.workspace = true` in each member, set once in the root `Cargo.toml`), so a release bumps them together.
+The kiseri release. A release is a release notes section, a version bump, and a tag; the tag runs `.github/workflows/release.yml`, which builds the `kiseri` archives, publishes the GitHub Release, pushes `Formula/kiseri.rb` to `riipandi/homebrew-tap`, and runs `cargo publish --workspace`. All crates share one version (`version.workspace = true` in each member, set once in the root `Cargo.toml`), so a release bumps them together.
 
 ## Version
 
-The version lives in the root `Cargo.toml` (`[workspace.package] version`), the path dependencies in `[workspace.dependencies]`, `CHANGELOG.md`, and the tags (`git tag`, `vX.Y.Z`). The bump comes from `## [Unreleased]`:
+The version lives in the root `Cargo.toml` (`[workspace.package] version`), the path dependencies in `[workspace.dependencies]`, the release notes page (`docsite/docs/0.x/releases.md`), and the tags (`git tag`, `vX.Y.Z`). The bump comes from `## Unreleased` on that page:
 
-| `[Unreleased]` holds | Bump | Example |
+| `## Unreleased` holds | Bump | Example |
 | --- | --- | --- |
-| Any `### Added`, `### Changed`, `### Removed`, or `### Deprecated` entry | minor | 0.2.0 → 0.3.0 |
-| Only `### Fixed` or `### Security` | patch | 0.3.0 → 0.3.1 |
+| Any entry that starts with Add, Change, Remove, or Deprecate | minor | 0.2.0 → 0.3.0 |
+| Only entries that start with Fix | patch | 0.3.0 → 0.3.1 |
 | A breaking change after 1.0 | major | 1.4.2 → 2.0.0 |
 
-Before 1.0 a breaking change is a minor bump, marked `**Breaking (<crate>)**:` at the start of its entry. The owner's `patch`, `minor`, or `major` wins. The tag is `vX.Y.Z`.
+Before 1.0 a breaking change is a minor bump, marked `Breaking:` at the start of its entry. The owner's `patch`, `minor`, or `major` wins. The tag is `vX.Y.Z`.
 
 ## No release when
 
@@ -26,11 +26,11 @@ Say which reason applied.
 
 1. **Branch.** From the updated default branch: `git switch -c release/vX.Y.Z`.
 2. **Version.** Set `[workspace.package] version = "X.Y.Z"` and the `version = "X.Y.Z"` of every `kiseri*` path dependency in `[workspace.dependencies]`, then `cargo check --workspace` so `Cargo.lock` follows. The release workflow fails when the tag and this version differ.
-3. **Changelog.** Under `## [Unreleased]`, insert `## [X.Y.Z] - YYYY-MM-DD` (today, from `date +%F`) with a one-sentence lead that names the release's main changes, and move the entries under it; leave `## [Unreleased]` empty above. At the bottom: `[Unreleased]: https://github.com/riipandi/kiseri/compare/vX.Y.Z...HEAD` and a new `[X.Y.Z]: https://github.com/riipandi/kiseri/compare/v<previous>...vX.Y.Z` line. The section becomes the release notes, so it must read on its own.
+3. **Release notes.** On the page above, under `## Unreleased`, insert `## vX.Y.Z` (the date from `date +"%b %-d, %Y"`) followed by the date in italics (`_Dec 20, 2026_`), write the release's summary and `Highlights`, and move the area groups under it; leave `## Unreleased` empty above. The format is the "Release notes" rule in `.agents/docs/rules.md`. The `release.yml` job reads the section that starts with `## vX.Y.Z` as the GitHub Release body, so it must read on its own, and a missing section fails the tag run. After a new major docs version, the page and the path in `release.yml` live in the new default version's folder.
 4. **Doc comments.** `git grep -n "Since vX.Y.Z"` lists what this release first ships; a feature item without the line gets it now, and a line naming a version that this release skipped is corrected.
-5. **Gate and commit.** `just verify` and `cargo publish --workspace --dry-run` (or `cargo package --workspace`), then commit `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md` (and any `Since` fixes) as `chore(release): X.Y.Z` with the trailer.
+5. **Gate and commit.** `just verify` and `cargo publish --workspace --dry-run` (or `cargo package --workspace`), then commit `Cargo.toml`, `Cargo.lock`, `docsite/docs/0.x/releases.md` (and any `Since` fixes) as `chore(release): X.Y.Z` with the trailer.
 6. **PR and merge.** Push, open `chore(release): X.Y.Z` with a one-line body naming the PRs it releases, wait for CI, merge with `--merge --delete-branch` (SKILL.md steps 5 to 8).
-7. **Tag.** Ask the owner before pushing the tag: it publishes to crates.io, and a published version cannot be deleted, only yanked. Then `git switch <default> && git pull --ff-only`, confirm `CHANGELOG.md` has `## [X.Y.Z]`, and `git tag vX.Y.Z && git push origin vX.Y.Z`. Never delete or move a pushed tag without asking the owner.
+7. **Tag.** Ask the owner before pushing the tag: it publishes to crates.io, and a published version cannot be deleted, only yanked. Then `git switch <default> && git pull --ff-only`, confirm the release notes page has `## vX.Y.Z`, and `git tag vX.Y.Z && git push origin vX.Y.Z`. Never delete or move a pushed tag without asking the owner.
 8. **Watch the release workflow.** `gh run watch` on the `Release` run the tag started. A failed job is read with `gh run view <run> --log-failed` and reported; never re-tag to retry. A job that logs "is not set" (`HOMEBREW_TAP_TOKEN`, `CARGO_REGISTRY_TOKEN`) skipped its channel: list the missing secret under Owner check.
 9. **Check every channel.**
     - GitHub: `gh release view vX.Y.Z --json assets` lists `kiseri-X.Y.Z-<target>.tar.gz` and its `.sha256` for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, plus `kiseri.rb`; the release is marked Latest.

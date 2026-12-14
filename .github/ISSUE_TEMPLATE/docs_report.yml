@@ -8,7 +8,7 @@ body:
     attributes:
       label: Where
       description: The file path, page, or URL.
-      placeholder: e.g. docsite/docs/guide/installation.md or a URL
+      placeholder: e.g. docsite/docs/0.x/guide/installation.md or a URL
     validations:
       required: true
 

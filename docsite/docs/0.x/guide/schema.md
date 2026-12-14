@@ -6,7 +6,7 @@ description: Create, alter, and drop tables and indexes from Rust, read a databa
 # Schema builders
 
 :::warning Unreleased
-The schema builders work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [git dependency or a local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0.
+The schema builders work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0.
 :::
 
 `db.schema()` starts the statements that change a database's structure: `create_table`, `alter_table`, `drop_table`, `create_index`, and `drop_index`. They work like the query builders. A builder takes `self` and returns the next one, `compile()` gives the SQL, and `execute()` runs it.

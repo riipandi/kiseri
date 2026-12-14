@@ -1,0 +1,159 @@
+---
+title: Release notes
+description: What changed in each kiseri release, newest first, and what is waiting for the next one.
+sidebar: false
+---
+
+# Release notes
+
+What changed in each release, newest first, grouped by area.
+
+Below 1.0, a release that changes the API raises the minor number, a fix raises the patch number, and a breaking change starts with **Breaking**. One page covers every crate; they share one version.
+
+## Unreleased
+
+Everything here is in the repository and not published yet. You can build queries, run them on SQLite and Postgres, change schemas, run migrations, and drive it from a `kiseri` command. The crates on crates.io (0.0.0) have no API, so use a local checkout until v0.1.0 ([Installation](/guide/installation)).
+
+**Highlights**
+
+- Build select, insert, update, and delete queries and get SQL with bound parameters: [Query builder](/guide/query-builder).
+- Run them on SQLite or Postgres and read rows into your own structs: [Running queries](/guide/running-queries).
+- Run the Postgres driver on tokio, smol, or any runtime you implement: [Drivers](/guide/drivers).
+- Use transactions and savepoints, stream large results, and cancel a query by dropping it: [Transactions](/guide/transactions).
+- Create and alter tables, read a database's schema, and run migrations from SQL or Rust: [Migrations](/guide/migrations).
+- Run migrations, seeds, and one-off queries from the terminal: [The kiseri command](/guide/cli).
+
+<details>
+<summary>All changes (95)</summary>
+
+**General**
+
+- Add the `Value` and `Error` types. `Error` is `Clone` but not `PartialEq`, so match on a variant; the variants are in [Errors](/guide/errors). ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add the operation-node tree, with `OperationNodeTransformer` and `OperationNodeVisitor` to rewrite or inspect a query. ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add the driver contracts `Driver`, `DatabaseConnection`, and `QueryResult` in `kiseri::driver`, object-safe with boxed futures. See [Drivers](/guide/drivers). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `execute`, `execute_take_first`, `execute_take_first_or_throw`, and an `_as` variant of each for any `FromRow` type, on the four builders. See [Running queries](/guide/running-queries). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `execute_result` on the write builders, returning an `InsertResult`, `UpdateResult`, or `DeleteResult`. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Error::NoDriver` for a `compile_only()` dialect that is asked to run a query. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Row`, which reads a column by name or position with `get`. A decode error names the column, and `FromValue` range-checks integers. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `FromRow`, and the `DatabaseError` trait with `DatabaseErrorKind`. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `#[derive(FromRow)]` (feature `macros`, from `kiseri-macros`) for structs with named fields. Each field reads the column of the same name, and errors point at the field. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the `#[kiseri(...)]` attributes: `rename_all` on the struct (`snake_case`, `lowercase`, `UPPERCASE`, `camelCase`, `PascalCase`, `SCREAMING_SNAKE_CASE`, `kebab-case`), and `rename`, `default`, `flatten`, `try_from = "Type"`, and `json` (needs the `json` feature) on a field. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Value::Json`, `Value::Uuid`, `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, behind the `json` (`serde_json`), `uuid`, and `jiff` features. None is on by default, and each has `From` and `FromValue`. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add decoding of the JSON and jiff types from text, and of `Uuid` from text or 16 bytes, which is what SQLite returns. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `serde_json::Value`, `uuid::Uuid`, and the `jiff` date, time, and timestamp types as operands of `and_where`, `having`, `set`, and `sql::val`, bound as parameters with no `Value::from` wrapper. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `stream(chunk_size)` and `stream_as::<T>(chunk_size)` on the four builders. They return a `futures_core::Stream` of rows, read `chunk_size` at a time. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Kiseri::transaction(async |trx| ...)`, which commits when the closure returns `Ok` and rolls back on `Err`. See [Transactions](/guide/transactions). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Kiseri::start_transaction()`, a builder (`set_isolation_level`, `set_access_mode`, `execute`) for a `ControlledTransaction` with `commit`, `rollback`, `savepoint`, `rollback_to_savepoint`, and `release_savepoint`. Savepoint names are quoted as identifiers. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Error::TransactionCommitted` for a committed transaction that is used again, and `Error::TransactionAborted` for a rolled-back or aborted one. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Kiseri::connection(async |conn| ...)`, which pins one connection for the closure. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add a rollback for a transaction that is dropped before it ends, run before its connection is used again. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `CancelStrategy` (`IgnoreQuery`, `CancelQuery`, `KillSession`), set on the dialect (default `CancelQuery`) and per query with `.cancel_strategy(..)`. Dropping an execute future or a stream mid-flight applies it. See [Cancellation](/guide/cancellation). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Error::Cancelled` for a query the database cancelled, whoever asked. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `begin_transaction`, `commit_transaction`, `rollback_transaction`, `before_query`, `abort_query`, and `transaction_ended` to `DatabaseConnection`, for a custom driver. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the `tracing` feature (off by default): one event per executed query on the `kiseri::query` target, at `DEBUG` when it succeeds and `ERROR` when it fails. A stream emits one event when it ends. See [Logging queries](/guide/logging). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the SQL, `duration_ms`, `rows`, `affected_rows`, `query_id`, and an `outcome` (`ok`, or the error kind) to each logged event. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Kiseri::log_parameters(true)` to include parameters in the events. Error messages never carry them, since a database can echo parameter values. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the `driver` feature (on by default) to `kiseri-sqlite` and `kiseri-postgres`. Without it, `kiseri-sqlite` is the dialect alone and builds no `rusqlite`, and `kiseri-postgres` builds no `tokio-postgres`, `deadpool`, or `tokio`. The `json`, `uuid`, and `jiff` features work either way. ([#19](https://github.com/riipandi/kiseri/pull/19), [#20](https://github.com/riipandi/kiseri/pull/20))
+- Add public `driver::NoDriver`, `migration::DEFAULT_MIGRATION_TABLE`, and `introspection::query`, so a dialect in another crate can build `compile_only()`, hide the migration table from its introspector, and run its own fixed statements. `query` takes the text as `AssertSqlSafe<&'static str>` and binds the values. ([#19](https://github.com/riipandi/kiseri/pull/19), [#20](https://github.com/riipandi/kiseri/pull/20))
+- Breaking: import each dialect from its driver crate, as in `use kiseri_sqlite::{SqliteDialect, SqliteDriver};`. `SqliteDialect`, `SqliteQueryCompiler`, `SqliteAdapter`, `SqliteIntrospector`, and the Postgres four moved there, with no alias. `kiseri::dialect` keeps the `Dialect` and `DialectAdapter` traits. ([#19](https://github.com/riipandi/kiseri/pull/19), [#20](https://github.com/riipandi/kiseri/pull/20))
+- Breaking: rename the `derive` feature to `macros`. It covers `#[derive(FromRow)]` and `migrations!`, with no alias. ([#28](https://github.com/riipandi/kiseri/pull/28), [#30](https://github.com/riipandi/kiseri/pull/30))
+- Breaking: implement `Dialect::create_introspector`, now a required method. On a `compile_only()` dialect, introspection fails with `Error::NoDriver`. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add `acquire_migration_lock` and `release_migration_lock` to `DialectAdapter`. The default takes no lock. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Fix a decode error for `bool` or an integer type that showed the number it read. It now says `expected bool, found integer` or `the integer is out of range for i8`. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+
+**Query builder**
+
+- Add the select, insert, update, and delete builders, started from `Kiseri`, with filters (`and_where`), joins, grouping, ordering, limits, and `returning`. See [Query builder](/guide/query-builder). ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add `compile()`, which returns a `CompiledQuery` with the SQL and its parameters. Input errors surface there. ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add `ExpressionBuilder` for nested conditions in `and_where_expr` and `having_expr`, and the `sql` helpers `raw`, `id`, `ref_`, `table`, `lit`, `val`, and `join`. ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add `AssertSqlSafe`: `sql::raw` takes a string literal or text wrapped in it, so a dynamic string cannot reach the SQL unmarked. ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add the same rule for `Op::custom` and `RawNode::new`. The fields of `RawNode` are private; `sql_fragments()` and `parameters()` read them. ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add `UpdateQueryBuilder::set_expr(column, |eb| ...)`, which assigns an expression built by the `ExpressionBuilder`. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the SQLite and Postgres compilers, and `SqliteDialect::compile_only()` and `PostgresDialect::compile_only()` to compile without a driver. ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add parameter binding for every value, quoting for every identifier, `1 = 0` for `in ()` with an empty list, and `is null` for `= None`. ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Breaking: rename `where_`, `where_ref`, and `where_expr` to `and_where`, `and_where_ref`, and `and_where_expr` on the select, update, and delete builders, and `where_` and `where_expr` of `create_index` to `and_where` and `and_where_expr`. A second call joins with `and`, so the name says so. There is no `or_where`; write an `or` as `and_where_expr(|eb| eb.or(...))`. The SQL is unchanged. ([#28](https://github.com/riipandi/kiseri/pull/28), [#30](https://github.com/riipandi/kiseri/pull/30))
+- Fix a unary minus over an operand whose text starts with `-`. It compiles to `- -1`, where Kysely writes `--1`, which SQL reads as a comment. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+
+**Schema and migrations**
+
+- Add `db.schema()` (also on a transaction) with `create_table`, `alter_table`, `drop_table`, `create_index`, and `drop_index`, each with `compile()` and `execute()`. See [Schema builders](/guide/schema). ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add columns through `add_column` or `add_column_with` and a closure (`primary_key`, `not_null`, `unique`, `references`, `on_delete`, `default_to`, `check`, `generated_always_as`, and more), and constraint methods with `_with` variants on tables and alter statements. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add a fixed list of data types as text, so a typo is `Error::InvalidDataType`. Any other type goes through an expression. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add escaping of a text default for the dialect (`E'...'` on Postgres). ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add `Error::InvalidColumnDefinition` for an option that needs another, such as `on_delete` without `references`. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add `db.introspection()` with `get_schemas()`, `get_tables()`, and `get_tables_with(DatabaseMetadataOptions)`. They return each table or view with its columns: type, nullability, default, and auto-increment. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add a filter in introspection that leaves out the migrator's own table and SQLite's `sqlite_` tables unless `with_internal_tables` is set. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add `DatabaseMetadataOptions::migration_table`, which names the migrator's table (`table` or `schema.table`), so the introspector hides the table you set with `Migrator::table`. Kysely hides only its default names. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+- Breaking: write `DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() }`. The struct has a second field now. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+- Add `Migration`: a SQL file or a Rust migration (`up`, optional `down`), named `<version>_<name>` with a sequence or a timestamp version and run in numeric order. See [Migrations](/guide/migrations). ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add the SQL markers `-- +kiseri-up`, `-- +kiseri-down`, `-- +kiseri-no-transaction`, `-- +kiseri-statement-begin`, and `-- +kiseri-statement-end`. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Breaking: write the markers in lowercase kebab-case. The goose-style spelling (`-- +kiseri Up`, `NO TRANSACTION`, `StatementBegin`) is a parse error that names the marker to use, so rewrite the marker lines of existing files. ([#28](https://github.com/riipandi/kiseri/pull/28), [#30](https://github.com/riipandi/kiseri/pull/30))
+- Add `read_sql_dir`, which reads SQL files at run time, and `kiseri::migrations!` (feature `macros`), which embeds a folder of SQL and Rust files at compile time. Add `println!("cargo:rerun-if-changed=migrations");` to `build.rs` so a new file is noticed.
+- Add the `Migrator` with `migrate_to_latest`, `migrate_up`, `migrate_down(n)`, `migrate_to(name)`, `rollback_batch`, `reset`, and `status`, the hooks `on_migrating`, `on_migrated`, and `on_failed`, and the options `table`, `allow_unordered`, and `ignore_checksum`. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add batches: a run applies migrations in batches, each in its own transaction with its row in the `kiseri_migration` table. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add a SHA-256 checksum check of every applied file. A run fails before it changes anything when a file changed, is missing, is out of order, or has no `down` for a rollback, as `Error::Migration(MigrationError)`. ([#12](https://github.com/riipandi/kiseri/pull/12))
+- Add `migration::split_statements(text)`, which splits a SQL script with the parser that reads a migration's up section, so `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` keep a function body whole. The `-- +kiseri-up`, `-- +kiseri-down`, and `-- +kiseri-no-transaction` markers are an error in a script. ([#14](https://github.com/riipandi/kiseri/pull/14))
+
+**CLI**
+
+- Add `kiseri init`, which writes `kiseri.toml` and a migrations folder, and `kiseri completions <shell>`. See [The kiseri command](/guide/cli). ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add the database from `--database-url`, `database_url` in `kiseri.toml`, or `DATABASE_URL` in the environment or a `.env` file beside the config. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `kiseri.toml` discovery: the nearest one at or above the working directory (`-c` names one, `-C` changes directory). Values may read `${VAR}`, and an unknown key is an error. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add URL schemes that pick the driver: `postgres://`, `postgresql://`, `sqlite:<path>`, and `sqlite::memory:`. Each driver is a Cargo feature of `kiseri-cli`, both on by default. Postgres connections have no TLS. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `migration:create` (a template from the name, `--timestamp`, `--rust`), `migration:run` (`--seed`, `--allow-unordered`, `--ignore-checksum`), `migration:rollback` (the last batch, `--step N`, `--to <name>`), `migration:reset`, `migration:fresh`, `migration:status`, and `migration:fix`. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add a confirmation to `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset`: they ask for the database name unless it is local or `--force` is given, and without a terminal they fail before connecting. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `seed:create` and `seed:run` (`--only <name>`), which run SQL files in name order, each in its own transaction. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `database:create`, `database:drop`, and `database:reset` for Postgres (through the `postgres` database) and SQLite files. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `kiseri sql "<query>"`, which prints a text table, or one JSON array of row objects with `--json`. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add a hand-off of Rust migrations to the command in `[migrations] runner`: a binary of yours that calls `kiseri_cli::run(kiseri::migrations!("migrations"))`. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `kiseri-cli` as a library (`Cli`, `Command`, `MigrationCommand`, `SeedCommand`, `DatabaseCommand`, `GlobalArgs`, `Context`, `execute`, `run`, `CliError`), so your own clap CLI can `#[command(flatten)]` its commands. ([#14](https://github.com/riipandi/kiseri/pull/14))
+
+**SQLite**
+
+- Add `SqliteDriver` (`open`, `in_memory`, `acquire_timeout`), which runs queries on `rusqlite` 0.44 (bundled SQLite) through one connection on a dedicated thread, with no async runtime. See [Drivers](/guide/drivers). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Error::ConnectionBusy` for a second caller that waits longer than the acquire timeout: 5 seconds by default, and `Duration::MAX` is accepted. Using the outer `Kiseri` inside a transaction returns it too, where Kysely hangs. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `insert_id` (`last_insert_rowid`) and `num_affected_rows` (`changes`) to results. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `DatabaseErrorKind` for constraint failures: unique and primary key, foreign key, not null, and check. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `stream_query`, which yields rows in chunks through a bounded buffer. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add binding for the `json`, `uuid`, and `jiff` features: JSON as text, UUID as a 16-byte blob, dates as ISO 8601 text, and timestamps as RFC 3339 text in UTC. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add transactions, savepoints, and cancellation through `InterruptHandle::interrupt`. `KillSession` behaves like `CancelQuery`. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add thirteen runnable example crates in `examples/`, from a first query to joins, `FromRow`, transactions, raw SQL, schema builders, migrations (read at run time, and embedded with `migrations!`), streaming, and the `json`, `uuid`, and `jiff` value types. See [Examples](/guide/examples). ([#17](https://github.com/riipandi/kiseri/pull/17), [#18](https://github.com/riipandi/kiseri/pull/18), [#27](https://github.com/riipandi/kiseri/pull/27))
+- Fix the cancel threads of an aborted query. They end when the worker thread dies, where they woke every 5 ms for as long as a driver handle lived. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+
+**Postgres**
+
+- Add `PostgresDriver::connect(url)` (a pooled, TLS-free connection on tokio) and `PostgresDriver::builder(url)`, which run kiseri queries on PostgreSQL. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add parameter binding by the type the server reports (`i64` to `int2`, `int4`, or `int8`, and `f64` to `float4`, `float8`, or `numeric`), and binary decoding of rows by column type. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `DatabaseErrorKind` mapping by SQLSTATE, and `PostgresError` for the rest. Its text leaves out the server's `DETAIL` and `HINT`, which name the row's values; `db_error()` still returns them. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `stream_query`, which reads a portal inside a transaction. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add native binding for the `json`, `uuid`, and `jiff` features. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add transactions with an isolation level and access mode, and savepoints. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add cancellation: `CancelQuery` runs `pg_cancel_backend` and `KillSession` runs `pg_terminate_backend` on another pooled connection. `KillSession` also drops the connection from the pool, and a pool of one falls back to a cancel request and closes the connection. ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the `Runtime` trait (`spawn`, `sleep`, `connect_tcp`, `connect_unix`, with `Socket`), which gives the driver every async runtime service it uses, so it needs no tokio runtime. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Add `TokioRuntime` (feature `runtime-tokio`, on by default) and `SmolRuntime` (feature `runtime-smol`, on `async-io` and `async-net`). Any other runtime can implement the trait, and the conformance suite runs on both. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Add `PostgresDriverBuilder` (`runtime`, `max_size`, `wait_timeout`, `connect_timeout`, `tls`, `build`) to set the runtime, the pool, and the timeouts. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Add a bounded timeout, 5 seconds by default, to every wait for a connection and every connection attempt. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Add the `tls` feature (off by default). It takes a connector from `postgres-native-tls` or `tokio-postgres-rustls`, secures the cancel request as well, and leaves `sslmode` in the connection string in charge of how strict TLS is. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Add an advisory lock for migrations, polled with `pg_try_advisory_lock` so a waiting migrator cannot deadlock one that runs `create index concurrently`. A wait of an hour ends in `MigrationError::LockTimeout`. ([#12](https://github.com/riipandi/kiseri/pull/12), [#15](https://github.com/riipandi/kiseri/pull/15))
+- Breaking: replace `PostgresDriver::from_pool(pool)` with `PostgresDriver::builder(url)`. The pool is kiseri's own, on `deadpool`'s core and the `Runtime` trait, so no third-party pool type is part of the API and `deadpool-postgres` is gone. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Change the background cleanup task (a rollback, a cancel) to have a 30 second deadline. A stalled connection is closed and never goes back to the pool. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+
+**Turso/libSQL**
+
+- Add `kiseri-libsql`, a remote Turso Cloud driver. The name is reserved and there is no API yet. ([#2](https://github.com/riipandi/kiseri/pull/2))
+
+</details>
+
+## v0.0.0
+
+_Dec 11, 2026_
+
+Reserves the crate names on crates.io and the `kiseri` formula in the Homebrew tap. No API yet.
+
+**Highlights**
+
+- The workspace and the five crate names exist on crates.io, with no API.
+
+**General**
+
+- Add the workspace: `kiseri`, `kiseri-sqlite`, `kiseri-turso`, `kiseri-postgres`, and `kiseri-cli`, which builds the `kiseri` binary. No API yet. ([#1](https://github.com/riipandi/kiseri/pull/1))

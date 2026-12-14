@@ -14,4 +14,4 @@ The order is the order of work, and each step builds on the one before it. Steps
 5. **A wider query surface.** CTEs, `on_conflict`, window functions, JSON helpers, and plugins.
 6. **An optional typed layer.** Generated from your database schema, building the same queries as the untyped builder.
 
-Follow progress in the [repository](https://github.com/riipandi/kiseri) and its [changelog](https://github.com/riipandi/kiseri/blob/main/CHANGELOG.md).
+Follow progress in the [repository](https://github.com/riipandi/kiseri) and the [release notes](/releases).

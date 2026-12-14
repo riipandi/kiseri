@@ -1,5 +1,6 @@
 import { defineConfig } from '@rspress/core';
 import { transformerCompatibleMetaHighlight } from '@rspress/core/shiki-transformers';
+import { releaseSections } from './release-sections';
 
 const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
@@ -13,10 +14,14 @@ export default defineConfig({
   // The site is served under the repository name on GitHub Pages; the origin makes the sitemap absolute.
   siteOrigin: origin,
   base,
+  multiVersion: { default: '0.x', versions: ['0.x'] },
   icon: '/favicon.svg',
   logo: { light: '/logo.svg', dark: '/logo-dark.svg', width: 28, height: 28 },
   logoText: 'Kiseri',
   head: [
+    // Sets the stored width layout (compact or wide) before the first paint, so the page never flashes
+    // between the two. theme/WidthToggle.tsx owns the key and the attribute.
+    `<script>try{var l=localStorage.getItem('kiseri-layout');document.documentElement.dataset.layout=l==='wide'?'wide':'compact'}catch(e){document.documentElement.dataset.layout='compact'}</script>`,
     ['link', { rel: 'icon', href: `${base}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
     ['link', { rel: 'manifest', href: `${base}site.webmanifest` }],
@@ -32,6 +37,8 @@ export default defineConfig({
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
   markdown: {
+    // Lays the release notes page out as a sticky meta column beside each release.
+    rehypePlugins: [releaseSections],
     // The gutter is CSS (a counter on each line), so the copy button copies no numbers. index.css
     // hides it for plain-text and shell blocks and for one-line blocks.
     showLineNumbers: true,

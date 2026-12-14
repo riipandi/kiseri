@@ -4,35 +4,35 @@ Which conflicts the `ship` skill resolves on its own, and which go to the owner.
 
 ## Resolve: both sides added
 
-Two branches each added entries under `## [Unreleased]` in `CHANGELOG.md`:
+Two branches each added entries under `## Unreleased` in `docsite/docs/0.x/releases.md`:
 
 ```text
 <<<<<<< HEAD
-### Changed
+**Query builder**
 
-- `select_from` accepts a table alias.
+- Change `select_from` to accept a table alias.
 =======
-### Added
+**Query builder**
 
-- A `merge_into` query builder.
+- Add a `merge_into` query builder.
 
-### Changed
+**SQLite**
 
-- The SQLite dialect binds booleans as integers.
+- Change the dialect to bind booleans as integers.
 >>>>>>> origin/main
 ```
 
-Keep every entry, one heading per kind, in Keep a Changelog order (Added, Changed, Deprecated, Removed, Fixed, Security):
+Keep every entry, one label per area, in the page's area order (General, Query builder, Schema and migrations, CLI, SQLite, Postgres, Turso/libSQL), and raise the `All changes (N)` count by the entries you merged:
 
 ```text
-### Added
+**Query builder**
 
-- A `merge_into` query builder.
+- Add a `merge_into` query builder.
+- Change `select_from` to accept a table alias.
 
-### Changed
+**SQLite**
 
-- The SQLite dialect binds booleans as integers.
-- `select_from` accepts a table alias.
+- Change the dialect to bind booleans as integers.
 ```
 
 The same rule covers rows added to a doc table, lines added to an index, and imports added to one `use` list: keep both, in the file's order.
