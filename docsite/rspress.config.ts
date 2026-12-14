@@ -13,6 +13,7 @@ export default defineConfig({
   // The site is served under the repository name on GitHub Pages; the origin makes the sitemap absolute.
   siteOrigin: origin,
   base,
+  multiVersion: { default: '0.x', versions: ['0.x'] },
   icon: '/favicon.svg',
   logo: { light: '/logo.svg', dark: '/logo-dark.svg', width: 28, height: 28 },
   logoText: 'Kiseri',

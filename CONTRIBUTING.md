@@ -41,6 +41,16 @@ Code blocks show line numbers, except `text` and `sh` blocks and one-line blocks
 
 Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
+#### Adding a version
+
+The docs are versioned: each version is a folder under `docsite/docs/` (today `0.x/`), and `multiVersion` in `docsite/rspress.config.ts` names them. The `default` version is served without a prefix (`/guide/introduction`); every other version is served under its folder name (`/0.x/guide/introduction`). Only `docsite/docs/public/` sits outside the version folders; a page outside them has no valid link from the other versions' switcher or navigation.
+
+When a new major version ships (for example 1.0):
+
+1. Copy the default folder: `cp -R docsite/docs/0.x docsite/docs/1.x`. The old folder stays as it was, a frozen copy of the docs for that line; fix a mistake in it, but write new content in the new folder.
+2. In `docsite/rspress.config.ts`, add the version and make it the default: `multiVersion: { default: '1.x', versions: ['0.x', '1.x'] }`. The old version's URLs now carry the `/0.x/` prefix, and the unprefixed URLs show the new docs.
+3. Build (`just docsite-build`) and open the switcher on a page of each version. Rspress shows its own switcher once there are two versions; until then `docsite/theme/VersionSwitcher.tsx` draws one for a single version and steps aside. In Rspress 2.2.0, the default version's own entry in the switcher drops the first path segment of the current page (`/guide/errors` becomes `/errors`), so check that entry; a link crawl over `docsite/doc_build` finds it.
+
 ## Design reference
 
 [Kysely](https://github.com/kysely-org/kysely) is the design reference. When adding a behavior Kysely has, read the file that implements it and its test cases: each compiler or builder change carries the expected SQL and parameters for every dialect it touches. If kiseri has to differ from Kysely, say why in the pull request.
