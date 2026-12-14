@@ -28,6 +28,7 @@ const columns = [
     links: [
       ['Release notes', '/releases'],
       ['Roadmap', '/guide/roadmap'],
+      ['Contributing', '/guide/contributing'],
       ['Acknowledgements', '/guide/introduction#acknowledgements'],
     ],
   },

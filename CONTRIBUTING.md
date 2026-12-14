@@ -39,6 +39,8 @@ just docsite-build      # production build into docsite/doc_build
 
 Code blocks show line numbers, except `text` and `sh` blocks and one-line blocks; add `lineNumbers=false` to a fence to turn them off. A fence's meta can add a title (`toml title="Cargo.toml"`) and mark lines (`rust {3,5-6}`); a comment such as `// [!code error]` marks a line as an error and is removed from the rendered and copied code. Use them where they teach, not on every block.
 
+The Contributing page of the site renders this file (`docsite/docs/0.x/guide/contributing.mdx` imports it), so there is one copy; write its links as absolute URLs, because a relative link to a file outside `docsite/docs/` fails the build.
+
 Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
 The release notes are a page of the site, `docsite/docs/0.x/releases.md`, and there is no `CHANGELOG.md`. The [Limitations](https://riipandi.github.io/kiseri/guide/limitations) page (`docsite/docs/0.x/guide/limitations.md`) lists what Kiseri cannot do yet; a change that adds or removes a limit edits that page in the same pull request.
@@ -93,4 +95,4 @@ cargo test -p kiseri-postgres --all-features --test conformance -- --include-ign
 
 ## Security
 
-Report vulnerabilities privately, as described in [SECURITY.md](.github/SECURITY.md).
+Report vulnerabilities privately, as described in [SECURITY.md](https://github.com/riipandi/kiseri/blob/main/.github/SECURITY.md).
