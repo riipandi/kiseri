@@ -4,12 +4,13 @@ use std::path::Path;
 
 use clap::CommandFactory;
 
-use crate::cli::{Cli, Command, SeedCommand};
+use crate::cli::{Cli, Command};
 use crate::config::TEMPLATE;
 use crate::context::Context;
 use crate::database;
 use crate::error::CliError;
 use crate::migration::{self, Source};
+use crate::seed;
 use crate::sql;
 
 /// Runs one command against `context`, printing its result to stdout. Migrations are read from the
@@ -29,16 +30,9 @@ pub(crate) async fn execute_with(command: &Command, context: &Context, source: &
             Ok(())
         }
         Command::Migration(command) => migration::execute(command, context, source).await,
-        Command::Seed(command) => Err(CliError::NotImplemented(seed_name(command))),
+        Command::Seed(command) => seed::execute(command, context).await,
         Command::Database(command) => database::execute(command, context, source).await,
         Command::Sql { query, json } => sql::execute(context, query, *json).await,
-    }
-}
-
-fn seed_name(command: &SeedCommand) -> &'static str {
-    match command {
-        SeedCommand::Create { .. } => "seed:create",
-        SeedCommand::Run { .. } => "seed:run",
     }
 }
 

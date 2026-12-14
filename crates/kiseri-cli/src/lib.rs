@@ -17,6 +17,7 @@ mod execute;
 mod guard;
 mod migration;
 mod runner;
+mod seed;
 mod session;
 mod sql;
 mod url;

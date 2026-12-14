@@ -82,6 +82,44 @@ fn ends_with_semicolon(line: &str) -> bool {
 }
 
 pub(crate) fn parse_sql(file: &str, text: &str) -> Result<ParsedSql, MigrationError> {
+    parse(file, text, false)
+}
+
+/// Splits a SQL script into statements, the way a migration's `Up` section is split. There are no
+/// sections: the whole text is one list of statements, so a file needs none of the `-- +kiseri`
+/// markers, such as a seed file that only inserts rows. A statement ends at a line whose last word,
+/// before a `--` comment, ends with `;`, and `-- +kiseri StatementBegin` and `StatementEnd` wrap a
+/// statement that holds semicolons, such as a Postgres function body. The `Up`, `Down`, and
+/// `NO TRANSACTION` markers are errors here, since a script has no sections and the caller decides
+/// whether it runs in a transaction. The scan is by line, so a line that ends a string literal or
+/// a `$$` body with `;` splits a statement in two; wrap it in a block.
+///
+/// An empty text has no statements. The error is [`MigrationError::Parse`] with an empty `file`
+/// and the 1-based line.
+///
+/// ```
+/// use kiseri::migration::split_statements;
+///
+/// let statements = split_statements(
+///     "insert into house (name) values ('Gryffindor');\n\
+///      -- +kiseri StatementBegin\n\
+///      create function sort_wizard() returns trigger as $$\n\
+///      begin return new; end;\n\
+///      $$ language plpgsql;\n\
+///      -- +kiseri StatementEnd\n",
+/// )?;
+/// assert_eq!(statements.len(), 2);
+/// assert!(statements[1].starts_with("create function"));
+/// # Ok::<(), kiseri::migration::MigrationError>(())
+/// ```
+///
+/// Since v0.1.0.
+pub fn split_statements(text: &str) -> Result<Vec<String>, MigrationError> {
+    parse("", text, true).map(|parsed| parsed.up)
+}
+
+/// `script` starts inside an `Up` section and refuses the section markers.
+fn parse(file: &str, text: &str, script: bool) -> Result<ParsedSql, MigrationError> {
     let fail = |line: usize, message: &str| MigrationError::Parse {
         file: file.to_owned(),
         line,
@@ -91,7 +129,7 @@ pub(crate) fn parse_sql(file: &str, text: &str) -> Result<ParsedSql, MigrationEr
         transaction: true,
         ..ParsedSql::default()
     };
-    let mut state = State::Start;
+    let mut state = if script { State::Up } else { State::Start };
     let mut buffer = String::new();
     // The line the text in `buffer` began on, to point at an unfinished statement.
     let mut buffer_line = 0;
@@ -105,7 +143,14 @@ pub(crate) fn parse_sql(file: &str, text: &str) -> Result<ParsedSql, MigrationEr
             continue;
         }
         if line.trim_start().starts_with("--") && line.contains(MARKER) {
-            match marker(file, number, line)? {
+            let found = marker(file, number, line)?;
+            if script && matches!(found, Marker::Up | Marker::Down | Marker::NoTransaction) {
+                return Err(fail(
+                    number,
+                    "a script has no sections: remove the `Up`, `Down`, or `NO TRANSACTION` marker",
+                ));
+            }
+            match found {
                 Marker::Up => {
                     if state != State::Start {
                         return Err(fail(number, "duplicate `-- +kiseri Up` marker"));
@@ -370,6 +415,51 @@ mod tests {
                 .1
                 .contains("duplicate")
         );
+    }
+
+    #[test]
+    fn a_script_is_one_list_of_statements_with_no_markers() {
+        let statements = split_statements(
+            "-- the houses of Hogwarts\n\
+             insert into house (name) values ('Gryffindor');\n\
+             \n\
+             insert into house (name)\n\
+             values ('Slytherin'); -- Salazar\n\
+             -- +kiseri StatementBegin\n\
+             create function sort_wizard() returns trigger as $$\n\
+             begin return new; end;\n\
+             $$ language plpgsql;\n\
+             -- +kiseri StatementEnd\n",
+        )
+        .unwrap();
+        assert_eq!(
+            statements,
+            [
+                "insert into house (name) values ('Gryffindor');",
+                "insert into house (name)\nvalues ('Slytherin'); -- Salazar",
+                "create function sort_wizard() returns trigger as $$\nbegin return new; end;\n$$ language plpgsql;",
+            ]
+        );
+        assert_eq!(split_statements("").unwrap(), Vec::<String>::new());
+        assert_eq!(split_statements("-- nothing yet\n\n").unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_script_reports_the_line_of_a_problem() {
+        fn line(text: &str) -> (usize, String) {
+            match split_statements(text) {
+                Err(MigrationError::Parse { line, message, .. }) => (line, message),
+                other => panic!("expected a parse error, got {other:?}"),
+            }
+        }
+        assert_eq!(line("select 1;\nselect 2\n").0, 2);
+        assert_eq!(line("select 1;\n-- +kiseri StatementBegin\nselect 2;\n").0, 2);
+        for marker in ["Up", "Down", "NO TRANSACTION"] {
+            let (number, message) = line(&format!("select 1;\n-- +kiseri {marker}\nselect 2;\n"));
+            assert_eq!(number, 2, "{marker}");
+            assert!(message.contains("a script has no sections"), "{message}");
+        }
+        assert!(line("-- +kiseri StatementEnd\n").1.contains("without a StatementBegin"));
     }
 
     #[test]

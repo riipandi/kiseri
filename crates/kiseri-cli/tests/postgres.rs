@@ -272,3 +272,66 @@ fn sql_decodes_timestamps_dates_uuids_and_json() {
         table.stdout
     );
 }
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn seeds_run_in_order_roll_back_a_failure_and_keep_a_function_body_whole() {
+    let (project, _database) = project("pg_seed");
+    project.write(
+        "migrations/000001_create_wizard_table.sql",
+        CREATE_WIZARD
+            .replace("integer primary key", "serial primary key")
+            .as_str(),
+    );
+    project.kiseri(&["migration:run"]).ok();
+    project.write(
+        "seeds/a_function.sql",
+        "-- +kiseri StatementBegin\n\
+         create or replace function shout(name text) returns text as $$\n\
+         begin\n\
+         \x20 return upper(name) || '!';\n\
+         end;\n\
+         $$ language plpgsql;\n\
+         -- +kiseri StatementEnd\n\
+         insert into wizard (first_name) values (shout('Harry'));\n",
+    );
+    project.write(
+        "seeds/b_bad.sql",
+        "insert into wizard (first_name) values ('Draco');\ninsert into wizard (nope) values (1);\n",
+    );
+    project.write("seeds/c_later.sql", "insert into wizard (first_name) values ('Neville');\n");
+
+    let run = project.kiseri(&["seed:run"]).failed();
+    assert!(run.stdout.contains("seeded  a_function"), "{}", run.stdout);
+    assert!(run.stderr.contains("failed  b_bad  (rolled back)"), "{}", run.stderr);
+    assert!(run.stderr.contains("nope"), "{}", run.stderr);
+    let names = project
+        .kiseri(&["sql", "select first_name from wizard order by id"])
+        .ok();
+    assert_eq!(names.lines(), ["first_name", "----------", "HARRY!", "(1 row)"]);
+
+    // After the failure, a seed still runs on its own, and the function is replaced, not duplicated.
+    project.write("seeds/b_bad.sql", "insert into wizard (first_name) values ('Draco');\n");
+    project.kiseri(&["seed:run", "--only", "c_later"]).ok();
+    let names = project
+        .kiseri(&["sql", "select first_name from wizard order by id"])
+        .ok();
+    assert_eq!(names.lines()[2..4], ["HARRY!", "Neville"]);
+}
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn run_and_fresh_with_seed_chain_the_seeds() {
+    let (project, _database) = project("pg_seed_flag");
+    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write(
+        "seeds/a_first.sql",
+        "insert into wizard (id, first_name) values (1, 'Harry');\n",
+    );
+    let run = project.kiseri(&["migration:run", "--seed"]).ok();
+    assert!(run.stdout.contains("seeded  a_first"), "{}", run.stdout);
+    let fresh = project.kiseri(&["migration:fresh", "--seed"]).ok();
+    assert!(fresh.stdout.contains("seeded  a_first"), "{}", fresh.stdout);
+    let names = project.kiseri(&["sql", "select first_name from wizard"]).ok();
+    assert_eq!(names.lines()[2], "Harry");
+}

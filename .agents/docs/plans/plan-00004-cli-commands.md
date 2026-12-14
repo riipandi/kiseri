@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T00:51:31+07:00
-updated: 2026-12-14T12:17:00+07:00
+updated: 2026-12-14T13:00:00+07:00
 phases:
     - id: 1
       title: CLI library, config discovery, and driver dispatch
@@ -21,8 +21,8 @@ phases:
       note: "committed 2026-12-14 as feat(cli): create, drop, and reset databases, and add migration:fresh; --seed on fresh stays not implemented; Postgres tests now create and drop their databases through database:create and database:drop"
     - id: 5
       title: Seeds
-      status: pending
-      note: —
+      status: done
+      note: "committed 2026-12-14 as feat(cli): create and run seeds; SQL only (Q2); adds kiseri::migration::split_statements (owner picked option 1); each seed in its own transaction, name order, all read and split before the first runs; --seed on run and fresh; CliError::NotImplemented removed"
     - id: 6
       title: The sql command
       status: done

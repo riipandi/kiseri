@@ -131,14 +131,6 @@ fn run_stops_at_a_failing_migration_and_keeps_the_ones_before_it() {
 }
 
 #[test]
-fn run_with_seed_says_it_is_not_implemented() {
-    let project = Project::sqlite("seed-flag");
-    let run = project.kiseri(&["migration:run", "--seed"]).failed();
-    assert!(run.stderr.contains("not implemented"), "{}", run.stderr);
-    assert!(!project.exists("hogwarts.db"));
-}
-
-#[test]
 fn a_bad_migration_file_fails_before_the_database_opens() {
     let project = Project::sqlite("bad-file");
     project.write("migrations/wizard.sql", "-- +kiseri Up\nselect 1;\n");

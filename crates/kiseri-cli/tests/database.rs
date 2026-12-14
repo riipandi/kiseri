@@ -146,16 +146,6 @@ fn fresh_reads_the_migrations_before_it_drops_anything() {
 }
 
 #[test]
-fn fresh_with_seed_says_it_is_not_implemented_and_drops_nothing() {
-    let project = Project::sqlite("fresh-seed");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.kiseri(&["migration:run"]).ok();
-    let run = project.kiseri(&["migration:fresh", "--seed"]).failed();
-    assert!(run.stderr.contains("not implemented"), "{}", run.stderr);
-    assert_eq!(project.tables().len(), 2);
-}
-
-#[test]
 fn a_failing_migration_after_fresh_leaves_what_ran() {
     let project = Project::sqlite("fresh-fails");
     project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);

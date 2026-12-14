@@ -14,7 +14,7 @@ use crate::error::CliError;
 const MAX_NAME_LENGTH: usize = 200;
 
 pub(crate) fn create(context: &Context, name: &str, timestamp: bool, rust: bool) -> Result<(), CliError> {
-    validate(name)?;
+    validate_name(name, "migration", "create_wizard_table")?;
     let dir = context.migrations_dir();
     fs::create_dir_all(dir).map_err(|error| CliError::io(format!("cannot create {}", dir.display()), error))?;
     let existing = files::list(dir)?;
@@ -37,7 +37,7 @@ pub(crate) fn create(context: &Context, name: &str, timestamp: bool, rust: bool)
 }
 
 /// Writes `text` to a file that must not exist yet, so a migration is never overwritten.
-fn write_new(path: &Path, text: &str) -> Result<(), CliError> {
+pub(crate) fn write_new(path: &Path, text: &str) -> Result<(), CliError> {
     let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Err(CliError::Exists(path.to_owned())),
@@ -47,14 +47,16 @@ fn write_new(path: &Path, text: &str) -> Result<(), CliError> {
         .map_err(|error| CliError::io(format!("cannot write {}", path.display()), error))
 }
 
-fn validate(name: &str) -> Result<(), CliError> {
+/// A name for a file the user will read in a folder: snake case, short enough for the migration
+/// table. `what` and `example` shape the message (`migration`, `create_wizard_table`).
+pub(crate) fn validate_name(name: &str, what: &str, example: &str) -> Result<(), CliError> {
     let snake = !name.is_empty()
         && name
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
     if !snake || name.len() > MAX_NAME_LENGTH {
         return Err(CliError::Invalid(format!(
-            "`{name}` is not a migration name: use snake case, such as `create_wizard_table` (a-z, 0-9, and _, at most {MAX_NAME_LENGTH} characters)"
+            "`{name}` is not a {what} name: use snake case, such as `{example}` (a-z, 0-9, and _, at most {MAX_NAME_LENGTH} characters)"
         )));
     }
     Ok(())
@@ -159,6 +161,10 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    fn validate(name: &str) -> Result<(), CliError> {
+        validate_name(name, "migration", "create_wizard_table")
+    }
 
     #[test]
     fn names_must_be_snake_case() {

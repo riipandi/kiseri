@@ -1,7 +1,7 @@
 //! The `migration:` commands. They run the core `Migrator` and print what it reports; the logic
 //! is the core's.
 
-mod create;
+pub(crate) mod create;
 mod files;
 mod fix;
 
@@ -17,6 +17,7 @@ use crate::context::Context;
 use crate::database;
 use crate::error::CliError;
 use crate::guard;
+use crate::seed;
 
 /// Where the migrations come from: the `.sql` files of the folder, or the list a user's binary
 /// embedded with `kiseri::migrations!`.
@@ -43,13 +44,19 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             allow_unordered,
             ignore_checksum,
         } => {
-            if *seed {
-                return Err(CliError::NotImplemented("migration:run --seed"));
-            }
+            // The seeds are read first, so a bad seed fails before the migrations change anything.
+            let seeds = if *seed {
+                Some(seed::load(context.seeds_dir(), None)?)
+            } else {
+                None
+            };
             let migrator = migrator(context, source, *allow_unordered, *ignore_checksum)?;
             let applied = migrator.migrate_to_latest().await?;
             nothing_ran(&applied, "nothing to migrate");
-            Ok(())
+            match seeds {
+                Some(seeds) => seed::apply(&context.open()?, &seeds).await,
+                None => Ok(()),
+            }
         }
         MigrationCommand::Rollback {
             step,
@@ -77,17 +84,22 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             Ok(())
         }
         MigrationCommand::Fresh { seed, force } => {
-            if *seed {
-                return Err(CliError::NotImplemented("migration:fresh --seed"));
-            }
             // The files are read first, so a bad folder fails before anything is dropped.
             let migrations = source.load(context)?;
+            let seeds = if *seed {
+                Some(seed::load(context.seeds_dir(), None)?)
+            } else {
+                None
+            };
             guard::confirm(&context.target()?, "drop every table and view of the database", *force)?;
             let session = context.open()?;
             database::drop_everything(&session, context.migration_table()).await?;
             let migrator = build(context, &session.db, migrations, false, false);
             nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
-            Ok(())
+            match seeds {
+                Some(seeds) => seed::apply(&session, &seeds).await,
+                None => Ok(()),
+            }
         }
     }
 }

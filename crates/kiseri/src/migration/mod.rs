@@ -19,3 +19,4 @@ pub use migration::{Migration, MigrationFn};
 pub use migrator::Migrator;
 pub use results::{MigrationDirection, MigrationInfo, MigrationResult, MigrationState, MigrationStatus};
 pub use source::read_sql_dir;
+pub use sql_parser::split_statements;

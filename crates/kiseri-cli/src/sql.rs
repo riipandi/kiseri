@@ -4,19 +4,15 @@ use std::fmt::Write as _;
 use std::io::{self, Write};
 
 use kiseri::driver::QueryResult;
-use kiseri::operation_node::{RawNode, RootNode};
-use kiseri::sql::AssertSqlSafe;
 use kiseri::{Row, Value};
 
 use crate::context::Context;
 use crate::error::CliError;
+use crate::session::user_sql;
 
 pub(crate) async fn execute(context: &Context, query: &str, json: bool) -> Result<(), CliError> {
     let session = context.open()?;
-    // The text is the one the user typed on their own command line, as with `psql -c`; it is
-    // never assembled from anything else, so it goes to the database as written.
-    let statement = RootNode::Raw(RawNode::new(AssertSqlSafe(query.to_owned()), Vec::new()));
-    let result = session.run(&statement).await?;
+    let result = session.run(&user_sql(query)).await?;
     let mut out = io::stdout().lock();
     match render(&result, json) {
         Output::Stdout(text) => {

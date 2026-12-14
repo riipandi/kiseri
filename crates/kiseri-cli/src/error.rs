@@ -44,10 +44,6 @@ pub enum CliError {
     ///
     /// Since v0.1.0.
     Runner(String),
-    /// A command whose implementation has not shipped yet.
-    ///
-    /// Since v0.1.0.
-    NotImplemented(&'static str),
 }
 
 impl CliError {
@@ -80,7 +76,6 @@ impl fmt::Display for CliError {
             Self::Exists(path) => write!(f, "{} already exists; refusing to overwrite it", path.display()),
             Self::Io { context, .. } => f.write_str(context),
             Self::Database(error) => fmt::Display::fmt(error, f),
-            Self::NotImplemented(command) => write!(f, "`{command}` is not implemented yet"),
         }
     }
 }
