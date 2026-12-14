@@ -1,4 +1,4 @@
-//! Mirrors Kysely's `dialect/postgres/postgres-introspector.ts`.
+//! Mirrors Kysely's `postgres-introspector.ts`.
 
 use kiseri::driver::BoxFuture;
 use kiseri::introspection::{

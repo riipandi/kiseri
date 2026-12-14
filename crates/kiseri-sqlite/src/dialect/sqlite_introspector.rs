@@ -1,4 +1,4 @@
-//! Mirrors Kysely's `dialect/sqlite/sqlite-introspector.ts`.
+//! Mirrors Kysely's `sqlite-introspector.ts`.
 
 use std::collections::HashMap;
 

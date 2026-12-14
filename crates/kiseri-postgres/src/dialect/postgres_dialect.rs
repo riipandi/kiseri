@@ -1,4 +1,4 @@
-//! Mirrors Kysely's `dialect/postgres/postgres-dialect.ts`, with the driver passed in.
+//! Mirrors Kysely's `postgres-dialect.ts`, with the driver passed in.
 
 use std::sync::Arc;
 

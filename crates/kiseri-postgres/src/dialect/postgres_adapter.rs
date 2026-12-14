@@ -1,4 +1,4 @@
-//! Mirrors Kysely's `dialect/postgres/postgres-adapter.ts`.
+//! Mirrors Kysely's `postgres-adapter.ts`.
 
 use std::time::{Duration, Instant};
 

@@ -17,12 +17,12 @@ phases:
       note: git mv of the four files plus mod.rs to kiseri-postgres/src/dialect/, advisory lock with the adapter; the driver feature gates tokio-postgres, deadpool-postgres, tokio, futures-core (value features use the weak tokio-postgres?/ form). The test files that compiled both dialects needed only import changes, since phase 2 had moved them to crates/kiseri/tests/. Citations moved by phases 1 and 2 re-pointed in this commit. K68 and D65 extended
     - id: 4
       title: Core tests without built-in dialects
-      status: pending
-      note: —
+      status: done
+      note: no separate commit, phases 2 (SQLite, 9b108ce) and 3 (Postgres, f837ed2) carried it; dialect/ holds only the traits, and no core #[cfg(test)] names a dialect. Counts, `cargo test -p kiseri --all-features`, main at 7c38389 then this branch - core unit 177 then 82; core integration 227 then 321 (+94 moved from unit, query_builder 36, query_compiler 37, ddl_compiler 12, kiseri_instance 7, migrator_compile_only 2); core doc tests 13 then 13; the 1 unit test left over (find_autoincrement) moved with the SQLite introspector to kiseri-sqlite. Workspace nextest 702 and doc tests 49, equal before and after. No test lost
     - id: 5
       title: Callers, examples, and READMEs
-      status: pending
-      note: —
+      status: done
+      note: CLI, examples, and driver tests were updated with phases 2 and 3; this commit finishes the root and crate READMEs, the changelog (Added and Changed), and records phase 4. P5 grep clean outside archive, docsite, and plans; the 11 examples print the same output
     - id: 6
       title: Docsite sync
       status: pending

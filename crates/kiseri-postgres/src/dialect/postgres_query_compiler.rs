@@ -1,4 +1,4 @@
-//! Mirrors Kysely's `dialect/postgres/postgres-query-compiler.ts`.
+//! Mirrors Kysely's `postgres-query-compiler.ts`.
 
 use kiseri::query_compiler::DefaultQueryCompiler;
 

@@ -1,4 +1,4 @@
-//! Mirrors Kysely's `dialect/sqlite/sqlite-dialect.ts`, with the driver passed in.
+//! Mirrors Kysely's `sqlite-dialect.ts`, with the driver passed in.
 
 use std::sync::Arc;
 

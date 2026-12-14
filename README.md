@@ -15,12 +15,12 @@ Documentation: <https://riipandi.github.io/kiseri/>.
 
 | Crate | What it is |
 | --- | --- |
-| `kiseri` | The query builders, the compiler for each dialect (SQLite, Postgres), rows, transactions, and the driver traits. The schema builders, schema introspection, and the migrator are in; plugins are planned |
-| `kiseri-sqlite` | SQLite driver, on `rusqlite`; needs no async runtime |
+| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits; it names no database. The schema builders, schema introspection, and the migrator are in; plugins are planned |
+| `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite`; the driver needs no async runtime and sits behind the default `driver` feature |
 | `kiseri-macros` | `#[derive(FromRow)]`, re-exported by `kiseri`. `migrations!`, which embeds a folder of migrations, is re-exported the same way |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases |
-| `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` with a `deadpool-postgres` pool |
+| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres` with a `deadpool-postgres` pool; the driver sits behind the default `driver` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
 
 ## Example
@@ -89,7 +89,7 @@ Harry (Gryffindor)
 Hermione (Gryffindor)
 ```
 
-To run it, depend on the repository (see the [installation guide](https://riipandi.github.io/kiseri/guide/installation)) and add `tokio` with the `macros` and `rt` features. The SQLite driver itself needs no runtime; `tokio` is only here to run `main`.
+To run it, depend on the repository (see the [installation guide](https://riipandi.github.io/kiseri/guide/installation)) and add `tokio` with the `macros` and `rt` features. The SQLite driver itself needs no runtime; `tokio` is only here to run `main`. To compile SQL without a driver (and without building `rusqlite`), depend on `kiseri-sqlite` with `default-features = false` and use `SqliteDialect::compile_only()`.
 
 ## Install the CLI
 
