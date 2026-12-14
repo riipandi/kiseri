@@ -44,6 +44,21 @@ macro_rules! conformance_tests {
                 a_not_null_violation_maps_to_its_kind,
                 a_check_violation_maps_to_its_kind,
                 a_second_statement_in_one_query_is_rejected,
+                a_transaction_commits_on_ok_and_returns_the_value,
+                a_transaction_rolls_back_on_err_and_returns_the_error,
+                a_user_error_rolls_back_too,
+                nested_savepoints_roll_back_to_the_right_point,
+                a_failed_statement_can_be_undone_with_a_savepoint,
+                a_savepoint_name_cannot_carry_sql,
+                transaction_settings_follow_the_profile,
+                a_dropped_uncommitted_transaction_is_rolled_back,
+                a_dropped_transaction_future_is_rolled_back,
+                a_committed_transaction_refuses_more_use,
+                a_rolled_back_transaction_refuses_more_use,
+                a_failed_statement_aborts_the_transaction_where_the_database_says_so,
+                a_closure_that_swallows_an_error_commits_only_where_the_transaction_survives,
+                the_outer_db_inside_a_transaction_follows_the_connection_model,
+                a_connection_block_pins_one_connection,
             ]
             // The value types run when the driver crate enables the feature that binds them.
             ["json": [json_round_trips]]

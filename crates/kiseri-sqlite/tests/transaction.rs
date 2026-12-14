@@ -1,5 +1,5 @@
-//! Transactions, savepoints, pinned connections, streams through `Kiseri`, and cancellation, on an
-//! in-memory SQLite database.
+//! A transaction SQLite ends on its own, streams through `Kiseri`, and cancellation, on an in-memory
+//! SQLite database.
 
 #![cfg(feature = "driver")]
 
@@ -12,10 +12,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use futures_core::Stream;
-use kiseri::{AccessMode, CancelStrategy, Error, FromRow, IsolationLevel, Kiseri, Result, Row, sql};
-use kiseri_sqlite::{SqliteDialect, SqliteDriver};
+use kiseri::{CancelStrategy, Error, FromRow, Kiseri, Result, Row, sql};
 
-use common::{SCHEMA, block_on, run, seeded};
+use common::{block_on, run, seeded};
 
 #[derive(Debug, PartialEq, FromRow)]
 struct Spell {
@@ -35,184 +34,6 @@ fn poll_once<F: Future>(future: Pin<&mut F>) -> bool {
 
 fn spell(name: &str) -> Vec<(&'static str, kiseri::Value)> {
     vec![("name", name.into())]
-}
-
-#[test]
-fn a_transaction_commits_on_ok_and_returns_the_value() {
-    let (_driver, db) = seeded();
-    let id = block_on(db.transaction(async |trx| {
-        let row = trx
-            .insert_into("spell")
-            .values(spell("Lumos"))
-            .returning("id")
-            .execute_take_first_or_throw()
-            .await?;
-        trx.insert_into("spell").values(spell("Nox")).execute().await?;
-        row.get::<i64>("id")
-    }))
-    .unwrap();
-    assert_eq!(id, 4);
-    assert_eq!(count(&db, "spell"), 5);
-}
-
-#[test]
-fn a_transaction_rolls_back_on_err_and_returns_the_error() {
-    let (_driver, db) = seeded();
-    let result = block_on(db.transaction(async |trx| {
-        trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-        // The second insert breaks the unique name.
-        trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-        Ok::<_, Error>(())
-    }));
-    assert!(matches!(result, Err(Error::Database(_))));
-    assert_eq!(count(&db, "spell"), 3);
-}
-
-#[test]
-fn a_user_error_rolls_back_too() {
-    #[derive(Debug)]
-    enum SpellError {
-        Database,
-        Forbidden,
-    }
-    impl From<Error> for SpellError {
-        fn from(_: Error) -> Self {
-            Self::Database
-        }
-    }
-    let (_driver, db) = seeded();
-    let result = block_on(db.transaction(async |trx| {
-        trx.insert_into("spell").values(spell("Crucio")).execute().await?;
-        Err::<(), _>(SpellError::Forbidden)
-    }));
-    assert!(matches!(result, Err(SpellError::Forbidden)));
-    assert_eq!(count(&db, "spell"), 3);
-}
-
-#[test]
-fn nested_savepoints_roll_back_to_the_right_point() {
-    let (_driver, db) = seeded();
-    block_on(async {
-        let trx = db.start_transaction().execute().await?;
-        trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-        trx.savepoint("one").await?;
-        trx.insert_into("spell").values(spell("Nox")).execute().await?;
-        trx.savepoint("two").await?;
-        trx.insert_into("spell").values(spell("Accio")).execute().await?;
-        assert_eq!(count_in(&trx).await, 6);
-
-        trx.rollback_to_savepoint("two").await?;
-        assert_eq!(count_in(&trx).await, 5);
-        trx.release_savepoint("two").await?;
-
-        trx.rollback_to_savepoint("one").await?;
-        assert_eq!(count_in(&trx).await, 4);
-        trx.commit().await
-    })
-    .unwrap();
-    assert_eq!(count(&db, "spell"), 4);
-    let names: Vec<String> = block_on(db.select_from("spell").select("name").execute())
-        .unwrap()
-        .iter()
-        .map(|row| row.get("name").unwrap())
-        .collect();
-    assert!(names.contains(&"Lumos".to_owned()) && !names.contains(&"Nox".to_owned()));
-}
-
-async fn count_in(trx: &kiseri::ControlledTransaction) -> usize {
-    trx.select_from("spell").select("id").execute().await.unwrap().len()
-}
-
-#[test]
-fn a_savepoint_name_cannot_carry_sql() {
-    let (_driver, db) = seeded();
-    block_on(async {
-        let trx = db.start_transaction().execute().await?;
-        trx.savepoint(r#"x"; drop table spell; --"#).await?;
-        trx.release_savepoint(r#"x"; drop table spell; --"#).await?;
-        trx.commit().await
-    })
-    .unwrap();
-    assert_eq!(count(&db, "spell"), 3);
-}
-
-#[test]
-fn settings_are_ignored_on_sqlite() {
-    let (_driver, db) = seeded();
-    block_on(async {
-        let trx = db
-            .start_transaction()
-            .set_isolation_level(IsolationLevel::Serializable)
-            .set_access_mode(AccessMode::ReadOnly)
-            .execute()
-            .await?;
-        // A read-only transaction would refuse this on Postgres.
-        trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-        trx.commit().await
-    })
-    .unwrap();
-    assert_eq!(count(&db, "spell"), 4);
-}
-
-#[test]
-fn a_dropped_uncommitted_transaction_is_rolled_back_before_the_next_use() {
-    let (_driver, db) = seeded();
-    let trx = block_on(db.start_transaction().execute()).unwrap();
-    block_on(trx.insert_into("spell").values(spell("Lumos")).execute()).unwrap();
-    drop(trx);
-    // The outer `db` takes the connection right away; the queued rollback runs first.
-    assert_eq!(count(&db, "spell"), 3);
-    block_on(db.insert_into("spell").values(spell("Nox")).execute()).unwrap();
-    assert_eq!(count(&db, "spell"), 4);
-}
-
-#[test]
-fn a_dropped_transaction_future_is_rolled_back() {
-    let (_driver, db) = seeded();
-    {
-        let future = db.transaction(async |trx| {
-            trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-            std::future::pending::<()>().await;
-            Ok::<_, Error>(())
-        });
-        let mut future = pin!(future);
-        for _ in 0..50 {
-            assert!(!poll_once(future.as_mut()));
-            thread::sleep(Duration::from_millis(2));
-        }
-    }
-    assert_eq!(count(&db, "spell"), 3);
-}
-
-#[test]
-fn a_committed_transaction_refuses_more_use() {
-    let (_driver, db) = seeded();
-    let trx = block_on(db.start_transaction().execute()).unwrap();
-    block_on(trx.insert_into("spell").values(spell("Lumos")).execute()).unwrap();
-    block_on(trx.commit()).unwrap();
-    assert!(trx.is_committed() && !trx.is_rolled_back());
-    assert!(matches!(
-        block_on(trx.select_from("spell").select_all().execute()),
-        Err(Error::TransactionCommitted)
-    ));
-    assert!(matches!(block_on(trx.commit()), Err(Error::TransactionCommitted)));
-    assert!(matches!(block_on(trx.rollback()), Err(Error::TransactionCommitted)));
-    assert_eq!(count(&db, "spell"), 4);
-}
-
-#[test]
-fn a_rolled_back_transaction_refuses_more_use() {
-    let (_driver, db) = seeded();
-    let trx = block_on(db.start_transaction().execute()).unwrap();
-    block_on(trx.insert_into("spell").values(spell("Lumos")).execute()).unwrap();
-    block_on(trx.rollback()).unwrap();
-    assert!(trx.is_rolled_back() && !trx.is_committed());
-    assert!(matches!(
-        block_on(trx.select_from("spell").select_all().execute()),
-        Err(Error::TransactionAborted)
-    ));
-    assert!(matches!(block_on(trx.savepoint("s")), Err(Error::TransactionAborted)));
-    assert_eq!(count(&db, "spell"), 3);
 }
 
 #[test]
@@ -250,46 +71,6 @@ fn a_commit_after_sqlite_ended_the_transaction_returns_aborted() {
 
 fn spell_owl(name: &str) -> Vec<(&'static str, kiseri::Value)> {
     spell(name)
-}
-
-#[test]
-fn the_outer_db_inside_a_transaction_returns_connection_busy() {
-    let driver = SqliteDriver::in_memory()
-        .unwrap()
-        .acquire_timeout(Duration::from_millis(150));
-    block_on(run(&driver, SCHEMA)).unwrap();
-    let db = Kiseri::new(SqliteDialect::new(driver));
-    let started = Instant::now();
-    let outcome = block_on(db.transaction(async |trx| {
-        trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-        // Kysely hangs here; the single connection is held by the transaction.
-        let outer = db.select_from("spell").select_all().execute().await;
-        Ok::<_, Error>(outer)
-    }))
-    .unwrap();
-    assert!(matches!(outcome, Err(Error::ConnectionBusy)));
-    assert!(started.elapsed() < Duration::from_secs(5));
-    assert_eq!(count(&db, "spell"), 4, "the transaction itself still committed");
-}
-
-#[test]
-fn a_connection_block_pins_the_connection() {
-    let driver = SqliteDriver::in_memory()
-        .unwrap()
-        .acquire_timeout(Duration::from_millis(150));
-    block_on(run(&driver, SCHEMA)).unwrap();
-    let db = Kiseri::new(SqliteDialect::new(driver));
-    let (inside, outside) = block_on(db.connection(async |conn| {
-        let first = conn.select_from("spell").select_all().execute().await?;
-        let second = conn.select_from("house").select_all().execute().await?;
-        let outer = db.select_from("spell").select_all().execute().await;
-        Ok::<_, Error>(((first.len(), second.len()), outer))
-    }))
-    .unwrap();
-    assert_eq!(inside, (3, 4));
-    assert!(matches!(outside, Err(Error::ConnectionBusy)));
-    // The connection went back when the block ended.
-    assert_eq!(count(&db, "spell"), 3);
 }
 
 #[test]

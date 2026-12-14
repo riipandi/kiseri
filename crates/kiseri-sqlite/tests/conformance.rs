@@ -5,6 +5,7 @@
 mod common;
 
 use std::future::Future;
+use std::time::Duration;
 
 use kiseri::Kiseri;
 use kiseri_conformance::{Fixture, Harness, Profile, seed};
@@ -20,6 +21,11 @@ impl Harness for Sqlite {
             unique_violation_code: "2067",
             primary_key_violation_code: "1555",
             missing_table_code: "1",
+            single_connection: true,
+            transaction_settings: false,
+            aborts_after_error: false,
+            endless_number: "(with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c)",
+            slow_number: "(with recursive c(x) as (select 1 union all select x + 1 from c where x < 4000000) select count(*) from c)",
         }
     }
 
@@ -28,9 +34,13 @@ impl Harness for Sqlite {
     }
 
     async fn seeded() -> Fixture {
-        let driver = SqliteDriver::in_memory().unwrap();
+        // A short wait, so a case that finds the connection held fails soon.
+        let driver = SqliteDriver::in_memory()
+            .unwrap()
+            .acquire_timeout(Duration::from_millis(300));
         common::run(&driver, seed::SQLITE).await.unwrap();
-        Fixture::new(Kiseri::new(SqliteDialect::new(driver)), Self::profile(), ())
+        let db = Kiseri::new(SqliteDialect::new(driver.clone()));
+        Fixture::new(db, driver, Self::profile(), ())
     }
 }
 

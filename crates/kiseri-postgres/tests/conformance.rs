@@ -21,6 +21,11 @@ impl Harness for Postgres {
             unique_violation_code: "23505",
             primary_key_violation_code: "23505",
             missing_table_code: "42P01",
+            single_connection: false,
+            transaction_settings: true,
+            aborts_after_error: true,
+            endless_number: "(select 1000000 + count(*) from pg_sleep(30))",
+            slow_number: "(select 1000000 + count(*) from pg_sleep(1.2))",
         }
     }
 
@@ -33,8 +38,10 @@ impl Harness for Postgres {
     }
 
     async fn seeded() -> Fixture {
-        let schema = common::Fixture::with_seed(8, Duration::from_millis(300), seed::POSTGRES).await;
-        Fixture::new(schema.db.clone(), Self::profile(), schema)
+        // Two connections, the most a case may rely on: a case that checks a connection is freed
+        // repeats three times, so a leak runs the pool dry.
+        let schema = common::Fixture::with_seed(2, Duration::from_secs(1), seed::POSTGRES).await;
+        Fixture::new(schema.db.clone(), schema.driver.clone(), Self::profile(), schema)
     }
 }
 

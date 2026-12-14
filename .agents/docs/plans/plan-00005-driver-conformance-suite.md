@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-14T18:22:18+07:00
-updated: 2026-12-14T20:10:00+07:00
+updated: 2026-12-14T20:35:00+07:00
 phases:
     - id: 1
       title: Conformance harness and query execution cases
@@ -13,8 +13,8 @@ phases:
       note: "16 more cases (25 in all): core Value round trips, quotes and Unicode, null and text decode, FromRow through execute_as, decode error column, syntax, missing table, unique, primary key, foreign key, not null, check, second statement; json, uuid, jiff generated only when the driver crate's feature is on. Profile gains native_value_types (D43), unique_violation_code, primary_key_violation_code, missing_table_code; no new K-row. Moved: SQLite execute.rs all 11, replaced by one SQLite-only test (error_messages_are_sqlites_own: SQLite's message text and the offset-without-limit syntax error) and values.rs 6 (file deleted); Postgres postgres.rs execute_as_decodes_rows_into_a_derived_struct and uuid_binds_to_uuid deleted. Postgres trimmed to what is driver-only: constraint_errors_carry_the_sqlstate_and_keep_the_detail_out_of_their_text (constraint, schema, detail), json_binds_to_a_json_column (plain json type), a_utc_instant_does_not_bind_to_a_zoneless_column. Kept whole as Postgres server-type tests: parameters_bind_to_int2_int4_and_int8_columns, numbers_text_and_bytes_round_trip. Now 79 SQLite and 59 Postgres hand-written tests plus 25 cases per driver (was 95 and 61). The shared second-statement case asserts only that the statement fails and nothing runs, no longer the SQLite Driver error variant. The cases need no product fix."
     - id: 3
       title: Transactions and connection pinning
-      status: pending
-      note: —
+      status: done
+      note: "15 more cases (40 in all): commit on Ok, rollback on Err and on a user error, nested savepoints, a failed statement undone by a savepoint, a savepoint name that carries no SQL, settings, a dropped transaction, a dropped transaction future, committed and rolled back transactions refusing use, a failed statement aborting the transaction where the profile says so, a swallowed error, the outer db inside a transaction, a connection block pinning one connection (a temporary table lives only on the pinned connection). Profile gains single_connection (D6, K20), transaction_settings (D47: SQLite ignores both, as Kysely does), aborts_after_error (K23), and the dialect text endless_number and slow_number for phase 4; no new K-row. Fixture gains the driver (cases read chunks and hold connections through it) and Fixture::chunks; the Postgres harness runs a pool of two with a one-second wait (was eight, 300 ms) and SQLite waits 300 ms for its connection, so a leaked connection fails a case soon. cancels_on_server is not a field: the shared cancellation cases assert only that the connection comes back, and what the server saw stays in the Postgres tests. Moved: SQLite transaction.rs 12 (commit, rollback, user error, nested savepoints, savepoint name, settings, dropped transaction, dropped future, committed, rolled back, outer db busy, connection pin); Postgres transaction.rs 13 (those plus failed statement and savepoint, aborted commit, swallowed error, settings, outer db on another connection). Kept: SQLite transaction.rs the two on-conflict-rollback tests (SQLite DDL); connection.rs all 8 (acquire timeouts, waiters, worker order, file database); Postgres the pool accounting of a connection block (renamed a_connection_block_holds_one_connection_of_the_pool). The streams and cancellation tests in both transaction.rs files stay for phase 4. The Postgres SQLSTATE 25006 of a read-only write is no longer asserted: the case asserts a database error, and the code mapping is the error-kind cases. Now 67 SQLite and 46 Postgres hand-written tests plus 40 cases per driver (was 79 and 59). The cases need no product fix."
     - id: 4
       title: Streams and cancellation
       status: pending

@@ -8,6 +8,10 @@ use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Row, Value};
 
 use crate::Fixture;
 
+mod transaction;
+
+pub use transaction::*;
+
 fn names(rows: &[Row]) -> Vec<String> {
     rows.iter()
         .map(|row| row.get::<String>("first_name").unwrap())
