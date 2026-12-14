@@ -11,7 +11,7 @@ Running queries works in the repository on SQLite and Postgres. Nothing is relea
 
 A builder that you `compile()` gives SQL text. The same builder, on an instance that holds a driver, runs the query. This page covers the execute methods, reading rows, `#[derive(FromRow)]`, and streams. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), and [cancellation](/guide/cancellation) have their own pages.
 
-The snippets on this page run inside an `async fn` that returns `kiseri::Result<()>`. The SQLite driver needs no async runtime; the Postgres driver needs tokio.
+The snippets on this page run inside an `async fn` that returns `kiseri::Result<()>`. The SQLite driver needs no async runtime; the Postgres driver runs on the runtime you give it ([Drivers](/guide/drivers#postgres)).
 
 ## Connect
 

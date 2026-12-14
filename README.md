@@ -9,7 +9,7 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust, with no `unsaf
 
 Documentation: <https://riipandi.github.io/kiseri/>.
 
-> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so depend on a local checkout until v0.1.0 (Cargo cannot fetch this repository as a `git` dependency, because it uses SHA-256 object IDs). The schema builders (`create_table`, `alter_table`, indexes), schema introspection, and the migrator, with SQL and Rust migrations, run on both databases as well. The `kiseri` command runs migrations, seeds, database commands, and one-off queries on both. The Turso and libSQL drivers are not built. `kiseri`, its core, and `kiseri-sqlite` need no async runtime; the Postgres driver runs on tokio for now. Every kiseri crate forbids `unsafe` code, but `kiseri-sqlite` links the C SQLite library through `rusqlite` (bundled), and other dependencies may use `unsafe`. The [roadmap](#roadmap) lists what comes next.
+> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so depend on a local checkout until v0.1.0 (Cargo cannot fetch this repository as a `git` dependency, because it uses SHA-256 object IDs). The schema builders (`create_table`, `alter_table`, indexes), schema introspection, and the migrator, with SQL and Rust migrations, run on both databases as well. The `kiseri` command runs migrations, seeds, database commands, and one-off queries on both. The Turso and libSQL drivers are not built. `kiseri`, its core, and `kiseri-sqlite` need no async runtime, and the Postgres driver runs on the one you pick (tokio, smol, or your own). Every kiseri crate forbids `unsafe` code, but `kiseri-sqlite` links the C SQLite library through `rusqlite` (bundled), and other dependencies may use `unsafe`. The [roadmap](#roadmap) lists what comes next.
 
 ## Crates
 
@@ -20,7 +20,7 @@ Documentation: <https://riipandi.github.io/kiseri/>.
 | `kiseri-macros` | `#[derive(FromRow)]`, re-exported by `kiseri`. `migrations!`, which embeds a folder of migrations, is re-exported the same way |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases |
-| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres` with a `deadpool-postgres` pool; the driver sits behind the default `driver` feature |
+| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with its own pool and the runtime of your choice (tokio by default, smol behind `runtime-smol`, or your own `Runtime`); the driver sits behind the default `driver` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
 
 ## Example

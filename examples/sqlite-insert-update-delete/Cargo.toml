@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 kiseri.workspace = true
 kiseri-sqlite.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

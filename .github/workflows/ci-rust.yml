@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
 # The Rust gate: format, clippy, tests, docs, and the supply-chain check (the cargo half of
-# `just verify`), then the Postgres suite against a service container. SQLite and Turso are
+# `just verify`), then the Postgres suite (on tokio and on smol) against a service container. SQLite and Turso are
 # embedded, so their suites run in the gate job. The toolchain and both caches (downloaded crates
 # and kache's compiler cache) come from `.github/actions/setup-sdk-rust`.
 # `cargo check` is not a separate step: clippy compiles every target and fails on a build error.
@@ -114,5 +114,6 @@ jobs:
       - name: Set up Rust with the crate and compiler caches
         uses: ./.github/actions/setup-sdk-rust
 
+      # `--all-features` turns on both runtimes, so the conformance suite runs on tokio and on smol.
       - name: Run the Postgres and CLI suites, ignored tests included
         run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored
