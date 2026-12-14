@@ -12,7 +12,7 @@ Ran phases 1 to 7 of plan-00006 on `refactor/dialects-in-driver-crates` (draft P
 
 `kiseri` takes `kiseri-sqlite` and `kiseri-postgres` as path-only dev-dependencies (`default-features = false`), so `cargo publish` drops them. The core unit tests that compiled a dialect moved to `crates/kiseri/tests/` (`query_builder.rs`, `query_compiler.rs`, `ddl_compiler.rs`, `kiseri_instance.rs`, `migrator_compile_only.rs`); counts: core unit 177 to 82, core integration 227 to 321, doc tests 13 to 13, workspace 702 nextest and 49 doc tests before and after.
 
-Ledger moves: plan-00006 phases 1 to 7 are `done` in its frontmatter and the plan stays in `plans/` until phase 8 closes; `handover-00004` moved to `archive/` because this one is newer (the live directory keeps the newest and any `partial` one). The number skips 00005 on purpose, as the plan names handover-00006.
+Ledger moves: plan-00006 phases 1 to 7 are `done` in its frontmatter and the plan stays in `plans/` until phase 8 closes; `handover-00004` moved to `archive/` because this one is newer (the live directory keeps the newest and any `partial` one). The number skips 00005 on purpose, as the plan names handover-00005.
 
 ## Commits (this slice)
 

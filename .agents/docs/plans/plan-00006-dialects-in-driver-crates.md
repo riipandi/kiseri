@@ -1,6 +1,6 @@
 ---
 status: in-progress
-created: 2026-12-14T20:30:00+07:00
+created: 2026-12-14T18:41:34+07:00
 updated: 2026-12-14T19:17:59+07:00
 phases:
     - id: 1
@@ -30,7 +30,7 @@ phases:
     - id: 7
       title: Agent docs sync, ledger close, handover
       status: done
-      note: architecture.md target shape, D65, K68, D7 superseded, live file:line citations re-pointed (phases 1 to 3 did the rest); index rows and counts (K68, D65); handover-00006 written as partial (phase 8 pending) and handover-00004 archived as older; the plan is not archived until phase 8; research/kysely.md maps no kiseri paths, so unchanged
+      note: architecture.md target shape, D65, K68, D7 superseded, live file:line citations re-pointed (phases 1 to 3 did the rest); index rows and counts (K68, D65); handover-00005 written as partial (phase 8 pending) and handover-00004 archived as older; the plan is not archived until phase 8; research/kysely.md maps no kiseri paths, so unchanged
     - id: 8
       title: Final validation
       status: pending
@@ -97,7 +97,7 @@ The owner wants `kiseri` database-agnostic: the core holds the query tree, build
 4. **Core tests without built-in dialects.** P4 for unit tests: dialect-specific unit tests move to `crates/kiseri/tests/`, the rest use a private test dialect; `crates/kiseri/src/dialect/` holds only the traits. Validation: test counts before and after listed in the phase note (no test lost); `just verify`. _Commit: `test(core): check dialect SQL from the integration tests`._ (Phases 2 and 3 may already carry part of this to stay green; the note says which.)
 5. **Callers, examples, and READMEs.** `kiseri-cli` imports and its feature wiring (`postgres` and `sqlite` enable the driver feature), the 11 `examples/sqlite-*`, the root and crate READMEs (the root README doc test runs), `CHANGELOG.md` `[Unreleased]` (a "Changed" entry for the import path). Validation: every example runs with `cargo run -p example-sqlite-<topic>` and prints the same output as before; `just test-sqlite`, `just test-pg` (the CLI suites); P5's grep returns nothing for these paths. _Commit: `refactor: import the dialects from their driver crates`._
 6. **Docsite sync.** The nine guide pages and any other page or `docsite/theme/` text naming the old paths; `drivers.md` explains the default feature and compile-only use; `comparison.md` notes the per-crate dialects. Every changed snippet compiled or run. Validation: `just docsite-build`, `rumdl check`, P5's grep over `docsite/`. _Commit: `docs: import the dialects from their driver crates`._
-7. **Agent docs sync, ledger close, handover.** `architecture.md` (the new D entry, D7 superseded, every live `file:line` citation that pointed into `dialect/sqlite|postgres` re-pointed, the K-row), `shape.md`, `rust.md`, `crates/AGENTS.md`, live issue-00001's paths, index rows, handover-00006. Validation: P5's full grep returns nothing outside `archive/`; `rumdl check .agents/docs`. _Commit: `docs: record the dialects in their driver crates and close plan-00006`._
+7. **Agent docs sync, ledger close, handover.** `architecture.md` (the new D entry, D7 superseded, every live `file:line` citation that pointed into `dialect/sqlite|postgres` re-pointed, the K-row), `shape.md`, `rust.md`, `crates/AGENTS.md`, live issue-00001's paths, index rows, handover-00005. Validation: P5's full grep returns nothing outside `archive/`; `rumdl check .agents/docs`. _Commit: `docs: record the dialects in their driver crates and close plan-00006`._
 8. **Final validation.** The matrix below. _Commit: none if green._
 
 ## Test matrix
