@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T20:21:02+07:00
+updated: 2026-12-15T01:14:46+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -11,7 +11,7 @@ kiseri (core, no async runtime)
   Kiseri ── Kiseri::new(dialect) holds the compiler and adapter of its dialect, Clone + Send + Sync
      │       derefs to QueryCreator: select_from / insert_into / update_table / delete_from
      ▼
-  builders      take `self`, return `Self`; `where_expr` and `having_expr` take an ExpressionBuilder
+  builders      take `self`, return `Self`; `and_where_expr` and `having_expr` take an ExpressionBuilder
      │            `schema()` starts the create, alter, and drop builders; `introspection()` reads tables
      ▼
   operation_node  one struct per node kind, RootNode and ExpressionNode as enums, owned and `Clone`
@@ -53,7 +53,7 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K5 | Raw SQL | `sql.raw` and `RawNode.createWithSql` take any string | `&'static str` or `AssertSqlSafe` on every public path; `RawNode` and `Op::custom` sealed | D15, D38 |
 | K6 | String references | Extra parts dropped; `"a AS b"` is one identifier; `orderBy('col asc')` accepted | Strict parse; ambiguous input is a `compile()` error; direction is a separate argument | D16, D37 |
 | K7 | Empty `in` and null comparison | `in ()` and `= $1` with null emitted as written unless a plugin is installed | The compiler writes `1 = 0`, `1 = 1`, `is null`, `is not null` | D18, D34 |
-| K8 | Overloaded arguments | One method takes a string, array, object, expression, or callback | Carrier traits (`IntoOperand`, `IntoReference`, …) and split methods (`where_`, `where_ref`, `where_expr`, `set_expr`) | D35, D37, D49 |
+| K8 | Overloaded arguments | One method takes a string, array, object, expression, or callback | Carrier traits (`IntoOperand`, `IntoReference`, …) and split methods (`and_where`, `and_where_ref`, `and_where_expr`, `set_expr`) | D35, D37, D49 |
 | K9 | Literals | `eb.lit` throws on text; `sql.lit` inlines any value | Both take numbers, booleans, and null; text or bytes give `InvalidImmediateValue` | D35 |
 | K10 | `sql.join`, `limit`, `offset` | Default comma-and-space separator; limit and offset take a value expression | Separator always given; limit and offset take `impl Into<i64>` and bind it | D35 |
 | K11 | Instance without a driver | `DummyDriver` returns empty results | `compile_only()`; running a query is `Error::NoDriver` | D36, D39 |
@@ -324,7 +324,7 @@ Rejected: one migration per command (SQLx `revert`); all at once (kysely-ctl).
 
 ### D26. One transaction per migration, recorded inside it (owner, 2026-12-11)
 
-Each migration and its `kiseri_migration` row commit together, so a crash never leaves applied, unrecorded DDL (Laravel's gap). `-- +kiseri NO TRANSACTION` or the Rust equivalent opts a migration out (`CREATE INDEX CONCURRENTLY`). Kysely 0.29 wraps the whole run; 0.30-beta adds a `per-migration` mode.
+Each migration and its `kiseri_migration` row commit together, so a crash never leaves applied, unrecorded DDL (Laravel's gap). `-- +kiseri-no-transaction` or the Rust equivalent opts a migration out (`CREATE INDEX CONCURRENTLY`). Kysely 0.29 wraps the whole run; 0.30-beta adds a `per-migration` mode.
 
 Rejected: one transaction for the whole run (one `CONCURRENTLY` turns transactions off for all); a configurable `transaction_mode`.
 
@@ -396,7 +396,7 @@ Rejected: a struct with a hook trait object (a second public trait for the same 
 
 Kysely's builders take a string, an array, an object, an expression, or a callback in the same argument. Rust has no overloads, so each such argument takes a small public trait, and a value stays a bound parameter whichever carrier brings it:
 
-- `IntoOperand` (`rhs` of `where_`, `having`, `eb.cmp`, `set`): a scalar, `Value`, `Option<T>` (`None` binds null), a list (`Vec<T>`, `[T; N]`, `&[T]`), an `Expression`, a `Vec<Expression>`, or a `SelectQueryBuilder`. A `Vec<u8>` is a list of integers; bytes are `Value::Bytes`. The feature types are scalars too, each behind its feature: `serde_json::Value` (`json`), `uuid::Uuid` (`uuid`), and `jiff::civil::Date`, `Time`, `DateTime`, and `jiff::Timestamp` (`jiff`) (`crates/kiseri/src/parser/value_parser.rs:70`; owner, 2026-12-12). They add no ambiguity: none is an `Option`, a list, or an `Expression`. A `serde_json::Value::Null` binds the JSON document `null`, not SQL `null`; `None` is the SQL `null`.
+- `IntoOperand` (`rhs` of `and_where`, `having`, `eb.cmp`, `set`): a scalar, `Value`, `Option<T>` (`None` binds null), a list (`Vec<T>`, `[T; N]`, `&[T]`), an `Expression`, a `Vec<Expression>`, or a `SelectQueryBuilder`. A `Vec<u8>` is a list of integers; bytes are `Value::Bytes`. The feature types are scalars too, each behind its feature: `serde_json::Value` (`json`), `uuid::Uuid` (`uuid`), and `jiff::civil::Date`, `Time`, `DateTime`, and `jiff::Timestamp` (`jiff`) (`crates/kiseri/src/parser/value_parser.rs:70`; owner, 2026-12-12). They add no ambiguity: none is an `Option`, a list, or an `Expression`. A `serde_json::Value::Null` binds the JSON document `null`, not SQL `null`; `None` is the SQL `null`.
 - `IntoReference` (`lhs`, `not`, `exists`, `order_by`, `set` column): a `column`, `table.column`, or `schema.table.column` string, an `Expression`, or a subquery.
 - `IntoNames` (`select`, `returning`, `group_by`, `columns`, `sql::id`): one name or a list.
 - `IntoRows` (`insert_into(..).values(..)`): one row or several, a row being `[(column, value.into())]` or a `Vec` of such pairs. The columns are those named in any row in order of first appearance; a row that omits one writes `default` (`null` on SQLite, as Kysely's SQLite compiler does), and a repeated column keeps its last value.
@@ -412,7 +412,7 @@ Differences with Kysely:
 - `limit` and `offset` take `impl Into<i64>` and bind it; Kysely takes a value expression.
 - The join callback (`innerJoin(table, cb)`), many-column `set(obj)`, and aliased expressions in `select` are not built; they wait for roadmap Phase 4 or a use. Chained `.set()` covers many columns.
 
-Rejected: a `row!` macro now (a macro design of its own; arrays of pairs read well enough); Kysely's object-literal overloads (no Rust equivalent that keeps types simple); one `IntoFilter` trait for the whole `where_` call (P2 of the plan: tuples read poorly and the errors confuse); sealing the traits (a user newtype may implement `IntoOperand`, and `IntoRawSql` is protected by the orphan rule).
+Rejected: a `row!` macro now (a macro design of its own; arrays of pairs read well enough); Kysely's object-literal overloads (no Rust equivalent that keeps types simple); one `IntoFilter` trait for the whole `and_where` call (P2 of the plan: tuples read poorly and the errors confuse); sealing the traits (a user newtype may implement `IntoOperand`, and `IntoRawSql` is protected by the orphan rule).
 
 ### D36. `Kiseri` exists from the first release, with compile-only dialects (owner, 2026-12-12)
 
@@ -562,7 +562,7 @@ Rejected: the `tokio-postgres` cancel token as the main path (the stale cancel a
 
 ### D49. `set_expr` assigns an expression (owner, 2026-12-12)
 
-`UpdateQueryBuilder::set_expr(column, |eb| …)` (`crates/kiseri/src/query_builder/update_query_builder.rs:71`) builds the expression with an `ExpressionBuilder` and assigns it, the third `*_expr` method after `where_expr` and `having_expr` (D37). It closes the gap that the first plan found (`ExpressionBuilder` existed only inside two closures); "should update one row using an expression" is ported (`crates/kiseri/tests/update.rs:136`).
+`UpdateQueryBuilder::set_expr(column, |eb| …)` (`crates/kiseri/src/query_builder/update_query_builder.rs:71`) builds the expression with an `ExpressionBuilder` and assigns it, the third `*_expr` method after `and_where_expr` and `having_expr` (D37). It closes the gap that the first plan found (`ExpressionBuilder` existed only inside two closures); "should update one row using an expression" is ported (`crates/kiseri/tests/update.rs:136`).
 
 Rejected: a public `ExpressionBuilder` constructor (a second way to build expressions outside builders).
 
@@ -622,7 +622,7 @@ Rejected: a lock table (D24); Kysely's blocking statement (the deadlock above, `
 
 `Migration` (`crates/kiseri/src/migration/migration.rs:69`) holds a file name, a name, a version, a SHA-256 checksum, a transaction flag, and what it runs: SQL statements or Rust function pointers (`MigrationFn`). `Migration::sql(file, text)` and `Migration::rust(file, source, up)` never fail: a bad file name or SQL file is kept and the `Migrator` returns the error before it runs anything (D14). There is no provider trait: Kysely's `MigrationProvider` has one implementation per source and nothing else varies. Two sources make the list: `read_sql_dir(path)` (`crates/kiseri/src/migration/source.rs:27`, for a binary that reads `.sql` files at run time; other extensions are ignored and an `.rs` file is an error that points at `migrations!`) and `kiseri::migrations!` (D56).
 
-`parse_file_name` (`migration.rs:280`) reads the version from the digits before the first `_` and `sort_and_check` (`migration.rs:311`) sorts numerically and names both files of a duplicate (D11). The marker parser (`crates/kiseri/src/migration/sql_parser.rs:84`, ported from goose's `parser.go`) knows `Up`, `Down`, `NO TRANSACTION`, `StatementBegin`, and `StatementEnd`; outside a block a statement ends at a line whose last non-comment word ends with `;`. A missing `Up`, an unclosed block, an unknown marker, or an unfinished statement is `MigrationError::Parse { file, line, message }`. Each statement runs as its own `RootNode::Raw`, since Postgres prepares one statement at a time. File text is trusted developer input and is wrapped in `AssertSqlSafe` at one place (`crates/kiseri/src/migration/migrator.rs:617`).
+`parse_file_name` (`migration.rs:280`) reads the version from the digits before the first `_` and `sort_and_check` (`migration.rs:311`) sorts numerically and names both files of a duplicate (D11). The marker parser (`crates/kiseri/src/migration/sql_parser.rs:54`, ported from goose's `parser.go`) knows `up`, `down`, `no-transaction`, `statement-begin`, and `statement-end`, each written `-- +kiseri-<name>` (D8); outside a block a statement ends at a line whose last non-comment word ends with `;`. A missing `-- +kiseri-up`, an unclosed block, an unknown marker, or an unfinished statement is `MigrationError::Parse { file, line, message }`. Each statement runs as its own `RootNode::Raw`, since Postgres prepares one statement at a time. File text is trusted developer input and is wrapped in `AssertSqlSafe` at one place (`crates/kiseri/src/migration/migrator.rs:617`).
 
 Where kiseri differs from Kysely: it sorts by numeric version, not `Object.keys().sort()` of the names (`migrator.ts:621`); it reads `.sql` files and fails on an `.rs` file, where Kysely's `FileMigrationProvider` imports JS modules and skips files with no migration export (`file-migration-provider.ts:37-69`); and it identifies a migration by version and checksum, where Kysely keys by name with no content hash (D11, D28).
 
@@ -725,7 +725,7 @@ Rejected: building the objects with `serde_json::Map` (loses column order and re
 
 ### D64. Seeds are SQL files split by the core parser and run in one transaction each (owner, 2026-12-14; P11, Q2)
 
-`kiseri::migration::split_statements(text)` (`crates/kiseri/src/migration/sql_parser.rs`) is the one public addition: it splits a script with the parser a migration's `Up` section uses, starting inside that section, so a seed needs no markers and `-- +kiseri StatementBegin` and `StatementEnd` keep a function or trigger body whole. The `Up`, `Down`, and `NO TRANSACTION` markers fail with the line they are on (a script has no sections, and the caller decides about the transaction); an empty text has no statements. The error carries an empty file name, and the CLI adds the path. Rejected: a method that returns the statements of a `Migration` (the seed would need a file name with a version and an `Up` marker prepended, which shifts every line number), a second splitter in the CLI (two parsers drift apart), and running seeds through a `Migrator` with a throwaway table (it creates and drops tables and fires the migration hooks).
+`kiseri::migration::split_statements(text)` (`crates/kiseri/src/migration/sql_parser.rs`) is the one public addition: it splits a script with the parser a migration's up section uses, starting inside that section, so a seed needs no markers and `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` keep a function or trigger body whole. The `-- +kiseri-up`, `-- +kiseri-down`, and `-- +kiseri-no-transaction` markers fail with the line they are on (a script has no sections, and the caller decides about the transaction); an empty text has no statements. The error carries an empty file name, and the CLI adds the path. Rejected: a method that returns the statements of a `Migration` (the seed would need a file name with a version and a `-- +kiseri-up` marker prepended, which shifts every line number), a second splitter in the CLI (two parsers drift apart), and running seeds through a `Migrator` with a throwaway table (it creates and drops tables and fires the migration hooks).
 
 `seed:create <name>` writes `<name>.sql` in `[seeds] dir` (snake case as for a migration, no version prefix, never overwrites, creates the folder) with two comment lines. `seed:run` reads the folder (`crates/kiseri-cli/src/seed.rs`): files ending `.sql` are seeds, sorted by file name; a file ending `.rs` is an error that names the file and says Rust seeds are not supported, even when `--only` names another seed (owner pick Q2); other files and names starting with `.` are left alone. Every seed is read and split before the first one runs, so a seed that does not parse (the error names the file and line) or a Rust file stops the command with nothing changed. `--only <name>` takes the file name without `.sql` (with it too) and fails when no seed has that name. A missing folder is an error naming it.
 

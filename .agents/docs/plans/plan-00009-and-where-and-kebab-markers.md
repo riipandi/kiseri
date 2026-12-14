@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T21:09:32+07:00
-updated: 2026-12-15T01:00:22+07:00
+updated: 2026-12-15T01:14:52+07:00
 phases:
     - id: 1
       title: Rename where_ to and_where
@@ -13,12 +13,12 @@ phases:
       note: "2026-12-15T01:00:22+07:00: parser, errors, and docs on the five kebab-case markers; 28 files rewritten (fixtures, examples, CLI template, tests); new parser and CLI tests; D8, K26, and K66 updated; the live CLI run passed"
     - id: 3
       title: Docsite, READMEs, and changelog sync
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T01:14:52+07:00: f5dbbab; 12 docsite pages and the home page snippet, two example READMEs, and the CHANGELOG (an entry per rename, five existing lines rewritten); the root and crate READMEs had only code lines, done in phase 1; changed snippets compiled in a scratch test (deleted); rumdl and docsite-build green"
     - id: 4
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T01:14:52+07:00: architecture.md (K8, D35, the layer sketch, D49, D55, the split_statements record), rules.md, rust.md, shape.md, the roadmap, and the index rows; handover-00008 written, handover-00007 archived; the plan stays open for phase 5"
     - id: 5
       title: Final validation
       status: pending

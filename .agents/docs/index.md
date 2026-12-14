@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-15T00:06:59+07:00
+updated: 2026-12-15T01:14:46+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K71), decision records (D1 to D66) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K72), decision records (D1 to D66) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
@@ -22,7 +22,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | --- | --- |
 | `archive/plan-00007-open-issue-items.md` | done (2026-12-15; phase 4 moved to plan-00008): settled the open items of issues 1, 2, and 4 (unary minus spacing, decode error text, dead SQLite worker cancel threads, `DatabaseMetadataOptions::migration_table`, hot-path timings with `just bench`); final validation green. |
 | `plans/plan-00008-runtime-agnostic-postgres.md` | awaiting-approval: `kiseri-postgres` runs on any async runtime through a public `Runtime` trait (tokio default, smol built in), `deadpool`'s core with kiseri's own manager in place of `deadpool-postgres`, a builder in place of `from_pool`, and the cleanup deadline moved from plan-00007; owner picks decided 2026-12-14. |
-| `plans/plan-00009-and-where-and-kebab-markers.md` | in-progress (approved 2026-12-15, phases 1-5): `where_`, `where_ref`, `where_expr` become `and_where`, `and_where_ref`, `and_where_expr` (no `or_where`, no alias), and SQL migration markers become `-- +kiseri-up`, `-down`, `-no-transaction`, `-statement-begin`, `-statement-end`, with old markers a parse error naming the new one; emitted SQL unchanged; owner decided 2026-12-14. |
+| `plans/plan-00009-and-where-and-kebab-markers.md` | in-progress (approved 2026-12-15, phases 1-4 done, phase 5 final validation pending): `where_`, `where_ref`, `where_expr` become `and_where`, `and_where_ref`, `and_where_expr` (no `or_where`, no alias), and SQL migration markers become `-- +kiseri-up`, `-down`, `-no-transaction`, `-statement-begin`, `-statement-end`, with old markers a parse error naming the new one; emitted SQL unchanged; owner decided 2026-12-14. |
 | `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
 | `research/rust-drivers.md` | tokio-postgres, pools, rusqlite, turso and libsql, support crates, runtime features; versions and traps. |
 | `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |
@@ -35,7 +35,8 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | --- | --- |
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 3 landed (Phase 3, the CLI, by plan-00004); RI-6 and RI-7 are parked from Phase 3. |
 | `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), two items open with triggers (the Postgres cleanup deadline, plan-00008 phase 4; the hot-path copies, measured by `just bench`, numbers in the file). The only open issue. |
-| `handover/handover-00007-open-issue-items.md` | partial: what plan-00007 landed per commit (phases 1 to 3 and 5 to 8; phase 4 moved to plan-00008), K70 and K71, the ledger moves, open threads (phase 9, the final validation; plan-00009 recommended before plan-00008; issue-00002's two considering items), and the traps (`grep` skips hidden directories; a new public field breaks struct literals in the docs). |
+| `handover/handover-00008-and-where-and-kebab-markers.md` | partial: what plan-00009 landed per commit (phases 1 to 4: `and_where` and the kebab-case markers, K72, D8, D37), the ledger moves, open threads (phase 5, the final validation; plan-00008 awaiting approval; issue-00002's two considering items), and the traps (the stale-name grep matches the new names; `grep` skips hidden directories; markers are lowercase). |
+| `archive/handover-00007-open-issue-items.md` | partial, superseded by handover-00008 (its open threads are settled): what plan-00007 landed per commit (phases 1 to 3 and 5 to 8; phase 4 moved to plan-00008), K70 and K71, the ledger moves, and the traps (`grep` skips hidden directories; a new public field breaks struct literals in the docs). |
 | `archive/issue-00001-raw-sql-reachable-without-assert.md` | resolved: `Op::Custom(RawNode)` reached SQL text without `AssertSqlSafe` (plan-00002 phase 1, `3bbb94f`), a text immediate escaped only `'` (plan-00003 phase 1, `3567f16`), and a unary minus over a negative operand wrote `--1` (plan-00007 phase 1, K70). |
 | `archive/issue-00004-migrator-table-name-edges.md` | resolved: two edges of the migrator's table name: `status()` read another schema's table (plan-00003 follow-up), and the introspector hid only the default name (plan-00007 phase 5; K71). |
 | `archive/handover-00006-driver-conformance-suite.md` | done: what plan-00005 landed per commit (phases 1 to 7), D66, the 89 shared cases and the test counts before and after (102 to 22 SQLite, 63 to 32 Postgres), open threads (phase 8, the owner's final validation; issue-00005's outcome; Turso and libSQL as the first drivers written against the suite), and the trap (the Postgres cancellation cases need a pool of two and `settle()`). |
