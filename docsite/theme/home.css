@@ -29,7 +29,8 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: start;
   gap: 64px;
-  padding-top: clamp(40px, 6vw, 80px);
+  padding-top: clamp(56px, 7.8vw, 112px);
+  padding-bottom: clamp(16px, 2.25vw, 32px);
 }
 
 .k-hero__copy,
@@ -132,7 +133,6 @@ html.dark .k-hero__line--accent {
   padding-inline: 8px;
   font-size: inherit;
   text-decoration: none;
-  transition: border-color 0.15s;
 }
 
 .k-hero__install .k-tag:hover {
@@ -187,7 +187,6 @@ html.dark .k-hero__line--accent {
 .k-trust a {
   color: inherit;
   text-decoration: none;
-  transition: color 0.15s;
 }
 
 .k-trust a:hover {
@@ -209,19 +208,10 @@ html.dark .k-hero__line--accent {
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .k-btn svg {
   flex: none;
-}
-
-.k-btn--brand svg:last-child {
-  transition: transform 0.2s var(--k-ease);
-}
-
-.k-btn--brand:hover svg:last-child {
-  transform: translateX(3px);
 }
 
 .k-btn--brand {
@@ -264,10 +254,6 @@ html.dark .k-hero__line--accent {
   border-left: 1px solid var(--rp-c-divider);
   color: var(--rp-c-text-2);
   font-variant-numeric: tabular-nums;
-}
-
-.k-btn:active {
-  transform: translateY(1px);
 }
 
 /* Tags */
@@ -339,7 +325,29 @@ html.dark .k-hero__line--accent {
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+}
+
+.k-copy__icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.k-copy__icon > svg {
+  grid-area: 1 / 1;
+}
+
+.k-copy__icon > svg:last-child,
+.k-copy__btn[data-copied='true'] .k-copy__icon > svg:first-child {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.k-copy__btn[data-copied='true'] .k-copy__icon > svg:last-child {
+  opacity: 1;
+  transform: none;
 }
 
 .k-copy__btn:hover {
@@ -347,7 +355,7 @@ html.dark .k-hero__line--accent {
   color: var(--rp-c-text-0);
 }
 
-.k-copy__btn:has(svg path[d='m3.5 8.5 3 3 6-7']) {
+.k-copy__btn[data-copied='true'] {
   color: var(--rp-c-text-code);
 }
 
@@ -445,8 +453,30 @@ html.dark .k-hero__line--accent {
 }
 
 .k-demo__tabs {
+  position: relative;
   display: flex;
   gap: 20px;
+}
+
+/* One underline that slides between the tabs once script has measured them; until then the selected tab
+   draws its own. */
+.k-demo__ink {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 2px;
+  background: #5eead4;
+  transform-origin: left;
+  visibility: hidden;
+}
+
+.k-demo__tabs[data-ink] .k-demo__ink {
+  visibility: visible;
+}
+
+.k-demo__tabs[data-ink] .k-demo__tab[aria-selected='true'] {
+  border-bottom-color: transparent;
 }
 
 .k-demo__tab {
@@ -459,7 +489,6 @@ html.dark .k-hero__line--accent {
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
 }
 
 .k-demo__tab:hover {
@@ -522,6 +551,20 @@ html.dark .k-hero__line--accent {
 
 .k-pane__code--tight {
   padding-top: 20px;
+}
+
+.k-sql {
+  display: grid;
+}
+
+/* Both dialects' SQL share one cell, so the card keeps the height of the longer one. */
+.k-sql > * {
+  grid-area: 1 / 1;
+}
+
+.k-sql__item[data-active='false'] {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .k-pane__code--wrap {
@@ -714,16 +757,6 @@ html.dark .k-hero__line--accent {
   gap: 6px;
 }
 
-.k-feature__links svg,
-.k-compare__name svg {
-  transition: transform 0.2s var(--k-ease);
-}
-
-.k-feature__links a:hover svg,
-.k-compare__item:hover svg {
-  transform: translateX(3px);
-}
-
 /* Try it: what works, and three commands. */
 .k-try {
   display: grid;
@@ -815,7 +848,7 @@ html.dark .k-hero__line--accent {
   color: #fff;
 }
 
-.k-steps .k-copy__btn:has(svg path[d='m3.5 8.5 3 3 6-7']) {
+.k-steps .k-copy__btn[data-copied='true'] {
   color: #5eead4;
 }
 
@@ -858,7 +891,6 @@ html.dark .k-hero__line--accent {
   gap: 8px;
   padding: 24px;
   color: inherit;
-  transition: background-color 0.15s;
 }
 
 .k-compare__item:hover {
@@ -977,35 +1009,6 @@ html.dark .k-cta__panel {
   text-decoration-color: currentColor;
 }
 
-/* Motion: the hero rises once. Nothing loops. */
-@keyframes k-rise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
-
-.k-hero__title,
-.k-hero__tagline,
-.k-hero__actions,
-.k-hero__install,
-.k-hero__demo {
-  animation: k-rise 0.7s var(--k-ease) both;
-}
-
-.k-hero__tagline {
-  animation-delay: 70ms;
-}
-.k-hero__actions {
-  animation-delay: 140ms;
-}
-.k-hero__install {
-  animation-delay: 210ms;
-}
-.k-hero__demo {
-  animation-delay: 120ms;
-}
-
 @media (max-width: 1040px) {
   .k-hero,
   .k-run {
@@ -1110,18 +1113,127 @@ html.dark .k-cta__panel {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Motion. Everything that moves or fades lives here, so with reduced motion the page shows at once and
+   states change instantly. Only transform and opacity animate, apart from color shifts and the focus ring. */
+@media (prefers-reduced-motion: no-preference) {
+  .k-home {
+    --k-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --k-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  /* Entrance: the hero rises once on load. */
+  @keyframes k-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
   .k-hero__title,
   .k-hero__tagline,
   .k-hero__actions,
   .k-hero__install,
+  .k-trust,
   .k-hero__demo {
-    animation: none;
+    animation: k-rise 400ms var(--k-out) both;
   }
 
-  .k-btn--brand svg:last-child,
+  .k-hero__tagline {
+    animation-delay: 50ms;
+  }
+  .k-hero__actions {
+    animation-delay: 100ms;
+  }
+  .k-hero__install {
+    animation-delay: 150ms;
+  }
+  .k-trust {
+    animation-delay: 200ms;
+  }
+  .k-hero__demo {
+    animation-delay: 80ms;
+  }
+
+  /* Later sections fade up once as they scroll in. Script adds the hidden state, so without script the
+     sections simply show. */
+  .k-reveal {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  .k-reveal.k-in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 400ms var(--k-out), transform 400ms var(--k-out);
+  }
+
+  /* Buttons: a small lift, a press, and a focus ring that eases in. */
+  .k-btn {
+    outline: 2px solid transparent;
+    outline-offset: 0;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 160ms var(--k-out),
+      outline-color 160ms ease, outline-offset 160ms var(--k-out);
+  }
+
+  .k-btn:focus-visible {
+    outline-color: var(--k-focus);
+    outline-offset: 2px;
+  }
+
+  .k-btn svg:last-child,
   .k-feature__links svg,
   .k-compare__name svg {
-    transition: none;
+    transition: transform 180ms var(--k-out);
+  }
+
+  .k-btn:active {
+    transform: scale(0.97);
+    transition-duration: 100ms;
+  }
+
+  .k-trust a,
+  .k-demo__tab,
+  .k-compare__item,
+  .k-hero__install .k-tag,
+  .k-run__links a {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .k-copy__btn:active {
+    transform: scale(0.95);
+  }
+
+  .k-copy__btn {
+    transition: background-color 150ms ease, color 150ms ease, transform 100ms var(--k-out);
+  }
+
+  .k-copy__icon > svg {
+    transition: opacity 160ms ease, transform 160ms var(--k-out);
+  }
+
+  /* The demo: the underline slides, the SQL crossfades. */
+  .k-demo__ink {
+    transition: transform 220ms var(--k-in-out);
+  }
+
+  .k-sql__item {
+    transition: opacity 150ms ease, visibility 0s;
+  }
+
+  .k-sql__item[data-active='false'] {
+    transition: opacity 150ms ease, visibility 0s 150ms;
+  }
+}
+
+/* Hover only where a pointer can hover, so a tap does not leave a button lifted. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .k-btn:hover:not(:active, .k-btn--ghost) {
+    transform: translateY(-1px);
+  }
+
+  .k-btn--brand:hover svg:last-child,
+  .k-feature__links a:hover svg,
+  .k-compare__item:hover svg {
+    transform: translateX(2px);
   }
 }

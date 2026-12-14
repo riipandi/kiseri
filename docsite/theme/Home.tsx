@@ -1,5 +1,5 @@
 import { Link } from '@rspress/core/theme-original';
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 
 const repo = 'https://github.com/riipandi/kiseri';
 const installCommand = 'cargo add kiseri kiseri-sqlite';
@@ -191,7 +191,7 @@ function CopyLine({ text, prompt = true, quiet = false }: { text: string; prompt
       await navigator.clipboard.writeText(text);
       setCopied(true);
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), 1800);
+      timer.current = window.setTimeout(() => setCopied(false), 1500);
     } catch {
       const el = codeRef.current;
       if (!el) return;
@@ -208,12 +208,16 @@ function CopyLine({ text, prompt = true, quiet = false }: { text: string; prompt
       <code ref={codeRef} className="k-copy__text" data-prompt={prompt ? '$' : undefined}>
         {text}
       </code>
-      <button type="button" className="k-copy__btn" onClick={copy} aria-label={`Copy: ${text}`}>
-        {copied ? <CheckIcon /> : <CopyIcon />}
-        <span className="k-copy__label" aria-live="polite">
-          {copied ? 'Copied' : 'Copy'}
+      <button type="button" className="k-copy__btn" onClick={copy} aria-label={`Copy: ${text}`} data-copied={copied}>
+        <span className="k-copy__icon">
+          <CopyIcon />
+          <CheckIcon />
         </span>
+        <span className="k-copy__label">{copied ? 'Copied' : 'Copy'}</span>
       </button>
+      <span className="k-sr" role="status">
+        {copied ? 'Copied to clipboard' : ''}
+      </span>
     </div>
   );
 }
@@ -275,6 +279,17 @@ function Demo() {
   const [dialect, setDialect] = useState<Dialect>('postgres');
   const tabs = useRef<Record<Dialect, HTMLButtonElement | null>>({ postgres: null, sqlite: null });
   const order: Dialect[] = ['postgres', 'sqlite'];
+  const [ink, setInk] = useState<{ x: number; w: number } | null>(null);
+
+  // The underline is one element that slides to the selected tab. Until it is measured, the tab draws its own.
+  useEffect(() => {
+    const measure = () => {
+      const el = tabs.current[dialect];
+      if (el) setInk({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+  }, [dialect]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
@@ -289,7 +304,7 @@ function Demo() {
   return (
     <div className="k-demo__frame">
       <div className="k-demo__bar">
-        <div className="k-demo__tabs" role="tablist" aria-label="Dialect" onKeyDown={onKeyDown}>
+        <div className="k-demo__tabs" role="tablist" aria-label="Dialect" onKeyDown={onKeyDown} data-ink={ink ? '' : undefined}>
           {order.map((d) => (
             <button
               key={d}
@@ -308,6 +323,7 @@ function Demo() {
               {dialects[d].label}
             </button>
           ))}
+          <span className="k-demo__ink" aria-hidden="true" style={ink ? { transform: `translateX(${ink.x}px) scaleX(${ink.w})` } : undefined} />
         </div>
       </div>
       <div className="k-demo__panes" role="tabpanel" id="k-demo-panel" aria-labelledby={`k-tab-${dialect}`}>
@@ -319,9 +335,19 @@ function Demo() {
         </div>
         <div className="k-pane">
           <div className="k-pane__title">SQL</div>
-          <pre className="k-pane__code k-pane__code--wrap" tabIndex={0} aria-label={`Compiled ${dialects[dialect].label} SQL`}>
-            <SqlExample dialect={dialect} />
-          </pre>
+          <div className="k-sql">
+            {order.map((d) => (
+              <pre
+                key={d}
+                className="k-pane__code k-pane__code--wrap k-sql__item"
+                data-active={dialect === d}
+                tabIndex={dialect === d ? 0 : -1}
+                aria-label={`Compiled ${dialects[d].label} SQL`}
+              >
+                <SqlExample dialect={d} />
+              </pre>
+            ))}
+          </div>
           <div className="k-pane__params">
             <span>Parameters</span>
             <code>
@@ -374,12 +400,42 @@ function HomeMarkdown() {
   return <>{lines.join('\n')}</>;
 }
 
+// Sections below the hero fade up once as they scroll in. The hidden state is added here, after the page
+// is interactive, so the content is visible whenever script or the observer is unavailable.
+function useReveal(root: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const host = root.current;
+    if (!host || !('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const targets = Array.from(host.querySelectorAll<HTMLElement>('.k-run, .k-section, .k-cta'));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('k-in');
+          observer.unobserve(entry.target);
+        }
+      },
+      { rootMargin: '0px 0px -8% 0px', threshold: 0.1 },
+    );
+    for (const el of targets) {
+      el.classList.add('k-reveal');
+      observer.observe(el);
+    }
+    return () => {
+      observer.disconnect();
+      for (const el of targets) el.classList.remove('k-reveal', 'k-in');
+    };
+  }, [root]);
+}
+
 export function Home() {
   const stars = useStars();
+  const home = useRef<HTMLDivElement>(null);
+  useReveal(home);
   if (import.meta.env.SSG_MD) return <HomeMarkdown />;
 
   return (
-    <div className="k-home">
+    <div className="k-home" ref={home}>
       <section className="k-hero k-wrap" aria-labelledby="k-hero-title">
         <div className="k-hero__copy">
           <h1 id="k-hero-title" className="k-hero__title">
