@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T20:30:00+07:00
-updated: 2026-12-14T20:45:00+07:00
+updated: 2026-12-14T19:17:59+07:00
 phases:
     - id: 1
       title: Core API a dialect outside the core needs
@@ -29,8 +29,8 @@ phases:
       note: nine guide pages re-imported from kiseri_sqlite and kiseri_postgres; drivers.md has a "Compile-only use without the driver" section (driver default feature, default-features = false, run snippet); installation.md crates and features tables, introduction, query-builder, roadmap, comparison, cancellation reworded. All 59 Rust blocks of the changed pages type-checked in a scratch crate with path deps (only blocks that continue an earlier snippet lack their own context), the new snippet ran; just docsite-build and rumdl check docsite pass; the P5 grep over docsite is empty
     - id: 7
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: architecture.md target shape, D65, K68, D7 superseded, live file:line citations re-pointed (phases 1 to 3 did the rest); index rows and counts (K68, D65); handover-00006 written as partial (phase 8 pending) and handover-00004 archived as older; the plan is not archived until phase 8; research/kysely.md maps no kiseri paths, so unchanged
     - id: 8
       title: Final validation
       status: pending

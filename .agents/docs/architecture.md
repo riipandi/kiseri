@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T13:20:59+07:00
+updated: 2026-12-14T19:17:59+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -27,17 +27,18 @@ kiseri (core, no async runtime)
                        Driver ── Connection ── QueryResult { rows, rows_affected, last_insert_id }
   Row           per-column `get::<T>(index | name)`, `FromRow`
   Migrator      per-migration transactions, batches, checksums, advisory lock
-  dialects      every compiler, adapter, and introspector: SQLite (`?`), Postgres (`$n`)
+  dialects      in the driver crates, not here: each has its compiler, adapter, and introspector
+                (SQLite `?`, Postgres `$n`)
 
 kiseri-macros    #[derive(FromRow)], migrations!(dir), later #[derive(Table)]
-kiseri-sqlite    rusqlite on a dedicated std thread, runtime-neutral channels
-kiseri-postgres  tokio-postgres + deadpool-postgres (tokio), cancel via control connection
-kiseri-turso     turso, SQLite compiler (deferred)
+kiseri-sqlite    the SQLite dialect; behind the default `driver` feature, rusqlite on a dedicated std thread
+kiseri-postgres  the Postgres dialect; behind `driver`, tokio-postgres + deadpool-postgres (tokio), cancel via control connection
+kiseri-turso     turso, the SQLite dialect from kiseri-sqlite without its driver (deferred)
 kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, the `migration:` and `database:` commands run, and Rust migrations run through a runner (D60 to D62); `sql` runs one statement (D63); seeds run from `.sql` files (D64). The plugins and the Turso and libSQL drivers are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, the default compiler, the dialect traits, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` hold the dialects and run queries (D38 to D49, D65). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, the `migration:` and `database:` commands run, and Rust migrations run through a runner (D60 to D62); `sql` runs one statement (D63); seeds run from `.sql` files (D64). The plugins and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Differences with Kysely
 
