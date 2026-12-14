@@ -22,37 +22,89 @@
   white-space: nowrap;
 }
 
-/* Hero */
+/* Hero: the pitch on the left (5/12), the query-to-SQL demo on the right (7/12). The headline and the card
+   share a top edge; the buttons and the install line share a left edge. */
 .k-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 56px;
-  padding-top: clamp(48px, 8vw, 96px);
-  padding-bottom: clamp(40px, 6vw, 72px);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: start;
+  gap: 64px;
+  padding-top: clamp(56px, 7.8vw, 112px);
+  padding-bottom: clamp(16px, 2.25vw, 32px);
 }
 
-.k-hero__copy {
+.k-hero__copy,
+.k-hero__demo {
   min-width: 0;
-  max-width: 44rem;
+}
+
+/* The one accent: a soft teal glow behind the demo card. It fades out before the next section and sits
+   behind the text, never under it. */
+.k-hero {
+  --k-glow: 14%;
+  --k-glow-at: 68% 40%;
+  position: relative;
+  isolation: isolate;
+}
+
+html.rp-dark .k-hero,
+html.dark .k-hero {
+  --k-glow: 15%;
+}
+
+.k-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 52% 52% at var(--k-glow-at), color-mix(in srgb, var(--k-teal-500) var(--k-glow), transparent), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+@media (max-width: 1040px) {
+  .k-hero {
+    --k-glow-at: 50% 62%;
+  }
+
+  .k-hero::before {
+    background-image: radial-gradient(ellipse 80% 50% at var(--k-glow-at), color-mix(in srgb, var(--k-teal-500) var(--k-glow), transparent), transparent);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .k-hero::before {
+    display: none;
+  }
 }
 
 .k-hero__title {
-  max-width: 16ch;
-  margin: 0;
-  font-size: clamp(2.375rem, 1.4rem + 4vw, 4.25rem);
+  margin: -0.1em 0 0;
+  font-size: clamp(2.125rem, 1.4rem + 2vw, 2.875rem);
   font-weight: 650;
-  line-height: 1.04;
+  line-height: 1.1;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
+.k-hero__line {
+  display: block;
+}
+
+.k-hero__line--accent {
+  color: var(--k-teal-700);
+}
+
+html.rp-dark .k-hero__line--accent,
+html.dark .k-hero__line--accent {
+  color: var(--k-teal-400);
+}
+
 .k-hero__tagline {
-  max-width: 54ch;
-  margin: 24px 0 0;
+  max-width: 36ch;
+  margin: 16px 0 0;
   color: var(--rp-c-text-2);
-  font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.1875rem);
-  line-height: 1.65;
+  font-size: 1.125rem;
+  line-height: 1.6;
   text-wrap: pretty;
 }
 
@@ -64,26 +116,32 @@
   margin-top: 32px;
 }
 
-.k-hero__install {
-  max-width: 34rem;
-  margin-top: 28px;
-}
-
-.k-hero__unreleased {
-  margin: 12px 0 0;
-  color: var(--rp-c-text-2);
+.k-hero .k-btn {
   font-size: 0.875rem;
-  line-height: 1.6;
 }
 
-.k-hero__unreleased a,
+.k-hero__install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 24px;
+  font-size: 0.875rem;
+}
+
+.k-hero__install .k-tag {
+  padding-inline: 8px;
+  font-size: inherit;
+  text-decoration: none;
+}
+
+.k-hero__install .k-tag:hover {
+  border-color: var(--k-teal-500);
+}
+
 .k-section__lead a,
 .k-feature__links a {
   color: var(--rp-c-link);
-}
-
-.k-hero__unreleased .k-tag {
-  margin-right: 6px;
 }
 
 .k-status a {
@@ -98,54 +156,43 @@
   text-decoration-color: currentColor;
 }
 
-/* The query from the demo, drawn as the tree kiseri builds. */
-.k-tree {
+/* Facts under the install line: a 2 by 2 list, quiet until hovered. */
+.k-trust {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 8px 32px;
+  margin: 32px 0 0;
+  padding: 0;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.k-trust li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.k-trust li::before {
   flex: none;
-  display: none;
-  width: min(400px, 32vw);
-  height: auto;
-  overflow: visible;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--k-teal-500);
+  content: '';
 }
 
-.k-tree path {
-  fill: none;
-  stroke: var(--rp-c-divider);
-  stroke-width: 1.5;
-  stroke-dasharray: 320;
-  animation: k-draw 0.9s var(--k-ease) 0.25s both;
+.k-trust a {
+  color: inherit;
+  text-decoration: none;
 }
 
-.k-tree__root {
-  fill: var(--k-teal-500);
-}
-
-.k-tree__node {
-  fill: var(--rp-c-bg);
-  stroke: var(--k-teal-500);
-  stroke-width: 2;
-}
-
-.k-tree__label {
-  fill: var(--rp-c-text-2);
-  font-family: var(--rp-font-family-mono);
-  font-size: 13px;
-}
-
-.k-tree__label--root {
-  fill: var(--rp-c-text-1);
-  font-weight: 600;
-}
-
-@keyframes k-draw {
-  from {
-    stroke-dashoffset: 320;
-  }
-}
-
-@media (min-width: 1040px) {
-  .k-tree {
-    display: block;
-  }
+.k-trust a:hover {
+  color: var(--rp-c-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Buttons */
@@ -161,19 +208,10 @@
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .k-btn svg {
   flex: none;
-}
-
-.k-btn--brand svg:last-child {
-  transition: transform 0.2s var(--k-ease);
-}
-
-.k-btn--brand:hover svg:last-child {
-  transform: translateX(3px);
 }
 
 .k-btn--brand {
@@ -216,10 +254,6 @@
   border-left: 1px solid var(--rp-c-divider);
   color: var(--rp-c-text-2);
   font-variant-numeric: tabular-nums;
-}
-
-.k-btn:active {
-  transform: translateY(1px);
 }
 
 /* Tags */
@@ -291,7 +325,29 @@
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+}
+
+.k-copy__icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.k-copy__icon > svg {
+  grid-area: 1 / 1;
+}
+
+.k-copy__icon > svg:last-child,
+.k-copy__btn[data-copied='true'] .k-copy__icon > svg:first-child {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.k-copy__btn[data-copied='true'] .k-copy__icon > svg:last-child {
+  opacity: 1;
+  transform: none;
 }
 
 .k-copy__btn:hover {
@@ -299,19 +355,62 @@
   color: var(--rp-c-text-0);
 }
 
-.k-copy__btn:has(svg path[d='m3.5 8.5 3 3 6-7']) {
+.k-copy__btn[data-copied='true'] {
   color: var(--rp-c-text-code);
+}
+
+/* The hero's install line: no box, just the command and an icon button. */
+.k-copy--quiet {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.k-copy--quiet .k-copy__text {
+  flex: 0 1 auto;
+  padding: 0;
+  font-size: inherit;
+}
+
+.k-copy--quiet .k-copy__btn {
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.k-copy--quiet .k-copy__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Sections */
 .k-section,
-.k-demo,
 .k-cta {
   padding-top: var(--k-section);
 }
 
-.k-demo {
-  padding-top: 0;
+.k-run {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: start;
+  gap: 64px;
+  padding-top: var(--k-section);
+}
+
+.k-section__lead code {
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.9em;
+}
+
+.k-run > * {
+  min-width: 0;
+}
+
+.k-demo__frame {
   --d-bg: #0f151c;
   --d-bar: #141c25;
   --d-line: #263241;
@@ -337,7 +436,6 @@
 
 /* Demo panel: always dark, so the code reads the same in both themes. */
 .k-demo__frame {
-  margin-top: 28px;
   overflow: hidden;
   border: 1px solid var(--d-line);
   border-radius: var(--rp-radius-large);
@@ -347,34 +445,50 @@
 
 .k-demo__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 10px 12px 10px 10px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--d-line);
-  background: var(--d-bar);
 }
 
 .k-demo__tabs {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--d-line);
-  border-radius: var(--rp-radius);
-  background: var(--d-bg);
+  position: relative;
+  display: flex;
+  gap: 20px;
+}
+
+/* One underline that slides between the tabs once script has measured them; until then the selected tab
+   draws its own. */
+.k-demo__ink {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 2px;
+  background: #5eead4;
+  transform-origin: left;
+  visibility: hidden;
+}
+
+.k-demo__tabs[data-ink] .k-demo__ink {
+  visibility: visible;
+}
+
+.k-demo__tabs[data-ink] .k-demo__tab[aria-selected='true'] {
+  border-bottom-color: transparent;
 }
 
 .k-demo__tab {
-  min-height: 32px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--rp-radius-small);
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--d-muted);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
 }
 
 .k-demo__tab:hover {
@@ -382,7 +496,7 @@
 }
 
 .k-demo__tab[aria-selected='true'] {
-  background: #5eead424;
+  border-bottom-color: #5eead4;
   color: #5eead4;
 }
 
@@ -393,14 +507,17 @@
 }
 
 .k-demo__note {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--d-muted);
   font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .k-demo__panes {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
 }
 
 .k-pane {
@@ -409,12 +526,12 @@
   flex-direction: column;
 }
 
-.k-pane + .k-demo__seam + .k-pane {
-  border-left: 1px solid var(--d-line);
+.k-pane + .k-pane {
+  border-top: 1px solid var(--d-line);
 }
 
 .k-pane__title {
-  padding: 14px 24px 0;
+  padding: 16px 24px 0;
   color: var(--d-muted);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -423,13 +540,31 @@
 .k-pane__code {
   flex: 1;
   margin: 0;
-  padding: 12px 24px 24px;
+  padding: 10px 24px 20px;
   overflow-x: auto;
   color: var(--d-text);
   font-family: var(--rp-font-family-mono);
-  font-size: 0.875rem;
-  line-height: 1.8;
+  font-size: 0.8125rem;
+  line-height: 1.75;
   tab-size: 4;
+}
+
+.k-pane__code--tight {
+  padding-top: 20px;
+}
+
+.k-sql {
+  display: grid;
+}
+
+/* Both dialects' SQL share one cell, so the card keeps the height of the longer one. */
+.k-sql > * {
+  grid-area: 1 / 1;
+}
+
+.k-sql__item[data-active='false'] {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .k-pane__code--wrap {
@@ -443,11 +578,15 @@
   font-size: inherit;
 }
 
+.k-pane__params [class^='k-tok-'] {
+  color: inherit;
+}
+
 .k-pane__params {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: 6px 12px;
   padding: 12px 24px;
   border-top: 1px solid var(--d-line);
   color: var(--d-muted);
@@ -471,20 +610,101 @@
   color: #93a1af;
 }
 
-/* The seam is a node on the divider: the compile step. */
-.k-demo__seam {
-  position: absolute;
-  top: 50%;
-  left: 50%;
+/* The steps beside the transaction example, numbered like the marks in its code. */
+.k-notes {
   display: grid;
+  gap: 24px;
+  margin: 32px 0 0;
+  padding: 0;
+  counter-reset: k-note;
+  list-style: none;
+}
+
+.k-notes li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+  counter-increment: k-note;
+}
+
+.k-notes li::before,
+.k-line[data-mark]::before {
+  display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: -16px 0 0 -16px;
-  border: 1px solid var(--d-line);
+  width: 20px;
+  height: 20px;
+  border: 1px solid color-mix(in srgb, var(--k-teal-500) 70%, transparent);
   border-radius: 50%;
-  background: var(--d-bar);
+  color: var(--k-teal-700);
+  font-family: var(--rp-font-family-base);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.k-notes li::before {
+  grid-row: span 2;
+  margin-top: 1px;
+  content: counter(k-note);
+}
+
+.k-notes strong {
+  grid-column: 2;
+  color: var(--rp-c-text-0);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.k-notes span {
+  grid-column: 2;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.k-notes code {
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.9em;
+}
+
+.k-run__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 32px 0 0;
+  font-size: 0.875rem;
+}
+
+.k-run__links a {
+  color: var(--rp-c-text-2);
+}
+
+.k-run__links a:hover {
+  color: var(--rp-c-link);
+}
+
+/* In the dark code card the mark reads as the card's teal. */
+.k-line {
+  display: block;
+}
+
+.k-line::before {
+  display: inline-block;
+  width: 20px;
+  margin-right: 14px;
+  content: '';
+  vertical-align: middle;
+}
+
+.k-line[data-mark]::before {
+  margin-right: 14px;
+  border-color: #5eead480;
   color: #5eead4;
+  content: attr(data-mark);
+  font-size: 0.6875rem;
+  vertical-align: middle;
 }
 
 /* Features: one row per idea, separated by hairlines. */
@@ -535,16 +755,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.k-feature__links svg,
-.k-compare__name svg {
-  transition: transform 0.2s var(--k-ease);
-}
-
-.k-feature__links a:hover svg,
-.k-compare__item:hover svg {
-  transform: translateX(3px);
 }
 
 /* Try it: what works, and three commands. */
@@ -638,7 +848,7 @@
   color: #fff;
 }
 
-.k-steps .k-copy__btn:has(svg path[d='m3.5 8.5 3 3 6-7']) {
+.k-steps .k-copy__btn[data-copied='true'] {
   color: #5eead4;
 }
 
@@ -681,7 +891,6 @@
   gap: 8px;
   padding: 24px;
   color: inherit;
-  transition: background-color 0.15s;
 }
 
 .k-compare__item:hover {
@@ -711,21 +920,53 @@
 }
 
 .k-cta__panel {
+  --k-glow: 22%;
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px 48px;
-  padding: clamp(28px, 4vw, 48px);
-  border: 1px solid var(--rp-c-divider-light);
+  padding: clamp(48px, 6vw, 80px) 24px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--k-teal-500) 35%, var(--rp-c-divider-light));
   border-radius: var(--rp-radius-large);
   background: var(--rp-c-bg-soft);
+  isolation: isolate;
+  text-align: center;
+}
+
+html.rp-dark .k-cta__panel,
+html.dark .k-cta__panel {
+  --k-glow: 26%;
+}
+
+/* The hero's glow again, stronger, behind the buttons; and a teal edge that fades toward the corners. */
+.k-cta__panel::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, var(--k-teal-500) var(--k-glow), transparent), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.k-cta__panel::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--k-teal-500), transparent);
+  content: '';
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .k-cta__panel::before {
+    display: none;
+  }
 }
 
 .k-cta__title {
-  max-width: 24ch;
+  max-width: 20ch;
   margin: 0;
-  font-size: clamp(1.625rem, 1.2rem + 1.5vw, 2.375rem);
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem);
   font-weight: 650;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -733,39 +974,51 @@
 }
 
 .k-cta__text {
-  max-width: 56ch;
-  margin: 12px 0 0;
+  max-width: 48ch;
+  margin: 16px 0 0;
   color: var(--rp-c-text-2);
-  line-height: 1.65;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 
 .k-cta__panel .k-hero__actions {
-  margin-top: 0;
+  justify-content: center;
+  margin-top: 32px;
 }
 
-/* Motion: the hero rises once and the tree draws once. Nothing loops. */
-@keyframes k-rise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
+.k-cta__panel .k-copy {
+  margin-top: 24px;
+  font-size: 0.875rem;
+}
+
+.k-cta__hint {
+  margin: 8px 0 0;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+}
+
+.k-cta__hint a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--rp-c-divider);
+  text-underline-offset: 3px;
+}
+
+.k-cta__hint a:hover {
+  color: var(--rp-c-link);
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 1040px) {
+  .k-hero,
+  .k-run {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
   }
-}
 
-.k-hero__title,
-.k-hero__tagline,
-.k-hero__actions,
-.k-hero__install {
-  animation: k-rise 0.7s var(--k-ease) both;
-}
-
-.k-hero__tagline {
-  animation-delay: 70ms;
-}
-.k-hero__actions {
-  animation-delay: 140ms;
-}
-.k-hero__install {
-  animation-delay: 210ms;
+  .k-hero__tagline {
+    max-width: 54ch;
+  }
 }
 
 @media (max-width: 1100px) {
@@ -796,6 +1049,12 @@
 
 /* On a phone the command needs the room: the button keeps its icon, which turns into a check once copied,
    and the label stays for screen readers. */
+@media (max-width: 560px) {
+  .k-trust {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 480px) {
   .k-copy__label {
     position: absolute;
@@ -822,23 +1081,11 @@
 }
 
 @media (max-width: 720px) {
-  .k-demo__panes {
-    grid-template-columns: 1fr;
-  }
-
-  .k-pane + .k-demo__seam + .k-pane {
-    border-top: 1px solid var(--d-line);
-    border-left: 0;
-  }
-
-  /* The seam sits on the border between the stacked panes. */
-  .k-demo__seam {
-    position: relative;
-    top: auto;
-    left: auto;
-    z-index: 1;
-    margin: -16px 0 -16px 24px;
-    transform: rotate(90deg);
+  .k-pane__title,
+  .k-pane__code,
+  .k-pane__params,
+  .k-demo__bar {
+    padding-inline: 16px;
   }
 
   .k-feature {
@@ -866,18 +1113,127 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Motion. Everything that moves or fades lives here, so with reduced motion the page shows at once and
+   states change instantly. Only transform and opacity animate, apart from color shifts and the focus ring. */
+@media (prefers-reduced-motion: no-preference) {
+  .k-home {
+    --k-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --k-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  /* Entrance: the hero rises once on load. */
+  @keyframes k-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
   .k-hero__title,
   .k-hero__tagline,
   .k-hero__actions,
   .k-hero__install,
-  .k-tree path {
-    animation: none;
+  .k-trust,
+  .k-hero__demo {
+    animation: k-rise 400ms var(--k-out) both;
   }
 
-  .k-btn--brand svg:last-child,
+  .k-hero__tagline {
+    animation-delay: 50ms;
+  }
+  .k-hero__actions {
+    animation-delay: 100ms;
+  }
+  .k-hero__install {
+    animation-delay: 150ms;
+  }
+  .k-trust {
+    animation-delay: 200ms;
+  }
+  .k-hero__demo {
+    animation-delay: 80ms;
+  }
+
+  /* Later sections fade up once as they scroll in. Script adds the hidden state, so without script the
+     sections simply show. */
+  .k-reveal {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  .k-reveal.k-in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 400ms var(--k-out), transform 400ms var(--k-out);
+  }
+
+  /* Buttons: a small lift, a press, and a focus ring that eases in. */
+  .k-btn {
+    outline: 2px solid transparent;
+    outline-offset: 0;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 160ms var(--k-out),
+      outline-color 160ms ease, outline-offset 160ms var(--k-out);
+  }
+
+  .k-btn:focus-visible {
+    outline-color: var(--k-focus);
+    outline-offset: 2px;
+  }
+
+  .k-btn svg:last-child,
   .k-feature__links svg,
   .k-compare__name svg {
-    transition: none;
+    transition: transform 180ms var(--k-out);
+  }
+
+  .k-btn:active {
+    transform: scale(0.97);
+    transition-duration: 100ms;
+  }
+
+  .k-trust a,
+  .k-demo__tab,
+  .k-compare__item,
+  .k-hero__install .k-tag,
+  .k-run__links a {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .k-copy__btn:active {
+    transform: scale(0.95);
+  }
+
+  .k-copy__btn {
+    transition: background-color 150ms ease, color 150ms ease, transform 100ms var(--k-out);
+  }
+
+  .k-copy__icon > svg {
+    transition: opacity 160ms ease, transform 160ms var(--k-out);
+  }
+
+  /* The demo: the underline slides, the SQL crossfades. */
+  .k-demo__ink {
+    transition: transform 220ms var(--k-in-out);
+  }
+
+  .k-sql__item {
+    transition: opacity 150ms ease, visibility 0s;
+  }
+
+  .k-sql__item[data-active='false'] {
+    transition: opacity 150ms ease, visibility 0s 150ms;
+  }
+}
+
+/* Hover only where a pointer can hover, so a tap does not leave a button lifted. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .k-btn:hover:not(:active, .k-btn--ghost) {
+    transform: translateY(-1px);
+  }
+
+  .k-btn--brand:hover svg:last-child,
+  .k-feature__links a:hover svg,
+  .k-compare__item:hover svg {
+    transform: translateX(2px);
   }
 }
