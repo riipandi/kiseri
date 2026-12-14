@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-15T00:06:50+07:00
+updated: 2026-12-15T00:17:54+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -39,8 +39,8 @@ phases:
 
     - id: 9
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "`just verify` (715 tests), `just test-sqlite`, `just test-pg` three runs, `just hack`, `cargo nextest run -p kiseri`, `just bench`, `rumdl check`, `just docsite-build` green; `just hack` first failed on the ungated Postgres bench test, fixed by gating it on the `driver` feature; live CLI run with `table = \"schema_history\"`: `migration:run` records into it, `migration:fresh` drops it with the rest, no `kiseri_migration` created; the CLI matrix row was corrected"
 ---
 
 # Close the open items of issues 1, 2, and 4
@@ -116,7 +116,7 @@ The owner approved every remaining phase (1 to 3 and 5 to 9) on 2026-12-14. Phas
 | Postgres | `just test-pg`, three runs | no flake |
 | Features | `just hack` | every feature combination builds |
 | Snapshots | `cargo nextest run -p kiseri` | the unary minus snapshots on both dialects |
-| CLI | a live `kiseri` run against a scratch SQLite database under `/tmp` with `table = "schema_history"` | the introspection output omits `schema_history` |
+| CLI | a live `kiseri` run against a scratch SQLite database under `/tmp` with `table = "schema_history"` | `migration:run` records into `schema_history`; `migration:fresh`, the CLI's only introspection call, lists it with `with_internal_tables` and drops it (corrected 2026-12-15: the CLI never lists tables with hiding on, so "omits" was a wrong expectation) |
 | Bench | `just bench` | runs, prints its timings, and the numbers are in issue-00002 |
 
 ## Explicitly out of scope
