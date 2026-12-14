@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-14T21:09:32+07:00
-updated: 2026-12-15T01:14:52+07:00
+updated: 2026-12-15T01:18:26+07:00
 phases:
     - id: 1
       title: Rename where_ to and_where
@@ -21,8 +21,8 @@ phases:
       note: "2026-12-15T01:14:52+07:00: architecture.md (K8, D35, the layer sketch, D49, D55, the split_statements record), rules.md, rust.md, shape.md, the roadmap, and the index rows; handover-00008 written, handover-00007 archived; the plan stays open for phase 5"
     - id: 5
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "`just verify` (721 tests), `just test-sqlite`, `just test-pg` three runs, `just hack` green; the 13 SQLite examples print the same as `main` apart from one migration timing (0 ms vs 1 ms); the stale-name grep (with `\\b` so `and_where_ref(` does not match) hits only the private compiler visitor and its test helper, the parser's old-name table and tests, the CLI old-marker test, the docsite line quoting the error, D8, and this plan"
 ---
 
 # Rename where_ to and_where and give migration markers one style
