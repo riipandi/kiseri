@@ -1,0 +1,5 @@
+[
+  { "type": "file", "name": "sql", "label": "SQL migrations" },
+  { "type": "file", "name": "rust", "label": "Rust migrations" },
+  { "type": "file", "name": "running", "label": "Running migrations" }
+]

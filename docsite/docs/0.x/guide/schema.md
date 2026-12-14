@@ -211,7 +211,7 @@ println!("{}", query.sql);
 create unique index if not exists "wizard_wand_idx" on "wizard" ("wand") where "wand" is not null
 ```
 
-`drop_index` takes `if_exists` and `cascade`. Postgres creates an index without blocking writes with `create index concurrently`, which the builder does not write. Run that statement from a [migration that opts out of its transaction](/guide/migrations#statements-that-cannot-run-in-a-transaction).
+`drop_index` takes `if_exists` and `cascade`. Postgres creates an index without blocking writes with `create index concurrently`, which the builder does not write. Run that statement from a [migration that opts out of its transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction).
 
 ## Drop a table
 
