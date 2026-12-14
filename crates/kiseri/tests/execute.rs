@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
 use futures_core::Stream;
-use kiseri::dialect::postgres::PostgresDialect;
 use kiseri::driver::{BoxFuture, BoxStream, DatabaseConnection, Driver, QueryResult, TransactionSettings};
 use kiseri::{CompiledQuery, DatabaseError, DatabaseErrorKind, Error, FromRow, Kiseri, Result, Row, Value, sql};
+use kiseri_postgres::PostgresDialect;
 use kiseri_sqlite::SqliteDialect;
 
 use common::block_on;

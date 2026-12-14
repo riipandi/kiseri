@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
+use kiseri::dialect::{Dialect, DialectAdapter};
+use kiseri::driver::{CancelStrategy, Driver, NoDriver};
+use kiseri::introspection::DatabaseIntrospector;
+use kiseri::query_compiler::QueryCompiler;
+
 use super::{PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler};
-use crate::dialect::{Dialect, DialectAdapter};
-use crate::driver::{CancelStrategy, Driver, NoDriver};
-use crate::introspection::DatabaseIntrospector;
-use crate::query_compiler::QueryCompiler;
 
 /// The Postgres dialect.
 ///
@@ -39,7 +40,7 @@ impl PostgresDialect {
     }
 
     /// A dialect that compiles queries and has no driver: running one returns
-    /// [`Error::NoDriver`](crate::Error::NoDriver).
+    /// [`Error::NoDriver`](kiseri::Error::NoDriver).
     ///
     /// Since v0.1.0.
     pub fn compile_only() -> Self {

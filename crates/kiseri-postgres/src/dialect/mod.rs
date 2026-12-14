@@ -1,4 +1,5 @@
-//! The Postgres query compiler and adapter, as in Kysely's `dialect/postgres/` folder.
+//! The Postgres dialect: its query compiler, adapter, introspector, and the [`PostgresDialect`]
+//! that ties them to a driver.
 //!
 //! Since v0.1.0.
 

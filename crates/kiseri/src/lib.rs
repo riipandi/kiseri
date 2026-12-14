@@ -2,10 +2,10 @@
 //!
 //! Queries are built as an operation-node tree, passed through plugins, and compiled by a dialect
 //! into SQL text plus bound parameters. This crate carries the [`Dialect`](dialect::Dialect)
-//! traits, the default compiler, and the Postgres dialect; SQLite has its own crate with its
-//! dialect and its driver, `kiseri-sqlite`, and so will Turso.
+//! traits and the default compiler; each database has its own crate with its dialect and its
+//! driver: `kiseri-sqlite`, `kiseri-postgres`, and later `kiseri-turso`.
 //!
-//! The crate is at an early stage: it has the query tree, values, errors, the Postgres
+//! The crate is at an early stage: it has the query tree, values, errors, the default
 //! compiler, [`Kiseri`] with select, insert, update, and delete builders that compile what they
 //! build, the [`schema`] builders (`create table`, `alter table`, `drop table`, `create index`,
 //! `drop index`), the [`migration`] module (SQL and Rust migrations, run by a [`Migrator`] with

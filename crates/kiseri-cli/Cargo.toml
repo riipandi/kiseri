@@ -25,7 +25,7 @@ path = "src/lib.rs"
 # compiled out fails and names the feature.
 [features]
 default = ["postgres", "sqlite"]
-postgres = ["dep:kiseri-postgres"]
+postgres = ["dep:kiseri-postgres", "kiseri-postgres/driver"]
 sqlite = ["dep:kiseri-sqlite", "kiseri-sqlite/driver"]
 
 [dependencies]

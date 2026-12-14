@@ -1,12 +1,14 @@
 //! DDL against a real Postgres (`DATABASE_URL`), in the per-test schema.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
-use kiseri::dialect::postgres::PostgresQueryCompiler;
 use kiseri::driver::Driver;
 use kiseri::operation_node::*;
 use kiseri::operation_node::{OnCommitAction, OnModifyForeignAction};
 use kiseri::{Error, QueryCompiler, QueryId, Value};
+use kiseri_postgres::PostgresQueryCompiler;
 
 use common::Fixture;
 

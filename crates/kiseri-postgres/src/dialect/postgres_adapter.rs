@@ -2,12 +2,12 @@
 
 use std::time::{Duration, Instant};
 
-use crate::dialect::DialectAdapter;
-use crate::driver::BoxFuture;
-use crate::introspection::query;
-use crate::migration::MigrationError;
-use crate::sql::AssertSqlSafe;
-use crate::{QueryCreator, Result};
+use kiseri::dialect::DialectAdapter;
+use kiseri::driver::BoxFuture;
+use kiseri::introspection::query;
+use kiseri::migration::MigrationError;
+use kiseri::sql::AssertSqlSafe;
+use kiseri::{QueryCreator, Result};
 
 // The key of the advisory lock the migrator takes, the one Kysely uses (3853314791062309107). The
 // statements are literals because `query` takes only `'static` text.

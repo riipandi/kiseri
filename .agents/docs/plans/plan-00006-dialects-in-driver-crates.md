@@ -13,8 +13,8 @@ phases:
       note: git mv of the four files plus mod.rs to kiseri-sqlite/src/dialect/; driver feature (default) gates rusqlite, futures-core, and every driver module; kiseri-sqlite has no rusqlite with default-features off. Core unit tests that used SQLite moved to crates/kiseri/tests/ (query_builder.rs, query_compiler.rs, ddl_compiler.rs, kiseri_instance.rs, migrator_compile_only.rs) with a path-only dev-dependency; rustdoc, CLI, 11 examples, README updated. K68 and D65 added, D7 superseded. The SQLite introspector unit test moved with its file
     - id: 3
       title: Move the Postgres dialect into kiseri-postgres
-      status: pending
-      note: —
+      status: done
+      note: git mv of the four files plus mod.rs to kiseri-postgres/src/dialect/, advisory lock with the adapter; the driver feature gates tokio-postgres, deadpool-postgres, tokio, futures-core (value features use the weak tokio-postgres?/ form). The test files that compiled both dialects needed only import changes, since phase 2 had moved them to crates/kiseri/tests/. Citations moved by phases 1 and 2 re-pointed in this commit. K68 and D65 extended
     - id: 4
       title: Core tests without built-in dialects
       status: pending

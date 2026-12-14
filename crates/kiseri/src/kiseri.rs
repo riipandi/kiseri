@@ -14,7 +14,7 @@ use crate::query_creator::QueryCreator;
 ///
 /// ```
 /// use kiseri::Kiseri;
-/// use kiseri::dialect::postgres::PostgresDialect;
+/// use kiseri_postgres::PostgresDialect;
 /// use kiseri_sqlite::SqliteDialect;
 ///
 /// let postgres = Kiseri::new(PostgresDialect::compile_only());
@@ -32,7 +32,7 @@ use crate::query_creator::QueryCreator;
 ///
 /// ```
 /// use kiseri::Kiseri;
-/// use kiseri::dialect::postgres::PostgresDialect;
+/// use kiseri_postgres::PostgresDialect;
 ///
 /// let db = Kiseri::new(PostgresDialect::compile_only());
 ///

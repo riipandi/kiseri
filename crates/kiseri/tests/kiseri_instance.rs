@@ -1,8 +1,8 @@
 //! The `Kiseri` instance over both dialects: what it compiles and what it is, across threads.
 
-use kiseri::dialect::postgres::PostgresDialect;
 use kiseri::query_builder::{DeleteQueryBuilder, InsertQueryBuilder, SelectQueryBuilder, UpdateQueryBuilder};
 use kiseri::{Error, Kiseri, Result};
+use kiseri_postgres::PostgresDialect;
 use kiseri_sqlite::SqliteDialect;
 
 fn both() -> [Kiseri; 2] {

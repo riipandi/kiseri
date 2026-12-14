@@ -1,7 +1,7 @@
 //! The query builders compiled for both dialects: SQL text and parameters.
 
-use kiseri::dialect::postgres::PostgresDialect;
 use kiseri::{CompiledQuery, Error, Kiseri, Op, OrderByDirection, Result, Value, sql};
+use kiseri_postgres::PostgresDialect;
 use kiseri_sqlite::SqliteDialect;
 
 fn postgres() -> Kiseri {

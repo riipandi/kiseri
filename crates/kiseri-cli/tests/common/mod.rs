@@ -207,8 +207,8 @@ impl ScratchDatabase {
     /// Runs one statement in the database.
     pub(crate) fn execute(&self, sql: &'static str) {
         use kiseri::dialect::Dialect;
-        use kiseri::dialect::postgres::PostgresDialect;
         use kiseri::operation_node::{RawNode, RootNode};
+        use kiseri_postgres::PostgresDialect;
 
         let dialect = PostgresDialect::new(kiseri_postgres::PostgresDriver::connect(&self.url).unwrap());
         let query = dialect
@@ -233,8 +233,8 @@ impl ScratchDatabase {
     }
 
     pub(crate) fn tables_in(&self, schema: &str) -> Vec<String> {
-        use kiseri::dialect::postgres::PostgresDialect;
         use kiseri::introspection::DatabaseMetadataOptions;
+        use kiseri_postgres::PostgresDialect;
 
         let driver = kiseri_postgres::PostgresDriver::connect(&self.url).unwrap();
         let db = kiseri::Kiseri::new(PostgresDialect::new(driver));

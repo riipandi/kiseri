@@ -24,7 +24,7 @@ use crate::{Error, Expression, Result};
 ///
 /// ```
 /// use kiseri::Kiseri;
-/// use kiseri::dialect::postgres::PostgresDialect;
+/// use kiseri_postgres::PostgresDialect;
 ///
 /// let db = Kiseri::new(PostgresDialect::compile_only());
 /// let query = db

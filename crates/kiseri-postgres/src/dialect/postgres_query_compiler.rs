@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `dialect/postgres/postgres-query-compiler.ts`.
 
-use crate::query_compiler::DefaultQueryCompiler;
+use kiseri::query_compiler::DefaultQueryCompiler;
 
 /// Compiles to Postgres SQL: `$1, $2, ...` placeholders and `"` identifiers. A text value written
 /// into the SQL (a column default, a partial-index condition) is an `E'...'` string with `\` and

@@ -1,5 +1,5 @@
-//! The [`Dialect`] and [`DialectAdapter`] traits, and the Postgres dialect. Each other database has
-//! its dialect in its driver crate (`kiseri-sqlite`).
+//! The [`Dialect`] and [`DialectAdapter`] traits. A database's dialect lives in its driver crate
+//! (`kiseri-sqlite`, `kiseri-postgres`).
 //!
 //! Since v0.1.0.
 
@@ -7,7 +7,6 @@
 #[allow(clippy::module_inception)]
 mod dialect;
 mod dialect_adapter;
-pub mod postgres;
 
 pub use dialect::Dialect;
 pub use dialect_adapter::DialectAdapter;

@@ -3,8 +3,8 @@
 
 #![allow(dead_code)]
 
-use kiseri::dialect::postgres::PostgresDialect;
 use kiseri::{CompiledQuery, Kiseri, Result, Value};
+use kiseri_postgres::PostgresDialect;
 use kiseri_sqlite::SqliteDialect;
 
 /// The SQL and parameters one dialect must produce.

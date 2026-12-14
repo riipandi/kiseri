@@ -1,13 +1,12 @@
 //! Mirrors Kysely's `dialect/postgres/postgres-introspector.ts`.
 
-use crate::driver::BoxFuture;
-use crate::introspection::{
+use kiseri::driver::BoxFuture;
+use kiseri::introspection::{
     ColumnMetadata, DatabaseIntrospector, DatabaseMetadataOptions, SchemaMetadata, TableMetadata, query,
 };
-use crate::migration::DEFAULT_MIGRATION_TABLE;
-use crate::query_creator::QueryCreator;
-use crate::sql::AssertSqlSafe;
-use crate::{Result, Row, Value};
+use kiseri::migration::DEFAULT_MIGRATION_TABLE;
+use kiseri::sql::AssertSqlSafe;
+use kiseri::{QueryCreator, Result, Row, Value};
 
 /// Reads Postgres's `pg_catalog`.
 ///

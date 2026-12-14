@@ -328,8 +328,7 @@ fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {
 
 #[cfg(feature = "postgres")]
 pub(crate) fn open_postgres(url: &str) -> Result<Session, CliError> {
-    use kiseri::dialect::postgres::PostgresDialect;
-    use kiseri_postgres::PostgresDriver;
+    use kiseri_postgres::{PostgresDialect, PostgresDriver};
     Ok(Session::new(
         PostgresDialect::new(PostgresDriver::connect(url)?),
         crate::session::Engine::Postgres,

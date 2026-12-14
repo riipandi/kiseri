@@ -25,7 +25,7 @@ use crate::{Error, Expression};
 ///
 /// ```
 /// use kiseri::Kiseri;
-/// use kiseri::dialect::postgres::PostgresDialect;
+/// use kiseri_postgres::PostgresDialect;
 /// use kiseri::operation_node::OnModifyForeignAction;
 ///
 /// let db = Kiseri::new(PostgresDialect::compile_only());

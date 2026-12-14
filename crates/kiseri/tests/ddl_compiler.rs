@@ -1,8 +1,8 @@
 //! Node-level compile tests for the DDL statements, per dialect.
 
-use kiseri::dialect::postgres::PostgresQueryCompiler;
 use kiseri::operation_node::*;
 use kiseri::{Error, QueryCompiler, QueryId, Value};
+use kiseri_postgres::PostgresQueryCompiler;
 use kiseri_sqlite::SqliteQueryCompiler;
 
 fn ident(name: &str) -> IdentifierNode {

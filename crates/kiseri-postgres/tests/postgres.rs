@@ -4,15 +4,17 @@
 //! Ignored by default; `just test-pg` runs them with `--include-ignored`. The feature variants
 //! (`json`, `uuid`, `jiff`) run when those features are on (`--all-features`).
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use std::future::poll_fn;
 use std::pin::Pin;
 
 use futures_core::Stream;
-use kiseri::dialect::postgres::PostgresDialect;
 use kiseri::driver::{Driver, QueryResult};
 use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Value};
+use kiseri_postgres::PostgresDialect;
 use kiseri_postgres::{PostgresDriver, PostgresError};
 
 use common::{Fixture, database_url};

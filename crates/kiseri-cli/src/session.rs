@@ -124,7 +124,8 @@ pub(crate) fn word(text: &'static str) -> ExpressionNode {
     ExpressionNode::Raw(RawNode::new(text, Vec::new()))
 }
 
-#[cfg(test)]
+// The compilers are in the driver crates, which the CLI links only with their features.
+#[cfg(all(test, any(feature = "postgres", feature = "sqlite")))]
 mod tests {
     use super::*;
 
@@ -138,14 +139,14 @@ mod tests {
 
     #[test]
     fn names_are_quoted_and_doubled() {
-        use kiseri::dialect::postgres::PostgresDialect;
-
-        let create = statement("create database ", vec![identifier("hogwarts\"; drop table wizard; --")]);
-        assert_eq!(
-            sql(PostgresDialect::compile_only(), &create),
-            r#"create database "hogwarts""; drop table wizard; --""#
-        );
-        // The SQLite compiler is in a driver crate, which the CLI links only with the feature.
+        #[cfg(feature = "postgres")]
+        {
+            let create = statement("create database ", vec![identifier("hogwarts\"; drop table wizard; --")]);
+            assert_eq!(
+                sql(kiseri_postgres::PostgresDialect::compile_only(), &create),
+                r#"create database "hogwarts""; drop table wizard; --""#
+            );
+        }
         #[cfg(feature = "sqlite")]
         {
             let drop = statement(

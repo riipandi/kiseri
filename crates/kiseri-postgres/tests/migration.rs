@@ -1,6 +1,8 @@
 //! The Migrator against a real Postgres (`DATABASE_URL`), in the per-test schema: transactional
 //! DDL, `create index concurrently`, and the advisory lock.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use std::time::{Duration, Instant};

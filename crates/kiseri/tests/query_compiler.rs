@@ -1,10 +1,10 @@
 //! Node-level compile tests, per dialect: the SQL text and parameters each compiler writes.
 
 use kiseri::dialect::DialectAdapter;
-use kiseri::dialect::postgres::{PostgresAdapter, PostgresQueryCompiler};
 use kiseri::operation_node::*;
 use kiseri::sql::AssertSqlSafe;
 use kiseri::{CompiledQuery, DefaultQueryCompiler, Error, QueryCompiler, QueryId, Value};
+use kiseri_postgres::{PostgresAdapter, PostgresQueryCompiler};
 use kiseri_sqlite::{SqliteAdapter, SqliteQueryCompiler};
 
 fn ident(name: &str) -> IdentifierNode {

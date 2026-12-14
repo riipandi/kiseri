@@ -25,6 +25,7 @@ tracing = { workspace = true, optional = true }
 # Path only, so `cargo publish` drops it and the cycle (a driver crate depends on `kiseri`) stays out of the
 # registry. Integration tests and doc tests compile SQL with the real dialects; unit tests in `src/` cannot,
 # because they link a second copy of this crate.
+kiseri-postgres = { path = "../kiseri-postgres", default-features = false }
 kiseri-sqlite = { path = "../kiseri-sqlite", default-features = false }
 
 [features]
