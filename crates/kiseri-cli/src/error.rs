@@ -31,6 +31,15 @@ pub enum CliError {
     ///
     /// Since v0.1.0.
     Database(kiseri::Error),
+    /// An argument a command cannot use, such as a migration name that is not snake case.
+    ///
+    /// Since v0.1.0.
+    Invalid(String),
+    /// A destructive command the guard stopped: a database that is not local, with no `--force`
+    /// and no confirmation.
+    ///
+    /// Since v0.1.0.
+    Refused(String),
     /// A command whose implementation has not shipped yet.
     ///
     /// Since v0.1.0.
@@ -61,7 +70,7 @@ impl CliError {
 impl fmt::Display for CliError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Config(message) => f.write_str(message),
+            Self::Config(message) | Self::Invalid(message) | Self::Refused(message) => f.write_str(message),
             Self::Exists(path) => write!(f, "{} already exists; refusing to overwrite it", path.display()),
             Self::Io { context, .. } => f.write_str(context),
             Self::Database(error) => fmt::Display::fmt(error, f),

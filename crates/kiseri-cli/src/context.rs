@@ -263,7 +263,7 @@ impl Context {
         }
     }
 
-    fn target(&self) -> Result<Target, CliError> {
+    pub(crate) fn target(&self) -> Result<Target, CliError> {
         let url = if let Some(url) = &self.flag_url {
             url.clone()
         } else if let Some(url) = &self.database_url {

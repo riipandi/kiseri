@@ -45,6 +45,113 @@ impl Target {
     }
 }
 
+/// The parts of a Postgres URL the guard and the `database:` commands read: where it connects and
+/// which database it names. It never keeps the password.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct PostgresAddress {
+    /// Every host of the URL, percent-decoded; a directory path is a Unix socket. Empty when the
+    /// URL names none, which libpq reads as the local socket.
+    pub(crate) hosts: Vec<String>,
+    /// The `dbname` parameter, else the path, else the user, as libpq defaults the database to it.
+    pub(crate) database: Option<String>,
+}
+
+impl PostgresAddress {
+    pub(crate) fn parse(url: &str) -> Self {
+        let rest = url.trim().split_once("://").map_or("", |(_, rest)| rest);
+        let (authority, tail) = match rest.find(['/', '?', '#']) {
+            Some(at) => rest.split_at(at),
+            None => (rest, ""),
+        };
+        let tail = tail.split_once('#').map_or(tail, |(before, _)| before);
+        let (path, query) = tail.split_once('?').unwrap_or((tail, ""));
+        let param = |name: &str| {
+            query
+                .split('&')
+                .filter_map(|pair| pair.split_once('='))
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| percent_decode(value))
+                .filter(|value| !value.is_empty())
+        };
+        let (userinfo, hostport) = authority.rsplit_once('@').unwrap_or(("", authority));
+        let hosts = match param("host") {
+            Some(hosts) => hosts.split(',').map(str::to_owned).collect(),
+            None => hostport
+                .split(',')
+                .map(host_of)
+                .filter(|host| !host.is_empty())
+                .map(|host| percent_decode(&host))
+                .collect(),
+        };
+        let user = param("user").or_else(|| {
+            let user = userinfo.split_once(':').map_or(userinfo, |(user, _)| user);
+            (!user.is_empty()).then(|| percent_decode(user))
+        });
+        let named = path
+            .strip_prefix('/')
+            .map(percent_decode)
+            .filter(|name| !name.is_empty());
+        Self {
+            hosts,
+            database: param("dbname").or(named).or(user),
+        }
+    }
+
+    /// Whether every host is this machine: `localhost`, `127.0.0.1`, `::1`, or a socket directory;
+    /// a URL with no host counts, since libpq then uses the local socket.
+    pub(crate) fn is_local(&self) -> bool {
+        self.hosts.iter().all(|host| {
+            host.starts_with('/') || host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1"
+        })
+    }
+
+    /// The hosts as text for a prompt.
+    pub(crate) fn host_label(&self) -> String {
+        if self.hosts.is_empty() {
+            "the local socket".to_owned()
+        } else {
+            self.hosts.join(", ")
+        }
+    }
+}
+
+/// The host of one `host[:port]` entry, without brackets or port.
+fn host_of(entry: &str) -> String {
+    if let Some(inner) = entry.strip_prefix('[') {
+        return inner.split(']').next().unwrap_or_default().to_owned();
+    }
+    match entry.rsplit_once(':') {
+        Some((host, port)) if port.bytes().all(|byte| byte.is_ascii_digit()) => host.to_owned(),
+        _ => entry.to_owned(),
+    }
+}
+
+/// Decodes `%XX` escapes; a malformed escape stays as written.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let escaped = match (bytes[at], bytes.get(at + 1..at + 3)) {
+            (b'%', Some(pair)) => std::str::from_utf8(pair)
+                .ok()
+                .and_then(|pair| u8::from_str_radix(pair, 16).ok()),
+            _ => None,
+        };
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                at += 3;
+            }
+            None => {
+                out.push(bytes[at]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// `url` with the password of its userinfo, and any `password=` query value, replaced by `***`.
 /// Text that is not a URL with `://` comes back as `<hidden>`, since it may be a key-value
 /// connection string.
@@ -180,5 +287,50 @@ mod tests {
         );
         assert_eq!(mask_url("sqlite:wizards.db"), "sqlite:wizards.db");
         assert_eq!(mask_url("host=db password=wand"), "<hidden>");
+    }
+
+    #[test]
+    fn a_postgres_address_names_its_hosts_and_database() {
+        let address = PostgresAddress::parse("postgres://harry:wand@db.example.com:5433/hogwarts?sslmode=disable");
+        assert_eq!(address.hosts, ["db.example.com"]);
+        assert_eq!(address.database.as_deref(), Some("hogwarts"));
+        assert!(!address.is_local());
+
+        let address = PostgresAddress::parse("postgres://[::1]:5432,localhost/gringotts%2Fvault");
+        assert_eq!(address.hosts, ["::1", "localhost"]);
+        assert_eq!(address.database.as_deref(), Some("gringotts/vault"));
+        assert!(address.is_local());
+    }
+
+    #[test]
+    fn a_postgres_address_defaults_like_libpq() {
+        let address = PostgresAddress::parse("postgres://harry@/");
+        assert!(address.hosts.is_empty() && address.is_local());
+        assert_eq!(address.database.as_deref(), Some("harry"));
+        assert_eq!(PostgresAddress::parse("postgres://localhost").database, None);
+        assert_eq!(
+            PostgresAddress::parse("postgres://localhost/hogwarts?dbname=azkaban")
+                .database
+                .as_deref(),
+            Some("azkaban")
+        );
+    }
+
+    #[test]
+    fn the_host_parameter_and_a_socket_directory_count_as_local_or_remote_by_their_value() {
+        let socket = PostgresAddress::parse("postgres://%2Fvar%2Frun%2Fpostgresql/hogwarts");
+        assert_eq!(socket.hosts, ["/var/run/postgresql"]);
+        assert!(socket.is_local());
+        let moved = PostgresAddress::parse("postgres://localhost/hogwarts?host=db.example.com");
+        assert_eq!(moved.hosts, ["db.example.com"]);
+        assert!(!moved.is_local());
+        assert!(!PostgresAddress::parse("postgres://localhost,db.example.com/x").is_local());
+        assert!(PostgresAddress::parse("postgres://LOCALHOST/x").is_local());
+        assert!(!PostgresAddress::parse("postgres://127.0.0.2/x").is_local());
+    }
+
+    #[test]
+    fn percent_decoding_leaves_a_malformed_escape() {
+        assert_eq!(percent_decode("a%2Fb%zz%4"), "a/b%zz%4");
     }
 }

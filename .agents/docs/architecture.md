@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T10:50:00+07:00
+updated: 2026-12-14T11:05:34+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -37,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); only `init` and `completions` run. The plugins and the Turso and libSQL drivers are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, and the `migration:` commands except `fresh` run (D60). The plugins and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Differences with Kysely
 
@@ -101,6 +101,11 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K54 | Finding the migration table for `status()` | `#doesTableExist` matches a table of the name in any schema when the name has none, then reads it unqualified | Looks in the schema `ensure_table` creates it in (the current schema); a same-named table elsewhere is ignored | D57 |
 | K55 | CLI configuration sources | kysely-ctl loads `kysely.config.ts` through c12, which also reads `.env.<environment>` files and merges layers | One `kiseri.toml` (nearest, walking up), one `.env` beside it, read by kiseri's own parser; the URL is the first of `--database-url`, the config, the process environment, the `.env`; an unknown key is an error; no `.env.<environment>` | D59 |
 | K56 | Drivers in the CLI | kysely-ctl runs the dialect the TypeScript config constructs | The URL scheme picks the driver; each driver is a Cargo feature of `kiseri-cli` (`postgres`, `sqlite`, both default), and a URL whose driver is compiled out fails naming the feature | D59 |
+| K57 | CLI migration commands | kysely-ctl: `migrate make`, `latest`, `up`, `down`, `rollback --all`, `list` | `migration:create`, `run`, `rollback` (the last batch; `--step N`; `--to <name>`), `reset` (everything, guarded), `status`, `fix`; no one-step `up` command | D12, D25, D60 |
+| K58 | Migration list | `migrate list` | `migration:status` prints a table of name, state (applied, pending, changed, missing), batch, and the database's time | D58, D60 |
+| K59 | New migration file | `migrate make` writes a TypeScript template under a millisecond prefix | A SQL (or `--rust`) template picked from the name: create-table, alter-table, or empty; a snake-case name is required; an existing file is never overwritten | D11, D60 |
+| K60 | Renumbering timestamp files | None | `migration:fix` renames timestamp-versioned files into the sequence and warns for a renamed file the table already records | D11, D60 |
+| K61 | Guard on destructive commands | None | `migration:reset` (and later `migration:fresh`, `database:drop`, `database:reset`) asks for the database name unless it is local or `--force` is given; a non-terminal stdin without `--force` fails before connecting | D31, D60 |
 
 ## Decisions
 
@@ -640,3 +645,17 @@ The scheme picks the driver (`url.rs`): `postgres://` and `postgresql://` open `
 Where this differs from kysely-ctl: K55 and K56.
 
 Rejected: both drivers always compiled in (every embedder would build `tokio-postgres` and `deadpool-postgres`); `dotenvy` and the `config` crates (D30); reading `.env` files up the tree (D32: the one beside the config wins); expanding `${VAR}` only in `database_url` (D30 says values).
+
+### D60. The `migration:` commands run the core `Migrator` and print its hooks (owner, 2026-12-14; P5, P6, P8, P10)
+
+`kiseri-cli/src/migration/` holds no migration logic: `run`, `rollback`, `reset`, and `status` read the folder with `read_sql_dir` (before the database opens, so a bad file fails without connecting), build a `Migrator` from the context (`table`, `allow_unordered` OR-ed with the flag, `--ignore-checksum` on `run` only) and call `migrate_to_latest`, `rollback_batch`, `migrate_down(n)` (`--step`), `migrate_to(name)` (`--to`), `reset`, and `status`. Output is one stdout line per migration from the `on_migrated` hook (`migrated  <name>  (<n> ms)`, `rolled back  <name>  (<n> ms)`), `nothing to migrate` or `nothing to roll back` for an empty run, and a table for `status`; a failure is the `error:` line of D59 with exit code 1, after the lines of the migrations that finished. `--seed` is declared and returns `NotImplemented` before anything runs.
+
+`migration:create` validates the name (`[a-z0-9_]`, at most 200 bytes), makes the folder, and numbers the file: the next sequence is the highest version below `10^13` plus one (a gap is not filled, a 14-digit timestamp never counts), `--timestamp` or `naming = "timestamp"` writes `YYYYMMDDHHMMSS` in UTC and fails when a file already has that version. The template comes from the name: `create_<table>_table` creates the table, `add_<column>_to_<table>` and `<column>_to_<table>` alter it (the last `_to_` splits, so a column may contain one), anything else is empty. `--rust` writes `up` and `down` functions for `kiseri::migrations!`. The file is opened with `create_new`, so nothing is overwritten.
+
+`migration:fix` takes the timestamp-versioned files, in timestamp order, and renames them to the next free sequence numbers after the highest sequential version, as goose's `fix` does; it fails before renaming when a target exists. It then reads the migration table through `Migrator::status` with no migrations (every row comes back as a missing file) and warns for each renamed file whose old name the table records: its row keeps the old name, so the next run would report it missing. It never creates a SQLite file and never fails on an unreadable table.
+
+The guard (`guard.rs`) is D31 as built: `PostgresAddress` reads the hosts, the database, and the `host=` and `dbname=` parameters from the URL, never the password; a SQLite file, `sqlite::memory:`, `localhost`, `127.0.0.1`, `::1`, an empty host list, and a socket directory are local. A remote database without `--force` prints the host and database on stderr and reads the database name from stdin when stdin is a terminal (`std::io::IsTerminal`), and fails before connecting otherwise.
+
+Where this differs from kysely-ctl: K57 to K61.
+
+Rejected: a `--step` or `--to` on `migration:reset` (it is all of them; `rollback --to` covers the rest); a one-step `migration:up` (`migration:run` applies everything pending, and `Migrator::migrate_up` stays a library call); printing from a result list after the run (a failure would show nothing of what had finished).

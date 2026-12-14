@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T00:51:31+07:00
-updated: 2026-12-14T10:50:00+07:00
+updated: 2026-12-14T11:06:00+07:00
 phases:
     - id: 1
       title: CLI library, config discovery, and driver dispatch
@@ -9,8 +9,8 @@ phases:
       note: "committed 2026-12-14 as feat(cli): parse commands and resolve kiseri.toml, .env, and the database URL; 48 unit tests; seed:create has no --rust flag (Q2)"
     - id: 2
       title: Migration commands
-      status: pending
-      note: —
+      status: done
+      note: "committed 2026-12-14 as feat(cli): run, roll back, reset, and inspect migrations; 23 SQLite and 4 Postgres CLI tests; migration:fresh and --seed stay not implemented; Postgres tests create their scratch database through the driver until database:create lands"
     - id: 3
       title: Rust migrations through the user's binary
       status: pending

@@ -4,10 +4,11 @@ use std::path::Path;
 
 use clap::CommandFactory;
 
-use crate::cli::{Cli, Command, DatabaseCommand, MigrationCommand, SeedCommand};
+use crate::cli::{Cli, Command, DatabaseCommand, SeedCommand};
 use crate::config::TEMPLATE;
 use crate::context::Context;
 use crate::error::CliError;
+use crate::migration;
 
 /// Runs one command against `context`, printing its result to stdout.
 ///
@@ -19,22 +20,10 @@ pub async fn execute(command: &Command, context: &Context) -> Result<(), CliErro
             clap_complete::generate(*shell, &mut Cli::command(), "kiseri", &mut io::stdout());
             Ok(())
         }
-        Command::Migration(command) => Err(CliError::NotImplemented(migration_name(command))),
+        Command::Migration(command) => migration::execute(command, context).await,
         Command::Seed(command) => Err(CliError::NotImplemented(seed_name(command))),
         Command::Database(command) => Err(CliError::NotImplemented(database_name(command))),
         Command::Sql { .. } => Err(CliError::NotImplemented("sql")),
-    }
-}
-
-fn migration_name(command: &MigrationCommand) -> &'static str {
-    match command {
-        MigrationCommand::Create { .. } => "migration:create",
-        MigrationCommand::Run { .. } => "migration:run",
-        MigrationCommand::Rollback { .. } => "migration:rollback",
-        MigrationCommand::Reset { .. } => "migration:reset",
-        MigrationCommand::Fresh { .. } => "migration:fresh",
-        MigrationCommand::Status => "migration:status",
-        MigrationCommand::Fix => "migration:fix",
     }
 }
 

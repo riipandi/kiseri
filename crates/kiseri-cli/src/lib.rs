@@ -13,6 +13,8 @@ mod context;
 mod dotenv;
 mod error;
 mod execute;
+mod guard;
+mod migration;
 mod url;
 
 use std::io::Write;
@@ -57,10 +59,45 @@ fn run_command(cli: &Cli) -> Result<(), CliError> {
 
 fn report(error: &CliError) {
     let mut stderr = std::io::stderr().lock();
-    let _ = writeln!(stderr, "error: {error}");
+    for line in error_lines(error) {
+        let _ = writeln!(stderr, "{line}");
+    }
+}
+
+/// `error: <message>`, then one `caused by:` line per cause. A wrapper that already prints its
+/// cause's text (`migration error: <cause>`) does not get the cause repeated.
+fn error_lines(error: &CliError) -> Vec<String> {
+    let mut lines = vec![format!("error: {error}")];
+    let mut shown = error.to_string();
     let mut cause = std::error::Error::source(error);
     while let Some(next) = cause {
-        let _ = writeln!(stderr, "  caused by: {next}");
+        let text = next.to_string();
+        if !shown.contains(&text) {
+            lines.push(format!("  caused by: {text}"));
+            shown = text;
+        }
         cause = next.source();
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cause_the_message_already_holds_is_not_repeated() {
+        let migration = kiseri::migration::MigrationError::NotFound {
+            name: "000009_azkaban".to_owned(),
+        };
+        let lines = error_lines(&CliError::Database(migration.into()));
+        assert_eq!(lines, ["error: migration error: no migration named `000009_azkaban`"]);
+    }
+
+    #[test]
+    fn an_io_error_lists_its_cause() {
+        let io = std::io::Error::new(std::io::ErrorKind::NotFound, "no such file");
+        let lines = error_lines(&CliError::io("cannot read migrations", io));
+        assert_eq!(lines, ["error: cannot read migrations", "  caused by: no such file"]);
     }
 }
