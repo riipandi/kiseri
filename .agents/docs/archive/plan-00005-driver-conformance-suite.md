@@ -1,7 +1,7 @@
 ---
-status: approved
+status: done
 created: 2026-12-14T18:22:18+07:00
-updated: 2026-12-14T20:14:52+07:00
+updated: 2026-12-14T20:21:09+07:00
 phases:
     - id: 1
       title: Conformance harness and query execution cases
@@ -29,8 +29,8 @@ phases:
       note: "CONTRIBUTING.md gains a Drivers section: what the suite is, the three steps for a driver (implement Harness, fill the Profile, call conformance_tests!), where a new case or a driver-only test goes, and the commands. docsite/docs/guide/drivers.md is unchanged: it claims nothing the tree does not have, so a sentence about the suite would add a claim, not correct one. Validated with just docsite-build and rumdl check; the two cargo test commands in the section ran (SQLite: 88 passed; Postgres: built)."
     - id: 7
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: "architecture.md gains D66 (the harness, the seed, the profile with each field beside the D or K record it restates, the deletion rule, the rule for a gap a case exposes) and a line in D6, D45, D46, and D47 and in K69 pointing at the Profile fields; no new K-row beyond K69 (phase 4), since the suite changes no behavior. rust.md Tests and shape.md (the conformance crate row, the SQLite and Postgres test files and counts, the SQLite command) say what the suite holds: 88 cases (91 with the value features), 22 SQLite-only and 32 Postgres-only tests (from 102 and 63). index.md reads K1 to K69 and D1 to D66, moves the plan and handover-00005 to archive/, and lists handover-00006. issue-00005 stays open for the owner. The plan moved to archive/ here, with phase 8 still pending."
     - id: 8
       title: Final validation
       status: pending
