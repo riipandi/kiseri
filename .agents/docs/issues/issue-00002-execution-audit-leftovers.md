@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-12T23:25:29+07:00
-updated: 2026-12-12T23:25:29+07:00
+updated: 2026-12-14T22:14:28+07:00
 summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782 and four low or informational items stay open, none of which changes behavior without a decision."
 count: 7
 ---
@@ -60,8 +60,8 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
 
 ## Decode errors echo an integer
 
-- status: considering (trigger: a request to treat every decoded value as sensitive)
+- status: resolved (plan-00007 phase 2)
   area: kiseri/row
-  summary: `FromValue` for `bool` and the integer types names the integer it read (`crates/kiseri/src/row.rs:194`, `row.rs:206`), while every other decode message names only the variant (`kind`, `row.rs:154`). The value comes from the caller's own database and the caller asked for it, so this is informational (low): an error that is logged would show, for example, a salary column read as `bool`.
-  plan: none yet
-  trigger: drop the number from both messages (`found an integer`) if the owner wants uniform treatment; the tests at `row.rs:339` and `row.rs:343` match on the current text.
+  summary: `FromValue` for `bool` and the integer types named the integer it read, while every other decode message names only the variant (`kind`). The value comes from the caller's own database and the caller asked for it, so this was informational (low): an error that is logged would show, for example, a salary column read as `bool`.
+  resolution: the messages are `expected bool, found an integer` and `the integer is out of range for i8` (`crates/kiseri/src/row.rs:194`, `row.rs:206`); no database value reaches an error text. Test: `integer_decode_errors_leave_the_number_out` (`crates/kiseri/src/row.rs:348`); the out-of-range tests in `row.rs` and `crates/kiseri/tests/execute.rs:297` match the new text; `just verify`, `just test-sqlite`, `just test-pg` green.
+  trigger: None, closed.
