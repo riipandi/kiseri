@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-14T18:41:34+07:00
-updated: 2026-12-14T19:17:59+07:00
+updated: 2026-12-14T19:25:48+07:00
 phases:
     - id: 1
       title: Core API a dialect outside the core needs
@@ -33,8 +33,8 @@ phases:
       note: architecture.md target shape, D65, K68, D7 superseded, live file:line citations re-pointed (phases 1 to 3 did the rest); index rows and counts (K68, D65); handover-00005 written as partial (phase 8 pending) and handover-00004 archived as older; the plan is not archived until phase 8; research/kysely.md maps no kiseri paths, so unchanged
     - id: 8
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-14 at 17a5010, matrix green. just verify 702 nextest and 49 doc tests, equal to main at 7c38389 (the merge base; the matrix row's 4608a1e has the same counts). just test-sqlite 123, just test-pg 247 in each of three runs, just hack green. cargo tree with no default features: no rusqlite; no tokio-postgres, deadpool, or tokio (also with json, uuid, jiff). cargo doc -D warnings clean; the reference grep empty outside archive/. The 11 examples match main's output except a millisecond timing. just docsite-build and rumdl green. Publish dry run on a copy at 0.9.0: seven crates package and verify, no example crate, no dev-dependency cycle (0.0.0 on crates.io blocks the in-place dry run). The CLI live run on SQLite matches main. The closing commit also moves the dialect names in CHANGELOG [Unreleased] to the driver crates and renumbers the handover to 00005."
 ---
 
 # Move each dialect into its driver crate, so the core knows no database

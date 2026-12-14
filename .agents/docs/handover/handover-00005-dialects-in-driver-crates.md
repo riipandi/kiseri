@@ -1,10 +1,10 @@
 ---
-status: partial
+status: done
 created: 2026-12-14T19:17:59+07:00
 plan: plan-00006-dialects-in-driver-crates
 ---
 
-# Handover: the dialects moved into their driver crates, final validation pending
+# Handover: the dialects moved into their driver crates, validated and archived
 
 ## What this session did
 
@@ -12,7 +12,7 @@ Ran phases 1 to 7 of plan-00006 on `refactor/dialects-in-driver-crates` (draft P
 
 `kiseri` takes `kiseri-sqlite` and `kiseri-postgres` as path-only dev-dependencies (`default-features = false`), so `cargo publish` drops them. The core unit tests that compiled a dialect moved to `crates/kiseri/tests/` (`query_builder.rs`, `query_compiler.rs`, `ddl_compiler.rs`, `kiseri_instance.rs`, `migrator_compile_only.rs`); counts: core unit 177 to 82, core integration 227 to 321, doc tests 13 to 13, workspace 702 nextest and 49 doc tests before and after.
 
-Ledger moves: plan-00006 phases 1 to 7 are `done` in its frontmatter and the plan stays in `plans/` until phase 8 closes; `handover-00004` moved to `archive/` because this one is newer (the live directory keeps the newest and any `partial` one). The number skips 00005 on purpose, as the plan names handover-00005.
+Ledger moves: plan-00006 phases 1 to 7 are `done` in its frontmatter and phase 8 then ran green and the plan moved to `archive/`; `handover-00004` moved to `archive/` because this one is newer (the live directory keeps the newest and any `partial` one).
 
 ## Commits (this slice)
 
@@ -26,7 +26,7 @@ Ledger moves: plan-00006 phases 1 to 7 are `done` in its frontmatter and the pla
 
 ## What stayed open / the trap
 
-- Phase 8 (final validation, run by the owner): the matrix in the plan, plus the plan's archive and the merge. Next action: `just verify`, `just hack`, `just test-sqlite`, `just test-pg`, the publish check below, the 11 examples, `just docsite-build`, and the CLI live run of plan-00004 on SQLite under `/tmp`.
+- Phase 8: the matrix green at `17a5010` (the plan's phase 8 note has the counts); the closing commit archives the plan and fixes the `[Unreleased]` attribution of the dialect names.
 - The trap: `cargo publish --workspace --dry-run` fails on this tree as it stands, and not because of the change. `0.0.0` of every crate exists on crates.io, so Cargo verifies `kiseri-sqlite` and `kiseri-postgres` against the published `kiseri-0.0.0` (no `NoDriver`, no `DEFAULT_MIGRATION_TABLE`) instead of the local package. Check publishing on a copy of the tree with the workspace version bumped (for example 0.9.0 in `[workspace.package]` and `[workspace.dependencies]`), and give each run a fresh `CARGO_TARGET_DIR`: a reused target directory keeps the first run's packaged tarballs and fails with stale code. With that, all seven crates verify and the dev-dependency cycle does not appear.
 - A unit test inside `kiseri` cannot use a dialect crate (the dev-dependency cycle links a second copy of `kiseri` into unit tests); a test of dialect SQL belongs in `crates/kiseri/tests/`.
 - Scratch directories the agent could not remove (`rm -rf` was denied): `/tmp/kiseri-pub`, `/tmp/kiseri-pub-target`, `-target2`, `-target3`, `/tmp/kiseri-main-target`, `-target2`, `/tmp/kiseri-before`, `/tmp/kiseri-docsnips`.
