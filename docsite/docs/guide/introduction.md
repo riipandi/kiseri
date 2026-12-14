@@ -7,6 +7,8 @@ description: What kiseri is, who it is for, and where the project stands.
 
 Kiseri is a SQL query builder for Rust. You build a query with method chains, kiseri turns it into a tree, and a dialect compiles that tree to SQL with bound parameters. There is no ORM and there are no hidden queries: the SQL you get is the SQL you asked for.
 
+Kiseri is runtime-agnostic and database-agnostic, with two caveats that are true today. `kiseri`, its core, and `kiseri-sqlite` need no async runtime, but the Postgres driver runs on tokio for now. Kiseri's own code is Rust and every kiseri crate forbids `unsafe`, but `kiseri-sqlite` links the C SQLite library through `rusqlite` (its `bundled` feature), and dependencies may use `unsafe` themselves.
+
 :::warning Status
 Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres dialects, and drivers that run queries on both exist in the repository: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on both databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. The published crates (0.0.0) have no API, so trying kiseri means a local checkout of the repository. Pages and features that are not built are marked **Planned**.
 :::
@@ -15,7 +17,7 @@ Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres di
 
 - Rust developers who want to write SQL-shaped queries without string concatenation and without an ORM.
 - Teams that already know [Kysely](https://github.com/kysely-org/kysely): the builder should feel familiar to them, in a Rust service.
-- Projects that target more than one database, such as SQLite or Turso locally and Postgres in production, and need one query to compile for each.
+- Projects that run on more than one database (SQLite, Turso, libSQL, or Postgres) and need one query to compile for each.
 
 ## Principles
 

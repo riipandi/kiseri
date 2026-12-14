@@ -1,4 +1,4 @@
-//! A SQL query builder for Rust.
+//! A runtime-agnostic, database-agnostic SQL query builder for Rust.
 //!
 //! Queries are built as an operation-node tree, passed through plugins, and compiled by a dialect
 //! into SQL text plus bound parameters. This crate carries the [`Dialect`](dialect::Dialect)

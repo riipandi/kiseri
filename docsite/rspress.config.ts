@@ -3,7 +3,7 @@ import { defineConfig } from '@rspress/core';
 const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
 const description =
-  'A SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.';
+  'A runtime-agnostic, database-agnostic SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.';
 
 export default defineConfig({
   root: 'docs',

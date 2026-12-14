@@ -1,12 +1,12 @@
 ---
 pageType: home
 title: Kiseri
-titleSuffix: A SQL query builder for Rust
+titleSuffix: A runtime-agnostic, database-agnostic SQL query builder for Rust
 
 hero:
   name: Kiseri
   text: SQL you can read, built from Rust
-  tagline: A SQL query builder for Rust. Build queries with method chains, run them on SQLite or Postgres, and read the rows into your own types. No ORM, no hidden queries.
+  tagline: A runtime-agnostic, database-agnostic SQL query builder for Rust. Build queries with method chains, run them on SQLite or Postgres, and read the rows into your own types. No ORM, no hidden queries.
   actions:
     - theme: brand
       text: Get started
