@@ -104,6 +104,31 @@ header.rp-nav .rp-search-button__hotkey {
   line-height: 1.5;
 }
 
+/* The hotkey label appears once the page knows the platform; it pops in rather than fading. */
+header.rp-nav .rp-search-button__hotkey {
+  transition: none;
+}
+
+/* Dropdowns sit 4px up while closed and settle on open. Only the transform's resting values are here;
+   motion.css animates the move. The center variant keeps its own horizontal offset. */
+.rp-hover-group--hidden {
+  transform: translateY(-4px);
+}
+
+.rp-hover-group--center.rp-hover-group--hidden {
+  transform: translate(-50%, -4px);
+}
+
+.rp-nav-menu__item:hover > .rp-hover-group--hidden,
+.rp-nav-hamburger:hover > .rp-hover-group--hidden {
+  transform: translateY(0);
+}
+
+.rp-nav-menu__item:hover > .rp-hover-group--center.rp-hover-group--hidden,
+.rp-nav-hamburger:hover > .rp-hover-group--center.rp-hover-group--hidden {
+  transform: translate(-50%, 0);
+}
+
 /* Links: quiet until current, then brand colored. */
 header.rp-nav .rp-nav-menu--right {
   --rp-nav-menu-item-gap: 28px;
@@ -113,7 +138,6 @@ header.rp-nav .rp-nav-menu--right {
 header.rp-nav .rp-nav-menu__item__container {
   color: var(--rp-c-text-2);
   font-size: 0.9375rem;
-  transition: color 0.15s;
 }
 
 header.rp-nav .rp-nav-menu__item:hover .rp-nav-menu__item__container,
@@ -140,7 +164,6 @@ header.rp-nav .kiseri-version-switcher .rp-nav-menu__item__container {
   color: var(--rp-c-text-1);
   font-family: var(--rp-font-family-mono);
   font-size: 0.8125rem;
-  transition: border-color 0.15s, color 0.15s;
 }
 
 header.rp-nav .kiseri-version-switcher .rp-nav-menu__item:hover .rp-nav-menu__item__container {
@@ -160,7 +183,6 @@ header.rp-nav .rp-nav__others .rp-social-links,
   min-height: 0;
   border-radius: var(--rp-radius);
   color: var(--rp-c-text-2);
-  transition: background-color 0.15s, color 0.15s;
 }
 
 header.rp-nav .rp-switch-appearance:hover,
@@ -187,18 +209,31 @@ header.rp-nav .rp-nav__others .rp-social-links__item {
   cursor: pointer;
 }
 
-.k-width-toggle[aria-pressed='true'] {
+.k-width-toggle {
+  position: relative;
+}
+
+/* Both icons share one cell and swap by opacity, so the swap can cross-fade. The state follows the
+   attribute the head script sets before first paint, not React state, so a stored wide layout never
+   changes after load. */
+html[data-layout='wide'] .k-width-toggle {
   color: var(--rp-c-link);
   background: var(--rp-c-brand-tint);
 }
 
+.k-width-toggle > svg {
+  grid-area: 1 / 1;
+}
+
 .k-width-toggle__contract,
 html[data-layout='wide'] .k-width-toggle__expand {
-  display: none;
+  opacity: 0;
+  transform: scale(0.85);
 }
 
 html[data-layout='wide'] .k-width-toggle__contract {
-  display: block;
+  opacity: 1;
+  transform: none;
 }
 
 /* The toggle changes nothing below the width where the wide layout starts. It lands after the links
@@ -314,7 +349,6 @@ html:root {
 
 .k-sitefooter a:not(.k-sitefooter__logo) {
   color: var(--rp-c-text-2);
-  transition: color 0.15s;
 }
 
 .k-sitefooter a:not(.k-sitefooter__logo):hover {

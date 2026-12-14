@@ -1,6 +1,6 @@
 //! The error type of the crate.
 //!
-//! Kysely throws plain `Error` strings from its parsers; kiseri's builders never fail, so each
+//! Kysely throws plain `Error` strings from its parsers; Kiseri's builders never fail, so each
 //! input mistake is stored and returned from `compile()` as one of these variants. Running a
 //! query adds the variants a driver, the executor, and row decoding return.
 
@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
-/// An error returned by kiseri.
+/// An error returned by Kiseri.
 ///
 /// It is `Clone` so a builder can return its stored input error from each `compile()`; the
 /// variants that wrap another error hold it in an `Arc`. It is not `PartialEq` (a driver error has

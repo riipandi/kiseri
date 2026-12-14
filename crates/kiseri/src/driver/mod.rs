@@ -1,4 +1,4 @@
-//! The contracts between kiseri and a database, as in Kysely's `driver/` folder.
+//! The contracts between Kiseri and a database, as in Kysely's `driver/` folder.
 //!
 //! A [`Driver`] hands out [`DatabaseConnection`]s; a connection runs one [`CompiledQuery`] and
 //! returns a [`QueryResult`]. Both traits are object-safe, so a program can pick a driver at run

@@ -24,7 +24,7 @@ body:
     attributes:
       label: Area
       description: The crate and the part of it this is about.
-      placeholder: e.g. kiseri's select builder, the Postgres driver, the migrator, `kiseri migrate`
+      placeholder: e.g. Kiseri's select builder, the Postgres driver, the migrator, `kiseri migrate`
     validations:
       required: true
 
@@ -92,7 +92,7 @@ body:
       value: |
         - OS:
         - Rust (`rustc --version`):
-        - kiseri crates and versions:
+        - Kiseri crates and versions:
         - Dialect: SQLite / Postgres
         - Database server version (`select version()` or `select sqlite_version()`):
     validations:

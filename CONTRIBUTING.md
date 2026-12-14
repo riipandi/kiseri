@@ -41,7 +41,7 @@ Code blocks show line numbers, except `text` and `sh` blocks and one-line blocks
 
 Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
-The release notes are a page of the site, `docsite/docs/0.x/releases.md`, and there is no `CHANGELOG.md`. The [Limitations](https://riipandi.github.io/kiseri/guide/limitations) page (`docsite/docs/0.x/guide/limitations.md`) lists what kiseri cannot do yet; a change that adds or removes a limit edits that page in the same pull request.
+The release notes are a page of the site, `docsite/docs/0.x/releases.md`, and there is no `CHANGELOG.md`. The [Limitations](https://riipandi.github.io/kiseri/guide/limitations) page (`docsite/docs/0.x/guide/limitations.md`) lists what Kiseri cannot do yet; a change that adds or removes a limit edits that page in the same pull request.
 
 The theme is in `docsite/theme/`. `layout.css` holds the compact and wide widths, and the header button in `WidthToggle.tsx` switches between them (the choice is kept in `localStorage`). `Home.tsx` and `home.css` are the landing page, `SiteFooter.tsx` is the footer, and `releases.css` lays out the release notes. None of it adds a dependency; check a change at 390px, in both widths, and in light and dark.
 
@@ -58,7 +58,7 @@ When a new major version ships (for example 1.0):
 
 ## Design reference
 
-[Kysely](https://github.com/kysely-org/kysely) is the design reference. When adding a behavior Kysely has, read the file that implements it and its test cases: each compiler or builder change carries the expected SQL and parameters for every dialect it touches. If kiseri has to differ from Kysely, say why in the pull request.
+[Kysely](https://github.com/kysely-org/kysely) is the design reference. When adding a behavior Kysely has, read the file that implements it and its test cases: each compiler or builder change carries the expected SQL and parameters for every dialect it touches. If Kiseri has to differ from Kysely, say why in the pull request.
 
 Test data uses names from Harry Potter and Dan Brown's novels (`wizard`, `house`, `Hermione Granger`), never `foo` or `John Doe`.
 

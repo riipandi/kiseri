@@ -11,7 +11,7 @@ const columns = [
       ['Installation', '/guide/installation'],
       ['Query builder', '/guide/query-builder'],
       ['Migrations', '/guide/migrations'],
-      ['The kiseri command', '/guide/cli'],
+      ['The Kiseri command', '/guide/cli'],
     ],
   },
   {

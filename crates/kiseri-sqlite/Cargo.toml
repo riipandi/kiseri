@@ -1,6 +1,6 @@
 [package]
 name = "kiseri-sqlite"
-description = "SQLite dialect for the kiseri SQL query builder"
+description = "SQLite dialect for the Kiseri SQL query builder"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
@@ -21,8 +21,6 @@ jiff.workspace = true
 kiseri-conformance.workspace = true
 kiseri = { workspace = true, features = ["macros"] }
 serde_json.workspace = true
-# Runs `main` of the front page example in its doc test; the driver itself needs no runtime.
-tokio = { workspace = true, features = ["macros", "rt"] }
 uuid.workspace = true
 
 [features]

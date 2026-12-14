@@ -47,13 +47,13 @@ fn holds_rust_file(dir: &Path) -> bool {
 pub(crate) fn delegate(context: &Context, args: &[OsString]) -> Result<u8, CliError> {
     let Some(words) = context.runner() else {
         return Err(CliError::Runner(format!(
-            "{} holds Rust migrations, which the kiseri binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = \"cargo run --bin migrate --\"`",
+            "{} holds Rust migrations, which the `kiseri` binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = \"cargo run --bin migrate --\"`",
             context.migrations_dir().display()
         )));
     };
     if std::env::var_os(ACTIVE).is_some() {
         return Err(CliError::Runner(
-            "the runner started kiseri again; `runner` must run a binary that calls `kiseri_cli::run`".to_owned(),
+            "the runner started Kiseri again; `runner` must run a binary that calls `kiseri_cli::run`".to_owned(),
         ));
     }
     let Some((program, leading)) = words.split_first() else {

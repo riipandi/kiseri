@@ -1,6 +1,6 @@
 [package]
 name = "kiseri-libsql"
-description = "libSQL dialect for the kiseri SQL query builder, for remote Turso Cloud databases"
+description = "libSQL dialect for the Kiseri SQL query builder, for remote Turso Cloud databases"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

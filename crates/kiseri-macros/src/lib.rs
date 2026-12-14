@@ -23,7 +23,7 @@ use proc_macro::TokenStream;
 ///     #[kiseri(try_from = "i64")]
 ///     year: u8,                           // read as i64, then `u8::try_from`
 ///     #[kiseri(json)]
-///     spells: Vec<String>,                // a JSON column, needs kiseri's `json` feature
+///     spells: Vec<String>,                // a JSON column, needs Kiseri's `json` feature
 ///     #[kiseri(flatten)]
 ///     wand: Wand,                         // another `FromRow` type read from the same row
 /// }

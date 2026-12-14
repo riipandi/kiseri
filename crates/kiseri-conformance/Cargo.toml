@@ -1,6 +1,6 @@
 [package]
 name = "kiseri-conformance"
-description = "The behavior suite every kiseri driver runs; not published"
+description = "The behavior suite every Kiseri driver runs; not published"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
