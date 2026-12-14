@@ -1,0 +1,63 @@
+---
+title: How a query runs
+description: The six steps from a builder call to a row (node tree, compiler, executor, database, results) and where cancellation and transactions change the flow.
+---
+
+import { ExecutionDiagram } from '../../../theme/ExecutionDiagram';
+
+# How a query runs
+
+A query goes through the same steps every time, from the method call in your code to the row you read. Knowing them tells you where an error comes from, when the database is first touched, and where a connection is held. The flow follows [Kysely's](https://kysely.dev/docs/execution), and the steps below are what the code does today.
+
+<ExecutionDiagram />
+
+## 1. Build the tree
+
+`db.select_from("wizard")` starts a builder. Each call after it (`select`, `and_where`, `order_by`) takes the builder by value and returns it with one more node in its tree of operation nodes. The tree is the query. Nothing has touched the database, and no SQL exists yet.
+
+A builder parses its input as it is given. Input that cannot be parsed, such as an operator that does not exist, is kept as the builder's first error and returned later, in step 2. A builder is `Clone`, so you can keep a base query and extend copies of it.
+
+## 2. Compile
+
+`compile()` hands the tree to the compiler that the dialect made, `SqliteDialect` or `PostgresDialect`. Every execute method calls `compile()` first. It returns a `CompiledQuery`: the `sql` with the dialect's placeholders, the `parameters` in order, the tree the SQL came from, and a query id. A value is always a parameter, never part of the SQL text.
+
+This is where input errors surface: the error a builder kept, and a tree that has no valid SQL, such as a `select` with no columns. See [Errors surface from `compile()`](/guide/query-builder#errors-surface-from-compile). A dialect made with `compile_only()` has no driver, so it stops after this step, and an execute method returns `Error::NoDriver`.
+
+## 3. Execute
+
+The executor needs a connection. Inside a [transaction or a `connection` block](/guide/transactions) it takes the one that is pinned. Otherwise it asks the driver for one: a pool on Postgres, and on SQLite the single connection, which fails with `ConnectionBusy` if another query holds it past its timeout.
+
+It then calls the connection's `before_query`, which lets a driver prepare for the query being cancelled, and sends the SQL with the parameters bound. With the `tracing` feature, the executed query is logged as an event: see [Logging queries](/guide/logging).
+
+## 4. The database
+
+SQLite or Postgres runs the statement. A failure comes back as `Error::Database`, with the database's own message and code: see [Errors](/guide/errors).
+
+## 5. Results
+
+The driver returns a `QueryResult`: the `rows`, the number of rows a write changed, and the id of the last inserted row on SQLite. What you get depends on the method you called:
+
+- `execute` returns the rows of a `select`, or of a write with `returning`.
+- `execute_result` on a write returns its summary, such as how many rows changed.
+- `execute_as::<T>()` decodes each row with `FromRow`, and `Row::get` reads one column as a Rust type.
+- `stream(n)` returns the rows as a stream, `n` at a time, and holds the connection until the stream ends.
+
+See [Running queries](/guide/running-queries).
+
+## 6. Back to your code
+
+The connection goes back to the driver, or to the pinned slot for the next query in a transaction. It goes back when the query fails too, and the query's error wins over an error from handing the connection back. Then your code has its rows, its struct, or its error.
+
+## Plugins
+
+Kysely lets a plugin rewrite the tree before step 2 and the result after step 5. Kiseri has no such hook yet: the diagram shows where they would go, dashed. Both steps are planned, and [Plugins](/guide/plugins) says what exists today.
+
+## What changes the flow
+
+- **A dropped future or stream.** If you stop awaiting a query before it finishes, the executor does not hand the connection back. It hands it to the driver's `abort_query`, which cancels the query the way the cancel strategy says. See [Cancellation](/guide/cancellation).
+- **A transaction.** It pins one connection from `begin` to `commit`. Each query takes that connection in step 3 and puts it back in step 6, so queries in one transaction run one at a time, in the order they ask. See [Transactions and connections](/guide/transactions).
+
+## Where to go next
+
+- [Query builder](/guide/query-builder) covers step 1 and step 2, and [Running queries](/guide/running-queries) covers steps 3 to 6.
+- [Drivers](/guide/drivers) says what each driver does with a connection.

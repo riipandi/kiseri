@@ -20,7 +20,8 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | A change that removes or adds a known limit (a feature that lands, a trade-off that changes, a new gap found) | `docsite/docs/0.x/guide/limitations.md`, in the same commit; the page is the one list of what kiseri cannot do, and the release notes only record what changed |
 | A CLI command, flag, or config key | `docsite/docs/` (the Rspress site, published to GitHub Pages) and the command's `--help` |
 | Product purpose, users, principles | `PRODUCT.md` |
-| Setup or contribution steps | `CONTRIBUTING.md` |
+| The list of examples (groups and one-sentence descriptions) | `examples/README.md` and `docsite/docs/0.x/guide/examples.md`, changed together in the same commit |
+| Setup or contribution steps | `CONTRIBUTING.md` (the site's Contributing page renders it; do not copy it) |
 | A new or moved agent document | `index.md` |
 
 ## Release notes

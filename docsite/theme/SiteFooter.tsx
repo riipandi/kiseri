@@ -11,16 +11,14 @@ const columns = [
       ['Installation', '/guide/installation'],
       ['Query builder', '/guide/query-builder'],
       ['Migrations', '/guide/migrations'],
-      ['The Kiseri command', '/guide/cli'],
     ],
   },
   {
-    title: 'Compare',
+    title: 'Explore',
     links: [
-      ['Hand-written SQL', '/guide/comparison/raw-sql'],
-      ['SQLx', '/guide/comparison/sqlx'],
-      ['SeaQuery', '/guide/comparison/sea-query'],
-      ['Diesel', '/guide/comparison/diesel'],
+      ['The Kiseri command', '/guide/cli'],
+      ['Working with LLMs', '/guide/working-with-llms'],
+      ['Comparison', '/guide/comparison'],
     ],
   },
   {
@@ -28,7 +26,7 @@ const columns = [
     links: [
       ['Release notes', '/releases'],
       ['Roadmap', '/guide/roadmap'],
-      ['Acknowledgements', '/guide/introduction#acknowledgements'],
+      ['Contributing', '/guide/contributing'],
     ],
   },
 ] as const;
@@ -73,6 +71,7 @@ export function SiteFooter() {
           Licensed under <a href={`${repo}/blob/main/LICENSE-MIT`}>MIT</a> or{' '}
           <a href={`${repo}/blob/main/LICENSE-APACHE`}>Apache-2.0</a>, at your option.
         </p>
+        <p>Docs 0.x</p>
       </div>
     </footer>
   );

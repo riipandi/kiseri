@@ -281,30 +281,64 @@ html:root {
   box-shadow: none;
 }
 
+/* The line between the sidebar and the content. The sidebar is sticky and only as tall as the window, so its own
+   border would stop short of the footer on a page that is taller. The docs row draws the line instead, over its full
+   height, and reaches down through the gap above the footer so it meets the footer's top border as it meets the
+   header's bottom one. The drawer (768px and below) keeps the sidebar's own border. */
+:root {
+  --k-footer-gap: 48px;
+}
+
+@media (min-width: 769px) {
+  .rp-doc-layout__container:has(> .rp-doc-layout__sidebar) {
+    margin-bottom: calc(-1 * var(--k-footer-gap));
+    padding-bottom: var(--k-footer-gap);
+  }
+
+  .rp-doc-layout__container > .rp-doc-layout__sidebar {
+    border-right: 0;
+  }
+
+  .rp-doc-layout__container:has(> .rp-doc-layout__sidebar)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--rp-sidebar-margin-left, 0px) + var(--rp-sidebar-width) - 1px);
+    width: 1px;
+    background: var(--rp-c-divider-light);
+    pointer-events: none;
+    z-index: calc(var(--rp-z-index-sidebar) + 1);
+  }
+}
+
 /* Footer */
 .k-sitefooter {
-  margin-top: 48px;
-  padding: 48px var(--k-gutter) 28px;
+  margin-top: var(--k-footer-gap);
+  padding: 28px var(--k-gutter) 16px;
   border-top: 1px solid var(--rp-c-divider-light);
   background: var(--rp-c-bg);
   color: var(--rp-c-text-2);
   font-size: 0.875rem;
+  line-height: 1.4;
 }
 
+/* The brand takes one column and the three link columns share the rest, so no band of empty space opens up
+   between them at any width. */
 .k-sitefooter__main {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 32px 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 24px 48px;
 }
 
 .k-sitefooter__brand {
-  max-width: 28ch;
+  max-width: 30ch;
 }
 
 .k-sitefooter__brand p {
-  margin: 12px 0 0;
-  line-height: 1.6;
+  margin: 8px 0 0;
+  color: var(--rp-c-text-3);
+  font-size: 0.8125rem;
 }
 
 .k-sitefooter__logo {
@@ -327,21 +361,26 @@ html:root {
 }
 
 .k-sitefooter__cols {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px 72px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 24px;
 }
 
 .k-sitefooter__col h2 {
-  margin: 0 0 12px;
-  color: var(--rp-c-text-0);
-  font-size: 0.875rem;
-  font-weight: 650;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  color: var(--rp-c-text-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
 }
 
 .k-sitefooter__col ul {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -356,9 +395,15 @@ html:root {
 }
 
 .k-sitefooter__legal {
-  margin-top: 40px;
-  padding-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 20px;
+  padding-top: 12px;
   border-top: 1px solid var(--rp-c-divider-light);
+  color: var(--rp-c-text-3);
+  font-size: 0.8125rem;
 }
 
 .k-sitefooter__legal p {
@@ -372,7 +417,11 @@ html:root {
 }
 
 @media (max-width: 768px) {
-  .k-sitefooter {
-    padding-top: 36px;
+  .k-sitefooter__main {
+    grid-template-columns: 1fr;
+  }
+
+  .k-sitefooter__cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

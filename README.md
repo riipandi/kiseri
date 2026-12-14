@@ -32,7 +32,7 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain meth
 - [Examples][examples]: thirteen small programs you can run from a checkout.
 - [Release notes][releases] and [Roadmap][roadmap]: what changed, and what comes next.
 
-Questions and ideas are welcome in [issues](https://github.com/riipandi/kiseri/issues). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test, and send a change.
+Questions and ideas are welcome in [issues](https://github.com/riipandi/kiseri/issues). [Contributing][contributing] explains how to build, test, and send a change.
 
 ## Acknowledgements
 
@@ -57,6 +57,7 @@ Copyrights in this project are retained by their contributors. See the [LICENSE-
 [query-builder]: https://riipandi.github.io/kiseri/guide/query-builder
 [examples]: https://riipandi.github.io/kiseri/guide/examples
 [limitations]: https://riipandi.github.io/kiseri/guide/limitations
+[contributing]: https://riipandi.github.io/kiseri/guide/contributing
 [releases]: https://riipandi.github.io/kiseri/releases
 [roadmap]: https://riipandi.github.io/kiseri/guide/roadmap
 [license-apache]: https://www.tldrlegal.com/license/apache-license-2-0-apache-2-0

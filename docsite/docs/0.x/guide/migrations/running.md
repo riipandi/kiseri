@@ -1,122 +1,29 @@
 ---
-title: Migrations
-description: Write migrations as SQL files or Rust functions, embed them with migrations!, run them with the Migrator in batches, roll them back, and read their status, on SQLite and Postgres.
+title: Running migrations
+description: Run migrations with the kiseri command or the Migrator: batches, rollback, status, hooks, checks before a run, errors, the lock, and the migration table.
 ---
 
-# Migrations
+# Running migrations
 
-:::warning Unreleased
-Migrations work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0. The [`kiseri` command](/guide/cli) runs the same migrations from a terminal, and your own code can run them with the `Migrator`.
-:::
+Migrations run from a terminal with the [`kiseri` command](/guide/cli), or from your code with the `Migrator`. The command drives the `Migrator`, so a migration behaves the same either way, and the checks, errors, lock, and table described below apply to both. To write the files first, see [SQL migrations](/guide/migrations/sql) and [Rust migrations](/guide/migrations/rust).
 
-A migration is a change to the database, kept in a file and run once. Kiseri takes migrations as SQL files or Rust functions, applies the new ones in order, and records each in a table, so a database always knows which ones it has. This page covers the files, the `Migrator` that runs them, and what happens when one fails.
+## From the command line
 
-## Name and order
+Each command maps to one method of the `Migrator`, and each prints one line per migration that ran. Follow a command's link for its flags, its output, and the configuration it reads; the [CLI guide](/guide/cli) holds all of that.
 
-A migration file is `<version>_<name>.sql` or `<version>_<name>.rs`. The version is the digits before the first `_`, a whole number of at least 1. Migrations run in the numeric order of their versions, not the alphabetical order of their names.
-
-```text
-migrations/
-  000001_create_house_table.sql
-  000002_create_wizard_table.sql
-  000003_sort_the_first_years.rs
-```
-
-Two styles work, and they can share a folder. A sequence uses six digits (`000001`), and a timestamp uses UTC `YYYYMMDDHHMMSS` (`20261213120000_add_wand_column.sql`). Because the order is numeric, every sequence number sorts before every timestamp. Two files with the same version are an error that names both.
-
-The name without its extension (`000001_create_house_table`) is what the database records.
-
-## SQL migrations
-
-A SQL file has an up section and an optional down section, each opened by a comment marker that starts in the first column. Markers are lowercase and kebab-case:
-
-```sql
--- +kiseri-up
-create table house (
-    id integer primary key,
-    name text not null unique
-);
-
--- +kiseri-down
-drop table house;
-```
-
-A section holds any number of statements. Outside a block, a statement ends at a line whose last word before a `--` comment ends with `;`. Each statement is sent to the database on its own, because Postgres prepares one statement at a time. A file with no `-- +kiseri-up` marker, a marker the parser does not know, or a block that never closes is an error that names the file and the line. Goose's spelling (`-- +kiseri Up`, in any case) is an error too, and the message names the marker to use instead: ``use `-- +kiseri-up` instead of `-- +kiseri Up` ``.
-
-| Marker | Meaning |
+| Command | Method |
 | --- | --- |
-| `-- +kiseri-up` | Starts the statements that apply the migration. Required |
-| `-- +kiseri-down` | Starts the statements that undo it. Without it the migration cannot be rolled back |
-| `-- +kiseri-no-transaction` | Runs the migration outside a transaction. [Below](#statements-that-cannot-run-in-a-transaction) |
-| `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` | Wrap one statement that holds semicolons, such as a Postgres function |
+| [`kiseri migration:run`](/guide/cli#migrationrun) | `migrate_to_latest()` |
+| [`kiseri migration:rollback`](/guide/cli#migrationrollback) | `rollback_batch()`. `--step N` is `migrate_down(n)` and `--to <name>` is `migrate_to(name)` |
+| [`kiseri migration:reset`](/guide/cli#migrationreset) | `reset()` |
+| [`kiseri migration:fresh`](/guide/cli#migrationfresh) | Drops every table and view, then runs `migrate_to_latest()` |
+| [`kiseri migration:status`](/guide/cli#migrationstatus) | `status()`, printed as a table |
 
-The scan works by line. A line that ends a string literal or a `$$` body with `;` would end the statement early, so put such a statement between `-- +kiseri-statement-begin` and `-- +kiseri-statement-end`:
+The command also writes migration files ([`migration:create`](/guide/cli#migrationcreate), which picks a create-table or alter-table template from the name) and reads the folder with `read_sql_dir`. A folder that holds Rust migrations goes to a binary of yours that calls `kiseri_cli::run`: see [Rust migrations in the CLI guide](/guide/cli#rust-migrations).
 
-```sql
--- +kiseri-up
--- +kiseri-statement-begin
-create function house_count() returns bigint as $$
-begin
-    return (select count(*) from house);
-end;
-$$ language plpgsql;
--- +kiseri-statement-end
+## From your code
 
--- +kiseri-down
-drop function house_count();
-```
-
-## Rust migrations
-
-A Rust migration is a file that defines `up`, and optionally `down`, as async functions with this signature. It gets a `QueryCreator`, the handle that has the query builders and `schema()`, so a migration can create a table and fill it in the same file.
-
-```rust
-use kiseri::{QueryCreator, Result};
-
-pub async fn up(db: &QueryCreator) -> Result<()> {
-    db.insert_into("house")
-        .values([("id", 1.into()), ("name", "Gryffindor".into())])
-        .execute()
-        .await?;
-    db.insert_into("house")
-        .values([("id", 2.into()), ("name", "Ravenclaw".into())])
-        .execute()
-        .await?;
-    Ok(())
-}
-
-pub async fn down(db: &QueryCreator) -> Result<()> {
-    db.delete_from("house").execute().await?;
-    Ok(())
-}
-```
-
-Add `pub const TRANSACTION: bool = false;` to run the migration outside a transaction. A Rust migration without `down` cannot be rolled back.
-
-## Load the migrations
-
-### Embed a folder with `migrations!`
-
-`kiseri::migrations!("migrations")` reads the folder when your crate compiles and returns the migrations as a `Vec<Migration>`. It needs the `macros` feature of `kiseri`. Both kinds are embedded, so the binary carries its migrations and needs no files at run time.
-
-```toml
-[dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["macros"] }
-```
-
-The path is relative to the manifest of the crate that calls the macro. A file name that does not parse, two files with one version, and a Rust file without `up` are compile errors that name the file.
-
-Add this `build.rs` next to `Cargo.toml`. It is required, not optional:
-
-```rust
-fn main() {
-    println!("cargo:rerun-if-changed=migrations");
-}
-```
-
-Cargo rebuilds the crate when a file the macro embedded changes, so an edit to an existing migration is always noticed. A file added to the folder is a different matter: tracking a folder from inside a macro is still unstable in Rust, so without the `build.rs` line a new migration does not appear until the crate rebuilds for some other reason. The migration is silently missing, which is why the line is required.
-
-Two runnable examples show this end to end: [`sqlite-embedded-sql-migrations`](https://github.com/riipandi/kiseri/tree/main/examples/sqlite-embedded-sql-migrations) for SQL files and [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/tree/main/examples/sqlite-embedded-rust-migrations) for Rust files with a SQL file beside them.
+The `Migrator` takes the database and a list of migrations, and runs them. Get the list in one of three ways: read a folder at run time or build it by hand (both below), or embed the folder in the binary with [`migrations!`](/guide/migrations/rust#embed-a-folder-with-migrations).
 
 ### Read SQL files at run time
 
@@ -132,7 +39,7 @@ let migrations = read_sql_dir("migrations")?;
 
 `Migration::sql(file_name, text)` and `Migration::rust(file_name, source, up)` make a migration from text and functions you already hold, which is how a test builds one. Like the query builders, they never fail: a bad file name or a bad SQL file is kept, and the `Migrator` returns it before it runs anything.
 
-## Run migrations
+### Run the migrations
 
 `Migrator::new(&db, migrations)` takes the database and the list. This program applies every pending migration in a batch, on SQLite:
 
@@ -215,38 +122,6 @@ let migrator = Migrator::new(&db, kiseri::migrations!("migrations"))
 ```
 
 `on_migrating` and `on_failed` get a `MigrationInfo` (the name, the version, the direction, and the batch), and `on_migrated` gets the `MigrationResult`.
-
-## Run migrations from a terminal
-
-The [`kiseri` command](/guide/cli) drives the same `Migrator`, so a migration behaves the same from a terminal and from your code. Each command maps to one method, and each prints one line per migration that ran:
-
-| Command | Method |
-| --- | --- |
-| `kiseri migration:run` | `migrate_to_latest()` |
-| `kiseri migration:rollback` | `rollback_batch()`. `--step N` is `migrate_down(n)` and `--to <name>` is `migrate_to(name)` |
-| `kiseri migration:reset` | `reset()` |
-| `kiseri migration:status` | `status()`, printed as a table |
-
-The command also writes migration files (`migration:create`, which picks a create-table or alter-table template from the name) and reads the folder with `read_sql_dir`. A folder that holds Rust migrations goes to a binary of yours that calls `kiseri_cli::run`: see [Rust migrations in the CLI guide](/guide/cli#rust-migrations).
-
-## Transactions
-
-Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite and Postgres, which both roll DDL back.
-
-### Statements that cannot run in a transaction
-
-Some statements refuse to run inside a transaction. Postgres `create index concurrently`, which builds an index without blocking writes, is the usual one. Put `-- +kiseri-no-transaction` first in the SQL file, or `pub const TRANSACTION: bool = false;` in a Rust file:
-
-```sql
--- +kiseri-no-transaction
--- +kiseri-up
-create index concurrently wizard_names_idx on wizard (last_name, first_name);
-
--- +kiseri-down
-drop index concurrently wizard_names_idx;
-```
-
-Such a migration runs on its own. If it fails part-way, its earlier statements stay, and no row is written, so keep these migrations to one statement each.
 
 ## Checks before a run
 

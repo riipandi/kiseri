@@ -75,7 +75,7 @@ Each driver crate has one default feature, `driver`, which builds the driver and
 | `kiseri` | `json` | `Value::Json`, on `serde_json` |
 | `kiseri` | `uuid` | `Value::Uuid`, on `uuid` |
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, on `jiff` |
-| `kiseri` | `macros` | `#[derive(FromRow)]` and `migrations!`, which embeds a folder of [migrations](/guide/migrations#embed-a-folder-with-migrations). The derive's `#[kiseri(json)]` field attribute also needs `json` |
+| `kiseri` | `macros` | `#[derive(FromRow)]` and `migrations!`, which embeds a folder of [migrations](/guide/migrations/rust#embed-a-folder-with-migrations). The derive's `#[kiseri(json)]` field attribute also needs `json` |
 | `kiseri` | `tracing` | One `tracing` event per query that runs: see [Logging queries](/guide/logging) |
 | `kiseri-sqlite`, `kiseri-postgres` | `driver` (default) | `SqliteDriver` and `rusqlite`, or `PostgresDriver` with `tokio-postgres`, `deadpool`, and tokio's I/O traits. Turn it off with `default-features = false` to keep the dialect alone: see [Drivers](/guide/drivers#compile-only-use-without-the-driver) |
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` and `PostgresDriver::connect(url)`, which runs on tokio |

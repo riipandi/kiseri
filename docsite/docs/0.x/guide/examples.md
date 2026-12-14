@@ -1,6 +1,6 @@
 ---
 title: Examples
-description: Runnable SQLite examples that go from a first query to joins, transactions, raw SQL, migrations, and streaming, each with its run command.
+description: Runnable examples grouped by topic, from a first query to joins, transactions, schema builders, and migrations, and how to run them.
 ---
 
 # Examples
@@ -9,30 +9,62 @@ description: Runnable SQLite examples that go from a first query to joins, trans
 The examples build against the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
 :::
 
-The repository ships thirteen runnable SQLite examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each one opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. They go from basic to advanced; the order is a suggestion.
+The repository ships runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each SQLite example opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. Every example is also a package named `example-<folder>`, and its folder has a `README.md` with a sample of the output.
 
-Clone the repository and run an example from anywhere inside it, with the package name `example-<folder>`:
+Clone the repository and run an example from anywhere inside it:
 
 ```sh
+git clone https://github.com/riipandi/kiseri
+cd kiseri
 cargo run -p example-sqlite-basic
 ```
 
-| Example | What it shows | Guide |
-| --- | --- | --- |
-| [`sqlite-basic`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-basic/src/main.rs) | Open a database, create a table with the schema builder, insert rows, select them, and read values from a `Row` | [Running queries](/guide/running-queries) |
-| [`sqlite-filtering-and-sorting`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-filtering-and-sorting/src/main.rs) | `and_where` (comparison, `in`, `like`, `is null`, `or` groups), `order_by`, `limit` and `offset`, `execute_take_first` and `execute_take_first_or_throw` | [Query builder](/guide/query-builder) |
-| [`sqlite-joins`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-joins/src/main.rs) | Table and column aliases, `inner_join`, `left_join`, `select_all_from`, `group_by` and `having` | [Query builder](/guide/query-builder) |
-| [`sqlite-insert-update-delete`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-insert-update-delete/src/main.rs) | Multi-row inserts, `returning`, `update_table`, `delete_from`, and the counts `execute_result` reports | [Running queries](/guide/running-queries#write-results) |
-| [`sqlite-from-row`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-from-row/src/main.rs) | `#[derive(FromRow)]` with `Option`, `rename`, `default`, `try_from`, and `flatten`, and the `_as` execute methods | [Running queries](/guide/running-queries#decode-rows-into-a-struct) |
-| [`sqlite-transactions`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-transactions/src/main.rs) | A transaction closure that commits or rolls back, a transaction you end yourself, and a savepoint | [Transactions](/guide/transactions) |
-| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | `sql::raw`, `AssertSqlSafe`, bound values, and `sql::id`: which to use when | [Query builder](/guide/query-builder#raw-sql) |
-| [`sqlite-schema-and-introspection`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-schema-and-introspection/src/main.rs) | `create_table`, `alter_table`, indexes, `drop_table`, and `introspection().get_tables()` | [Schema builders](/guide/schema) |
-| [`sqlite-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-migrations/src/main.rs) | A `Migrator` over SQL files in `migrations/` and one inline migration: run, `status`, rollback | [Migrations](/guide/migrations) |
-| [`sqlite-embedded-sql-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-sql-migrations/src/main.rs) | `kiseri::migrations!` compiles the SQL files of `migrations/` into the binary, so it needs no files at run time | [Migrations](/guide/migrations#embed-a-folder-with-migrations) |
-| [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-rust-migrations/src/main.rs) | `kiseri::migrations!` over Rust migrations (`up` and `down` with the schema and query builders) and a SQL file in one folder | [Migrations](/guide/migrations#rust-migrations) |
-| [`sqlite-streaming`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-streaming/src/main.rs) | `stream` and `stream_as` read in chunks, and stopping early | [Running queries](/guide/running-queries#streams) |
-| [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | JSON, UUID, and date and time values, as stored and as read back | [Drivers](/guide/drivers#how-sqlite-stores-values) |
+The groups go from basic to advanced, and the order inside a group is a suggestion. The Database column says what an example runs on. There are no Postgres examples yet; the query builder, schema builders, and migrations read the same on Postgres, with `PostgresDriver` in place of `SqliteDriver` ([Drivers](/guide/drivers#postgres)).
 
-One more example, [`cli-migrate-runner`](https://github.com/riipandi/kiseri/blob/main/examples/cli-migrate-runner/src/main.rs), is not a database walkthrough: it is the `migrate` binary of the kind [Rust migrations through a runner](/guide/cli#rust-migrations) describe, and the CLI tests use it as their runner.
+## Getting started
 
-There are no Postgres examples yet. The query builder, transactions, schema builders, and migrations read the same on Postgres, with `PostgresDriver` in place of `SqliteDriver`: see [Drivers](/guide/drivers#postgres).
+| Example | What you learn | Database | Guide |
+| --- | --- | --- | --- |
+| [`sqlite-basic`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-basic/src/main.rs) | Open a database, create a table, insert rows, select them, and read values from a `Row`. | SQLite | [Running queries](/guide/running-queries) |
+
+## Queries
+
+| Example | What you learn | Database | Guide |
+| --- | --- | --- | --- |
+| [`sqlite-filtering-and-sorting`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-filtering-and-sorting/src/main.rs) | Filter with `and_where`, sort, page with `limit` and `offset`, and fetch a single row. | SQLite | [Query builder](/guide/query-builder) |
+| [`sqlite-joins`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-joins/src/main.rs) | Join tables with aliases, keep unmatched rows with a left join, and group with `having`. | SQLite | [Query builder](/guide/query-builder) |
+| [`sqlite-insert-update-delete`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-insert-update-delete/src/main.rs) | Write rows, get generated values back with `returning`, and read the counts a write reports. | SQLite | [Running queries](/guide/running-queries#write-results) |
+| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Choose the right way to write raw SQL, and bind or quote anything that comes from outside. | SQLite | [Query builder](/guide/query-builder#raw-sql) |
+
+## Rows and types
+
+| Example | What you learn | Database | Guide |
+| --- | --- | --- | --- |
+| [`sqlite-from-row`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-from-row/src/main.rs) | Decode rows into your own structs with `#[derive(FromRow)]` and its field attributes. | SQLite | [Running queries](/guide/running-queries#decode-rows-into-a-struct) |
+| [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | Store JSON, UUID, and date and time values, and read them back as Rust types. | SQLite | [Drivers](/guide/drivers#how-sqlite-stores-values) |
+
+## Transactions and streaming
+
+| Example | What you learn | Database | Guide |
+| --- | --- | --- | --- |
+| [`sqlite-transactions`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-transactions/src/main.rs) | Commit or roll back in a closure, or end a transaction yourself and use a savepoint. | SQLite | [Transactions](/guide/transactions) |
+| [`sqlite-streaming`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-streaming/src/main.rs) | Read a large result in chunks with `stream`, and stop early. | SQLite | [Running queries](/guide/running-queries#streams) |
+
+## Schema and migrations
+
+| Example | What you learn | Database | Guide |
+| --- | --- | --- | --- |
+| [`sqlite-schema-and-introspection`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-schema-and-introspection/src/main.rs) | Create, alter, and drop tables and indexes, then read the schema back. | SQLite | [Schema builders](/guide/schema) |
+| [`sqlite-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-migrations/src/main.rs) | Run SQL migration files and one inline migration, check `status`, and roll back a batch. | SQLite | [Running migrations](/guide/migrations/running) |
+| [`sqlite-embedded-sql-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-sql-migrations/src/main.rs) | Compile SQL migrations into the binary with `migrations!`, so it needs no files at run time. | SQLite | [Rust migrations](/guide/migrations/rust#embed-a-folder-with-migrations) |
+| [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-rust-migrations/src/main.rs) | Embed Rust migrations and a SQL file from one folder with `migrations!`. | SQLite | [Rust migrations](/guide/migrations/rust) |
+
+## Tooling
+
+| Example | What you learn | Database | Guide |
+| --- | --- | --- | --- |
+| [`cli-migrate-runner`](https://github.com/riipandi/kiseri/blob/main/examples/cli-migrate-runner/src/main.rs) | A `migrate` binary that lets `kiseri migration:run` reach Rust migrations through a runner. | None | [The `kiseri` command](/guide/cli#rust-migrations) |
+
+`cli-migrate-runner` is not a database walkthrough. It is the `migrate` binary that [Rust migrations through a runner](/guide/cli#rust-migrations) describe, and the CLI tests use it as their runner; run it with `cargo run -p example-cli-migrate-runner -- migration:status`.
+
+To add an example, see [Contributing](/guide/contributing) (the "Adding an example" section).
