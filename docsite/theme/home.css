@@ -30,7 +30,6 @@
   align-items: start;
   gap: 64px;
   padding-top: clamp(40px, 6vw, 80px);
-  padding-bottom: clamp(48px, 6vw, 80px);
 }
 
 .k-hero__copy,
@@ -157,12 +156,12 @@ html.dark .k-hero__line--accent {
   text-decoration-color: currentColor;
 }
 
-/* Facts under the hero: one muted row, separated by middots. */
+/* Facts under the install line: a 2 by 2 list, quiet until hovered. */
 .k-trust {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 0;
-  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 8px 32px;
+  margin: 32px 0 0;
   padding: 0;
   color: var(--rp-c-text-2);
   font-size: 0.875rem;
@@ -170,26 +169,31 @@ html.dark .k-hero__line--accent {
 }
 
 .k-trust li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
 }
 
-.k-trust li + li::before {
-  margin-inline: 12px;
-  color: var(--rp-c-text-3);
-  content: '\00b7';
+.k-trust li::before {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--k-teal-500);
+  content: '';
 }
 
 .k-trust a {
   color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--rp-c-divider);
-  text-underline-offset: 3px;
+  text-decoration: none;
   transition: color 0.15s;
 }
 
 .k-trust a:hover {
   color: var(--rp-c-link);
-  text-decoration-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Buttons */
@@ -563,6 +567,103 @@ html.dark .k-hero__line--accent {
   color: #93a1af;
 }
 
+/* The steps beside the transaction example, numbered like the marks in its code. */
+.k-notes {
+  display: grid;
+  gap: 24px;
+  margin: 32px 0 0;
+  padding: 0;
+  counter-reset: k-note;
+  list-style: none;
+}
+
+.k-notes li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+  counter-increment: k-note;
+}
+
+.k-notes li::before,
+.k-line[data-mark]::before {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid color-mix(in srgb, var(--k-teal-500) 70%, transparent);
+  border-radius: 50%;
+  color: var(--k-teal-700);
+  font-family: var(--rp-font-family-base);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.k-notes li::before {
+  grid-row: span 2;
+  margin-top: 1px;
+  content: counter(k-note);
+}
+
+.k-notes strong {
+  grid-column: 2;
+  color: var(--rp-c-text-0);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.k-notes span {
+  grid-column: 2;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.k-notes code {
+  font-family: var(--rp-font-family-mono);
+  font-size: 0.9em;
+}
+
+.k-run__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 32px 0 0;
+  font-size: 0.875rem;
+}
+
+.k-run__links a {
+  color: var(--rp-c-text-2);
+}
+
+.k-run__links a:hover {
+  color: var(--rp-c-link);
+}
+
+/* In the dark code card the mark reads as the card's teal. */
+.k-line {
+  display: block;
+}
+
+.k-line::before {
+  display: inline-block;
+  width: 20px;
+  margin-right: 14px;
+  content: '';
+  vertical-align: middle;
+}
+
+.k-line[data-mark]::before {
+  margin-right: 14px;
+  border-color: #5eead480;
+  color: #5eead4;
+  content: attr(data-mark);
+  font-size: 0.6875rem;
+  vertical-align: middle;
+}
+
 /* Features: one row per idea, separated by hairlines. */
 .k-features {
   margin: 32px 0 0;
@@ -888,6 +989,12 @@ html.dark .k-hero__line--accent {
 
 /* On a phone the command needs the room: the button keeps its icon, which turns into a check once copied,
    and the label stays for screen readers. */
+@media (max-width: 560px) {
+  .k-trust {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 480px) {
   .k-copy__label {
     position: absolute;

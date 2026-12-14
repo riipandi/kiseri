@@ -17,22 +17,29 @@ const trust = [
   ['Known limitations', '/guide/limitations'],
 ] as const;
 
-const transactionExample = `let id = db.transaction(async |trx| {
-    let harry = trx
-        .insert_into("wizard")
-        .values([("first_name", "Harry".into()), ("last_name", "Potter".into())])
-        .returning("id")
-        .execute_take_first_or_throw()
-        .await?;
-    let id: i64 = harry.get("id")?;
-    trx.insert_into("owl")
-        .values([("name", "Hedwig".into()), ("wizard_id", id.into())])
-        .execute_result()
-        .await?;
-    Ok::<_, Error>(id)
-})
-.await?;
-println!("wizard {id} has an owl");`;
+// The number marks a line that a step in the text below the heading explains.
+const transactionExample = [
+  ['let id = db.transaction(async |trx| {'],
+  ['    let wizard = trx.insert_into("wizard")'],
+  ['        .values([("first_name", "Harry".into()), ("last_name", "Potter".into())])'],
+  ['        .returning("id")', 1],
+  ['        .execute_take_first_or_throw().await?;'],
+  ['    let id: i64 = wizard.get("id")?;'],
+  ['    trx.insert_into("owl")'],
+  ['        .values([("name", "Hedwig".into()), ("wizard_id", id.into())])', 2],
+  ['        .execute_result().await?;'],
+  ['    Ok::<_, Error>(id)', 3],
+  ['})'],
+  ['.await?;'],
+  ['println!("wizard {id} has an owl");'],
+] as const;
+
+const steps = [
+  ['Insert and get the id back', '`returning` and `execute_take_first_or_throw` hand back the new row.'],
+  ['Use it in the next insert', 'The owl row points at the wizard it was just given.'],
+  ['Commit on `Ok`, roll back on `Err`', 'The closure result ends the transaction.'],
+] as const;
+
 
 const features = [
   {
@@ -92,6 +99,9 @@ const S = ({ children }: { children: ReactNode }) => <span className="k-tok-str"
 const F = ({ children }: { children: ReactNode }) => <span className="k-tok-fn">{children}</span>;
 const P = ({ children }: { children: ReactNode }) => <span className="k-tok-punct">{children}</span>;
 const V = ({ children }: { children: ReactNode }) => <span className="k-tok-param">{children}</span>;
+
+// Text with `code` spans.
+const withCode = (text: string) => text.split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
 
 // A small tokenizer for the Rust snippets: strings, keywords, called names, and punctuation.
 const tokenRe = /("[^"]*"|\b(?:let|async|await|Ok)\b|\b[a-z_][a-z0-9_]*(?=\()|[()[\]{}.,;:=|?<>]+)/g;
@@ -335,7 +345,13 @@ function RunExample() {
         <span className="k-demo__note">SQLite, in a transaction</span>
       </div>
       <pre className="k-pane__code k-pane__code--tight" tabIndex={0} aria-label="Rust transaction example">
-        <code>{highlight(transactionExample)}</code>
+        <code>
+          {transactionExample.map(([line, mark], i) => (
+            <span key={i} className="k-line" data-mark={mark}>
+              {highlight(line)}
+            </span>
+          ))}
+        </code>
       </pre>
       <div className="k-pane__params">
         <span>Output</span>
@@ -387,31 +403,34 @@ export function Home() {
               Unreleased
             </Link>
           </div>
+          <ul className="k-trust" aria-label="Facts">
+            {trust.map(([text, href]) => (
+              <li key={text}>{href.startsWith('/') ? <Link href={href}>{text}</Link> : <a href={href}>{text}</a>}</li>
+            ))}
+          </ul>
         </div>
         <div className="k-hero__demo">
           <Demo />
         </div>
       </section>
 
-      <div className="k-wrap">
-        <ul className="k-trust" aria-label="Facts">
-          {trust.map(([text, href]) => (
-            <li key={text}>
-              {href.startsWith('/') ? <Link href={href}>{text}</Link> : <a href={href}>{text}</a>}
-            </li>
-          ))}
-        </ul>
-      </div>
-
       <section className="k-run k-wrap" aria-labelledby="k-run-title">
         <div className="k-run__copy">
           <h2 id="k-run-title" className="k-section__title">
             Run the same chain
           </h2>
-          <p className="k-section__lead">
-            Point it at a driver and it executes. A transaction commits when the closure returns <code>Ok</code> and rolls back on <code>Err</code>, and{' '}
-            <code>returning</code> hands back the new id. Read more in <Link href="/guide/transactions">Transactions</Link> and{' '}
-            <Link href="/guide/running-queries">Running queries</Link>.
+          <p className="k-section__lead">Point the same builder at a driver and it runs.</p>
+          <ol className="k-notes">
+            {steps.map(([title, text]) => (
+              <li key={title}>
+                <strong>{withCode(title)}</strong>
+                <span>{withCode(text)}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="k-run__links">
+            <Link href="/guide/transactions">Transactions</Link>
+            <Link href="/guide/running-queries">Running queries</Link>
           </p>
         </div>
         <RunExample />
