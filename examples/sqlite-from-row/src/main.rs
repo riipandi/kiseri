@@ -4,9 +4,8 @@
 //!
 //! Run it with `cargo run -p example-sqlite-from-row`.
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{Error, FromRow, Kiseri};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 /// Each field reads the column of the same name.
 #[derive(Debug, FromRow)]

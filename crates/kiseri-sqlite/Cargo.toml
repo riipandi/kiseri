@@ -12,9 +12,9 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-futures-core.workspace = true
 kiseri.workspace = true
-rusqlite.workspace = true
+futures-core = { workspace = true, optional = true }
+rusqlite = { workspace = true, optional = true }
 
 [dev-dependencies]
 jiff.workspace = true
@@ -25,7 +25,12 @@ tokio.workspace = true
 uuid.workspace = true
 
 [features]
-# No feature is on by default; each forwards to the feature of `kiseri` that adds the `Value` variants.
+default = ["driver"]
+# `SqliteDriver` and the `rusqlite` it wraps. Without it the crate is the dialect alone (compiler,
+# adapter, introspector), which compiles SQLite SQL with no C library, and a driver crate for
+# another SQLite-family database can take the compiler from here.
+driver = ["dep:rusqlite", "dep:futures-core"]
+# Each forwards to the feature of `kiseri` that adds the `Value` variants.
 json = ["kiseri/json"]
 uuid = ["kiseri/uuid"]
 jiff = ["kiseri/jiff"]

@@ -26,7 +26,7 @@ path = "src/lib.rs"
 [features]
 default = ["postgres", "sqlite"]
 postgres = ["dep:kiseri-postgres"]
-sqlite = ["dep:kiseri-sqlite"]
+sqlite = ["dep:kiseri-sqlite", "kiseri-sqlite/driver"]
 
 [dependencies]
 # The `json`, `uuid`, and `jiff` value types are always on: `kiseri sql` prints them, and a Postgres

@@ -1,5 +1,5 @@
-//! The dialects, as in Kysely's `dialect/` folder: each holds a query compiler and an adapter.
-//! The drivers live in the driver crates.
+//! The [`Dialect`] and [`DialectAdapter`] traits, and the Postgres dialect. Each other database has
+//! its dialect in its driver crate (`kiseri-sqlite`).
 //!
 //! Since v0.1.0.
 
@@ -8,7 +8,6 @@
 mod dialect;
 mod dialect_adapter;
 pub mod postgres;
-pub mod sqlite;
 
 pub use dialect::Dialect;
 pub use dialect_adapter::DialectAdapter;

@@ -7,7 +7,7 @@ A dialect-aware SQL query builder for Rust. You build queries with method chains
 ## What it holds
 
 - The query builders (`select_from`, `insert_into`, `update_table`, `delete_from`), the expression builder, and the `sql` helpers.
-- The SQL compilers and adapters for SQLite and PostgreSQL. `Kiseri::new(SqliteDialect::new(driver))` runs queries; `Kiseri::new(PostgresDialect::compile_only())` and its SQLite twin only compile them.
+- The default query compiler, and the PostgreSQL compiler and adapter. The SQLite ones are in `kiseri-sqlite`: `Kiseri::new(SqliteDialect::new(driver))` runs queries; `Kiseri::new(PostgresDialect::compile_only())` and `SqliteDialect::compile_only()` only compile them.
 - The execute methods (`execute`, `execute_take_first`, `execute_as`, `stream`), `Row` and `FromRow`, transactions with savepoints, and query cancellation.
 - The traits a database driver implements (`Driver`, `DatabaseConnection`). This crate talks to no database by itself: add a driver crate.
 - The schema builders (`create_table`, `alter_table`, `drop_table`, `create_index`, `drop_index`) and schema introspection (`db.introspection().get_tables()`).

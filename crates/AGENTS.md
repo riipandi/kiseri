@@ -2,9 +2,9 @@
 
 The published crates. Rules: `.agents/docs/rust.md`; decisions: `.agents/docs/architecture.md`.
 
-- Dependency direction: `kiseri` depends on no database driver and only on `kiseri-macros` (optional, `macros` feature); `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, and `kiseri-libsql` depend on `kiseri` only; `kiseri-cli` may depend on all of them. A driver crate never depends on another driver crate.
+- Dependency direction: `kiseri` depends on no database driver and only on `kiseri-macros` (optional, `macros` feature); `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, and `kiseri-libsql` depend on `kiseri` only; `kiseri-cli` may depend on all of them. A driver crate never depends on another driver crate's driver.
 - Only `kiseri-postgres` and `kiseri-cli` use tokio; every other crate is runtime-neutral (`kiseri-sqlite` has `tokio` as a dev-dependency, to run the README example as a doc test).
-- As in Kysely, `kiseri` carries every dialect's compiler, adapter, and introspector (`DefaultQueryCompiler`, then the SQLite and Postgres overrides); a driver crate holds only its `Driver` and connection, and picks the compiler. Turso and libSQL use the SQLite compiler.
+- A database's compiler, adapter, introspector, and `Dialect` live in its driver crate (`src/dialect/`, exported at the crate root), and the driver behind the crate's default `driver` feature; `kiseri` keeps the traits and `DefaultQueryCompiler`. Turso and libSQL will use the SQLite dialect through `kiseri-sqlite` with `default-features = false`. A new dialect needs only public items of `kiseri` (`introspection::query`, `driver::NoDriver`, `migration::DEFAULT_MIGRATION_TABLE`). `kiseri` has the dialect crates as path-only dev-dependencies for its integration tests, so its unit tests cannot use them.
 - Values are always bound as parameters; identifiers always pass through the dialect's quoting. A raw-SQL helper says so in its name and its doc.
 - Dependencies are declared once in `[workspace.dependencies]` with the full `"x.y.z"` and only the features used; each crate sets `[lints] workspace = true` and inherits the `[workspace.package]` fields.
 - Public items are documented (`missing_docs` is an error under clippy); the rest is `pub(crate)` (`unreachable_pub = "deny"`). `unsafe` is denied.

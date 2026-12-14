@@ -4,9 +4,8 @@
 //! Run it with `cargo run -p example-sqlite-migrations`.
 
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::migration::{Migration, Migrator, read_sql_dir};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> kiseri::Result<()> {

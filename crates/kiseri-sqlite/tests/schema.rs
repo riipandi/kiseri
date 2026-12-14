@@ -1,13 +1,13 @@
 //! DDL against an in-memory SQLite database.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri::dialect::sqlite::SqliteQueryCompiler;
 use kiseri::driver::Driver;
 use kiseri::operation_node::*;
 use kiseri::{Kiseri, QueryCompiler, QueryId, Value};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver, SqliteQueryCompiler};
 
 use common::block_on;
 

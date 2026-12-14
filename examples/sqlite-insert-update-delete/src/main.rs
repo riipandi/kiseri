@@ -3,10 +3,9 @@
 //!
 //! Run it with `cargo run -p example-sqlite-insert-update-delete`.
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::sql;
 use kiseri::{Kiseri, Value};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> kiseri::Result<()> {

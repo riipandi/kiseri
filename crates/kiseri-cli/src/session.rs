@@ -126,9 +126,6 @@ pub(crate) fn word(text: &'static str) -> ExpressionNode {
 
 #[cfg(test)]
 mod tests {
-    use kiseri::dialect::postgres::PostgresDialect;
-    use kiseri::dialect::sqlite::SqliteDialect;
-
     use super::*;
 
     fn sql(dialect: impl Dialect, root: &RootNode) -> String {
@@ -141,18 +138,24 @@ mod tests {
 
     #[test]
     fn names_are_quoted_and_doubled() {
+        use kiseri::dialect::postgres::PostgresDialect;
+
         let create = statement("create database ", vec![identifier("hogwarts\"; drop table wizard; --")]);
         assert_eq!(
             sql(PostgresDialect::compile_only(), &create),
             r#"create database "hogwarts""; drop table wizard; --""#
         );
-        let drop = statement(
-            "drop view if exists ",
-            vec![table(Some("great hall"), "house"), word(" cascade")],
-        );
-        assert_eq!(
-            sql(SqliteDialect::compile_only(), &drop),
-            r#"drop view if exists "great hall"."house" cascade"#
-        );
+        // The SQLite compiler is in a driver crate, which the CLI links only with the feature.
+        #[cfg(feature = "sqlite")]
+        {
+            let drop = statement(
+                "drop view if exists ",
+                vec![table(Some("great hall"), "house"), word(" cascade")],
+            );
+            assert_eq!(
+                sql(kiseri_sqlite::SqliteDialect::compile_only(), &drop),
+                r#"drop view if exists "great hall"."house" cascade"#
+            );
+        }
     }
 }

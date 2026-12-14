@@ -1,13 +1,14 @@
 //! The single connection: waiting for it, the timeout, and what frees it.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use std::time::{Duration, Instant};
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::driver::Driver;
 use kiseri::{Error, Kiseri};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 use common::{block_on, raw, run, seeded};
 

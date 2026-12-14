@@ -112,6 +112,7 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K65 | One-off queries | kysely-ctl has no command that runs SQL | `kiseri sql "<query>"` runs one statement and prints an aligned text table (header, rule, rows, `(N rows)`), or with `--json` one array of row objects in column order; a statement without rows prints `N rows affected` | D12, D63 |
 | K66 | Splitting a SQL script into statements | None: a migration is a function, and kysely-ctl seeds are TypeScript modules | `kiseri::migration::split_statements(text)` splits a script with the migration parser, so `-- +kiseri StatementBegin` and `StatementEnd` keep a function body whole; the `Up`, `Down`, and `NO TRANSACTION` markers are errors in a script | D64 |
 | K67 | Seeds | kysely-ctl runs the exported `seed` function of each TypeScript file in `readdir` order, with no transaction | Each seed is a `.sql` file, run in file name order, each in its own transaction, stopping at the first error with that seed rolled back; an `.rs` file is an error; `seed:create` writes a SQL file with no version prefix; every seed is read and split before the first one runs | D29, D64 |
+| K68 | Where a dialect lives | `kysely` ships every dialect (compiler, adapter, introspector) beside the core; the driver is whatever the user passes in | Each dialect is in its driver crate (SQLite in `kiseri-sqlite`), and the core holds only the traits and the default compiler; the driver is behind a default `driver` feature, so `default-features = false` gives the dialect alone | D65 |
 
 ## Decisions
 
@@ -154,7 +155,9 @@ The CLI picks the dialect at runtime, so `Dialect`, `Driver`, and `Connection` a
 
 Rejected: a clonable `trx` handle as in Kysely (keeps the deadlock); the guard alone (drops Kysely's main form); SQLx's `Executor<'c>`.
 
-### D7. Compilers, adapters, and introspectors live in `kiseri`; driver crates hold drivers only (owner, 2026-12-11)
+### D7. Compilers, adapters, and introspectors live in `kiseri`; driver crates hold drivers only (owner, 2026-12-11; superseded by D65)
+
+Superseded by D65: each dialect moved into its driver crate. The record below stands as history.
 
 As Kysely ships every dialect's compiler in `kysely`. `kiseri-sqlite`, `kiseri-turso`, and `kiseri-libsql` share the SQLite compiler with no dependency between them.
 
@@ -433,7 +436,7 @@ Rejected: a separate sealed `CustomOp` type (leaves `RawNode` constructible by a
 
 ### D39. Drivers plug into the core dialects; the driver owns the acquire timeout (owner, 2026-12-12)
 
-`SqliteDialect::new(driver)` and `PostgresDialect::new(driver)` stay in `kiseri` (D7) and take any `impl Driver` (`crates/kiseri/src/dialect/sqlite/sqlite_dialect.rs:24`); the `Dialect` trait gains `create_driver` and `default_cancel_strategy` (`crates/kiseri/src/dialect/dialect.rs:29`, `dialect.rs:33`). A driver crate builds only its driver: `SqliteDriver::open` and `in_memory`, `PostgresDriver::connect` and `from_pool`. `compile_only()` (`sqlite_dialect.rs:45`) keeps working: its driver, `NoDriver` (public, so a dialect crate outside the core can build on it), returns `Error::NoDriver` on acquire (`crates/kiseri/src/driver/no_driver.rs:16`), where Kysely's `DummyDriver` returns empty results and hides a missing driver.
+`SqliteDialect::new(driver)` (`crates/kiseri-sqlite/src/dialect/sqlite_dialect.rs:25`) and `PostgresDialect::new(driver)` take any `impl Driver` (at the time in `kiseri`, D7; D65 moved them into the driver crates); the `Dialect` trait gains `create_driver` and `default_cancel_strategy` (`crates/kiseri/src/dialect/dialect.rs:29`, `dialect.rs:33`). A driver crate builds only its driver: `SqliteDriver::open` and `in_memory`, `PostgresDriver::connect` and `from_pool`. `compile_only()` (`sqlite_dialect.rs:46`) keeps working: its driver, `NoDriver` (public, so a dialect crate outside the core can build on it), returns `Error::NoDriver` on acquire (`crates/kiseri/src/driver/no_driver.rs:16`), where Kysely's `DummyDriver` returns empty results and hides a missing driver.
 
 The contracts are in `crates/kiseri/src/driver/mod.rs`: `Driver` (`mod.rs:142`, `acquire_connection` and `release_connection`) and `DatabaseConnection` (`mod.rs:161`). Both are object-safe (D5): boxed futures and streams, no generic methods. A connection runs one `CompiledQuery` and returns `QueryResult { rows, num_affected_rows, insert_id }` (`mod.rs:121`), Kysely's `QueryResult` without `numChangedRows`, which only MySQL reports.
 
@@ -443,7 +446,7 @@ Where the build differs from the plan's wording or from Kysely:
 - `stream_query(query, chunk_size)` (`mod.rs:168`) yields `QueryResult` chunks of at most `chunk_size` rows, as Kysely's `streamQuery` takes a `chunkSize` and yields `QueryResult`s. Core flattens the chunks into rows (`Chunks` and `RowStream`, `crates/kiseri/src/executor.rs`), so the public `stream(chunk_size)` (`crates/kiseri/src/query_builder/mod.rs:253`) takes the size as an argument and yields `Row`s (D19).
 - A connection dropped without `release_connection` must free itself: a cancelled query drops its future, so a driver ties availability to the connection value, not to the release call.
 
-Rejected: dialect types inside the driver crates (duplicates the compiler wiring per driver, against D7); a timeout in the core executor (no timer without a runtime); Kysely's silent `DummyDriver`.
+Rejected: dialect types inside the driver crates (duplicates the compiler wiring per driver, against D7; D65 later adopted them anyway, with the SQLite compiler shared through a dependency on `kiseri-sqlite`); a timeout in the core executor (no timer without a runtime); Kysely's silent `DummyDriver`.
 
 ### D40. Execute methods keep Kysely's names, with typed variants (owner, 2026-12-12)
 
@@ -584,7 +587,7 @@ Rejected: refusing text defaults (the most common default); one escaping for bot
 
 Where kiseri differs from Kysely's queries:
 
-- SQLite hides `sqlite_` tables with an escaped underscore; Kysely's `not like 'sqlite_%'` also hides a table such as `sqliteX` (`crates/kiseri/src/dialect/sqlite/sqlite_introspector.rs`).
+- SQLite hides `sqlite_` tables with an escaped underscore; Kysely's `not like 'sqlite_%'` also hides a table such as `sqliteX` (`crates/kiseri-sqlite/src/dialect/sqlite_introspector.rs`).
 - Postgres checks `has_schema_privilege` by schema oid and finds an auto-increment column through `pg_depend`, so a schema that another session drops mid-query cannot fail the call; Kysely uses the schema name and `pg_get_serial_sequence`, which resolves the table by name (`crates/kiseri/src/dialect/postgres/postgres_introspector.rs`).
 - `TableMetadata.is_foreign` marks a Postgres foreign table (approved, D50).
 
@@ -592,7 +595,7 @@ The introspector hides only the default migration table name: a migrator configu
 
 ### D54. Migration locks on the adapter; Postgres polls `pg_try_advisory_lock` (owner, 2026-12-13)
 
-`DialectAdapter` gains `acquire_migration_lock` and `release_migration_lock` (`crates/kiseri/src/dialect/dialect_adapter.rs:29`, `:35`), taking the `QueryCreator` of the connection the migrator holds; the default takes no lock, which is right for SQLite's single connection (D24). `SqliteAdapter::supports_transactional_ddl` is `true` (`crates/kiseri/src/dialect/sqlite/sqlite_adapter.rs:21`): SQLite rolls DDL back, and a Migrator test proves it. Kysely's value is `false` out of caution.
+`DialectAdapter` gains `acquire_migration_lock` and `release_migration_lock` (`crates/kiseri/src/dialect/dialect_adapter.rs:29`, `:35`), taking the `QueryCreator` of the connection the migrator holds; the default takes no lock, which is right for SQLite's single connection (D24). `SqliteAdapter::supports_transactional_ddl` is `true` (`crates/kiseri-sqlite/src/dialect/sqlite_adapter.rs:21`): SQLite rolls DDL back, and a Migrator test proves it. Kysely's value is `false` out of caution.
 
 Postgres takes an advisory lock on Kysely's key (`LOCK_KEY`, `crates/kiseri/src/dialect/postgres/postgres_adapter.rs:12`) by polling `pg_try_advisory_lock` and sleeping `select pg_sleep(0.1)` on the server between attempts, for one hour at most (`LOCK_TIMEOUT`, `:15`, measured with `std::time::Instant`). The timeout is `MigrationError::LockTimeout { waited }` (`Error::Migration`), so a caller can match it and retry later or alert; it reports how long the run waited. Kysely's one blocking `pg_advisory_lock` under a `lock_timeout` keeps the waiter's snapshot open for the whole wait, and a holder running `create index concurrently` waits for every older snapshot: each waits for the other and Postgres reports `40P01`. A sleeping statement holds its snapshot for 100 ms at most and waits on no lock, so the cycle cannot form; core needs no timer. The cost is up to 100 ms of latency to take a released lock, and no fairness between waiters. `a_waiting_migrator_does_not_deadlock_create_index_concurrently` (`crates/kiseri-postgres/tests/migration.rs`) fails with `40P01` on the blocking statement and passes on the loop. The sleep selects a boolean from its `void` result, since `kiseri-postgres` cannot decode `void` into a `Value`.
 
@@ -720,3 +723,17 @@ Each seed runs through `Session::run_in_transaction`: the statements compile fir
 Where this differs from kysely-ctl: K66 and K67.
 
 Rejected: `.rs` seeds and a `kiseri::seeds!` macro (owner pick Q2: new public surface with no user yet; roadmap entry RI-6); recording applied seeds in a table (D29); one transaction for every seed (a late failure would discard seeds that were fine).
+
+### D65. Each dialect lives in its driver crate, and the driver is a default feature of it (owner, 2026-12-14; plan-00006 P1 to P4, Q1, Q2)
+
+The compiler, adapter, introspector, and `Dialect` of a database sit in the crate of its driver, under `src/dialect/`, and the crate exports them at its root beside the driver: `SqliteDialect`, `SqliteQueryCompiler`, `SqliteAdapter`, `SqliteIntrospector` from `kiseri-sqlite` (`use kiseri_sqlite::{SqliteDialect, SqliteDriver};`). `kiseri::dialect` keeps the `Dialect` and `DialectAdapter` traits, and `kiseri` keeps `DefaultQueryCompiler`; the core names no SQLite type and holds no alias for the old path (no backward compatibility). This reverses D7, whose reason (Turso and libSQL share the SQLite compiler) is met another way: those crates will depend on `kiseri-sqlite` with `default-features = false`. The rule that a driver crate never depends on another now reads "never on another's driver": the dependency is on the dialect alone and pulls in no driver.
+
+The driver is the default feature `driver` of its crate: `rusqlite` and `futures-core` are optional dependencies behind it, and `SqliteDriver` with its worker, channels, and error mapping compile only with it. `cargo tree -p kiseri-sqlite --no-default-features` shows no `rusqlite`, so a compile-only user or a driver for another SQLite-family database does not build the bundled C library. The `json`, `uuid`, and `jiff` features forward to `kiseri` with or without `driver`. `kiseri-cli`'s `sqlite` feature turns `kiseri-sqlite/driver` on.
+
+The core makes three items public that a dialect outside it needs, and nothing more: `driver::NoDriver` (what `compile_only()` is built on), `migration::DEFAULT_MIGRATION_TABLE` (the table name an introspector hides), and `introspection::query(db, AssertSqlSafe<&'static str>, Vec<Value>)`, which runs a dialect's own fixed statement (a catalog query, an advisory-lock call) with its values bound. The text arrives as a `'static` string through `AssertSqlSafe`, the seal every raw path uses, so the statements of the dialects became literals (`concat!` over a macro per variant; the text is unchanged). A third-party dialect crate, a MySQL one for example, can be written with the same public items.
+
+The SQL snapshot tests stay in the core, side by side per dialect as Kysely's `testSql` does. `kiseri` takes the dialect crates as path-only dev-dependencies with `default-features = false` (no `version`, so `cargo publish` drops them and the cycle never reaches the registry). A `#[cfg(test)]` unit test in `kiseri` cannot use them, because the dev-dependency cycle links a second copy of `kiseri` into unit tests; a test of dialect SQL lives in `crates/kiseri/tests/` (`query_builder.rs`, `query_compiler.rs`, `ddl_compiler.rs`, `kiseri_instance.rs`, `migrator_compile_only.rs`), and rustdoc examples in the core may use the dialect crates, since doc tests link the normal library.
+
+Where this differs from Kysely: K68.
+
+Rejected: re-exporting the core types from the driver crates (the core would still name two databases); a `kiseri-sqlite-core` crate per dialect (a crate more per database, and the default feature makes it unnecessary); no feature gate (every compile-only user and every SQLite-family driver would build the C library); `rusqlite` as the feature name (a different name per crate); an executable raw builder (`sql::raw(..).execute(&db)`) as the statement runner (new builder API larger than this move needs).

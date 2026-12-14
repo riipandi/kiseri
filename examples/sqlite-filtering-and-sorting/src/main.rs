@@ -4,9 +4,8 @@
 //!
 //! Run it with `cargo run -p example-sqlite-filtering-and-sorting`.
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{Error, Kiseri, Row};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 fn names(rows: &[Row]) -> kiseri::Result<Vec<String>> {
     rows.iter().map(|row| row.get("first_name")).collect()

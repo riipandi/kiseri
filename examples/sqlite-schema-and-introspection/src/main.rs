@@ -3,10 +3,9 @@
 //!
 //! Run it with `cargo run -p example-sqlite-schema-and-introspection`.
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::operation_node::OnModifyForeignAction;
 use kiseri::{Kiseri, Result};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 async fn print_tables(db: &Kiseri) -> Result<()> {
     for table in db.introspection().get_tables().await? {

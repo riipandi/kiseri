@@ -1,5 +1,7 @@
 //! Streaming rows in chunks.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use std::pin::Pin;

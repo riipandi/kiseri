@@ -1,13 +1,14 @@
 //! `kiseri::migrations!` over a folder with one SQL and two Rust migrations, run by the Migrator
 //! on an in-memory SQLite database.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::introspection::DatabaseMetadataOptions;
 use kiseri::migration::{MigrationError, Migrator};
 use kiseri::{Error, Kiseri};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 use common::block_on;
 

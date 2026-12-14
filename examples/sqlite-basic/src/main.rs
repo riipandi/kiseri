@@ -4,8 +4,7 @@
 //! Run it with `cargo run -p example-sqlite-basic`.
 
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 // The SQLite driver needs no async runtime; tokio only runs `main`.
 #[tokio::main(flavor = "current_thread")]

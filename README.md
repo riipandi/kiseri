@@ -29,8 +29,7 @@ This program runs against an in-memory SQLite database: it creates two tables, i
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> kiseri::Result<()> {

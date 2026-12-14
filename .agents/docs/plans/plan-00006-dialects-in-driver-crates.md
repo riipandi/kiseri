@@ -9,8 +9,8 @@ phases:
       note: NoDriver public (Debug, Clone, Default); migration::DEFAULT_MIGRATION_TABLE replaces the private MIGRATION_TABLE and the migrator's own constant; introspection::query public with AssertSqlSafe<&'static str>, so the catalog and lock statements became literals (concat! macros per variant, same text). just verify 702 nextest + 49 doc tests, snapshots unchanged
     - id: 2
       title: Move the SQLite dialect into kiseri-sqlite
-      status: pending
-      note: —
+      status: done
+      note: git mv of the four files plus mod.rs to kiseri-sqlite/src/dialect/; driver feature (default) gates rusqlite, futures-core, and every driver module; kiseri-sqlite has no rusqlite with default-features off. Core unit tests that used SQLite moved to crates/kiseri/tests/ (query_builder.rs, query_compiler.rs, ddl_compiler.rs, kiseri_instance.rs, migrator_compile_only.rs) with a path-only dev-dependency; rustdoc, CLI, 11 examples, README updated. K68 and D65 added, D7 superseded. The SQLite introspector unit test moved with its file
     - id: 3
       title: Move the Postgres dialect into kiseri-postgres
       status: pending

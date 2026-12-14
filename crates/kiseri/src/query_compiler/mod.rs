@@ -28,8 +28,3 @@ pub trait QueryCompiler: Send + Sync {
     /// immediate value that cannot be written into SQL.
     fn compile_query(&self, node: &RootNode, query_id: QueryId) -> Result<CompiledQuery>;
 }
-
-#[cfg(test)]
-mod ddl_tests;
-#[cfg(test)]
-mod tests;

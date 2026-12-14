@@ -3,9 +3,8 @@
 //!
 //! Run it with `cargo run -p example-sqlite-transactions`.
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{Error, Kiseri};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 async fn vault(db: &Kiseri) -> kiseri::Result<Vec<String>> {
     let rows = db

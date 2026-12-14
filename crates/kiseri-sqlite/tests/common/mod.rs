@@ -7,11 +7,10 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::{self, Thread};
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::driver::Driver;
 use kiseri::operation_node::{RawNode, RootNode};
 use kiseri::{CompiledQuery, Kiseri, QueryId, Result};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 /// Runs a future to completion on the current thread; the tests need no async runtime.
 pub(crate) fn block_on<T>(future: impl Future<Output = T>) -> T {

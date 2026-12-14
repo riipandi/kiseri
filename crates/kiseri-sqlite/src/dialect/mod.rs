@@ -1,5 +1,5 @@
-//! The SQLite query compiler and adapter, as in Kysely's `dialect/sqlite/` folder. Turso and
-//! libSQL use the same compiler.
+//! The SQLite dialect: its query compiler, adapter, introspector, and the [`SqliteDialect`] that
+//! ties them to a driver. The Turso and libSQL crates use the same compiler.
 //!
 //! Since v0.1.0.
 

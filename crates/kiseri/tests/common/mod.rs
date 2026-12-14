@@ -4,8 +4,8 @@
 #![allow(dead_code)]
 
 use kiseri::dialect::postgres::PostgresDialect;
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{CompiledQuery, Kiseri, Result, Value};
+use kiseri_sqlite::SqliteDialect;
 
 /// The SQL and parameters one dialect must produce.
 pub(crate) struct Expected {
