@@ -143,11 +143,11 @@ fn a_statement_block_keeps_a_trigger_body_in_one_statement() {
     let project = migrated("seed_block");
     project.write(
         "seeds/a_trigger.sql",
-        "-- +kiseri StatementBegin\n\
+        "-- +kiseri-statement-begin\n\
          create trigger shout after insert on wizard begin\n\
          \x20 insert into house (name) values ('house of ' || new.first_name);\n\
          end;\n\
-         -- +kiseri StatementEnd\n\
+         -- +kiseri-statement-end\n\
          insert into wizard (first_name) values ('Luna');\n",
     );
     project.kiseri(&["seed:run"]).ok();

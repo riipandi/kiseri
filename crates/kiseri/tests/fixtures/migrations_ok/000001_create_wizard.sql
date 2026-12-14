@@ -1,4 +1,4 @@
--- +kiseri Up
+-- +kiseri-up
 select 1;
--- +kiseri Down
+-- +kiseri-down
 select 2;

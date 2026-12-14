@@ -33,7 +33,7 @@ async fn main() -> kiseri::Result<()> {
         println!("  {first_name} {last_name}: {}", wand.as_deref().unwrap_or("no wand yet"));
     }
 
-    // A rollback undoes the newest batch whole, running each `Down` section in reverse order.
+    // A rollback undoes the newest batch whole, running each `-- +kiseri-down` section in reverse order.
     let undone = migrator.rollback_batch().await?;
     println!("{} rolled back", undone.len());
     print_status(&migrator).await?;

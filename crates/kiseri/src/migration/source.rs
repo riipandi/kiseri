@@ -87,7 +87,7 @@ mod tests {
         }
     }
 
-    const SQL: &str = "-- +kiseri Up\nselect 1;\n";
+    const SQL: &str = "-- +kiseri-up\nselect 1;\n";
 
     fn migration_error(result: Result<Vec<Migration>>) -> MigrationError {
         match result {

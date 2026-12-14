@@ -37,7 +37,7 @@ type FailedHook = Arc<dyn Fn(&MigrationInfo, &Error) + Send + Sync>;
 ///
 /// Each migration runs in its own transaction and its row is written in the same one, so a
 /// failure leaves neither its changes nor its row, and the migrations before it keep theirs. A
-/// migration that opts out (`-- +kiseri NO TRANSACTION`, `Migration::transaction(false)`) runs
+/// migration that opts out (`-- +kiseri-no-transaction`, `Migration::transaction(false)`) runs
 /// on its own, and a database that cannot roll DDL back runs every migration that way.
 ///
 /// A batch is every migration one run applied: [`rollback_batch`](Self::rollback_batch) undoes
@@ -51,9 +51,9 @@ type FailedHook = Arc<dyn Fn(&MigrationInfo, &Error) + Send + Sync>;
 /// # async fn run(db: Kiseri) -> kiseri::Result<()> {
 /// let migrations = [Migration::sql(
 ///     "000001_create_wizard_table.sql",
-///     "-- +kiseri Up\n\
+///     "-- +kiseri-up\n\
 ///      create table wizard (id integer primary key, first_name text not null);\n\
-///      -- +kiseri Down\n\
+///      -- +kiseri-down\n\
 ///      drop table wizard;\n",
 /// )];
 /// let migrator = Migrator::new(&db, migrations).on_migrated(|result| println!("{} ran", result.name));

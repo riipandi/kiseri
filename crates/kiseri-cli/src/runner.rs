@@ -274,7 +274,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kiseri-cli-runner-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("000001_create_wizard_table.sql"), "-- +kiseri Up\n").unwrap();
+        fs::write(dir.join("000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
         let status = Cmd::Migration(MigrationCommand::Status);
         assert!(!needed(&status, &dir));
         fs::write(dir.join("000002_add_owl.rs"), "").unwrap();

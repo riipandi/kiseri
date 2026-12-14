@@ -45,8 +45,8 @@ fn create_numbers_the_files_and_picks_the_template_from_the_name() {
         ]
     );
     let wizard = project.read("migrations/000001_create_wizard_table.sql");
-    assert!(wizard.starts_with("-- +kiseri Up\ncreate table wizard ("), "{wizard}");
-    assert!(wizard.ends_with("-- +kiseri Down\ndrop table wizard;\n"), "{wizard}");
+    assert!(wizard.starts_with("-- +kiseri-up\ncreate table wizard ("), "{wizard}");
+    assert!(wizard.ends_with("-- +kiseri-down\ndrop table wizard;\n"), "{wizard}");
     assert!(
         project
             .read("migrations/000003_add_house_id_to_wizard.sql")
@@ -121,7 +121,7 @@ fn run_stops_at_a_failing_migration_and_keeps_the_ones_before_it() {
     project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write(
         "migrations/000002_create_house_table.sql",
-        "-- +kiseri Up\ncreate table house (id integer primary key);\ninsert into azkaban values (1);\n",
+        "-- +kiseri-up\ncreate table house (id integer primary key);\ninsert into azkaban values (1);\n",
     );
     let run = project.kiseri(&["migration:run"]).failed();
     assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
@@ -133,9 +133,26 @@ fn run_stops_at_a_failing_migration_and_keeps_the_ones_before_it() {
 #[test]
 fn a_bad_migration_file_fails_before_the_database_opens() {
     let project = Project::sqlite("bad-file");
-    project.write("migrations/wizard.sql", "-- +kiseri Up\nselect 1;\n");
+    project.write("migrations/wizard.sql", "-- +kiseri-up\nselect 1;\n");
     let run = project.kiseri(&["migration:run"]).failed();
     assert!(run.stderr.contains("wizard.sql"), "{}", run.stderr);
+    assert!(!project.exists("hogwarts.db"));
+}
+
+#[test]
+fn an_old_style_marker_fails_naming_its_replacement() {
+    let project = Project::sqlite("old-marker");
+    project.write(
+        "migrations/000001_create_wizard_table.sql",
+        "-- +kiseri Up\ncreate table wizard (id integer primary key);\n",
+    );
+    let run = project.kiseri(&["migration:run"]).failed();
+    assert!(
+        run.stderr.contains("use `-- +kiseri-up` instead of `-- +kiseri Up`"),
+        "{}",
+        run.stderr
+    );
+    assert!(run.stderr.contains("000001_create_wizard_table.sql"), "{}", run.stderr);
     assert!(!project.exists("hogwarts.db"));
 }
 
@@ -183,7 +200,7 @@ fn rollback_undoes_the_last_batch() {
     // The rolled-back migration is pending again, so it shares a batch with the next new one.
     project.write(
         "migrations/000004_add_owl_table.sql",
-        "-- +kiseri Up\ncreate table owl (id integer);\n-- +kiseri Down\ndrop table owl;\n",
+        "-- +kiseri-up\ncreate table owl (id integer);\n-- +kiseri-down\ndrop table owl;\n",
     );
     project.kiseri(&["migration:run"]).ok();
     let both = project.kiseri(&["migration:rollback"]).ok();

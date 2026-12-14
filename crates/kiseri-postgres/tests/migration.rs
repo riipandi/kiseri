@@ -30,9 +30,9 @@ fn sql_file(file: &str, up: &str, down: &str) -> Migration {
     let down = if down.is_empty() {
         String::new()
     } else {
-        format!("-- +kiseri Down\n{down}\n")
+        format!("-- +kiseri-down\n{down}\n")
     };
-    Migration::sql(file, &format!("-- +kiseri Up\n{up}\n{down}"))
+    Migration::sql(file, &format!("-- +kiseri-up\n{up}\n{down}"))
 }
 
 fn owl() -> Migration {
@@ -63,10 +63,10 @@ async fn no_transaction_runs_create_index_concurrently() {
     let fixture = Fixture::new().await;
     let index = Migration::sql(
         "000001_index_wizard_last_name.sql",
-        "-- +kiseri NO TRANSACTION\n\
-         -- +kiseri Up\n\
+        "-- +kiseri-no-transaction\n\
+         -- +kiseri-up\n\
          create index concurrently wizard_last_name_idx on wizard (last_name);\n\
-         -- +kiseri Down\n\
+         -- +kiseri-down\n\
          drop index concurrently wizard_last_name_idx;\n",
     );
     let migrator = Migrator::new(&fixture.db, [index]);
@@ -97,15 +97,15 @@ async fn a_function_inside_a_block_runs_as_one_statement() {
     let fixture = Fixture::new().await;
     let migration = Migration::sql(
         "000001_add_house_count_function.sql",
-        "-- +kiseri Up\n\
-         -- +kiseri StatementBegin\n\
+        "-- +kiseri-up\n\
+         -- +kiseri-statement-begin\n\
          create function house_count() returns bigint as $$\n\
          begin\n\
          \x20 return (select count(*) from house);\n\
          end;\n\
          $$ language plpgsql;\n\
-         -- +kiseri StatementEnd\n\
-         -- +kiseri Down\n\
+         -- +kiseri-statement-end\n\
+         -- +kiseri-down\n\
          drop function house_count();\n",
     );
     Migrator::new(&fixture.db, [migration])
@@ -165,8 +165,8 @@ async fn a_waiting_migrator_does_not_deadlock_create_index_concurrently() {
     let index = || {
         Migration::sql(
             "000001_index_wizard_last_name.sql",
-            "-- +kiseri NO TRANSACTION\n\
-             -- +kiseri Up\n\
+            "-- +kiseri-no-transaction\n\
+             -- +kiseri-up\n\
              select pg_sleep(2) is not null;\n\
              create index concurrently wizard_last_name_idx on wizard (last_name);\n",
         )
