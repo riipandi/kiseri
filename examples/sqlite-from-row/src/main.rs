@@ -2,7 +2,7 @@
 //! `Option` for nullable columns, the `rename`, `default`, `try_from`, and `flatten` attributes, and
 //! the `_as` execute methods.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 05_from_row`.
+//! Run it with `cargo run -p example-sqlite-from-row`.
 
 use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{Error, FromRow, Kiseri};

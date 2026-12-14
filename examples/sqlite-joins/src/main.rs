@@ -1,7 +1,7 @@
 //! Joining houses and wizards: table aliases, `inner_join`, `left_join`, a join with a filter,
 //! `select_all_from`, and grouping with `group_by` and `having`.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 03_joins`.
+//! Run it with `cargo run -p example-sqlite-joins`.
 
 use kiseri::Kiseri;
 use kiseri::dialect::sqlite::SqliteDialect;

@@ -1,7 +1,7 @@
 //! JSON, UUID, and date and time values: how each is stored in SQLite and read back as its Rust
 //! type. Needs the `json`, `uuid`, and `jiff` features of `kiseri-sqlite`.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 11_value_types --features json,uuid,jiff`.
+//! Run it with `cargo run -p example-sqlite-value-types`.
 
 use jiff::Timestamp;
 use jiff::civil::date;

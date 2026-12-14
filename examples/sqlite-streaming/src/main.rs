@@ -1,7 +1,7 @@
 //! Reading a large result a chunk at a time with `stream` and `stream_as`, so the rows are never all
 //! in memory, and stopping early.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 10_streaming`.
+//! Run it with `cargo run -p example-sqlite-streaming`.
 
 use std::future::poll_fn;
 use std::pin::Pin;

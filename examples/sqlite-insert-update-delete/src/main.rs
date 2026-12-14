@@ -1,7 +1,7 @@
 //! Writing rows: multi-row `insert_into`, `returning`, `update_table` with `set`,
 //! `delete_from`, and the counts that `execute_result` reports.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 04_insert_update_delete`.
+//! Run it with `cargo run -p example-sqlite-insert-update-delete`.
 
 use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::sql;

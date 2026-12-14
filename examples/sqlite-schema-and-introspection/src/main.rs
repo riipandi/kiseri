@@ -1,7 +1,7 @@
 //! Changing a database's structure and reading it back: `create_table` with constraints, `alter_table`,
 //! indexes, `drop_table`, and `introspection().get_tables()`.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 08_schema_and_introspection`.
+//! Run it with `cargo run -p example-sqlite-schema-and-introspection`.
 
 use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::operation_node::OnModifyForeignAction;

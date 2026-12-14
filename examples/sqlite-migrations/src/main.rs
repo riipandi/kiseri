@@ -1,7 +1,7 @@
 //! Migrations: SQL files read from a folder plus one written inline, applied by the `Migrator` in a
 //! batch, inspected with `status`, and rolled back.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 09_migrations`.
+//! Run it with `cargo run -p example-sqlite-migrations`.
 
 use kiseri::Kiseri;
 use kiseri::dialect::sqlite::SqliteDialect;
@@ -12,9 +12,9 @@ use kiseri_sqlite::SqliteDriver;
 async fn main() -> kiseri::Result<()> {
     let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
 
-    // `read_sql_dir` reads the folder when the program runs. The path is anchored to this crate so
+    // `read_sql_dir` reads the folder when the program runs. The path is anchored to this example crate so
     // the example works from any directory.
-    let mut migrations = read_sql_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/migrations"))?;
+    let mut migrations = read_sql_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))?;
     // A migration needs no file: the name carries the version (`3`) and the text the `Up` and `Down`.
     migrations.push(Migration::sql(
         "000003_add_wand_column.sql",

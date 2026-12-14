@@ -2,7 +2,7 @@
 //! `order_by`, paging with `limit` and `offset`, and reading one row with `execute_take_first` and
 //! `execute_take_first_or_throw`.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 02_filtering_and_sorting`.
+//! Run it with `cargo run -p example-sqlite-filtering-and-sorting`.
 
 use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{Error, Kiseri, Row};
