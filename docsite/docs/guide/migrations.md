@@ -136,7 +136,7 @@ let migrations = read_sql_dir("migrations")?;
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
+use kiseri_sqlite::SqliteDialect;
 use kiseri::migration::Migrator;
 use kiseri_sqlite::SqliteDriver;
 

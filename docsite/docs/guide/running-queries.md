@@ -19,8 +19,7 @@ A dialect takes a driver, and `Kiseri::new` takes the dialect. `Kiseri` is cheap
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 let driver = SqliteDriver::in_memory()?;
 let db = Kiseri::new(SqliteDialect::new(driver.clone()));
@@ -396,7 +395,7 @@ A dialect made with `compile_only()` has no driver. It compiles queries, and run
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 
 let db = Kiseri::new(PostgresDialect::compile_only());
 let error = db.select_from("wizard").select_all().execute().await.unwrap_err();

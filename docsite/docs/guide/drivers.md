@@ -9,7 +9,7 @@ description: The SQLite and Postgres drivers: how to open them, what runs where,
 Both drivers work in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
 :::
 
-A driver runs the SQL that a dialect compiles. You build a driver, give it to the dialect (`SqliteDialect::new(driver)` or `PostgresDialect::new(driver)`), and give the dialect to `Kiseri::new`.
+A driver runs the SQL that a dialect compiles. You build a driver, give it to the dialect (`SqliteDialect::new(driver)` or `PostgresDialect::new(driver)`), and give the dialect to `Kiseri::new`. Each database has one crate that holds both its dialect and its driver, so `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` is all the imports you need.
 
 | Database | Crate | Built on | Status |
 | --- | --- | --- | --- |
@@ -18,7 +18,28 @@ A driver runs the SQL that a dialect compiles. You build a driver, give it to th
 | Turso (embedded) | `kiseri-turso` | `turso` | Planned: no API yet |
 | Turso Cloud (remote) | `kiseri-libsql` | `libsql` | Planned: no API yet |
 
-Turso and libSQL come after SQLite and Postgres are complete.
+Turso and libSQL come after SQLite and Postgres are complete. They will take the SQLite dialect from `kiseri-sqlite` without its driver.
+
+## Compile-only use without the driver
+
+The driver is the default Cargo feature `driver` of `kiseri-sqlite` and `kiseri-postgres`. With `default-features = false` a crate is the dialect alone: it compiles SQL through `SqliteDialect::compile_only()` or `PostgresDialect::compile_only()` and builds neither `rusqlite` (a C library) nor `tokio-postgres` and `deadpool-postgres`. Use it when you only need the SQL text, or when you write a driver of your own for the same database.
+
+```toml
+[dependencies]
+kiseri = { path = "../kiseri/crates/kiseri" }
+kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", default-features = false }
+```
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+let query = db.select_from("wizard").select_all().where_("house_id", "=", 1).compile()?;
+assert_eq!(query.sql, r#"select * from "wizard" where "house_id" = $1"#);
+```
+
+The `json`, `uuid`, and `jiff` features work with or without `driver`.
 
 ## SQLite
 
@@ -28,8 +49,7 @@ Turso and libSQL come after SQLite and Postgres are complete.
 use std::time::Duration;
 
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 let file = SqliteDriver::open("hogwarts.db")?;
 let db = Kiseri::new(SqliteDialect::new(file));
@@ -71,8 +91,7 @@ SQLite has five storage classes, so some `Value` variants are stored in a form t
 ```rust
 use jiff::civil::date;
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -146,8 +165,7 @@ A transaction starts with a plain `begin`. When a query's future or stream is dr
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
-use kiseri_postgres::PostgresDriver;
+use kiseri_postgres::{PostgresDialect, PostgresDriver};
 
 let driver = PostgresDriver::connect("postgres://hermione:crookshanks@db.example.com:5432/hogwarts")?;
 let db = Kiseri::new(PostgresDialect::new(driver));
@@ -170,8 +188,7 @@ use std::time::Duration;
 use deadpool_postgres::tokio_postgres::Config;
 use deadpool_postgres::{Manager, Pool, Runtime};
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
-use kiseri_postgres::PostgresDriver;
+use kiseri_postgres::{PostgresDialect, PostgresDriver};
 use postgres_native_tls::MakeTlsConnector;
 
 let connector = native_tls::TlsConnector::builder().build().unwrap();
@@ -231,8 +248,7 @@ create table wizard (
 use std::error::Error as _;
 
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
-use kiseri_postgres::PostgresDriver;
+use kiseri_postgres::{PostgresDialect, PostgresDriver};
 
 let driver = PostgresDriver::connect("postgres://hermione:crookshanks@db.example.com:5432/hogwarts")?;
 run_statement(&driver, "create table house (id int4 primary key, name text not null unique)").await?;
@@ -288,8 +304,7 @@ With the `json`, `uuid`, and `jiff` features on `kiseri-postgres`, those `Value`
 ```rust
 use jiff::civil::date;
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
-use kiseri_postgres::PostgresDriver;
+use kiseri_postgres::{PostgresDialect, PostgresDriver};
 use serde_json::json;
 use uuid::Uuid;
 

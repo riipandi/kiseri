@@ -25,8 +25,8 @@ phases:
       note: CLI, examples, and driver tests were updated with phases 2 and 3; this commit finishes the root and crate READMEs, the changelog (Added and Changed), and records phase 4. P5 grep clean outside archive, docsite, and plans; the 11 examples print the same output
     - id: 6
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: nine guide pages re-imported from kiseri_sqlite and kiseri_postgres; drivers.md has a "Compile-only use without the driver" section (driver default feature, default-features = false, run snippet); installation.md crates and features tables, introduction, query-builder, roadmap, comparison, cancellation reworded. All 59 Rust blocks of the changed pages type-checked in a scratch crate with path deps (only blocks that continue an earlier snippet lack their own context), the new snippet ran; just docsite-build and rumdl check docsite pass; the P5 grep over docsite is empty
     - id: 7
       title: Agent docs sync, ledger close, handover
       status: pending

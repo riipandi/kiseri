@@ -42,8 +42,8 @@ A query that compiles can still fail to run or to decode:
 | `Driver(Arc<dyn Error + Send + Sync>)` | A failure that is not the database rejecting a query: I/O, a closed connection, a pool error, a value that cannot be bound. Walk `source()` for the reason |
 
 ```rust
-use kiseri::dialect::postgres::PostgresDialect;
-use kiseri::dialect::sqlite::SqliteDialect;
+use kiseri_postgres::PostgresDialect;
+use kiseri_sqlite::SqliteDialect;
 use kiseri::{Error, Kiseri};
 use kiseri_sqlite::SqliteDriver;
 
@@ -136,7 +136,7 @@ What each driver fills in differs:
 - **Postgres** takes the code, constraint, and table from the server's error response. `as_any()` downcasts to `kiseri_postgres::PostgresError`, and its `db_error()` gives the rest of the server's fields: the detail, the hint, the column, and the schema. The error's own text (`Display` and `Debug`) leaves out the detail and the hint, because for a unique or foreign key violation the detail names the row's values (`Key (name)=(Gryffindor) already exists`). The message itself can still quote a value the server failed to parse, so treat database error text as sensitive when you log it or return it to a client.
 
 ```rust
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 use kiseri::{DatabaseErrorKind, Error, Kiseri};
 use kiseri_postgres::{PostgresDriver, PostgresError};
 

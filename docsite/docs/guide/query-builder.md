@@ -6,14 +6,14 @@ description: Build select, insert, update, and delete queries, compile them to S
 # Query builder
 
 :::warning Unreleased
-The builder, the SQLite and Postgres compilers, and the drivers that run a query on SQLite or Postgres exist in the repository. None of this is released until v0.1.0. The crates on crates.io (0.0.0) have no API, so to try it you need a [git dependency or a local checkout](/guide/installation#try-the-library). Names and signatures can change before the first release that ships it.
+The builder, the dialects for SQLite and Postgres, and the drivers that run a query on SQLite or Postgres exist in the repository. None of this is released until v0.1.0. The crates on crates.io (0.0.0) have no API, so to try it you need a [git dependency or a local checkout](/guide/installation#try-the-library). Names and signatures can change before the first release that ships it.
 :::
 
-A query is a method chain that reads like the SQL it produces. You pick a dialect once, build the query, and call `compile()`. The snippets on this page use `compile_only()`, a dialect without a driver, so they show the SQL without needing a database. To run a query, give the dialect a driver: see [Running queries](/guide/running-queries).
+A query is a method chain that reads like the SQL it produces. You pick a dialect once, build the query, and call `compile()`. The snippets on this page use `compile_only()`, a dialect without a driver, so they show the SQL without needing a database. A dialect comes from the crate of its database (`kiseri_postgres::PostgresDialect`, `kiseri_sqlite::SqliteDialect`); depend on it with `default-features = false` to skip the driver, as [Drivers](/guide/drivers#compile-only-use-without-the-driver) shows. To run a query, give the dialect a driver: see [Running queries](/guide/running-queries).
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 
 let db = Kiseri::new(PostgresDialect::compile_only());
 
@@ -44,7 +44,7 @@ The query tree is the same for every dialect. The dialect decides the placeholde
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
+use kiseri_sqlite::SqliteDialect;
 
 let db = Kiseri::new(SqliteDialect::compile_only());
 
@@ -71,7 +71,7 @@ select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 
 let db = Kiseri::new(PostgresDialect::compile_only());
 
@@ -112,7 +112,7 @@ The builder methods never fail, so a chain stays a chain. A mistake in the input
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 
 let db = Kiseri::new(PostgresDialect::compile_only());
 
@@ -141,7 +141,7 @@ Raw SQL stays available behind a name that says it is raw. `sql::raw` puts text 
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 use kiseri::sql::{self, AssertSqlSafe};
 
 let db = Kiseri::new(PostgresDialect::compile_only());
