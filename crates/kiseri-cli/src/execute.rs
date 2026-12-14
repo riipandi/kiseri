@@ -8,19 +8,25 @@ use crate::cli::{Cli, Command, DatabaseCommand, SeedCommand};
 use crate::config::TEMPLATE;
 use crate::context::Context;
 use crate::error::CliError;
-use crate::migration;
+use crate::migration::{self, Source};
 
-/// Runs one command against `context`, printing its result to stdout.
+/// Runs one command against `context`, printing its result to stdout. Migrations are read from the
+/// `.sql` files of the migrations folder; a folder with Rust migrations is the business of
+/// [`run`](crate::run), which embeds them.
 ///
 /// Since v0.1.0.
 pub async fn execute(command: &Command, context: &Context) -> Result<(), CliError> {
+    execute_with(command, context, &Source::Folder).await
+}
+
+pub(crate) async fn execute_with(command: &Command, context: &Context, source: &Source) -> Result<(), CliError> {
     match command {
         Command::Init => init(context.working_dir()),
         Command::Completions { shell } => {
             clap_complete::generate(*shell, &mut Cli::command(), "kiseri", &mut io::stdout());
             Ok(())
         }
-        Command::Migration(command) => migration::execute(command, context).await,
+        Command::Migration(command) => migration::execute(command, context, source).await,
         Command::Seed(command) => Err(CliError::NotImplemented(seed_name(command))),
         Command::Database(command) => Err(CliError::NotImplemented(database_name(command))),
         Command::Sql { .. } => Err(CliError::NotImplemented("sql")),

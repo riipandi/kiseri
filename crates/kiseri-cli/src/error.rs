@@ -40,6 +40,10 @@ pub enum CliError {
     ///
     /// Since v0.1.0.
     Refused(String),
+    /// The runner of Rust migrations is missing, will not start, or ended without an exit code.
+    ///
+    /// Since v0.1.0.
+    Runner(String),
     /// A command whose implementation has not shipped yet.
     ///
     /// Since v0.1.0.
@@ -70,7 +74,9 @@ impl CliError {
 impl fmt::Display for CliError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Config(message) | Self::Invalid(message) | Self::Refused(message) => f.write_str(message),
+            Self::Config(message) | Self::Invalid(message) | Self::Refused(message) | Self::Runner(message) => {
+                f.write_str(message)
+            }
             Self::Exists(path) => write!(f, "{} already exists; refusing to overwrite it", path.display()),
             Self::Io { context, .. } => f.write_str(context),
             Self::Database(error) => fmt::Display::fmt(error, f),

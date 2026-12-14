@@ -7,14 +7,32 @@ mod fix;
 
 use std::io::{self, Write};
 
-use kiseri::migration::{MigrationDirection, MigrationResult, MigrationState, MigrationStatus, Migrator, read_sql_dir};
+use kiseri::migration::{
+    Migration, MigrationDirection, MigrationResult, MigrationState, MigrationStatus, Migrator, read_sql_dir,
+};
 
 use crate::cli::MigrationCommand;
 use crate::context::Context;
 use crate::error::CliError;
 use crate::guard;
 
-pub(crate) async fn execute(command: &MigrationCommand, context: &Context) -> Result<(), CliError> {
+/// Where the migrations come from: the `.sql` files of the folder, or the list a user's binary
+/// embedded with `kiseri::migrations!`.
+pub(crate) enum Source {
+    Folder,
+    Embedded(Vec<Migration>),
+}
+
+impl Source {
+    fn load(&self, context: &Context) -> Result<Vec<Migration>, CliError> {
+        match self {
+            Self::Folder => Ok(read_sql_dir(context.migrations_dir())?),
+            Self::Embedded(migrations) => Ok(migrations.clone()),
+        }
+    }
+}
+
+pub(crate) async fn execute(command: &MigrationCommand, context: &Context, source: &Source) -> Result<(), CliError> {
     match command {
         MigrationCommand::Create { name, timestamp, rust } => create::create(context, name, *timestamp, *rust),
         MigrationCommand::Fix => fix::fix(context).await,
@@ -26,13 +44,13 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context) -> Re
             if *seed {
                 return Err(CliError::NotImplemented("migration:run --seed"));
             }
-            let migrator = migrator(context, *allow_unordered, *ignore_checksum)?;
+            let migrator = migrator(context, source, *allow_unordered, *ignore_checksum)?;
             let applied = migrator.migrate_to_latest().await?;
             nothing_ran(&applied, "nothing to migrate");
             Ok(())
         }
         MigrationCommand::Rollback { step, to } => {
-            let migrator = migrator(context, false, false)?;
+            let migrator = migrator(context, source, false, false)?;
             let undone = match (step, to) {
                 (Some(steps), _) => migrator.migrate_down(*steps).await?,
                 (None, Some(name)) => migrator.migrate_to(name).await?,
@@ -43,12 +61,12 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context) -> Re
         }
         MigrationCommand::Reset { force } => {
             guard::confirm(&context.target()?, "roll back every migration of the database", *force)?;
-            let migrator = migrator(context, false, false)?;
+            let migrator = migrator(context, source, false, false)?;
             nothing_ran(&migrator.reset().await?, "nothing to roll back");
             Ok(())
         }
         MigrationCommand::Status => {
-            let migrator = migrator(context, false, false)?;
+            let migrator = migrator(context, source, false, false)?;
             print_status(&migrator.status().await?);
             Ok(())
         }
@@ -58,8 +76,13 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context) -> Re
 
 /// A migrator over the migration files, wired to print one line per migration as it finishes.
 /// The files are read before the database opens, so a bad folder fails without connecting.
-fn migrator(context: &Context, allow_unordered: bool, ignore_checksum: bool) -> Result<Migrator, CliError> {
-    let migrations = read_sql_dir(context.migrations_dir())?;
+fn migrator(
+    context: &Context,
+    source: &Source,
+    allow_unordered: bool,
+    ignore_checksum: bool,
+) -> Result<Migrator, CliError> {
+    let migrations = source.load(context)?;
     let db = context.connect()?;
     let migrator = Migrator::new(&db, migrations)
         .table(context.migration_table())

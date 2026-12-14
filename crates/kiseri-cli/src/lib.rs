@@ -15,12 +15,15 @@ mod error;
 mod execute;
 mod guard;
 mod migration;
+mod runner;
 mod url;
 
+use std::ffi::OsString;
 use std::io::Write;
 use std::process::ExitCode;
 
 use clap::Parser;
+use kiseri::migration::Migration;
 
 pub use cli::{Cli, Command, DatabaseCommand, GlobalArgs, MigrationCommand, SeedCommand};
 pub use config::Naming;
@@ -28,15 +31,59 @@ pub use context::Context;
 pub use error::CliError;
 pub use execute::execute;
 
+use migration::Source;
+
 /// The `kiseri` binary's entry point: parses the command line, runs the command, and reports a
 /// failure on stderr as `error: <message>` followed by its causes. Exit codes: 0 on success, 1 when
 /// the command fails, 2 for a usage error.
 ///
+/// A command that works on the database through the migrations, in a folder that holds a Rust
+/// migration (`.rs`), goes to the `[migrations] runner` instead: the program starts in the config
+/// directory with this command line, and its exit code becomes this process's. Without a runner
+/// the command fails and names the key.
+///
 /// Since v0.1.0.
 pub fn main() -> ExitCode {
     let cli = Cli::parse();
-    match run_command(&cli) {
-        Ok(()) => ExitCode::SUCCESS,
+    finish(start(&cli, &Source::Folder, true))
+}
+
+/// The entry point of a binary that carries the user's Rust migrations: the same command line and
+/// output as `kiseri`, with `migrations` (usually `kiseri::migrations!("migrations")`) in place of
+/// the migrations folder, and it never hands the command to a runner. Point `[migrations] runner`
+/// at this binary so `kiseri migration:run` and its siblings reach it.
+///
+/// It returns the exit code to return from `main`: 0 on success, 1 when the command fails, 2 for
+/// a usage error.
+///
+/// `kiseri::migrations!("migrations")` builds the list from the folder; `Migration::rust` builds
+/// one entry from a function:
+///
+/// ```no_run
+/// use std::process::ExitCode;
+///
+/// use kiseri::driver::BoxFuture;
+/// use kiseri::migration::Migration;
+/// use kiseri::{QueryCreator, Result};
+///
+/// fn up(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
+///     Box::pin(async move { db.schema().create_table("wizard").add_column("id", "integer").execute().await })
+/// }
+///
+/// fn main() -> ExitCode {
+///     kiseri_cli::run(vec![Migration::rust("000001_create_wizard_table.rs", "fn up() {}", up)])
+/// }
+/// ```
+///
+/// Since v0.1.0.
+pub fn run(migrations: Vec<Migration>) -> ExitCode {
+    let cli = Cli::parse();
+    finish(start(&cli, &Source::Embedded(migrations), false))
+}
+
+fn finish(result: Result<u8, CliError>) -> ExitCode {
+    match result {
+        Ok(code) => ExitCode::from(code),
         Err(error) => {
             report(&error);
             ExitCode::from(error.exit_code())
@@ -44,17 +91,25 @@ pub fn main() -> ExitCode {
     }
 }
 
-fn run_command(cli: &Cli) -> Result<(), CliError> {
+/// Resolves the context and runs the command, or hands it to the runner when `delegate` is set
+/// and the folder holds Rust migrations. Returns the exit code.
+fn start(cli: &Cli, source: &Source, delegate: bool) -> Result<u8, CliError> {
     // `init` and `completions` read no configuration, so a broken config above the directory cannot block them.
     let context = match cli.command {
         Command::Init | Command::Completions { .. } => Context::bare(&cli.global)?,
         _ => Context::resolve(&cli.global)?,
     };
+    if delegate && runner::needed(&cli.command, context.migrations_dir()) {
+        let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+        return runner::delegate(&context, &args);
+    }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| CliError::io("cannot start the async runtime", error))?;
-    runtime.block_on(execute(&cli.command, &context))
+    runtime
+        .block_on(execute::execute_with(&cli.command, &context, source))
+        .map(|()| 0)
 }
 
 fn report(error: &CliError) {

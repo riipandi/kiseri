@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T00:51:31+07:00
-updated: 2026-12-14T11:06:00+07:00
+updated: 2026-12-14T11:11:05+07:00
 phases:
     - id: 1
       title: CLI library, config discovery, and driver dispatch
@@ -13,8 +13,8 @@ phases:
       note: "committed 2026-12-14 as feat(cli): run, roll back, reset, and inspect migrations; 23 SQLite and 4 Postgres CLI tests; migration:fresh and --seed stay not implemented; Postgres tests create their scratch database through the driver until database:create lands"
     - id: 3
       title: Rust migrations through the user's binary
-      status: pending
-      note: —
+      status: done
+      note: "committed 2026-12-14 as feat(cli): delegate Rust migrations to the user's binary; the test runner is the example crates/kiseri-cli/examples/migrate.rs (no new crate); a runner that starts kiseri again is refused through KISERI_RUNNER_ACTIVE"
     - id: 4
       title: Database group and migration:fresh
       status: pending

@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T11:05:34+07:00
+updated: 2026-12-14T11:11:05+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -37,7 +37,7 @@ kiseri-libsql    libsql, remote Turso Cloud (deferred)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations
 ```
 
-This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, and the `migration:` commands except `fresh` run (D60). The plugins and the Turso and libSQL drivers are not written (`shape.md`).
+This is the plan, partly built: `kiseri` has the builders, nodes, compilers, adapters, the executor, rows, transactions, streams, cancellation, and the `tracing` events, and `kiseri-sqlite` and `kiseri-postgres` run queries (D38 to D49). The schema builders, introspectors, and the migrator are in too (D50 to D58). The CLI parses its commands and resolves its configuration and driver (D59); `init`, `completions`, and the `migration:` commands except `fresh` run, and Rust migrations run through a runner (D60, D61). The plugins and the Turso and libSQL drivers are not written (`shape.md`).
 
 ## Differences with Kysely
 
@@ -106,6 +106,7 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K59 | New migration file | `migrate make` writes a TypeScript template under a millisecond prefix | A SQL (or `--rust`) template picked from the name: create-table, alter-table, or empty; a snake-case name is required; an existing file is never overwritten | D11, D60 |
 | K60 | Renumbering timestamp files | None | `migration:fix` renames timestamp-versioned files into the sequence and warns for a renamed file the table already records | D11, D60 |
 | K61 | Guard on destructive commands | None | `migration:reset` (and later `migration:fresh`, `database:drop`, `database:reset`) asks for the database name unless it is local or `--force` is given; a non-terminal stdin without `--force` fails before connecting | D31, D60 |
+| K62 | Running Rust migrations from the CLI | kysely-ctl imports the migration modules at run time | The `kiseri` binary cannot load Rust: a folder with a `.rs` file sends every command that runs migrations to `[migrations] runner`, a user binary that calls `kiseri_cli::run`; without `runner` the command fails naming the key | D8, D61 |
 
 ## Decisions
 
@@ -659,3 +660,13 @@ The guard (`guard.rs`) is D31 as built: `PostgresAddress` reads the hosts, the d
 Where this differs from kysely-ctl: K57 to K61.
 
 Rejected: a `--step` or `--to` on `migration:reset` (it is all of them; `rollback --to` covers the rest); a one-step `migration:up` (`migration:run` applies everything pending, and `Migrator::migrate_up` stays a library call); printing from a result list after the run (a failure would show nothing of what had finished).
+
+### D61. Rust migrations run through the `[migrations] runner`; `kiseri_cli::run` is the other end (owner, 2026-12-14; P7)
+
+`runner::needed` (`crates/kiseri-cli/src/runner.rs`) is true for `migration:run`, `rollback`, `reset`, `fresh`, and `status` when the migrations folder holds any file ending in `.rs` (the rule `read_sql_dir` uses to reject the folder); `migration:create` and `fix` only touch files and never delegate. `delegate` then splits `runner` into words, starts the program in the config directory (so a relative program path and the runner's own `kiseri.toml` lookup match this run's), appends the command line, and returns the child's exit code. The split is the shell's quoting without a shell (`split`): whitespace separates words, single quotes are literal, double quotes keep everything but `\"` and `\\`, a backslash outside quotes takes the next character, and nothing is expanded (`${VAR}` was expanded when the config loaded). The command line is this process's arguments with `-c`, `-C`, and `--config` removed and `-c <absolute config file>` put in front: the runner starts in the config directory, where a relative `-C` or `-c` would point elsewhere. The child gets `KISERI_RUNNER_ACTIVE=1`, and a run that sees it set refuses to delegate again, so `runner = "kiseri"` fails with a message instead of starting processes without end. Without `runner` the command fails and names `runner` under `[migrations]`; a program that cannot start is an `Io` error naming it; a child killed by a signal is `CliError::Runner`.
+
+`kiseri_cli::run(Vec<Migration>) -> ExitCode` parses the same `Cli` and runs the command with the embedded list in place of `read_sql_dir` (`Source::Embedded`), never delegating; `main` is `Source::Folder` with delegation on. `execute` stays the folder form for an embedder's own CLI. The CLI tests use `crates/kiseri-cli/examples/migrate.rs`, a binary that calls `run` with `Migration::rust` entries, as the runner; the test builds it with `cargo build --example` and asks cargo for the path, because cargo builds examples for a whole package and not for `--test <name>`.
+
+Where this differs from kysely-ctl: K62.
+
+Rejected: passing the raw command line unchanged (a relative `-C` breaks in the runner's directory); a shell (`sh -c`) to run the runner (quoting and portability become the user's problem, and `${VAR}` already covers the environment); delegating only for `.rs` files whose names parse as migrations (the binary would then run the SQL files of a mixed folder and skip the Rust ones; any `.rs` file counts, as in `read_sql_dir`); `execve` instead of waiting (no Windows form).
