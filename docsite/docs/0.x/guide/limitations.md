@@ -1,0 +1,40 @@
+---
+title: Limitations
+description: What kiseri does not do yet, and the trade-offs it makes on purpose.
+---
+
+# Limitations
+
+This page lists what kiseri cannot do today, so you can decide before you depend on it. Some items are planned (see the [roadmap](/guide/roadmap)), and some are trade-offs kiseri makes on purpose.
+
+## Release status
+
+- **Nothing is released.** The crates on crates.io (0.0.0) reserve the names and have no API. Until v0.1.0 you depend on a local checkout of the repository, as [Installation](/guide/installation#try-the-library) shows.
+- **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories.
+- **Names can change before v0.1.0.** Read the [release notes](/releases) before you update the checkout.
+- **Rust 1.100 or later** is required.
+
+## Databases
+
+- **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet, and there is no MySQL or MSSQL dialect.
+- **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [Drivers](/guide/drivers#one-connection-on-its-own-thread).
+- **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. See [Decoding values](/guide/drivers#decoding-values).
+
+## Query builder
+
+- **No compile-time checks.** Tables and columns are strings. A typo is an error from the database when the query runs, not from the Rust compiler. A typed layer generated from your schema is planned.
+- **Joins take one equality.** `inner_join`, `left_join`, `right_join`, and `full_join` join on `left = right`. An inner join can move extra conditions into `and_where`; an outer join with several conditions is not possible yet.
+- **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder#raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli#sql), or send it through `rusqlite` or `tokio-postgres` directly.
+- **Not built yet:** common table expressions (`with`), `on_conflict` (upsert), set operations (`union`), `case`, window functions, JSON helpers, and plugins.
+
+## Postgres driver
+
+- **Every statement is prepared before it runs.** That costs one extra round trip per query. There is no statement cache yet.
+- **A connection that dies while idle is not detected.** The pool hands it out, and the first query on it waits until the operating system gives up. `SmolRuntime` turns on no TCP keepalive.
+- **`SmolRuntime` runs each background task on its own thread.** The number of threads is bounded by the pool size, which is fine for an application, not for thousands of connections.
+- **TLS needs `sslmode=require` to be strict.** The default `prefer` falls back to plain text when the server does not offer TLS. See [Drivers](/guide/drivers#tls).
+
+## Migrations and the CLI
+
+- **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
+- **Turso and libSQL URLs are not accepted**, because their drivers do not exist yet.

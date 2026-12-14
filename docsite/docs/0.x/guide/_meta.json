@@ -22,5 +22,6 @@
   { "type": "divider" },
   { "type": "section-header", "label": "Project" },
   { "type": "dir", "name": "comparison", "label": "Comparison", "collapsible": true, "collapsed": true },
+  "limitations",
   "roadmap"
 ]

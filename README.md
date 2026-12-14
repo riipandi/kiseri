@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://riipandi.github.io/kiseri/">Documentation</a> ·
   <a href="https://riipandi.github.io/kiseri/releases">Release notes</a> ·
+  <a href="https://riipandi.github.io/kiseri/guide/limitations">Limitations</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>

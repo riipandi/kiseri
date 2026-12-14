@@ -44,4 +44,5 @@ Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by
 - [The kiseri command](/guide/cli) is the reference for every command and flag.
 - [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
 - [Running queries](/guide/running-queries) runs a query and reads its rows. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), [cancellation](/guide/cancellation), and [logging](/guide/logging) follow.
+- [Limitations](/guide/limitations) lists what kiseri does not do yet.
 - [Roadmap](/guide/roadmap) lists what comes first.

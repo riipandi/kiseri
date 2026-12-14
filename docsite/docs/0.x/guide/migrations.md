@@ -6,7 +6,7 @@ description: Write migrations as SQL files or Rust functions, embed them with mi
 # Migrations
 
 :::warning Unreleased
-Migrations work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [git dependency or a local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0. The [`kiseri` command](/guide/cli) runs the same migrations from a terminal, and your own code can run them with the `Migrator`.
+Migrations work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0. The [`kiseri` command](/guide/cli) runs the same migrations from a terminal, and your own code can run them with the `Migrator`.
 :::
 
 A migration is a change to the database, kept in a file and run once. Kiseri takes migrations as SQL files or Rust functions, applies the new ones in order, and records each in a table, so a database always knows which ones it has. This page covers the files, the `Migrator` that runs them, and what happens when one fails.
