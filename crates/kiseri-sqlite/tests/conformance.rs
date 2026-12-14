@@ -24,7 +24,6 @@ impl Harness for Sqlite {
             single_connection: true,
             transaction_settings: false,
             aborts_after_error: false,
-            stream_reports_counts: true,
             endless_number: "(with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c)",
             slow_number: "(with recursive c(x) as (select 1 union all select x + 1 from c where x < 4000000) select count(*) from c)",
         }

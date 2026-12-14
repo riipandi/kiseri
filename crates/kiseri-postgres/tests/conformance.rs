@@ -24,7 +24,6 @@ impl Harness for Postgres {
             single_connection: false,
             transaction_settings: true,
             aborts_after_error: true,
-            stream_reports_counts: false,
             endless_number: "(select 1000000 + count(*) from pg_sleep(30))",
             slow_number: "(select 1000000 + count(*) from pg_sleep(1.2))",
         }

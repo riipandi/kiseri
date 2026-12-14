@@ -8,7 +8,7 @@ use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use futures_core::Stream;
-use kiseri::driver::CancelStrategy;
+use kiseri::driver::{CancelStrategy, TransactionSettings};
 use kiseri::sql;
 use kiseri::{Error, FromRow, Kiseri, QueryCreator, Result, Value};
 
@@ -137,16 +137,11 @@ pub async fn a_statement_without_rows_streams_its_counts(f: &Fixture) {
             .compile()
             .unwrap();
     let chunks = f.chunks(&query, 5).await;
-    if f.profile.stream_reports_counts {
-        assert_eq!(chunks.len(), 1);
-        let result = chunks[0].as_ref().unwrap();
-        assert!(result.rows.is_empty());
-        assert_eq!(result.num_affected_rows, Some(3));
-    } else {
-        // The trap: the count is lost, so the stream says nothing about the write.
-        assert!(chunks.is_empty());
-    }
-    // The statement ran and committed either way.
+    assert_eq!(chunks.len(), 1);
+    let result = chunks[0].as_ref().unwrap();
+    assert!(result.rows.is_empty());
+    assert_eq!(result.num_affected_rows, Some(3));
+    // The statement ran and committed.
     let changed =
         f.db.select_from("wizard")
             .select("id")
@@ -155,6 +150,33 @@ pub async fn a_statement_without_rows_streams_its_counts(f: &Fixture) {
             .await
             .unwrap();
     assert_eq!(changed.len(), 4, "the three updated wizards and Cedric");
+}
+
+pub async fn a_write_streamed_inside_a_transaction_reports_its_count(f: &Fixture) {
+    let query =
+        f.db.update_table("wizard")
+            .set("year", 6)
+            .where_("year", "=", 5)
+            .compile()
+            .unwrap();
+    let mut connection = f.driver.acquire_connection().await.unwrap();
+    connection
+        .begin_transaction(TransactionSettings::default())
+        .await
+        .unwrap();
+    let mut chunks = Vec::new();
+    {
+        let mut stream = connection.stream_query(&query, 5);
+        while let Some(chunk) = poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
+            chunks.push(chunk);
+        }
+    }
+    assert_eq!(chunks.len(), 1);
+    let result = chunks[0].as_ref().unwrap();
+    assert!(result.rows.is_empty());
+    assert_eq!(result.num_affected_rows, Some(3));
+    connection.rollback_transaction().await.unwrap();
+    f.driver.release_connection(connection).await.unwrap();
 }
 
 pub async fn a_write_with_returning_keeps_its_changes_when_streamed(f: &Fixture) {
