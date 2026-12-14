@@ -1,7 +1,7 @@
 ---
 status: done
 created: 2026-12-14T18:22:18+07:00
-updated: 2026-12-14T20:21:09+07:00
+updated: 2026-12-14T20:43:44+07:00
 phases:
     - id: 1
       title: Conformance harness and query execution cases
@@ -33,8 +33,8 @@ phases:
       note: "architecture.md gains D66 (the harness, the seed, the profile with each field beside the D or K record it restates, the deletion rule, the rule for a gap a case exposes) and a line in D6, D45, D46, and D47 and in K69 pointing at the Profile fields; no new K-row beyond K69 (phase 4), since the suite changes no behavior. rust.md Tests and shape.md (the conformance crate row, the SQLite and Postgres test files and counts, the SQLite command) say what the suite holds: 88 cases (91 with the value features), 22 SQLite-only and 32 Postgres-only tests (from 102 and 63). index.md reads K1 to K69 and D1 to D66, moves the plan and handover-00005 to archive/, and lists handover-00006. issue-00005 stays open for the owner. The plan moved to archive/ here, with phase 8 still pending."
     - id: 8
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "Run on ea860ce (feat/driver-conformance-suite, after phase 7 and the Postgres stream fix; the fix removed Profile::stream_reports_counts and added a_write_streamed_inside_a_transaction_reports_its_count, so the 88 of phase 5 is now 89 with the value features). just test-sqlite: exit 0; conformance 89 passed (86 without the value features); SQLite-only 22 passed (connection 8, execute 1, introspect 6, migration 1, migrations_macro 4, transaction 2); unit 18, doc 3, all passed. just test-pg, three runs in a row: exit 0 each, 305 passed and 0 failed per run (conformance 89, Postgres-only 32: cancellation 8, introspect 2, migration 7, postgres 11, schema 4); kiseri-pgsql-1 stayed up and healthy. just verify: exit 0; nextest 711 passed, 133 skipped (the ignored Postgres tests); doc tests 49 passed, 1 ignored; cargo deny ok; the only warning is the duplicate fallible-iterator. just hack: exit 0, 4037 passed, 0 failed across 41 feature invocations; the conformance run holds 89 cases where all value features are on, 86 with the driver alone, and the single value features with driver on give 87 each (checked by hand). Coverage: the baseline at b364643 is 102 SQLite and 63 Postgres tests (counted per file); the moved and kept lists account for every one, and each moved test has a matching case in kiseri-conformance (cases.rs and cases/*.rs), with two narrowings recorded in phases 2 and 3 (the second-statement case no longer asserts the SQLite Driver variant; the read-only write asserts a database error, not SQLSTATE 25006). No behavior is dropped. Packaging: in place, cargo package --workspace fails verifying kiseri-sqlite, which compiles against the registry copy of kiseri 0.0.0 (no kiseri::migration::DEFAULT_MIGRATION_TABLE there); in a copy at 0.9.0 (/tmp/kiseri-pub8, CARGO_TARGET_DIR=/tmp/kiseri-pub8-target) all 19 workspace packages package and verify, including the seven publishable crates. cargo package does not honor publish = false: kiseri-conformance (publish = []) still gets a .crate, but cargo publish refuses it, so it is not published. cargo tree -p kiseri-sqlite and -p kiseri-postgres with no default features show no rusqlite, tokio-postgres, deadpool, or tokio on normal edges; tokio is a dev-dependency only. Open, not fixed here: rust.md:46 says 89 cases and 92 with the value features, and architecture.md (the harness entry, P1) says 89 in all plus three; the tree gives 86 and 89."
 ---
 
 # Run one behavior suite against every driver
