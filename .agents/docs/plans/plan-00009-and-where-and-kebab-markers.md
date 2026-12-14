@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-14T21:09:32+07:00
-updated: 2026-12-14T21:09:32+07:00
+updated: 2026-12-15T00:34:25+07:00
 phases:
     - id: 1
       title: Rename where_ to and_where
@@ -74,6 +74,10 @@ Neither rename changes the SQL a builder emits or how a migration runs.
 - **Kysely and goose.**
   - Kysely calls the method `where`; add a K-row "Filter method name" (Kysely `where` and its overloads; kiseri `and_where`, `and_where_ref`, `and_where_expr`), and update D37's text.
   - Kysely has no SQL migration files, so the marker change is a difference from goose, recorded in D8. Its "Rejected" line already turns down goose's own `-- +goose` markers. If a K-row describes the SQL migration format, it is updated too.
+
+## Approval
+
+The owner approved every phase (1 to 5) on 2026-12-15.
 
 ## Execution rules
 
