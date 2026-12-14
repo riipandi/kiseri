@@ -17,6 +17,8 @@ cargo run -p example-<folder>
 | [`sqlite-raw-sql`](sqlite-raw-sql/README.md) | `sql::raw`, `AssertSqlSafe`, bound values, and `sql::id`: which to use when | `cargo run -p example-sqlite-raw-sql` |
 | [`sqlite-schema-and-introspection`](sqlite-schema-and-introspection/README.md) | `create_table`, `alter_table`, indexes, `drop_table`, and `introspection().get_tables()` | `cargo run -p example-sqlite-schema-and-introspection` |
 | [`sqlite-migrations`](sqlite-migrations/README.md) | A `Migrator` over SQL files in `migrations/` and one inline migration: run, `status`, rollback | `cargo run -p example-sqlite-migrations` |
+| [`sqlite-embedded-sql-migrations`](sqlite-embedded-sql-migrations/README.md) | `kiseri::migrations!` compiles the SQL files of `migrations/` into the binary, so it needs no files at run time | `cargo run -p example-sqlite-embedded-sql-migrations` |
+| [`sqlite-embedded-rust-migrations`](sqlite-embedded-rust-migrations/README.md) | `kiseri::migrations!` over Rust migrations (`up` and `down` with the schema and query builders) and a SQL file in one folder | `cargo run -p example-sqlite-embedded-rust-migrations` |
 | [`sqlite-streaming`](sqlite-streaming/README.md) | `stream` and `stream_as` read in chunks, and stopping early | `cargo run -p example-sqlite-streaming` |
 | [`sqlite-value-types`](sqlite-value-types/README.md) | JSON, UUID, and date and time values, as stored and as read back | `cargo run -p example-sqlite-value-types` |
 

@@ -40,7 +40,7 @@ kiseri-sqlite = { version = "0.1", default-features = false }
 
 ## Examples
 
-Eleven runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples) go from a first query to joins, transactions, raw SQL, migrations, and streaming. Run one with `cargo run -p example-sqlite-basic`.
+Thirteen runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples) go from a first query to joins, transactions, raw SQL, migrations, and streaming. Run one with `cargo run -p example-sqlite-basic`.
 
 ## License
 

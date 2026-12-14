@@ -9,7 +9,7 @@ description: Runnable SQLite examples that go from a first query to joins, trans
 The examples build against the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
 :::
 
-The repository ships eleven runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each one opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. They go from basic to advanced; the order is a suggestion.
+The repository ships thirteen runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each one opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. They go from basic to advanced; the order is a suggestion.
 
 Clone the repository and run an example from anywhere inside it, with the package name `example-<folder>`:
 
@@ -28,6 +28,8 @@ cargo run -p example-sqlite-basic
 | [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | `sql::raw`, `AssertSqlSafe`, bound values, and `sql::id`: which to use when | [Query builder](/guide/query-builder#raw-sql) |
 | [`sqlite-schema-and-introspection`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-schema-and-introspection/src/main.rs) | `create_table`, `alter_table`, indexes, `drop_table`, and `introspection().get_tables()` | [Schema builders](/guide/schema) |
 | [`sqlite-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-migrations/src/main.rs) | A `Migrator` over SQL files in `migrations/` and one inline migration: run, `status`, rollback | [Migrations](/guide/migrations) |
+| [`sqlite-embedded-sql-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-sql-migrations/src/main.rs) | `kiseri::migrations!` compiles the SQL files of `migrations/` into the binary, so it needs no files at run time | [Migrations](/guide/migrations#embed-a-folder-with-migrations) |
+| [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-rust-migrations/src/main.rs) | `kiseri::migrations!` over Rust migrations (`up` and `down` with the schema and query builders) and a SQL file in one folder | [Migrations](/guide/migrations#rust-migrations) |
 | [`sqlite-streaming`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-streaming/src/main.rs) | `stream` and `stream_as` read in chunks, and stopping early | [Running queries](/guide/running-queries#streams) |
 | [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | JSON, UUID, and date and time values, as stored and as read back | [Drivers](/guide/drivers#how-sqlite-stores-values) |
 

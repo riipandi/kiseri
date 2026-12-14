@@ -116,6 +116,8 @@ fn main() {
 
 Cargo rebuilds the crate when a file the macro embedded changes, so an edit to an existing migration is always noticed. A file added to the folder is a different matter: tracking a folder from inside a macro is still unstable in Rust, so without the `build.rs` line a new migration does not appear until the crate rebuilds for some other reason. The migration is silently missing, which is why the line is required.
 
+Two runnable examples show this end to end: [`sqlite-embedded-sql-migrations`](https://github.com/riipandi/kiseri/tree/main/examples/sqlite-embedded-sql-migrations) for SQL files and [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/tree/main/examples/sqlite-embedded-rust-migrations) for Rust files with a SQL file beside them.
+
 ### Read SQL files at run time
 
 `read_sql_dir` reads the `.sql` files of a folder when the program runs. It suits a tool that is not rebuilt for each migration. It ignores other files, such as a README, and returns an error for an `.rs` file, since a compiled program cannot load Rust code at run time. Use `migrations!` for a folder that holds Rust migrations.
