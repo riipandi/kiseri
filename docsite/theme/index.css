@@ -211,6 +211,36 @@ html {
   content: none;
 }
 
+/* Inline code sits in the line like a word: JetBrains Mono runs larger than Geom at the same size,
+   so it is scaled down, and the chip pads sideways only, so it does not push the line apart. */
+/* `html` lifts the rule over Rspress's own, which loads after this file. */
+html .rp-doc :not(pre, .rp-not-doc *) > code {
+  font-size: 0.84em;
+  line-height: 1;
+  padding: 0.12em 0.32em;
+  border-radius: 4px;
+  border-color: transparent;
+  font-variant-ligatures: none;
+  letter-spacing: -0.01em;
+  vertical-align: 0.04em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* In a heading the chip follows the heading's weight and size, without the tint. */
+html .rp-doc :is(h1, h2, h3, h4):not(pre, .rp-not-doc *) > code {
+  font-size: 0.86em;
+  font-weight: inherit;
+  background-color: transparent;
+  padding: 0;
+}
+
+/* A link's code keeps the link color and loses the tint, so it reads as one link. */
+html .rp-doc a:not(pre, .rp-not-doc *) > code {
+  background-color: transparent;
+  padding: 0;
+}
+
 .rp-doc ul > li::marker {
   color: var(--k-teal-500);
 }

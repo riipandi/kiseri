@@ -1,6 +1,6 @@
 ---
 title: Drivers
-description: The SQLite and Postgres drivers: how to open them, what runs where, how values are stored and bound, and which features they take.
+description: "The SQLite and Postgres drivers: how to open them, what runs where, how values are stored and bound, and which features they take."
 ---
 
 # Drivers
