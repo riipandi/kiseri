@@ -49,7 +49,7 @@ git clone https://github.com/riipandi/kiseri
 
 Then add `kiseri` and the driver for your database as path dependencies. Check out a tag or commit in the clone if you do not want a moving target, because names and signatures can change:
 
-```toml
+```toml title="Cargo.toml"
 [dependencies]
 kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
 kiseri-sqlite = { path = "../kiseri/crates/kiseri-sqlite", features = ["json", "uuid", "jiff"] }
@@ -57,7 +57,7 @@ kiseri-sqlite = { path = "../kiseri/crates/kiseri-sqlite", features = ["json", "
 
 For Postgres, swap the driver. It runs on tokio by default (`runtime-tokio`), so add tokio for your `main`. The SQLite driver runs on a thread of its own and needs no async runtime:
 
-```toml
+```toml title="Cargo.toml"
 [dependencies]
 kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
 kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["json", "uuid", "jiff"] }

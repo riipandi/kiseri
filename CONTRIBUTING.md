@@ -37,6 +37,8 @@ just docsite-dev        # live-reload server
 just docsite-build      # production build into docsite/doc_build
 ```
 
+Code blocks show line numbers, except `text` and `sh` blocks and one-line blocks; add `lineNumbers=false` to a fence to turn them off. A fence's meta can add a title (`toml title="Cargo.toml"`) and mark lines (`rust {3,5-6}`); a comment such as `// [!code error]` marks a line as an error and is removed from the rendered and copied code. Use them where they teach, not on every block.
+
 Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
 ## Design reference

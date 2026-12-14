@@ -11,7 +11,7 @@ The builder, the dialects for SQLite and Postgres, and the drivers that run a qu
 
 A query is a method chain that reads like the SQL it produces. You pick a dialect once, build the query, and call `compile()`. The snippets on this page use `compile_only()`, a dialect without a driver, so they show the SQL without needing a database. A dialect comes from the crate of its database (`kiseri_postgres::PostgresDialect`, `kiseri_sqlite::SqliteDialect`); depend on it with `default-features = false` to skip the driver, as [Drivers](/guide/drivers#compile-only-use-without-the-driver) shows. To run a query, give the dialect a driver: see [Running queries](/guide/running-queries).
 
-```rust
+```rust {10}
 use kiseri::Kiseri;
 use kiseri_postgres::PostgresDialect;
 
@@ -119,7 +119,7 @@ let db = Kiseri::new(PostgresDialect::compile_only());
 let error = db
     .select_from("wizard")
     .select_all()
-    .and_where("house_id", "~~", 1)
+    .and_where("house_id", "~~", 1) // [!code error]
     .compile()
     .unwrap_err();
 println!("{error}");
@@ -139,7 +139,7 @@ select from `wizard` has no selection
 
 Raw SQL stays available behind a name that says it is raw. `sql::raw` puts text into the query as written, so it accepts only a string literal. A `String` does not compile. Text built at runtime needs an explicit `AssertSqlSafe`, which is your promise that it holds no input from a user:
 
-```rust
+```rust {15,19}
 use kiseri::Kiseri;
 use kiseri_postgres::PostgresDialect;
 use kiseri::sql::{self, AssertSqlSafe};

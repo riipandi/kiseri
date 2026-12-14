@@ -252,8 +252,41 @@ html {
   padding: 1rem 0;
 }
 
-.rp-codeblock__content :where(pre) {
-  padding-inline: 1.125rem;
+/* Each line carries its own side padding (Rspress's .shiki .line), so the pre adds none. That lets a
+   highlighted line be a band across the whole block. */
+.rp-codeblock__content :where(.shiki) {
+  padding-inline: 0;
+}
+
+/* Line-number gutter: a counter on each line, so selecting or copying the code never includes it. */
+.rp-codeblock__content--line-numbers code .line::before {
+  color: var(--rp-c-text-3);
+  opacity: 0.7;
+  user-select: none;
+}
+
+/* Output and shell blocks, and blocks of one line, read better without numbers. */
+.rp-codeblock.language-text .rp-codeblock__content--line-numbers code .line::before,
+.rp-codeblock.language-txt .rp-codeblock__content--line-numbers code .line::before,
+.rp-codeblock.language-sh .rp-codeblock__content--line-numbers code .line::before,
+.rp-codeblock__content--line-numbers code:not(:has(.line:nth-child(2))) .line::before {
+  content: none;
+}
+
+/* Marked lines (`{2,4-6}` in a fence, or the `[!code highlight]` notations): a brand tint, no side stripe. */
+.rp-codeblock .shiki.has-highlighted .line.highlighted:not(.error):not(.warning) {
+  background-color: color-mix(in srgb, var(--rp-c-brand) 14%, transparent);
+  box-shadow: none;
+}
+
+.rp-codeblock .shiki.has-highlighted .line.highlighted.error {
+  background-color: color-mix(in srgb, var(--rp-container-danger-text) 14%, transparent);
+  box-shadow: none;
+}
+
+.rp-codeblock .shiki.has-highlighted .line.highlighted.warning {
+  background-color: color-mix(in srgb, var(--rp-container-warning-text) 16%, transparent);
+  box-shadow: none;
 }
 
 /* Callouts: hairline box, a node marks the title instead of a side stripe. */

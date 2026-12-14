@@ -366,7 +366,7 @@ error: database error: near "selct": syntax error (code 1)
 
 `kiseri.toml` is optional, and so is every key in it. The block below lists every key at its default. `kiseri init` writes the same lines with a `#` in front of each, so the file starts out doing nothing.
 
-```toml
+```toml title="kiseri.toml"
 database_url = "${DATABASE_URL}"
 
 [migrations]
