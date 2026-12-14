@@ -63,7 +63,7 @@ const status = [
   ['Works', 'Schema builders and migrations', '/guide/migrations'],
   ['Works', 'The kiseri command', '/guide/cli'],
   ['Planned', 'Turso and libSQL drivers, a wider query surface, a typed layer', '/guide/roadmap'],
-  ['Limits', 'What kiseri does not do yet, and the trade-offs it makes on purpose', '/guide/limitations'],
+  ['Limits', 'What Kiseri does not do yet, and the trade-offs it makes on purpose', '/guide/limitations'],
 ] as const;
 
 const trySteps = [
@@ -474,7 +474,7 @@ export function Home() {
         <h2 id="k-compare-title" className="k-section__title">
           Not sure it fits? See where the others win
         </h2>
-        <p className="k-section__lead">Each page compares kiseri on the same points and says when the other tool is the better pick.</p>
+        <p className="k-section__lead">Each page compares Kiseri on the same points and says when the other tool is the better pick.</p>
         <ul className="k-compare">
           {compare.map(([name, text, href]) => (
             <li key={name}>
