@@ -476,6 +476,8 @@ Rejected: `Vec<Value>` plus a name map; decoding by declared column type in the 
 
 `kiseri`'s `Value` is not `#[non_exhaustive]`, so a crate that enables a feature through another dependency adds variants to every match in a driver. Each driver ends its match in a wildcard arm that returns an error (`worker.rs:23`, `bind.rs:85`).
 
+The conformance suite restates the split as `Profile::native_value_types` (`crates/kiseri-conformance/src/harness.rs`): false for SQLite, true for Postgres. A case checks the typed round trip on both, and the `Value` the column comes back as by the profile.
+
 Rejected: `Zoned` (Postgres stores no zone; a timestamp is the lossless form); `chrono` and `time` (D4).
 
 ### D44. `#[derive(FromRow)]`: SQLx's attributes in the `kiseri` namespace (owner, 2026-12-12)

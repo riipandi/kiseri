@@ -12,6 +12,17 @@ pub struct Profile {
     /// An `insert` reports the new row's id in `InsertResult::insert_id`. SQLite does (the last
     /// inserted rowid); Postgres reports none, as Kysely's `PostgresDriver` does.
     pub reports_insert_id: bool,
+    /// JSON, UUID, and date values are stored in their own column types and come back as their own
+    /// `Value` variants (Postgres). Without it they are encoded (SQLite: JSON and dates as text, a UUID
+    /// as a 16-byte blob) and come back as text or bytes, which `FromValue` parses.
+    pub native_value_types: bool,
+    /// `DatabaseError::code` of a unique constraint violation (SQLite's extended result code,
+    /// Postgres's SQLSTATE).
+    pub unique_violation_code: &'static str,
+    /// `DatabaseError::code` of a primary key violation.
+    pub primary_key_violation_code: &'static str,
+    /// `DatabaseError::code` of a statement naming a table that does not exist.
+    pub missing_table_code: &'static str,
 }
 
 /// A database made for one case: a `Kiseri` over the seed, and the driver's [`Profile`].

@@ -16,6 +16,10 @@ impl Harness for Sqlite {
     fn profile() -> Profile {
         Profile {
             reports_insert_id: true,
+            native_value_types: false,
+            unique_violation_code: "2067",
+            primary_key_violation_code: "1555",
+            missing_table_code: "1",
         }
     }
 

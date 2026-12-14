@@ -21,26 +21,51 @@ macro_rules! conformance_tests {
     ($harness:ty $(, #[$attr:meta])* $(,)?) => {
         $crate::conformance_tests!(
             @each $harness, [$(#[$attr])*],
-            select_joins_filters_orders_and_limits,
-            select_orders_descending_and_pages,
-            select_groups_having_distinct_and_in_lists,
-            a_null_condition_matches_null_rows,
-            take_first_variants,
-            insert_reports_its_counts,
-            insert_with_returning_returns_rows,
-            update_and_delete_report_their_counts,
-            update_and_delete_with_returning_return_rows,
+            [
+                select_joins_filters_orders_and_limits,
+                select_orders_descending_and_pages,
+                select_groups_having_distinct_and_in_lists,
+                a_null_condition_matches_null_rows,
+                take_first_variants,
+                insert_reports_its_counts,
+                insert_with_returning_returns_rows,
+                update_and_delete_report_their_counts,
+                update_and_delete_with_returning_return_rows,
+                core_values_round_trip,
+                nulls_and_text_decode_to_values,
+                text_with_quotes_and_unicode_is_bound,
+                execute_as_decodes_into_a_derived_struct,
+                decode_errors_name_the_column,
+                a_syntax_error_is_a_database_error,
+                a_missing_table_is_a_database_error,
+                a_unique_violation_maps_to_its_kind,
+                a_primary_key_violation_maps_to_the_unique_kind,
+                a_foreign_key_violation_maps_to_its_kind,
+                a_not_null_violation_maps_to_its_kind,
+                a_check_violation_maps_to_its_kind,
+                a_second_statement_in_one_query_is_rejected,
+            ]
+            // The value types run when the driver crate enables the feature that binds them.
+            ["json": [json_round_trips]]
+            ["uuid": [uuid_round_trips]]
+            ["jiff": [dates_and_timestamps_round_trip]]
         );
     };
-    (@each $harness:ty, $attrs:tt, $($case:ident,)*) => {
+    (
+        @each $harness:ty, $attrs:tt,
+        [$($case:ident,)*]
+        $([$feature:literal : [$($gated:ident),*]])*
+    ) => {
         #[allow(missing_docs)]
         mod conformance {
             use super::*;
-            $($crate::conformance_tests!(@one $harness, $attrs, $case);)*
+            $($crate::conformance_tests!(@one $harness, $attrs, [], $case);)*
+            $($($crate::conformance_tests!(@one $harness, $attrs, [#[cfg(feature = $feature)]], $gated);)*)*
         }
     };
     // One test per call: a repetition cannot expand `$attrs` inside the per-case repetition.
-    (@one $harness:ty, [$($attr:tt)*], $case:ident) => {
+    (@one $harness:ty, [$($attr:tt)*], [$($gate:tt)*], $case:ident) => {
+        $($gate)*
         #[test]
         $($attr)*
         fn $case() {

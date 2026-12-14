@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-14T18:22:18+07:00
-updated: 2026-12-14T19:36:00+07:00
+updated: 2026-12-14T20:10:00+07:00
 phases:
     - id: 1
       title: Conformance harness and query execution cases
@@ -9,8 +9,8 @@ phases:
       note: "kiseri-conformance (Harness, Fixture, Profile, conformance_tests!, seed, 9 cases) runs on SQLite and Postgres. Moved: SQLite execute.rs 7 (select_with_join_where_order_and_limit, select_group_by_having_distinct_offset_and_in_list, a_null_condition_matches_null_rows, take_first_variants, insert_reports_the_row_id_and_count, insert_with_returning_returns_rows, update_and_delete_report_their_counts); Postgres postgres.rs 2 (select_with_where_join_order_limit_and_offset, insert_update_and_delete_report_what_they_changed). Kept: SQLite execute.rs 11, all for phase 2 (storage-class decode, FromRow, syntax, missing table, five constraint kinds, decode error, second statement); Postgres postgres.rs 14, of which phase 2 takes 7 (int binding, numbers and bytes, FromRow, constraint kinds, json, uuid, dates) and the other 7 stay driver-only (debug output, connect, unreachable, malformed URL, busy pool, ten-thousand-row stream, write with returning stream). Start 102 SQLite and 63 Postgres; now 95 and 61 hand-written plus 9 conformance cases per driver. The cases need no product fix."
     - id: 2
       title: Values, row decoding, and error kinds
-      status: pending
-      note: —
+      status: done
+      note: "16 more cases (25 in all): core Value round trips, quotes and Unicode, null and text decode, FromRow through execute_as, decode error column, syntax, missing table, unique, primary key, foreign key, not null, check, second statement; json, uuid, jiff generated only when the driver crate's feature is on. Profile gains native_value_types (D43), unique_violation_code, primary_key_violation_code, missing_table_code; no new K-row. Moved: SQLite execute.rs all 11, replaced by one SQLite-only test (error_messages_are_sqlites_own: SQLite's message text and the offset-without-limit syntax error) and values.rs 6 (file deleted); Postgres postgres.rs execute_as_decodes_rows_into_a_derived_struct and uuid_binds_to_uuid deleted. Postgres trimmed to what is driver-only: constraint_errors_carry_the_sqlstate_and_keep_the_detail_out_of_their_text (constraint, schema, detail), json_binds_to_a_json_column (plain json type), a_utc_instant_does_not_bind_to_a_zoneless_column. Kept whole as Postgres server-type tests: parameters_bind_to_int2_int4_and_int8_columns, numbers_text_and_bytes_round_trip. Now 79 SQLite and 59 Postgres hand-written tests plus 25 cases per driver (was 95 and 61). The shared second-statement case asserts only that the statement fails and nothing runs, no longer the SQLite Driver error variant. The cases need no product fix."
     - id: 3
       title: Transactions and connection pinning
       status: pending

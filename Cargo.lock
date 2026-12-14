@@ -550,7 +550,10 @@ dependencies = [
 name = "kiseri-conformance"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "kiseri",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

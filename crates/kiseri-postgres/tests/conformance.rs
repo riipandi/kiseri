@@ -17,6 +17,10 @@ impl Harness for Postgres {
     fn profile() -> Profile {
         Profile {
             reports_insert_id: false,
+            native_value_types: true,
+            unique_violation_code: "23505",
+            primary_key_violation_code: "23505",
+            missing_table_code: "42P01",
         }
     }
 

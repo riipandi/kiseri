@@ -13,27 +13,11 @@ use std::pin::Pin;
 
 use futures_core::Stream;
 use kiseri::driver::{Driver, QueryResult};
-use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Value};
+use kiseri::{Error, Kiseri, Value};
 use kiseri_postgres::PostgresDialect;
 use kiseri_postgres::{PostgresDriver, PostgresError};
 
 use common::{Fixture, database_url};
-
-fn kind_of(error: &Error) -> Option<DatabaseErrorKind> {
-    match error {
-        Error::Database(database) => Some(database.kind()),
-        _ => None,
-    }
-}
-
-#[derive(Debug, PartialEq, FromRow)]
-struct Wizard {
-    id: i32,
-    first_name: String,
-    last_name: Option<String>,
-    house_id: Option<i32>,
-    age: Option<i16>,
-}
 
 #[test]
 fn debug_output_leaves_the_password_out() {
@@ -221,39 +205,7 @@ async fn numbers_text_and_bytes_round_trip() {
 
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn execute_as_decodes_rows_into_a_derived_struct() {
-    let fixture = Fixture::new().await;
-    let db = &fixture.db;
-    let wizards: Vec<Wizard> = db
-        .select_from("wizard")
-        .select_all()
-        .where_("house_id", "=", 4)
-        .execute_as()
-        .await
-        .unwrap();
-    assert_eq!(
-        wizards,
-        [Wizard {
-            id: 4,
-            first_name: "Luna".into(),
-            last_name: Some("Lovegood".into()),
-            house_id: Some(4),
-            age: Some(16),
-        }]
-    );
-    let first: Wizard = db
-        .select_from("wizard")
-        .select_all()
-        .order_by("id")
-        .execute_take_first_or_throw_as()
-        .await
-        .unwrap();
-    assert_eq!(first.first_name, "Harry");
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn constraint_violations_map_to_database_error_kinds() {
+async fn constraint_errors_carry_the_sqlstate_and_keep_the_detail_out_of_their_text() {
     let fixture = Fixture::new().await;
     let db = &fixture.db;
 
@@ -263,11 +215,9 @@ async fn constraint_violations_map_to_database_error_kinds() {
         .execute()
         .await
         .unwrap_err();
-    assert_eq!(kind_of(&unique), Some(DatabaseErrorKind::UniqueViolation));
     let Error::Database(database) = &unique else {
         unreachable!()
     };
-    assert_eq!(database.code(), Some("23505"));
     assert_eq!(database.constraint(), Some("house_name_key"));
     assert_eq!(database.table(), Some("house"));
     let postgres = database.as_any().downcast_ref::<PostgresError>().unwrap();
@@ -290,41 +240,12 @@ async fn constraint_violations_map_to_database_error_kinds() {
         .execute()
         .await
         .unwrap_err();
-    assert_eq!(kind_of(&foreign_key), Some(DatabaseErrorKind::ForeignKeyViolation));
     let Error::Database(database) = &foreign_key else {
         unreachable!()
     };
     assert_eq!(database.code(), Some("23503"));
     assert_eq!(database.constraint(), Some("wizard_house_id_fkey"));
     assert_eq!(database.table(), Some("wizard"));
-
-    let not_null = db
-        .insert_into("wizard")
-        .values([("last_name", Value::from("Riddle"))])
-        .execute()
-        .await
-        .unwrap_err();
-    assert_eq!(kind_of(&not_null), Some(DatabaseErrorKind::NotNullViolation));
-
-    let check = db
-        .insert_into("spell")
-        .values([("name", Value::from("Obliviate")), ("power", Value::from(-1.0))])
-        .execute()
-        .await
-        .unwrap_err();
-    assert_eq!(kind_of(&check), Some(DatabaseErrorKind::CheckViolation));
-
-    let missing = db
-        .select_from("no_such_table")
-        .select_all()
-        .execute()
-        .await
-        .unwrap_err();
-    assert_eq!(kind_of(&missing), Some(DatabaseErrorKind::Other));
-    assert!(matches!(&missing, Error::Database(database) if database.code() == Some("42P01")));
-
-    // The connection that saw an error still works.
-    assert_eq!(db.select_from("house").select_all().execute().await.unwrap().len(), 4);
 }
 
 #[tokio::test]
@@ -455,20 +376,14 @@ async fn a_write_with_returning_keeps_its_changes_when_streamed() {
 #[cfg(feature = "json")]
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn json_binds_to_json_and_jsonb() {
+async fn json_binds_to_a_json_column() {
     let fixture = Fixture::new().await;
-    fixture
-        .batch("create table potion (id int4 primary key, a json, b jsonb)")
-        .await;
+    fixture.batch("create table potion (id int4 primary key, a json)").await;
     let document = serde_json::json!({"name": "Polyjuice", "steps": [1, 2, 3], "brewed": null});
     fixture
         .db
         .insert_into("potion")
-        .values([
-            ("id", Value::from(1)),
-            ("a", Value::Json(document.clone())),
-            ("b", Value::Json(document.clone())),
-        ])
+        .values([("id", Value::from(1)), ("a", Value::Json(document.clone()))])
         .execute()
         .await
         .unwrap();
@@ -480,75 +395,30 @@ async fn json_binds_to_json_and_jsonb() {
         .await
         .unwrap();
     assert_eq!(row.get::<serde_json::Value>("a").unwrap(), document);
-    assert_eq!(row.get::<serde_json::Value>("b").unwrap(), document);
-}
-
-#[cfg(feature = "uuid")]
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn uuid_binds_to_uuid() {
-    let fixture = Fixture::new().await;
-    fixture.batch("create table owl (id uuid primary key, name text)").await;
-    let id = uuid::Uuid::parse_str("67e55044-10b1-426f-9247-bb680e5fe0c8").unwrap();
-    fixture
-        .db
-        .insert_into("owl")
-        .values([("id", Value::Uuid(id)), ("name", Value::from("Hedwig"))])
-        .execute()
-        .await
-        .unwrap();
-    let row = fixture
-        .db
-        .select_from("owl")
-        .select_all()
-        .where_("id", "=", Value::Uuid(id))
-        .execute_take_first_or_throw()
-        .await
-        .unwrap();
-    assert_eq!(row.get::<uuid::Uuid>("id").unwrap(), id);
 }
 
 #[cfg(feature = "jiff")]
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn dates_and_times_bind_to_their_native_types() {
+async fn a_utc_instant_does_not_bind_to_a_zoneless_column() {
     let fixture = Fixture::new().await;
     fixture
-        .batch("create table lesson (d date, t time, dt timestamp, ts timestamptz)")
+        .batch("create table lesson (dt timestamp, ts timestamptz)")
         .await;
-    let date = jiff::civil::date(1991, 7, 31);
-    let time = jiff::civil::time(11, 0, 30, 0);
-    let datetime = jiff::civil::datetime(1991, 9, 1, 11, 0, 0, 0);
     let timestamp: jiff::Timestamp = "1992-06-24T12:30:00Z".parse().unwrap();
-    fixture
-        .db
-        .insert_into("lesson")
-        .values([
-            ("d", Value::Date(date)),
-            ("t", Value::Time(time)),
-            ("dt", Value::DateTime(datetime)),
-            ("ts", Value::Timestamp(timestamp)),
-        ])
-        .execute()
-        .await
-        .unwrap();
-    let row = fixture
-        .db
-        .select_from("lesson")
-        .select_all()
-        .execute_take_first_or_throw()
-        .await
-        .unwrap();
-    assert_eq!(row.get::<jiff::civil::Date>("d").unwrap(), date);
-    assert_eq!(row.get::<jiff::civil::Time>("t").unwrap(), time);
-    assert_eq!(row.get::<jiff::civil::DateTime>("dt").unwrap(), datetime);
-    assert_eq!(row.get::<jiff::Timestamp>("ts").unwrap(), timestamp);
-    // A UTC instant does not bind to a zone-less column, nor the reverse.
     let wrong = fixture
         .db
         .select_from("lesson")
         .select_all()
         .where_("dt", "=", Value::Timestamp(timestamp))
+        .execute()
+        .await;
+    assert!(matches!(wrong, Err(Error::Driver(_))));
+    let wrong = fixture
+        .db
+        .select_from("lesson")
+        .select_all()
+        .where_("ts", "=", Value::DateTime(jiff::civil::datetime(1991, 9, 1, 11, 0, 0, 0)))
         .execute()
         .await;
     assert!(matches!(wrong, Err(Error::Driver(_))));
