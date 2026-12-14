@@ -75,7 +75,7 @@ async fn main() -> Result<()> {
         .unique()
         .on("student")
         .column("house_id")
-        .where_("house_id", "is not", kiseri::sql::raw("null"));
+        .and_where("house_id", "is not", kiseri::sql::raw("null"));
     // `compile` shows the statement without running it; a default or a partial index condition is
     // written into the text, because DDL cannot take parameters.
     println!("--- {}", index.compile()?.sql);

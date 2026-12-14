@@ -62,7 +62,7 @@ async fn main() -> kiseri::Result<()> {
     let row = db
         .select_from("wizard")
         .select(["last_name"])
-        .where_("id", "=", 2)
+        .and_where("id", "=", 2)
         .execute_take_first_or_throw()
         .await?;
     println!("columns {:?}, first value {}", row.columns(), row.get::<String>(0)?);

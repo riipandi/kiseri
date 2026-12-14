@@ -10,7 +10,7 @@ use crate::parser::value_parser::{IntoOperand, parse_safe_immediate_value};
 use crate::query_builder::{QueryContext, SelectQueryBuilder};
 use crate::{Error, Expression, Result, Value};
 
-/// Builds conditions and values for the closures of `where_expr`, `having_expr`, and friends.
+/// Builds conditions and values for the closures of `and_where_expr`, `having_expr`, and friends.
 ///
 /// Kysely's `eb` is also a function (`eb('a', '=', 1)`); here that call is [`cmp`](Self::cmp).
 ///
@@ -22,7 +22,7 @@ use crate::{Error, Expression, Result, Value};
 /// let query = db
 ///     .select_from("wizard")
 ///     .select("first_name")
-///     .where_expr(|eb| {
+///     .and_where_expr(|eb| {
 ///         eb.or([
 ///             eb.cmp("first_name", "=", "Harry"),
 ///             eb.and([eb.cmp("house_id", "=", 1), eb.cmp("last_name", "like", "Gr%")]),

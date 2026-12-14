@@ -126,14 +126,14 @@ mod select {
     }
 
     #[test]
-    fn where_binds_values_and_chains_with_and() {
+    fn and_where_binds_values_and_chains_with_and() {
         check(
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("first_name", "=", "Hermione")
-                    .where_("house_id", Op::Gt, 1)
-                    .where_("w.deleted", "=", false)
+                    .and_where("first_name", "=", "Hermione")
+                    .and_where("house_id", Op::Gt, 1)
+                    .and_where("w.deleted", "=", false)
                     .compile()
             },
             r#"select * from "wizard" where "first_name" = ? and "house_id" > ? and "w"."deleted" = ?"#,
@@ -142,12 +142,12 @@ mod select {
     }
 
     #[test]
-    fn where_takes_lists() {
+    fn and_where_takes_lists() {
         check(
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("house_id", "in", [1, 2, 3])
+                    .and_where("house_id", "in", [1, 2, 3])
                     .compile()
             },
             r#"select * from "wizard" where "house_id" in (?, ?, ?)"#,
@@ -157,7 +157,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("first_name", "not in", vec!["Draco", "Vincent"])
+                    .and_where("first_name", "not in", vec!["Draco", "Vincent"])
                     .compile()
             },
             r#"select * from "wizard" where "first_name" not in (?, ?)"#,
@@ -167,7 +167,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("house_id", "in", &[7_i64][..])
+                    .and_where("house_id", "in", &[7_i64][..])
                     .compile()
             },
             r#"select * from "wizard" where "house_id" in (?)"#,
@@ -181,7 +181,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("house_id", "in", Vec::<i64>::new())
+                    .and_where("house_id", "in", Vec::<i64>::new())
                     .compile()
             },
             r#"select * from "wizard" where 1 = 0"#,
@@ -191,7 +191,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("house_id", "not in", Vec::<i64>::new())
+                    .and_where("house_id", "not in", Vec::<i64>::new())
                     .compile()
             },
             r#"select * from "wizard" where 1 = 1"#,
@@ -205,7 +205,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("deleted_at", "=", None::<i64>)
+                    .and_where("deleted_at", "=", None::<i64>)
                     .compile()
             },
             r#"select * from "wizard" where "deleted_at" is null"#,
@@ -215,7 +215,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("deleted_at", "<>", None::<i64>)
+                    .and_where("deleted_at", "<>", None::<i64>)
                     .compile()
             },
             r#"select * from "wizard" where "deleted_at" is not null"#,
@@ -225,7 +225,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("deleted_at", "is", None::<i64>)
+                    .and_where("deleted_at", "is", None::<i64>)
                     .compile()
             },
             r#"select * from "wizard" where "deleted_at" is null"#,
@@ -235,7 +235,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("house_id", "=", Some(4))
+                    .and_where("house_id", "=", Some(4))
                     .compile()
             },
             r#"select * from "wizard" where "house_id" = ?"#,
@@ -244,12 +244,12 @@ mod select {
     }
 
     #[test]
-    fn where_ref_compares_two_columns() {
+    fn and_where_ref_compares_two_columns() {
         check(
             |db| {
                 db.select_from("wizard as w")
                     .select_all()
-                    .where_ref("w.house_id", "=", "w.id")
+                    .and_where_ref("w.house_id", "=", "w.id")
                     .compile()
             },
             r#"select * from "wizard" as "w" where "w"."house_id" = "w"."id""#,
@@ -258,13 +258,13 @@ mod select {
     }
 
     #[test]
-    fn where_expr_nests_conditions() {
+    fn and_where_expr_nests_conditions() {
         check(
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("house_id", "=", 1)
-                    .where_expr(|eb| {
+                    .and_where("house_id", "=", 1)
+                    .and_where_expr(|eb| {
                         eb.or([
                             eb.cmp("first_name", "=", "Harry"),
                             eb.and([eb.cmp("last_name", "=", "Granger"), eb.cmp_ref("id", ">", "house_id")]),
@@ -283,7 +283,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| eb.and([eb.cmp("id", "=", 1)]))
+                    .and_where_expr(|eb| eb.and([eb.cmp("id", "=", 1)]))
                     .compile()
             },
             r#"select * from "wizard" where "id" = ?"#,
@@ -293,7 +293,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| eb.and([]))
+                    .and_where_expr(|eb| eb.and([]))
                     .compile()
             },
             r#"select * from "wizard" where 1 = 1"#,
@@ -303,7 +303,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| eb.or([]))
+                    .and_where_expr(|eb| eb.or([]))
                     .compile()
             },
             r#"select * from "wizard" where 1 = 0"#,
@@ -317,14 +317,12 @@ mod select {
             |db| {
                 db.select_from("wizard as w")
                     .select_all()
-                    .where_expr(|eb| {
-                        eb.not(
-                            eb.exists(
-                                eb.select_from("spell")
-                                    .select("id")
-                                    .where_ref("spell.wizard_id", "=", "w.id"),
-                            ),
-                        )
+                    .and_where_expr(|eb| {
+                        eb.not(eb.exists(eb.select_from("spell").select("id").and_where_ref(
+                            "spell.wizard_id",
+                            "=",
+                            "w.id",
+                        )))
                     })
                     .compile()
             },
@@ -335,10 +333,12 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_(
+                    .and_where(
                         "id",
                         "in",
-                        db.select_from("spell").select("wizard_id").where_("name", "=", "Lumos"),
+                        db.select_from("spell")
+                            .select("wizard_id")
+                            .and_where("name", "=", "Lumos"),
                     )
                     .compile()
             },
@@ -353,9 +353,9 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| eb.cmp(eb.ref_("house_id"), "=", eb.val(2)))
-                    .where_expr(|eb| eb.cmp("active", "=", eb.lit(true)))
-                    .where_expr(|eb| eb.cmp("score", ">", eb.lit(1.5)))
+                    .and_where_expr(|eb| eb.cmp(eb.ref_("house_id"), "=", eb.val(2)))
+                    .and_where_expr(|eb| eb.cmp("active", "=", eb.lit(true)))
+                    .and_where_expr(|eb| eb.cmp("score", ">", eb.lit(1.5)))
                     .compile()
             },
             r#"select * from "wizard" where "house_id" = ? and "active" = true and "score" > 1.5"#,
@@ -365,7 +365,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| eb.cmp("id", "in", vec![eb.val(1), eb.ref_("house_id")]))
+                    .and_where_expr(|eb| eb.cmp("id", "in", vec![eb.val(1), eb.ref_("house_id")]))
                     .compile()
             },
             r#"select * from "wizard" where "id" in (?, "house_id")"#,
@@ -383,7 +383,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| eb.cmp("name", "=", eb.lit("Lumos")))
+                    .and_where_expr(|eb| eb.cmp("name", "=", eb.lit("Lumos")))
                     .compile()
             },
             invalid(r#"Text("Lumos")"#),
@@ -392,7 +392,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("name", "=", sql::lit(vec![1_u8]))
+                    .and_where("name", "=", sql::lit(vec![1_u8]))
                     .compile()
             },
             invalid("Bytes([1])"),
@@ -516,8 +516,8 @@ mod select {
             .select_from("wizard as w")
             .inner_join("house as h", "h.id", "w.house_id")
             .select(["w.first_name"])
-            .where_("h.name", "=", "Gryffindor")
-            .where_("w.id", "in", [1, 2])
+            .and_where("h.name", "=", "Gryffindor")
+            .and_where("w.id", "in", [1, 2])
             .group_by("w.first_name")
             .having("w.first_name", "<>", "Peter")
             .limit(5)
@@ -548,7 +548,7 @@ mod select {
             |db| {
                 db.select_from(&format!("{column} as w"))
                     .select(column)
-                    .where_(column, "=", column)
+                    .and_where(column, "=", column)
                     .order_by(column)
                     .compile()
             },
@@ -577,14 +577,19 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("id", "lke", 1)
-                    .where_("a.b.c.d", "=", 1)
+                    .and_where("id", "lke", 1)
+                    .and_where("a.b.c.d", "=", 1)
                     .compile()
             },
             operator_error("lke"),
         );
         check_error(
-            |db| db.select_from("wizard").select_all().where_("a..b", "=", 1).compile(),
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .and_where("a..b", "=", 1)
+                    .compile()
+            },
             reference_error("a..b"),
         );
         check_error(
@@ -604,7 +609,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| eb.cmp("a", "~~", 1))
+                    .and_where_expr(|eb| eb.cmp("a", "~~", 1))
                     .compile()
             },
             operator_error("~~"),
@@ -613,7 +618,7 @@ mod select {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("id", "in", db.select_from("a.b.c").select_all())
+                    .and_where("id", "in", db.select_from("a.b.c").select_all())
                     .compile()
             },
             reference_error("a.b.c"),
@@ -785,8 +790,8 @@ mod update {
                 db.update_table("wizard")
                     .set("house_id", 3)
                     .set("first_name", "Luna")
-                    .where_("id", "=", 9)
-                    .where_expr(|eb| eb.cmp("active", "=", true))
+                    .and_where("id", "=", 9)
+                    .and_where_expr(|eb| eb.cmp("active", "=", true))
                     .returning_all()
                     .compile()
             },
@@ -798,7 +803,7 @@ mod update {
                 db.update_table("wizard as w")
                     .set("nickname", None::<&str>)
                     .set("level", sql::raw("level + 1"))
-                    .where_ref("w.house_id", "=", "w.id")
+                    .and_where_ref("w.house_id", "=", "w.id")
                     .returning("w.id")
                     .compile()
             },
@@ -814,7 +819,7 @@ mod update {
                 db.update_table("wizard")
                     .set(
                         "house_id",
-                        db.select_from("house").select("id").where_("name", "=", "Ravenclaw"),
+                        db.select_from("house").select("id").and_where("name", "=", "Ravenclaw"),
                     )
                     .compile()
             },
@@ -839,7 +844,7 @@ mod update {
     #[test]
     fn an_update_needs_a_set() {
         check_error(
-            |db| db.update_table("wizard").where_("id", "=", 1).compile(),
+            |db| db.update_table("wizard").and_where("id", "=", 1).compile(),
             table_error("wizard", |e| match e {
                 Error::EmptyUpdate { table } => Some(table),
                 _ => None,
@@ -861,8 +866,8 @@ mod delete {
         check(
             |db| {
                 db.delete_from("spell")
-                    .where_("name", "=", "Avada Kedavra")
-                    .where_("wizard_id", "in", Vec::<i64>::new())
+                    .and_where("name", "=", "Avada Kedavra")
+                    .and_where("wizard_id", "in", Vec::<i64>::new())
                     .returning(["id", "name"])
                     .compile()
             },
@@ -872,7 +877,7 @@ mod delete {
         check(
             |db| {
                 db.delete_from("spell as s")
-                    .where_expr(|eb| eb.or([eb.cmp("s.id", "=", 1), eb.cmp("s.id", "=", 2)]))
+                    .and_where_expr(|eb| eb.or([eb.cmp("s.id", "=", 1), eb.cmp("s.id", "=", 2)]))
                     .returning_all()
                     .compile()
             },
@@ -884,7 +889,7 @@ mod delete {
     #[test]
     fn a_malformed_condition_is_returned() {
         check_error(
-            |db| db.delete_from("spell").where_("id", "==>", 1).compile(),
+            |db| db.delete_from("spell").and_where("id", "==>", 1).compile(),
             operator_error("==>"),
         );
     }
@@ -900,7 +905,7 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_(sql::raw("lower(first_name)"), "=", "harry")
+                    .and_where(sql::raw("lower(first_name)"), "=", "harry")
                     .compile()
             },
             r#"select * from "wizard" where lower(first_name) = ?"#,
@@ -911,7 +916,7 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_expr(|eb| {
+                    .and_where_expr(|eb| {
                         eb.cmp("id", "=", sql::raw(AssertSqlSafe(format!("(select max(id) from {table})"))))
                     })
                     .compile()
@@ -927,10 +932,10 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_(sql::id(["hogwarts", "wizard", "first_name"]), "=", sql::val("Harry"))
-                    .where_(sql::ref_("w.house_id"), "=", sql::lit(2))
-                    .where_(sql::lit(true), "=", sql::table("hogwarts.house"))
-                    .where_(sql::id("a\"b"), "is", sql::lit(None::<i64>))
+                    .and_where(sql::id(["hogwarts", "wizard", "first_name"]), "=", sql::val("Harry"))
+                    .and_where(sql::ref_("w.house_id"), "=", sql::lit(2))
+                    .and_where(sql::lit(true), "=", sql::table("hogwarts.house"))
+                    .and_where(sql::id("a\"b"), "is", sql::lit(None::<i64>))
                     .compile()
             },
             r#"select * from "wizard" where "hogwarts"."wizard"."first_name" = ? and "w"."house_id" = 2 and true = "hogwarts"."house" and "a""b" is null"#,
@@ -944,7 +949,7 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("house_id", "in", sql::join([1, 2], sql::raw(" + ")))
+                    .and_where("house_id", "in", sql::join([1, 2], sql::raw(" + ")))
                     .compile()
             },
             r#"select * from "wizard" where "house_id" in ? + ?"#,
@@ -954,7 +959,7 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_(sql::raw("coalesce"), "=", sql::join(Vec::<i64>::new(), sql::raw(", ")))
+                    .and_where(sql::raw("coalesce"), "=", sql::join(Vec::<i64>::new(), sql::raw(", ")))
                     .compile()
             },
             r#"select * from "wizard" where coalesce = "#,
@@ -968,7 +973,7 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_(sql::ref_("a.b.c.d"), "=", 1)
+                    .and_where(sql::ref_("a.b.c.d"), "=", 1)
                     .compile()
             },
             reference_error("a.b.c.d"),
@@ -977,7 +982,7 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("a", "=", sql::table("a.b.c"))
+                    .and_where("a", "=", sql::table("a.b.c"))
                     .compile()
             },
             reference_error("a.b.c"),
@@ -986,7 +991,7 @@ mod raw_sql {
             |db| {
                 db.select_from("wizard")
                     .select_all()
-                    .where_("a", "=", sql::join([sql::ref_("a.b.c.d")], sql::raw(",")))
+                    .and_where("a", "=", sql::join([sql::ref_("a.b.c.d")], sql::raw(",")))
                     .compile()
             },
             reference_error("a.b.c.d"),

@@ -73,7 +73,7 @@ pub(crate) fn parse_selections(names: impl IntoNames) -> Result<Vec<SelectionNod
         .collect()
 }
 
-/// Adds `where_`, `where_ref`, and `where_expr` to a builder with `node.where_`, `context`, and
+/// Adds `and_where`, `and_where_ref`, and `and_where_expr` to a builder with `node.where_`, `context`, and
 /// `error` fields.
 macro_rules! where_methods {
     ($builder:ident) => {
@@ -87,39 +87,39 @@ macro_rules! where_methods {
             /// An empty list with `in` compiles to `1 = 0`, and `= None` to `is null`.
             ///
             /// Since v0.1.0.
-            pub fn where_(
+            pub fn and_where(
                 self,
                 lhs: impl $crate::IntoReference,
                 op: impl TryInto<$crate::Op, Error: Into<$crate::Error>>,
                 rhs: impl $crate::IntoOperand,
             ) -> Self {
                 let condition = $crate::parser::binary_operation_parser::parse_value_comparison(lhs, op, rhs);
-                self.and_where(condition)
+                self.push_where(condition)
             }
 
             /// Adds a condition `lhs op rhs` where `rhs` is a column, as in
-            /// `where_ref("h.id", "=", "w.house_id")`.
+            /// `and_where_ref("h.id", "=", "w.house_id")`.
             ///
             /// Since v0.1.0.
-            pub fn where_ref(
+            pub fn and_where_ref(
                 self,
                 lhs: impl $crate::IntoReference,
                 op: impl TryInto<$crate::Op, Error: Into<$crate::Error>>,
                 rhs: impl $crate::IntoReference,
             ) -> Self {
                 let condition = $crate::parser::binary_operation_parser::parse_referential_comparison(lhs, op, rhs);
-                self.and_where(condition)
+                self.push_where(condition)
             }
 
             /// Adds the condition the closure builds.
             ///
             /// Since v0.1.0.
-            pub fn where_expr(self, build: impl FnOnce(&$crate::ExpressionBuilder) -> $crate::Expression) -> Self {
+            pub fn and_where_expr(self, build: impl FnOnce(&$crate::ExpressionBuilder) -> $crate::Expression) -> Self {
                 let condition = build(&$crate::ExpressionBuilder::new(self.context.clone())).into_node();
-                self.and_where(condition)
+                self.push_where(condition)
             }
 
-            fn and_where(mut self, condition: $crate::Result<$crate::operation_node::ExpressionNode>) -> Self {
+            fn push_where(mut self, condition: $crate::Result<$crate::operation_node::ExpressionNode>) -> Self {
                 if let Some(condition) = $crate::query_builder::keep(&mut self.error, condition) {
                     let existing = self.node.where_.take().map(|n| n.where_);
                     self.node.where_ = Some($crate::operation_node::WhereNode {

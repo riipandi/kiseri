@@ -490,11 +490,11 @@ fn should_create_a_temporary_table_if_not_exists_with_as_expression() {
                 .create_table("test")
                 .temporary()
                 .if_not_exists()
-                .as_(
-                    db.select_from("person")
-                        .select(["first_name", "last_name"])
-                        .where_("first_name", "=", "Hermione"),
-                )
+                .as_(db.select_from("person").select(["first_name", "last_name"]).and_where(
+                    "first_name",
+                    "=",
+                    "Hermione",
+                ))
                 .compile()
         },
         expected(
@@ -565,11 +565,11 @@ fn should_create_a_temporary_table_with_on_commit_and_as_expression() {
                 .create_table("test")
                 .temporary()
                 .on_commit(OnCommitAction::Drop)
-                .as_(
-                    db.select_from("person")
-                        .select(["first_name", "last_name"])
-                        .where_("first_name", "=", "Hermione"),
-                )
+                .as_(db.select_from("person").select(["first_name", "last_name"]).and_where(
+                    "first_name",
+                    "=",
+                    "Hermione",
+                ))
                 .compile()
         },
         expected(
@@ -874,7 +874,7 @@ fn should_create_an_index_with_nulls_not_distinct_and_other_modifiers() {
                 .columns(["first_name", "last_name"])
                 .using("btree")
                 .unique()
-                .where_("first_name", "like", "test%")
+                .and_where("first_name", "like", "test%")
                 .on("test")
                 .compile()
         },
@@ -960,7 +960,7 @@ fn should_create_a_partial_index_single_column() {
                 .create_index("test_partial_index")
                 .on("test")
                 .column("first_name")
-                .where_("first_name", "=", "Sami")
+                .and_where("first_name", "=", "Sami")
                 .compile()
         },
         expected(
@@ -982,7 +982,7 @@ fn should_create_a_partial_index_multi_column_and() {
                 .create_index("test_partial_index")
                 .on("test")
                 .columns(["first_name", "last_name"])
-                .where_expr(|eb| eb.and([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
+                .and_where_expr(|eb| eb.and([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
                 .compile()
         },
         expected(
@@ -1004,7 +1004,7 @@ fn should_create_a_partial_index_multi_column_or() {
                 .create_index("test_partial_index")
                 .on("test")
                 .columns(["first_name", "last_name"])
-                .where_expr(|eb| eb.or([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
+                .and_where_expr(|eb| eb.or([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
                 .compile()
         },
         expected(
@@ -1742,7 +1742,7 @@ fn an_index_where_with_a_list_of_values_is_an_error() {
                 .create_index("test_index")
                 .on("test")
                 .column("first_name")
-                .where_("first_name", "in", ["Harry", "Hermione"])
+                .and_where("first_name", "in", ["Harry", "Hermione"])
                 .compile()
         },
         |error| matches!(error, Error::InvalidImmediateValue { .. }),

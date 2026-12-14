@@ -47,7 +47,7 @@ fn should_inner_join_multiple_tables() {
                 .inner_join("spell", "spell.wizard_id", "wizard.id")
                 .inner_join("artifact", "artifact.spell_id", "spell.id")
                 .select(["spell.name as spell_name", "artifact.name as artifact_name"])
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -98,7 +98,7 @@ fn should_left_join_multiple_tables() {
                 .left_join("spell", "spell.wizard_id", "wizard.id")
                 .left_join("artifact", "artifact.spell_id", "spell.id")
                 .select(["spell.name as spell_name", "artifact.name as artifact_name"])
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(

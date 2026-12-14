@@ -30,7 +30,7 @@ fn spell(name: &str) -> Vec<(&'static str, kiseri::Value)> {
 
 /// A query that sleeps on the server for `seconds`, then matches every house.
 fn sleeping(db: &QueryCreator, seconds: &str) -> SelectQueryBuilder {
-    db.select_from("house").select("id").where_(
+    db.select_from("house").select("id").and_where(
         "id",
         ">",
         sql::raw(AssertSqlSafe(format!("(select count(*) - 100 from pg_sleep({seconds}))"))),
@@ -177,7 +177,7 @@ async fn ignore_query_keeps_the_statement_running_and_the_connection_held() {
     let update = db
         .update_table("spell")
         .set("name", "Done")
-        .where_("id", ">", sql::raw("(select count(*) - 100 from pg_sleep(1.3))"))
+        .and_where("id", ">", sql::raw("(select count(*) - 100 from pg_sleep(1.3))"))
         .cancel_strategy(CancelStrategy::IgnoreQuery);
     let task = tokio::spawn(async move { update.execute().await });
     eventually("the update to start", async || !sleepers(&control, "1.3").await.is_empty()).await;
@@ -189,7 +189,7 @@ async fn ignore_query_keeps_the_statement_running_and_the_connection_held() {
     let done = db
         .select_from("spell")
         .select("id")
-        .where_("name", "=", "Done")
+        .and_where("name", "=", "Done")
         .execute()
         .await
         .unwrap();

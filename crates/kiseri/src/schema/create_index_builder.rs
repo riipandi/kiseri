@@ -19,7 +19,7 @@ use crate::{Error, Expression, Result};
 /// Builds a `create index` statement.
 ///
 /// A column is `"name"`, or `"name asc"` and `"name desc"` for a direction; an expression goes
-/// through `column_expr`. The `where_` condition of a partial index writes its values into the
+/// through `column_expr`. The `and_where` condition of a partial index writes its values into the
 /// SQL, since DDL takes no parameters.
 ///
 /// ```
@@ -33,7 +33,7 @@ use crate::{Error, Expression, Result};
 ///     .unique()
 ///     .on("wizard")
 ///     .columns(["house_id", "last_name desc"])
-///     .where_("year", ">", 4)
+///     .and_where("year", ">", 4)
 ///     .compile()?;
 /// assert_eq!(
 ///     query.sql,
@@ -178,25 +178,25 @@ impl CreateIndexBuilder {
     /// earlier ones with `and`. The value is written into the SQL, not bound.
     ///
     /// Since v0.1.0.
-    pub fn where_(
+    pub fn and_where(
         self,
         lhs: impl IntoReference,
         op: impl TryInto<Op, Error: Into<Error>>,
         rhs: impl IntoOperand,
     ) -> Self {
         let condition = parse_value_comparison(lhs, op, rhs);
-        self.and_where(condition)
+        self.push_where(condition)
     }
 
     /// Adds the condition the closure builds, with its values written into the SQL.
     ///
     /// Since v0.1.0.
-    pub fn where_expr(self, build: impl FnOnce(&ExpressionBuilder) -> Expression) -> Self {
+    pub fn and_where_expr(self, build: impl FnOnce(&ExpressionBuilder) -> Expression) -> Self {
         let condition = build(&ExpressionBuilder::new(self.context.clone())).into_node();
-        self.and_where(condition)
+        self.push_where(condition)
     }
 
-    fn and_where(mut self, condition: Result<ExpressionNode>) -> Self {
+    fn push_where(mut self, condition: Result<ExpressionNode>) -> Self {
         if let Some(condition) = keep(&mut self.error, condition.and_then(immediate)) {
             let existing = self.node.where_.take().map(|n| n.where_);
             self.node.where_ = Some(WhereNode {

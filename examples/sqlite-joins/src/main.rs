@@ -77,7 +77,7 @@ async fn main() -> kiseri::Result<()> {
         .select_from("house as h")
         .left_join("wizard as w", "w.house_id", "h.id")
         .select(["h.name"])
-        .where_("w.id", "is", None::<i64>)
+        .and_where("w.id", "is", None::<i64>)
         .execute()
         .await?;
     println!("houses with no wizard: {}", rows[0].get::<String>("name")?);
@@ -87,7 +87,7 @@ async fn main() -> kiseri::Result<()> {
         .select_from("wizard as w")
         .inner_join("house as h", "h.id", "w.house_id")
         .select_all_from("w")
-        .where_("h.name", "=", "Slytherin")
+        .and_where("h.name", "=", "Slytherin")
         .execute()
         .await?;
     println!(

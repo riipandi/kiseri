@@ -48,8 +48,8 @@ async fn table_exists(fixture: &Fixture, table: &str) -> bool {
         .db
         .select_from("information_schema.tables")
         .select("table_name")
-        .where_("table_schema", "=", fixture.schema.as_str())
-        .where_("table_name", "=", table)
+        .and_where("table_schema", "=", fixture.schema.as_str())
+        .and_where("table_name", "=", table)
         .execute()
         .await
         .unwrap();
@@ -77,8 +77,8 @@ async fn no_transaction_runs_create_index_concurrently() {
         async move {
             db.select_from("pg_indexes")
                 .select_all()
-                .where_("schemaname", "=", schema.as_str())
-                .where_("indexname", "=", "wizard_last_name_idx")
+                .and_where("schemaname", "=", schema.as_str())
+                .and_where("indexname", "=", "wizard_last_name_idx")
                 .execute()
                 .await
                 .unwrap()
@@ -123,9 +123,9 @@ fn assert_lock_held(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
         let rows = db
             .select_from("pg_locks")
             .select("pid")
-            .where_("locktype", "=", "advisory")
-            .where_("granted", "=", true)
-            .where_("pid", "=", sql::raw("pg_backend_pid()"))
+            .and_where("locktype", "=", "advisory")
+            .and_where("granted", "=", true)
+            .and_where("pid", "=", sql::raw("pg_backend_pid()"))
             .execute()
             .await?;
         assert!(!rows.is_empty(), "the migration must run while the advisory lock is held");
@@ -148,7 +148,7 @@ async fn the_advisory_lock_is_held_during_a_run_and_released_after() {
         .db
         .select_from("pg_locks")
         .select("pid")
-        .where_("locktype", "=", "advisory")
+        .and_where("locktype", "=", "advisory")
         .execute()
         .await
         .unwrap();
@@ -190,7 +190,7 @@ fn slow_up(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
         // Long enough to drop the run in the middle of it.
         db.select_from("house")
             .select("id")
-            .where_("id", ">", sql::raw("(select count(*) - 100 from pg_sleep(3))"))
+            .and_where("id", ">", sql::raw("(select count(*) - 100 from pg_sleep(3))"))
             .execute()
             .await?;
         Ok(())
@@ -274,8 +274,8 @@ async fn the_migration_table_has_the_recorded_shape() {
         .db
         .select_from("information_schema.columns")
         .select(["column_name", "data_type", "is_nullable"])
-        .where_("table_schema", "=", fixture.schema.as_str())
-        .where_("table_name", "=", "kiseri_migration")
+        .and_where("table_schema", "=", fixture.schema.as_str())
+        .and_where("table_name", "=", "kiseri_migration")
         .order_by("ordinal_position")
         .execute()
         .await

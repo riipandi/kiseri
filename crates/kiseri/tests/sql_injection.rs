@@ -31,7 +31,7 @@ fn should_not_allow_sql_injection_via_backslash_escape_in_string_literals() {
     test_error(
         |db| {
             db.select_from("wizard")
-                .where_("first_name", "=", sql::lit(injection))
+                .and_where("first_name", "=", sql::lit(injection))
                 .select_all()
                 .compile()
         },
@@ -43,7 +43,7 @@ fn should_not_allow_sql_injection_via_backslash_escape_in_string_literals() {
     test_sql(
         |db| {
             db.select_from("wizard")
-                .where_("first_name", "=", injection)
+                .and_where("first_name", "=", injection)
                 .select_all()
                 .compile()
         },
@@ -71,7 +71,7 @@ fn should_not_allow_sql_injection_in_column_refs() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_(sql::ref_(r#"first_name"; drop table wizard --"#), "=", 1)
+                .and_where(sql::ref_(r#"first_name"; drop table wizard --"#), "=", 1)
                 .compile()
         },
         expected(
@@ -91,7 +91,7 @@ fn should_not_allow_sql_injection_in_literals() {
     test_error(
         |db| {
             db.select_from("wizard")
-                .where_("first_name", "=", sql::lit(injection))
+                .and_where("first_name", "=", sql::lit(injection))
                 .select_all()
                 .compile()
         },

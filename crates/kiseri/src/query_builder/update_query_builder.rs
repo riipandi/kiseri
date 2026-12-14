@@ -19,7 +19,7 @@ use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Result};
 /// let query = db
 ///     .update_table("wizard")
 ///     .set("house_id", 3)
-///     .where_("first_name", "=", "Luna")
+///     .and_where("first_name", "=", "Luna")
 ///     .compile()?;
 /// assert_eq!(query.sql, r#"update "wizard" set "house_id" = $1 where "first_name" = $2"#);
 /// # Ok::<(), kiseri::Error>(())

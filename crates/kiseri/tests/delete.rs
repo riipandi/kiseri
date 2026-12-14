@@ -33,7 +33,7 @@ use common::{expected, lines, test_sql, test_sql_postgres};
 #[test]
 fn should_delete_one_row() {
     test_sql(
-        |db| db.delete_from("wizard").where_("house_id", "=", 1).compile(),
+        |db| db.delete_from("wizard").and_where("house_id", "=", 1).compile(),
         expected(r#"delete from "wizard" where "house_id" = $1"#, params![1]),
         expected(r#"delete from "wizard" where "house_id" = ?"#, params![1]),
     );
@@ -44,7 +44,7 @@ fn should_delete_two_rows() {
     test_sql(
         |db| {
             db.delete_from("wizard")
-                .where_expr(|eb| {
+                .and_where_expr(|eb| {
                     eb.or([
                         eb.cmp("first_name", "=", "Hermione"),
                         eb.cmp("first_name", "=", "Harry"),
@@ -66,7 +66,7 @@ fn should_delete_two_rows() {
 #[test]
 fn should_delete_zero_rows() {
     test_sql(
-        |db| db.delete_from("wizard").where_("first_name", "=", "Peter").compile(),
+        |db| db.delete_from("wizard").and_where("first_name", "=", "Peter").compile(),
         expected(r#"delete from "wizard" where "first_name" = $1"#, params!["Peter"]),
         expected(r#"delete from "wizard" where "first_name" = ?"#, params!["Peter"]),
     );
@@ -77,7 +77,7 @@ fn should_return_deleted_rows_when_returning_is_used() {
     test_sql(
         |db| {
             db.delete_from("wizard")
-                .where_("house_id", "=", 2)
+                .and_where("house_id", "=", 2)
                 .returning(["first_name", "last_name as last"])
                 .compile()
         },
@@ -98,7 +98,7 @@ fn should_delete_from_t1_returning_all() {
     test_sql_postgres(
         |db| {
             db.delete_from("spell")
-                .where_("spell.kind", "=", "charm")
+                .and_where("spell.kind", "=", "charm")
                 .returning_all()
                 .compile()
         },
@@ -115,7 +115,7 @@ fn should_delete_from_t1_returning_all_with_a_condition() {
     test_sql_postgres(
         |db| {
             db.delete_from("wizard")
-                .where_("house_id", "=", 2)
+                .and_where("house_id", "=", 2)
                 .returning_all()
                 .compile()
         },

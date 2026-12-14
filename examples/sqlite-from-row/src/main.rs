@@ -85,7 +85,7 @@ async fn main() -> kiseri::Result<()> {
     let student = db
         .select_from("wizard")
         .select(["id", "first_name", "last_name", "year"])
-        .where_("last_name", "=", "Lovegood")
+        .and_where("last_name", "=", "Lovegood")
         .execute_take_first_or_throw_as::<Student>()
         .await?;
     println!(
@@ -97,7 +97,7 @@ async fn main() -> kiseri::Result<()> {
     let nobody = db
         .select_from("wizard")
         .select(["id", "first_name", "last_name", "wand"])
-        .where_("id", "=", 99);
+        .and_where("id", "=", 99);
     println!("take first: {}", nobody.execute_take_first_as::<Wizard>().await?.is_none());
     let error = nobody.execute_take_first_or_throw_as::<Wizard>().await.unwrap_err();
     println!("take first or throw: {error}");

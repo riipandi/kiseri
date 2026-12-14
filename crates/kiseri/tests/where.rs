@@ -30,7 +30,7 @@ fn a_column_name_and_a_primitive_value() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("first_name", "=", "Harry")
+                .and_where("first_name", "=", "Harry")
                 .compile()
         },
         expected(r#"select * from "wizard" where "first_name" = $1"#, params!["Harry"]),
@@ -44,7 +44,7 @@ fn a_column_name_and_a_null_value_with_is_not_operator() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("last_name", "is not", None::<&str>)
+                .and_where("last_name", "is not", None::<&str>)
                 .compile()
         },
         expected(r#"select * from "wizard" where "last_name" is not null"#, params![]),
@@ -58,7 +58,7 @@ fn a_column_name_and_a_null_value_with_is_operator() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("last_name", "is", None::<&str>)
+                .and_where("last_name", "is", None::<&str>)
                 .compile()
         },
         expected(r#"select * from "wizard" where "last_name" is null"#, params![]),
@@ -72,7 +72,7 @@ fn table_column_and_a_primitive_value() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("wizard.first_name", "=", "Harry")
+                .and_where("wizard.first_name", "=", "Harry")
                 .compile()
         },
         expected(r#"select * from "wizard" where "wizard"."first_name" = $1"#, params!["Harry"]),
@@ -86,7 +86,7 @@ fn a_raw_instance_and_a_primitive_value() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_(sql::raw("wizard.first_name"), "=", "Harry")
+                .and_where(sql::raw("wizard.first_name"), "=", "Harry")
                 .compile()
         },
         expected(r#"select * from "wizard" where wizard.first_name = $1"#, params!["Harry"]),
@@ -100,7 +100,7 @@ fn a_raw_instance_with_bindings_and_a_primitive_value() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_(sql::ref_("wizard.first_name"), "=", "Harry")
+                .and_where(sql::ref_("wizard.first_name"), "=", "Harry")
                 .compile()
         },
         expected(r#"select * from "wizard" where "wizard"."first_name" = $1"#, params!["Harry"]),
@@ -114,7 +114,7 @@ fn a_raw_instance_and_a_boolean_value() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_(sql::raw("(first_name is null)"), "is", false)
+                .and_where(sql::raw("(first_name is null)"), "is", false)
                 .compile()
         },
         expected(r#"select * from "wizard" where (first_name is null) is false"#, params![]),
@@ -128,10 +128,10 @@ fn a_subquery_and_a_primitive_value() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_(
+                .and_where(
                     db.select_from("spell")
                         .select("spell.name")
-                        .where_ref("wizard_id", "=", "wizard.id"),
+                        .and_where_ref("wizard_id", "=", "wizard.id"),
                     "=",
                     "Lumos",
                 )
@@ -154,12 +154,12 @@ fn a_raw_instance_and_a_subquery() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_(
+                .and_where(
                     sql::val("Lumos"),
                     "=",
                     db.select_from("spell")
                         .select("spell.name")
-                        .where_ref("wizard_id", "=", "wizard.id"),
+                        .and_where_ref("wizard_id", "=", "wizard.id"),
                 )
                 .compile()
         },
@@ -182,7 +182,7 @@ fn a_column_name_and_a_raw_instance_with_a_raw_operator() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("first_name", equals(), sql::val("Harry"))
+                .and_where("first_name", equals(), sql::val("Harry"))
                 .compile()
         },
         expected(r#"select * from "wizard" where "first_name" = $1"#, params!["Harry"]),
@@ -196,7 +196,7 @@ fn a_where_in_query() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("first_name", "in", ["Harry", "Hermione"])
+                .and_where("first_name", "in", ["Harry", "Hermione"])
                 .order_by(("first_name", "desc"))
                 .compile()
         },
@@ -217,8 +217,8 @@ fn two_where_expressions() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("first_name", "=", "Harry")
-                .where_("wizard.last_name", "=", "Potter")
+                .and_where("first_name", "=", "Harry")
+                .and_where("wizard.last_name", "=", "Potter")
                 .compile()
         },
         expected(
@@ -238,8 +238,8 @@ fn subquery_not_exists() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_expr(|eb| {
-                    eb.not(eb.exists(eb.select_from("spell").select("spell.id").where_ref(
+                .and_where_expr(|eb| {
+                    eb.not(eb.exists(eb.select_from("spell").select("spell.id").and_where_ref(
                         "spell.wizard_id",
                         "=",
                         "wizard.id",

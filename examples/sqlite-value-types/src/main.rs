@@ -45,7 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let row = db
         .select_from("owl")
         .select_all()
-        .where_("id", "=", hedwig)
+        .and_where("id", "=", hedwig)
         .execute_take_first_or_throw()
         .await?;
 

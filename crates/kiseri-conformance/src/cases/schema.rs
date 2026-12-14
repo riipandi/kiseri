@@ -86,7 +86,11 @@ pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture
     );
 
     // The owner's row goes, and `on delete cascade` takes the relics with it.
-    db.delete_from("wizard").where_("id", "=", 1).execute().await.unwrap();
+    db.delete_from("wizard")
+        .and_where("id", "=", 1)
+        .execute()
+        .await
+        .unwrap();
     assert!(db.select_from("relic").select("id").execute().await.unwrap().is_empty());
 }
 
@@ -97,7 +101,7 @@ pub async fn create_table_as_and_drop_table_run(f: &Fixture) {
         .as_(
             db.select_from("wizard")
                 .select(["first_name", "house_id"])
-                .where_("house_id", "=", 2),
+                .and_where("house_id", "=", 2),
         )
         .execute()
         .await
@@ -185,7 +189,7 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
         .if_not_exists()
         .on("student")
         .columns(["first_name", "last_name desc"])
-        .where_("year", ">", 0)
+        .and_where("year", ">", 0)
         .execute()
         .await
         .unwrap();

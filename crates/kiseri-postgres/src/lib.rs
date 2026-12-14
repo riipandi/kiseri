@@ -11,7 +11,7 @@
 //!
 //! # fn main() -> kiseri::Result<()> {
 //! let db = Kiseri::new(PostgresDialect::compile_only());
-//! let query = db.select_from("wizard").select_all().where_("house_id", "=", 1).compile()?;
+//! let query = db.select_from("wizard").select_all().and_where("house_id", "=", 1).compile()?;
 //! assert_eq!(query.sql, r#"select * from "wizard" where "house_id" = $1"#);
 //! # Ok(())
 //! # }

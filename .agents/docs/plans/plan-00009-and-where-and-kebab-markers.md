@@ -1,12 +1,12 @@
 ---
 status: in-progress
 created: 2026-12-14T21:09:32+07:00
-updated: 2026-12-15T00:34:25+07:00
+updated: 2026-12-15T00:40:26+07:00
 phases:
     - id: 1
       title: Rename where_ to and_where
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T00:40:26+07:00: 220 call lines in 35 Rust files and 3 READMEs (the root and two crate READMEs, which are doc tests); private helpers renamed push_where; K72 and D37 written; SQL snapshots unedited"
     - id: 2
       title: Kebab-case migration markers
       status: pending

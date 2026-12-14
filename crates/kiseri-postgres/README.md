@@ -30,7 +30,7 @@ use kiseri_postgres::{PostgresDialect, PostgresDriver};
 
 let driver = PostgresDriver::connect("postgres://kiseri:kiseri@localhost:5432/kiseri_test")?;
 let db = Kiseri::new(PostgresDialect::new(driver));
-let wizards = db.select_from("wizard").select_all().where_("house_id", "=", 1).execute().await?;
+let wizards = db.select_from("wizard").select_all().and_where("house_id", "=", 1).execute().await?;
 ```
 
 ## License
