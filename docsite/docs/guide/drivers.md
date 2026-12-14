@@ -35,7 +35,7 @@ use kiseri::Kiseri;
 use kiseri_postgres::PostgresDialect;
 
 let db = Kiseri::new(PostgresDialect::compile_only());
-let query = db.select_from("wizard").select_all().where_("house_id", "=", 1).compile()?;
+let query = db.select_from("wizard").select_all().and_where("house_id", "=", 1).compile()?;
 assert_eq!(query.sql, r#"select * from "wizard" where "house_id" = $1"#);
 ```
 
@@ -119,15 +119,15 @@ db.insert_into("letter")
 let redelivered_at: jiff::Timestamp = "1991-07-31T08:00:00Z".parse().unwrap();
 db.update_table("letter")
     .set("delivered_at", redelivered_at)
-    .where_("owl", "=", owl)
+    .and_where("owl", "=", owl)
     .execute_result()
     .await?;
 
 let letter = db
     .select_from("letter")
     .select_all()
-    .where_("owl", "=", owl)
-    .where_("written_on", "<", date(1991, 8, 1))
+    .and_where("owl", "=", owl)
+    .and_where("written_on", "<", date(1991, 8, 1))
     .execute_take_first_or_throw()
     .await?;
 println!("{:?}", letter.values());
@@ -147,7 +147,7 @@ println!("{}", letter.get::<bool>("read")?);
 true
 ```
 
-The feature types also work as operands of `where_`, `having`, `set`, and `sql::val`, as the update and the select above show: `.where_("owl", "=", owl)` binds the UUID as a parameter. `values` takes `Value`s, which is why the insert converts with `.into()`.
+The feature types also work as operands of `and_where`, `having`, `set`, and `sql::val`, as the update and the select above show: `.and_where("owl", "=", owl)` binds the UUID as a parameter. `values` takes `Value`s, which is why the insert converts with `.into()`.
 
 This snippet needs the `json`, `uuid`, and `jiff` features of `kiseri` and of `kiseri-sqlite`, plus the `serde_json`, `uuid`, and `jiff` crates. [Installation](/guide/installation#features) lists the features. Without a feature, the matching `Value` variant does not exist.
 
@@ -333,15 +333,15 @@ db.insert_into("letter")
 let redelivered_at: jiff::Timestamp = "1991-07-31T08:00:00Z".parse().unwrap();
 db.update_table("letter")
     .set("delivered_at", redelivered_at)
-    .where_("owl", "=", owl)
+    .and_where("owl", "=", owl)
     .execute_result()
     .await?;
 
 let letter = db
     .select_from("letter")
     .select_all()
-    .where_("owl", "=", owl)
-    .where_("written_on", "<", date(1991, 8, 1))
+    .and_where("owl", "=", owl)
+    .and_where("written_on", "<", date(1991, 8, 1))
     .execute_take_first_or_throw()
     .await?;
 println!("{:?}", letter.values());

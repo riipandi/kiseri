@@ -192,7 +192,7 @@ db.schema()
     .await?;
 ```
 
-`create_index` also has `unique`, `if_not_exists`, `nulls_not_distinct`, `column_expr` for an expression, `using` for an index type on Postgres, and `where_` for a partial index. The condition of `where_` is written into the SQL, like a default:
+`create_index` also has `unique`, `if_not_exists`, `nulls_not_distinct`, `column_expr` for an expression, `using` for an index type on Postgres, and `and_where` for a partial index. The condition of `and_where` is written into the SQL, like a default:
 
 ```rust
 let query = pg
@@ -202,7 +202,7 @@ let query = pg
     .unique()
     .on("wizard")
     .column("wand")
-    .where_("wand", "is not", sql::raw("null"))
+    .and_where("wand", "is not", sql::raw("null"))
     .compile()?;
 println!("{}", query.sql);
 ```

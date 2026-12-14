@@ -57,7 +57,7 @@ let db = Kiseri::new(PostgresDialect::new(driver));
 let slow = db
     .select_from("house")
     .select(["name"])
-    .where_("id", ">", sql::raw("(select 0 from pg_sleep(30))"))
+    .and_where("id", ">", sql::raw("(select 0 from pg_sleep(30))"))
     .cancel_strategy(CancelStrategy::CancelQuery);
 
 let outcome = tokio::time::timeout(Duration::from_millis(300), slow.execute()).await;

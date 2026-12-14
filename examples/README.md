@@ -9,7 +9,7 @@ cargo run -p example-<folder>
 | Folder | What it shows | Run |
 | --- | --- | --- |
 | [`sqlite-basic`](sqlite-basic/README.md) | Open a database, create a table with the schema builder, insert rows, select them, and read values from a `Row` | `cargo run -p example-sqlite-basic` |
-| [`sqlite-filtering-and-sorting`](sqlite-filtering-and-sorting/README.md) | `where_` (comparison, `in`, `like`, `is null`, `or` groups), `order_by`, `limit` and `offset`, `execute_take_first` and `execute_take_first_or_throw` | `cargo run -p example-sqlite-filtering-and-sorting` |
+| [`sqlite-filtering-and-sorting`](sqlite-filtering-and-sorting/README.md) | `and_where` (comparison, `in`, `like`, `is null`, `or` groups), `order_by`, `limit` and `offset`, `execute_take_first` and `execute_take_first_or_throw` | `cargo run -p example-sqlite-filtering-and-sorting` |
 | [`sqlite-joins`](sqlite-joins/README.md) | Table and column aliases, `inner_join`, `left_join`, `select_all_from`, `group_by` and `having` | `cargo run -p example-sqlite-joins` |
 | [`sqlite-insert-update-delete`](sqlite-insert-update-delete/README.md) | Multi-row inserts, `returning`, `update_table`, `delete_from`, and the counts `execute_result` reports | `cargo run -p example-sqlite-insert-update-delete` |
 | [`sqlite-from-row`](sqlite-from-row/README.md) | `#[derive(FromRow)]` with `Option`, `rename`, `default`, `try_from`, and `flatten`, and the `_as` execute methods | `cargo run -p example-sqlite-from-row` |

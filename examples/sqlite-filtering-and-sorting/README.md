@@ -1,6 +1,6 @@
 # Filtering and sorting
 
-Filtering with `where_` (comparisons, `in`, `like`, `is null`, and `or` groups), sorting with `order_by`, paging with `limit` and `offset`, and reading one row with `execute_take_first` and `execute_take_first_or_throw`. Each query prints the names it matched. Read [`src/main.rs`](src/main.rs).
+Filtering with `and_where` (comparisons, `in`, `like`, `is null`, and `or` groups), sorting with `order_by`, paging with `limit` and `offset`, and reading one row with `execute_take_first` and `execute_take_first_or_throw`. Each query prints the names it matched. Read [`src/main.rs`](src/main.rs).
 
 ```sh
 cargo run -p example-sqlite-filtering-and-sorting

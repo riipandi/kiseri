@@ -51,8 +51,8 @@ let driver = SqliteDriver::in_memory()?;
 run_statement(&driver, "create table house (id integer primary key, name text not null unique)").await?;
 let db = Kiseri::new(SqliteDialect::new(driver.clone()));
 
-println!("{}", db.select_from("house").select_all().where_("id", "~~", 1).compile().unwrap_err());
-println!("{}", db.select_from("house").select_all().where_("id", "~~", 1).execute().await.unwrap_err());
+println!("{}", db.select_from("house").select_all().and_where("id", "~~", 1).compile().unwrap_err());
+println!("{}", db.select_from("house").select_all().and_where("id", "~~", 1).execute().await.unwrap_err());
 
 let no_driver = Kiseri::new(PostgresDialect::compile_only());
 println!("{}", no_driver.select_from("house").select_all().execute().await.unwrap_err());

@@ -28,41 +28,41 @@ The name without its extension (`000001_create_house_table`) is what the databas
 
 ## SQL migrations
 
-A SQL file has an `Up` section and an optional `Down` section, each opened by a comment marker that starts in the first column:
+A SQL file has an up section and an optional down section, each opened by a comment marker that starts in the first column. Markers are lowercase and kebab-case:
 
 ```sql
--- +kiseri Up
+-- +kiseri-up
 create table house (
     id integer primary key,
     name text not null unique
 );
 
--- +kiseri Down
+-- +kiseri-down
 drop table house;
 ```
 
-A section holds any number of statements. Outside a block, a statement ends at a line whose last word before a `--` comment ends with `;`. Each statement is sent to the database on its own, because Postgres prepares one statement at a time. A file with no `Up` marker, a marker the parser does not know, or a block that never closes is an error that names the file and the line.
+A section holds any number of statements. Outside a block, a statement ends at a line whose last word before a `--` comment ends with `;`. Each statement is sent to the database on its own, because Postgres prepares one statement at a time. A file with no `-- +kiseri-up` marker, a marker the parser does not know, or a block that never closes is an error that names the file and the line. Goose's spelling (`-- +kiseri Up`, in any case) is an error too, and the message names the marker to use instead: ``use `-- +kiseri-up` instead of `-- +kiseri Up` ``.
 
 | Marker | Meaning |
 | --- | --- |
-| `-- +kiseri Up` | Starts the statements that apply the migration. Required |
-| `-- +kiseri Down` | Starts the statements that undo it. Without it the migration cannot be rolled back |
-| `-- +kiseri NO TRANSACTION` | Runs the migration outside a transaction. [Below](#statements-that-cannot-run-in-a-transaction) |
-| `-- +kiseri StatementBegin` and `-- +kiseri StatementEnd` | Wrap one statement that holds semicolons, such as a Postgres function |
+| `-- +kiseri-up` | Starts the statements that apply the migration. Required |
+| `-- +kiseri-down` | Starts the statements that undo it. Without it the migration cannot be rolled back |
+| `-- +kiseri-no-transaction` | Runs the migration outside a transaction. [Below](#statements-that-cannot-run-in-a-transaction) |
+| `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` | Wrap one statement that holds semicolons, such as a Postgres function |
 
-The scan works by line. A line that ends a string literal or a `$$` body with `;` would end the statement early, so put such a statement between `StatementBegin` and `StatementEnd`:
+The scan works by line. A line that ends a string literal or a `$$` body with `;` would end the statement early, so put such a statement between `-- +kiseri-statement-begin` and `-- +kiseri-statement-end`:
 
 ```sql
--- +kiseri Up
--- +kiseri StatementBegin
+-- +kiseri-up
+-- +kiseri-statement-begin
 create function house_count() returns bigint as $$
 begin
     return (select count(*) from house);
 end;
 $$ language plpgsql;
--- +kiseri StatementEnd
+-- +kiseri-statement-end
 
--- +kiseri Down
+-- +kiseri-down
 drop function house_count();
 ```
 
@@ -235,14 +235,14 @@ Each migration runs in its own transaction, and the row that records it is writt
 
 ### Statements that cannot run in a transaction
 
-Some statements refuse to run inside a transaction. Postgres `create index concurrently`, which builds an index without blocking writes, is the usual one. Put `-- +kiseri NO TRANSACTION` first in the SQL file, or `pub const TRANSACTION: bool = false;` in a Rust file:
+Some statements refuse to run inside a transaction. Postgres `create index concurrently`, which builds an index without blocking writes, is the usual one. Put `-- +kiseri-no-transaction` first in the SQL file, or `pub const TRANSACTION: bool = false;` in a Rust file:
 
 ```sql
--- +kiseri NO TRANSACTION
--- +kiseri Up
+-- +kiseri-no-transaction
+-- +kiseri-up
 create index concurrently wizard_names_idx on wizard (last_name, first_name);
 
--- +kiseri Down
+-- +kiseri-down
 drop index concurrently wizard_names_idx;
 ```
 

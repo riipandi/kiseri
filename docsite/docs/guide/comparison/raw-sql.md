@@ -85,7 +85,7 @@ async fn search(
 
 ### With kiseri
 
-One function serves both databases. `Kiseri` holds the dialect, and the dialect decides the placeholder and the quoting. Each `where_` adds an `and` condition, and the value is bound:
+One function serves both databases. `Kiseri` holds the dialect, and the dialect decides the placeholder and the quoting. Each `and_where` adds an `and` condition, and the value is bound:
 
 ```rust
 use kiseri::{FromRow, Kiseri};
@@ -106,10 +106,10 @@ async fn search(
         .select(["first_name", "last_name"])
         .order_by("last_name");
     if let Some(house) = house {
-        query = query.where_("house", "=", house);
+        query = query.and_where("house", "=", house);
     }
     if let Some(min_year) = min_year {
-        query = query.where_("year", ">=", min_year);
+        query = query.and_where("year", ">=", min_year);
     }
     query.execute_as::<Wizard>().await
 }
@@ -132,8 +132,8 @@ fn show_sql() -> kiseri::Result<()> {
         let query = db
             .select_from("wizard")
             .select(["first_name", "last_name"])
-            .where_("house", "=", "Gryffindor")
-            .where_("year", ">=", 5)
+            .and_where("house", "=", "Gryffindor")
+            .and_where("year", ">=", 5)
             .order_by("last_name")
             .compile()?;
         println!("{} {:?}", query.sql, query.parameters);
@@ -154,7 +154,7 @@ Run against a table of five Hogwarts students, all three versions return Hermion
 Both ways bind values, and neither pastes them into the SQL. The difference is who keeps that rule.
 
 - **By hand**, you append only fixed fragments of SQL to the string and push every value to the parameter list. The mistake that breaks it is `format!` with a value, and nothing stops it: a `String` is a valid SQL argument. A name cannot be a placeholder, so a column to sort by, taken from user input, needs a check against the columns you allow.
-- **With kiseri**, `where_` takes the value and binds it, and a name is quoted. `sql::raw` accepts only a string literal, so text built at runtime does not compile until you wrap it in `AssertSqlSafe`, which is your promise that it holds nothing from a user. A quoted name can still select a column you did not mean to expose, so check a name from a user here too.
+- **With kiseri**, `and_where` takes the value and binds it, and a name is quoted. `sql::raw` accepts only a string literal, so text built at runtime does not compile until you wrap it in `AssertSqlSafe`, which is your promise that it holds nothing from a user. A quoted name can still select a column you did not mean to expose, so check a name from a user here too.
 
 Keeping the placeholder count right is also on you by hand: `?` for SQLite is positional, and `$1`, `$2` for Postgres must match the order you pushed the values.
 
@@ -204,7 +204,7 @@ When you want to decide yourself when to commit or roll back, kiseri has `start_
 
 Neither `rusqlite` nor `tokio-postgres` has a migration feature. By hand, you keep the SQL files, record which ones ran, and write the runner, or you add a separate crate for it.
 
-Kiseri ships a migrator. A migration is a SQL file with `-- +kiseri Up` and `-- +kiseri Down` sections, or a Rust function. The migrator applies the new ones in order, and each one runs in its own transaction with a checksum. It can roll back the last batch, the last N, or back to a named migration. The `kiseri` command line tool runs the same migrations. See [Migrations](/guide/migrations) and [the kiseri command](/guide/cli).
+Kiseri ships a migrator. A migration is a SQL file with `-- +kiseri-up` and `-- +kiseri-down` sections, or a Rust function. The migrator applies the new ones in order, and each one runs in its own transaction with a checksum. It can roll back the last batch, the last N, or back to a named migration. The `kiseri` command line tool runs the same migrations. See [Migrations](/guide/migrations) and [the kiseri command](/guide/cli).
 
 ## Portability across SQLite and Postgres
 
