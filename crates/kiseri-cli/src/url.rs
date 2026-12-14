@@ -136,7 +136,7 @@ impl PostgresAddress {
     /// part of the password.
     pub(crate) fn host_label(&self) -> String {
         if self.unreadable {
-            return "an address kiseri cannot read".to_owned();
+            return "an address Kiseri cannot read".to_owned();
         }
         let mut label = if self.hosts.is_empty() {
             "the local socket".to_owned()

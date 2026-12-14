@@ -12,6 +12,7 @@ A "K" drawn as a query tree: a vertical stem and two arms that branch from a jun
 | `logo-dark.svg` | Mark alone, for dark backgrounds |
 | `logo-wordmark.svg` | Mark and "kiseri", for light backgrounds |
 | `logo-wordmark-dark.svg` | Mark and "kiseri", for dark backgrounds |
+| `logo-wordmark-any.svg` | Mark and "kiseri" in Teal 600, readable on light and dark backgrounds; for places that cannot switch by theme, such as the repository README (GitHub picks a `<picture>` source by the system theme, not the GitHub theme) |
 | `favicon.svg` | Mark on a dark rounded tile, for browser tabs |
 | `icon.svg` | Mark on a dark square tile, the source of the app icons (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`) |
 

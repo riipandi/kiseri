@@ -11,7 +11,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 #[tokio::main(flavor = "current_thread")]
-// `Box<dyn Error>` takes both kiseri's errors and the parse error of `jiff`.
+// `Box<dyn Error>` takes both Kiseri's errors and the parse error of `jiff`.
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
     // SQLite has no types for these, so each column uses the storage class the driver writes.

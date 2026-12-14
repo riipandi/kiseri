@@ -1,11 +1,11 @@
 ---
 title: Comparison
-description: How kiseri compares with handwritten SQL on the driver, SQLx, SeaQuery, and Diesel, and which one fits which job.
+description: How Kiseri compares with handwritten SQL on the driver, SQLx, SeaQuery, and Diesel, and which one fits which job.
 ---
 
 # Comparison
 
-Kiseri is unreleased, so its column describes the repository on the date below, not a published release. A cell marked "Planned" does not exist yet; every other kiseri cell exists in the repository today. The other projects are released and solve different problems: one checks handwritten SQL, one builds SQL as a tree, one gives you a schema-typed query language. The fourth option is no library at all: SQL written by hand and run on the database driver. These pages are here to help you pick, and they say where each one is the better choice.
+Kiseri is unreleased, so its column describes the repository on the date below, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today. The other projects are released and solve different problems: one checks handwritten SQL, one builds SQL as a tree, one gives you a schema-typed query language. The fourth option is no library at all: SQL written by hand and run on the database driver. These pages are here to help you pick, and they say where each one is the better choice.
 
 Checked against SQLx 0.9.1, SeaQuery 1.0.2, and Diesel 2.4.1 on 2026-12-12, and against `rusqlite` 0.44.0 and `tokio-postgres` 0.7.19 on 2026-12-14. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release. Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
@@ -13,7 +13,7 @@ Checked against SQLx 0.9.1, SeaQuery 1.0.2, and Diesel 2.4.1 on 2026-12-12, and 
 
 | Page | Read it when |
 | --- | --- |
-| [Hand-written SQL](/guide/comparison/raw-sql) | You are weighing kiseri against SQL strings on `rusqlite` or `tokio-postgres`, with no builder |
+| [Hand-written SQL](/guide/comparison/raw-sql) | You are weighing Kiseri against SQL strings on `rusqlite` or `tokio-postgres`, with no builder |
 | [SQLx](/guide/comparison/sqlx) | You want to write SQL yourself and have the compiler check it |
 | [SeaQuery](/guide/comparison/sea-query) | You want a released query builder that makes an AST, or you plan to use SeaORM |
 | [Diesel](/guide/comparison/diesel) | You want the compiler to check queries against your schema |
@@ -32,4 +32,4 @@ Each page has the full comparison with sources. This table is the short version.
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | Not in either driver crate | SQL files, embedded with `migrate!` | Not in SeaQuery. SeaORM's `sea-orm-migration` writes migrations in Rust | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code |
 | Maturity | Unreleased | `rusqlite` 0.44.0, `tokio-postgres` 0.7.19 | 0.9.1, published 2026-11-18. Not yet 1.0 | 1.0.2, published 2026-08-12 | 2.4.1, published 2026-12-04 |
 
-The kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

@@ -63,7 +63,7 @@ async fn drop_database(target: &Target) -> Result<(), CliError> {
             let name = database_name(url)?;
             if name == MAINTENANCE_DATABASE {
                 return Err(CliError::Invalid(format!(
-                    "refusing to drop `{MAINTENANCE_DATABASE}`: kiseri connects to it to create and drop databases"
+                    "refusing to drop `{MAINTENANCE_DATABASE}`: Kiseri connects to it to create and drop databases"
                 )));
             }
             let admin = open_postgres(&maintenance_url(url))?;

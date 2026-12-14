@@ -1,6 +1,6 @@
 //! Kysely's `schema.test.ts`, for SQLite and Postgres: `ported 88 / skipped 59 of 147`.
 //!
-//! Where a rule differs from Kysely, the test asserts kiseri's output: a text value written into the
+//! Where a rule differs from Kysely, the test asserts Kiseri's output: a text value written into the
 //! SQL (a default, a partial-index condition) is `E'...'` on Postgres, and `on_delete`,
 //! `on_update`, and `on_commit` take enums where Kysely takes strings. The `kiseri-sqlite` and
 //! `kiseri-postgres` suites run these statements against real databases.

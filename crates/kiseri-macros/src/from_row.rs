@@ -77,7 +77,7 @@ fn container_rename_all(input: &DeriveInput) -> Result<Option<RenameAll>> {
                 rule = Some(RenameAll::parse(&meta.value()?.parse()?)?);
                 Ok(())
             } else {
-                Err(meta.error("unknown kiseri container attribute; expected `rename_all = \"...\"`"))
+                Err(meta.error("unknown `kiseri` container attribute; expected `rename_all = \"...\"`"))
             }
         })?;
     }
@@ -112,7 +112,7 @@ fn field_read(field: &Field, rename_all: Option<RenameAll>) -> Result<TokenStrea
                 };
             } else {
                 return Err(meta.error(
-                    "unknown kiseri field attribute; expected `rename`, `default`, `flatten`, `try_from` or `json`",
+                    "unknown `kiseri` field attribute; expected `rename`, `default`, `flatten`, `try_from` or `json`",
                 ));
             }
             Ok(())

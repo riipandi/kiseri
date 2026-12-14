@@ -39,7 +39,7 @@ impl fmt::Debug for GlobalArgs {
 ///
 /// Since v0.1.0.
 #[derive(Debug, Parser)]
-#[command(name = "kiseri", version, about = "Migrations, seeds, and one-off queries for kiseri", long_about = None)]
+#[command(name = "kiseri", version, about = "Migrations, seeds, and one-off queries for Kiseri", long_about = None)]
 pub struct Cli {
     /// The global flags.
     #[command(flatten)]

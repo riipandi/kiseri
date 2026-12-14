@@ -76,12 +76,12 @@ compose-logs *services:
 compose-cleanup:
     @docker compose down --remove-orphans --volumes
 
-[doc('Build the kiseri CLI image')]
+[doc('Build the Kiseri CLI image')]
 [group('container')]
 docker-build tag="kiseri:dev":
     docker build -f packaging/docker/Dockerfile -t {{ tag }} .
 
-[doc('Run the kiseri CLI image against the current directory')]
+[doc('Run the Kiseri CLI image against the current directory')]
 [group('container')]
 docker-run tag="kiseri:dev" *args:
     docker run --rm -it -v "$PWD:/work" -e DATABASE_URL {{ tag }} {{ args }}

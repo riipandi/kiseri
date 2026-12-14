@@ -1,6 +1,6 @@
 # kiseri-cli
 
-The `kiseri` command for [kiseri](https://crates.io/crates/kiseri): migrations, seeds, and one-off queries.
+The `kiseri` command for [Kiseri](https://crates.io/crates/kiseri): migrations, seeds, and one-off queries.
 
 > **Status:** unreleased. Every command works in the repository on SQLite and Postgres; the published 0.0.0 binary only prints its version, so build it from a checkout with `cargo install --path crates/kiseri-cli` until v0.1.0. The [project README](https://github.com/riipandi/kiseri#readme) has the roadmap.
 

@@ -5,9 +5,24 @@ import { releaseSections } from './release-sections';
 const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
 const description =
-  'A runtime-agnostic, database-agnostic SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.';
+  'A runtime-agnostic, database-agnostic SQL query builder for Rust. You build queries with method chains, Kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.';
 
 export default defineConfig({
+  builderConfig: {
+    html: {
+      // Sets the stored width layout (compact or wide) before the first paint, so the page never flashes
+      // between the two. Injected through the bundler so the dev server runs it too. theme/WidthToggle.tsx
+      // owns the key and the attribute.
+      tags: [
+        {
+          tag: 'script',
+          head: true,
+          append: false,
+          children: `try{var l=localStorage.getItem('kiseri-layout');document.documentElement.dataset.layout=l==='wide'?'wide':'compact'}catch(e){document.documentElement.dataset.layout='compact'}`,
+        },
+      ],
+    },
+  },
   root: 'docs',
   title: 'Kiseri',
   description,
@@ -19,9 +34,6 @@ export default defineConfig({
   logo: { light: '/logo.svg', dark: '/logo-dark.svg', width: 28, height: 28 },
   logoText: 'Kiseri',
   head: [
-    // Sets the stored width layout (compact or wide) before the first paint, so the page never flashes
-    // between the two. theme/WidthToggle.tsx owns the key and the attribute.
-    `<script>try{var l=localStorage.getItem('kiseri-layout');document.documentElement.dataset.layout=l==='wide'?'wide':'compact'}catch(e){document.documentElement.dataset.layout='compact'}</script>`,
     ['link', { rel: 'icon', href: `${base}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
     ['link', { rel: 'manifest', href: `${base}site.webmanifest` }],
@@ -53,6 +65,8 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    // Runs the theme switch inside a View Transition; theme/motion.css turns Rspress's circular reveal into a short cross-fade.
+    enableAppearanceAnimation: true,
     socialLinks: [{ icon: 'github', mode: 'link', content: 'https://github.com/riipandi/kiseri' }],
     editLink: { docRepoBaseUrl: 'https://github.com/riipandi/kiseri/tree/main/docsite/docs' },
   },

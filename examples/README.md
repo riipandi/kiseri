@@ -1,6 +1,6 @@
 # Examples
 
-Runnable programs that show kiseri against a real database. Every example lives here, one crate per folder; no crate has an `examples/` folder of its own. The SQLite examples are self-contained: each opens an in-memory database, builds its own tables, and prints what it does. They are listed in learning order, from a first query to value types. Run one from anywhere in the repository:
+Runnable programs that show Kiseri against a real database. Every example lives here, one crate per folder; no crate has an `examples/` folder of its own. The SQLite examples are self-contained: each opens an in-memory database, builds its own tables, and prints what it does. They are listed in learning order, from a first query to value types. Run one from anywhere in the repository:
 
 ```sh
 cargo run -p example-<folder>
@@ -44,7 +44,7 @@ examples/
 - Give each folder a `README.md`: what it shows, the run command, and a short excerpt of the real output.
 - Name the folder for what it shows (`sqlite-basic`, `postgres-transactions`), and name the package `example-<folder>`.
 - Set `publish = false` (so `cargo publish --workspace` skips it), inherit the workspace fields, and set `[lints] workspace = true`.
-- Depend on the kiseri crates with `kiseri.workspace = true` (add `features = [...]` where the example needs them); the root `[workspace.dependencies]` holds the path to each crate. List only what the example uses.
+- Depend on the Kiseri crates with `kiseri.workspace = true` (add `features = [...]` where the example needs them); the root `[workspace.dependencies]` holds the path to each crate. List only what the example uses.
 - The root `Cargo.toml` has `"examples/*"` in `members`, so a new folder is picked up without further wiring.
 - Sample data comes from Harry Potter and Dan Brown's novels: a `wizard`, `house`, `spell`, or `artifact` table.
 - A Postgres example reads `DATABASE_URL` and expects the database from `compose.yaml` at the repository root.

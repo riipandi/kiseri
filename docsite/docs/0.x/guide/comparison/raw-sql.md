@@ -1,13 +1,13 @@
 ---
 title: Kiseri and hand-written SQL
-description: How kiseri compares with SQL strings written by hand on rusqlite and tokio-postgres, side by side on the same query, and when hand-written SQL is the better choice.
+description: How Kiseri compares with SQL strings written by hand on rusqlite and tokio-postgres, side by side on the same query, and when hand-written SQL is the better choice.
 ---
 
 # Kiseri and hand-written SQL
 
-The simplest alternative to a query builder is no builder: you write SQL strings and run them on the database driver, `rusqlite` for SQLite or `tokio-postgres` for Postgres. Kiseri's own drivers run on those same two crates, so this page compares the layer kiseri adds on top of them. The [overview](/guide/comparison/) covers the other options.
+The simplest alternative to a query builder is no builder: you write SQL strings and run them on the database driver, `rusqlite` for SQLite or `tokio-postgres` for Postgres. Kiseri's own drivers run on those same two crates, so this page compares the layer Kiseri adds on top of them. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri is unreleased, so its side describes the repository on 2026-12-14, not a published release. Checked against `rusqlite` 0.44.0 and `tokio-postgres` 0.7.19, the versions in kiseri's lockfile, on 2026-12-14 (see [Sources](#sources)). Every snippet on this page was compiled and run against an in-memory SQLite database and a Postgres 18 server. Anything about the two crates that their docs or source do not confirm is left out.
+Kiseri is unreleased, so its side describes the repository on 2026-12-14, not a published release. Checked against `rusqlite` 0.44.0 and `tokio-postgres` 0.7.19, the versions in Kiseri's lockfile, on 2026-12-14 (see [Sources](#sources)). Every snippet on this page was compiled and run against an in-memory SQLite database and a Postgres 18 server. Anything about the two crates that their docs or source do not confirm is left out.
 
 ## One query, written both ways
 
@@ -83,7 +83,7 @@ async fn search(
 }
 ```
 
-### With kiseri
+### With Kiseri
 
 One function serves both databases. `Kiseri` holds the dialect, and the dialect decides the placeholder and the quoting. Each `and_where` adds an `and` condition, and the value is bound:
 
@@ -154,7 +154,7 @@ Run against a table of five Hogwarts students, all three versions return Hermion
 Both ways bind values, and neither pastes them into the SQL. The difference is who keeps that rule.
 
 - **By hand**, you append only fixed fragments of SQL to the string and push every value to the parameter list. The mistake that breaks it is `format!` with a value, and nothing stops it: a `String` is a valid SQL argument. A name cannot be a placeholder, so a column to sort by, taken from user input, needs a check against the columns you allow.
-- **With kiseri**, `and_where` takes the value and binds it, and a name is quoted. `sql::raw` accepts only a string literal, so text built at runtime does not compile until you wrap it in `AssertSqlSafe`, which is your promise that it holds nothing from a user. A quoted name can still select a column you did not mean to expose, so check a name from a user here too.
+- **With Kiseri**, `and_where` takes the value and binds it, and a name is quoted. `sql::raw` accepts only a string literal, so text built at runtime does not compile until you wrap it in `AssertSqlSafe`, which is your promise that it holds nothing from a user. A quoted name can still select a column you did not mean to expose, so check a name from a user here too.
 
 Keeping the placeholder count right is also on you by hand: `?` for SQLite is positional, and `$1`, `$2` for Postgres must match the order you pushed the values.
 
@@ -198,13 +198,13 @@ async fn sort_owls(db: &Kiseri) -> kiseri::Result<()> {
 }
 ```
 
-When you want to decide yourself when to commit or roll back, kiseri has `start_transaction`, with savepoints and isolation levels: see [Transactions](/guide/transactions).
+When you want to decide yourself when to commit or roll back, Kiseri has `start_transaction`, with savepoints and isolation levels: see [Transactions](/guide/transactions).
 
 ## Migrations
 
 Neither `rusqlite` nor `tokio-postgres` has a migration feature. By hand, you keep the SQL files, record which ones ran, and write the runner, or you add a separate crate for it.
 
-Kiseri ships a migrator. A migration is a SQL file with `-- +kiseri-up` and `-- +kiseri-down` sections, or a Rust function. The migrator applies the new ones in order, and each one runs in its own transaction with a checksum. It can roll back the last batch, the last N, or back to a named migration. The `kiseri` command line tool runs the same migrations. See [Migrations](/guide/migrations) and [the kiseri command](/guide/cli).
+Kiseri ships a migrator. A migration is a SQL file with `-- +kiseri-up` and `-- +kiseri-down` sections, or a Rust function. The migrator applies the new ones in order, and each one runs in its own transaction with a checksum. It can roll back the last batch, the last N, or back to a named migration. The `kiseri` command line tool runs the same migrations. See [Migrations](/guide/migrations) and [the `kiseri` command](/guide/cli).
 
 ## Portability across SQLite and Postgres
 
@@ -220,10 +220,10 @@ The last row is the limit of portability on both sides. Kiseri changes the place
 
 ## What you give up and what you gain
 
-By choosing kiseri over hand-written SQL, you give up:
+By choosing Kiseri over hand-written SQL, you give up:
 
 - The SQL text in front of you. The query is a method chain, and you read the SQL with `compile()`.
-- The most direct path to the driver. Features of `rusqlite` or `tokio-postgres` that kiseri does not expose are out of reach through it.
+- The most direct path to the driver. Features of `rusqlite` or `tokio-postgres` that Kiseri does not expose are out of reach through it.
 - A released, stable API. Kiseri is unreleased, and names and signatures can change before v0.1.0. `rusqlite` and `tokio-postgres` are published.
 
 You gain:
@@ -243,7 +243,7 @@ Pick hand-written SQL when:
 - You want the fewest dependencies, or a library that is already released. Hand-written SQL on those two crates adds nothing beyond them.
 - You already have a code base of SQL strings. Moving it to a builder is work that may not pay back.
 
-Pick kiseri when queries are assembled at runtime from optional parts, when one code path should run on SQLite and Postgres, or when you want transactions, migrations, and a CLI that come with the builder.
+Pick Kiseri when queries are assembled at runtime from optional parts, when one code path should run on SQLite and Postgres, or when you want transactions, migrations, and a CLI that come with the builder.
 
 ## Sources
 
@@ -253,4 +253,4 @@ Checked on 2026-12-14:
 - `tokio-postgres` 0.7.19: [crates.io](https://crates.io/crates/tokio-postgres), the [docs](https://docs.rs/tokio-postgres/0.7.19/tokio_postgres/), and its source for `Client::transaction`, `Transaction`, `Client::prepare`, and `Row::get` and `Row::try_get`. Neither crate's source has a migration feature.
 - The `i32` and `i64` parameter failure on Postgres was reproduced against a Postgres 18 server.
 
-The kiseri side comes from the repository on 2026-12-14: the [query builder](/guide/query-builder), [running queries](/guide/running-queries), [transactions](/guide/transactions), [migrations](/guide/migrations), and [drivers](/guide/drivers) guides, and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri side comes from the repository on 2026-12-14: the [query builder](/guide/query-builder), [running queries](/guide/running-queries), [transactions](/guide/transactions), [migrations](/guide/migrations), and [drivers](/guide/drivers) guides, and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

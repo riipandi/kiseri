@@ -73,11 +73,11 @@ impl Config {
 }
 
 /// The `kiseri.toml` that `kiseri init` writes: every key, commented out, with its default.
-pub(crate) const TEMPLATE: &str = r#"# kiseri configuration. Every key is optional; the lines below show the defaults.
+pub(crate) const TEMPLATE: &str = r#"# Kiseri configuration. Every key is optional; the lines below show the defaults.
 # A relative path resolves against the folder holding this file.
 # A value may read the environment with ${NAME}: the process environment first, then the .env beside this file.
 
-# The database to connect to. Without it kiseri reads DATABASE_URL from the environment or .env.
+# The database to connect to. Without it Kiseri reads DATABASE_URL from the environment or .env.
 # database_url = "${DATABASE_URL}"
 
 # [migrations]

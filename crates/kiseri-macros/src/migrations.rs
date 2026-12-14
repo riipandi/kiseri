@@ -150,7 +150,7 @@ fn read_entries(root: &Path, span: Span) -> Result<Vec<Entry>> {
 }
 
 /// The version of a file named `<version>_<name>.sql` or `.rs`. The same rules as
-/// `kiseri::migration`'s file-name parser, which this crate cannot call: it depends on no kiseri
+/// `kiseri::migration`'s file-name parser, which this crate cannot call: it depends on no Kiseri
 /// crate. Both have tests for the same names.
 fn parse_version(file: &str) -> std::result::Result<u64, String> {
     let name = file

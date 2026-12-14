@@ -200,7 +200,6 @@ html {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--rp-c-link) 40%, transparent);
   text-underline-offset: 3px;
-  transition: text-decoration-color 0.15s;
 }
 
 .rp-doc a.rp-link:not(.rp-header-anchor):hover {
@@ -209,6 +208,36 @@ html {
 
 .rp-doc a.rp-link[target='_blank']::after {
   content: none;
+}
+
+/* Inline code sits in the line like a word: JetBrains Mono runs larger than Geom at the same size,
+   so it is scaled down, and the chip pads sideways only, so it does not push the line apart. */
+/* `html` lifts the rule over Rspress's own, which loads after this file. */
+html .rp-doc :not(pre, .rp-not-doc *) > code {
+  font-size: 0.84em;
+  line-height: 1;
+  padding: 0.12em 0.32em;
+  border-radius: 4px;
+  border-color: transparent;
+  font-variant-ligatures: none;
+  letter-spacing: -0.01em;
+  vertical-align: 0.04em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* In a heading the chip follows the heading's weight and size, without the tint. */
+html .rp-doc :is(h1, h2, h3, h4):not(pre, .rp-not-doc *) > code {
+  font-size: 0.86em;
+  font-weight: inherit;
+  background-color: transparent;
+  padding: 0;
+}
+
+/* A link's code keeps the link color and loses the tint, so it reads as one link. */
+html .rp-doc a:not(pre, .rp-not-doc *) > code {
+  background-color: transparent;
+  padding: 0;
 }
 
 .rp-doc ul > li::marker {
@@ -287,6 +316,15 @@ html {
 .rp-codeblock .shiki.has-highlighted .line.highlighted.warning {
   background-color: color-mix(in srgb, var(--rp-container-warning-text) 16%, transparent);
   box-shadow: none;
+}
+
+/* The copy check grows in from half size, not from nothing (Rspress starts it at scale 0). */
+.rp-code-button-group__button .rp-code-copy-button__icon--success {
+  transform: translate(-50%, -50%) scale(0.5);
+}
+
+.rp-code-button-group__button.rp-code-copy-button--copied .rp-code-copy-button__icon--success {
+  transform: translate(-50%, -50%) scale(1);
 }
 
 /* Callouts: hairline box, a node marks the title instead of a side stripe. */

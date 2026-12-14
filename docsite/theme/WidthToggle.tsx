@@ -9,7 +9,18 @@ export function WidthToggle() {
   const [wide, setWide] = useState(false);
 
   useEffect(() => {
-    setWide(document.documentElement.dataset.layout === 'wide');
+    // The head script normally set the attribute already; this is the fallback when it did not run.
+    const root = document.documentElement;
+    if (root.dataset.layout !== 'wide' && root.dataset.layout !== 'compact') {
+      let stored: string | null = null;
+      try {
+        stored = localStorage.getItem(KEY);
+      } catch {
+        // Storage can be blocked; fall back to compact.
+      }
+      root.dataset.layout = stored === 'wide' ? 'wide' : 'compact';
+    }
+    setWide(root.dataset.layout === 'wide');
   }, []);
 
   const toggle = () => {

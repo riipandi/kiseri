@@ -1,6 +1,6 @@
 ---
 title: Errors
-description: The kiseri Error type, how to tell a constraint failure from other database errors, and where each error comes from.
+description: The Kiseri Error type, how to tell a constraint failure from other database errors, and where each error comes from.
 ---
 
 # Errors

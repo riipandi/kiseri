@@ -1,13 +1,13 @@
 ---
 title: Kiseri and Diesel
-description: How kiseri compares with Diesel, a schema-typed ORM and query builder, and which fits which job.
+description: How Kiseri compares with Diesel, a schema-typed ORM and query builder, and which fits which job.
 ---
 
 # Kiseri and Diesel
 
-Diesel is a released ORM and query builder with a typed DSL over a generated schema, and it includes its own drivers, migrations, and CLI. This page sets it next to kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
+Diesel is a released ORM and query builder with a typed DSL over a generated schema, and it includes its own drivers, migrations, and CLI. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other kiseri cell exists in the repository today.
+Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
 
 Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
@@ -37,7 +37,7 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 | --- | --- | --- |
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code. Each runs in its own transaction by default |
 | Rollback | The last batch, the last N, or back to a named migration | `diesel migration revert` runs the most recent `down.sql`. `redo` reverts and reapplies it |
-| CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the kiseri command](/guide/cli) | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
+| CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
 | Maturity | Unreleased. The tree, the dialects, the SQLite and Postgres drivers, the schema builders, the migrator, and the CLI are in the repository | 2.4.1, published 2026-12-04 |
 
 ## When Diesel is the better choice
@@ -50,4 +50,4 @@ Checked on 2026-12-12:
 
 - Diesel 2.4.1: [crates.io](https://crates.io/crates/diesel), the [README](https://github.com/diesel-rs/diesel), the [docs](https://docs.rs/diesel/2.4.1/diesel/) (including [`MultiConnection`](https://docs.rs/diesel/2.4.1/diesel/derive.MultiConnection.html)), [`diesel_migrations` 2.4.0](https://docs.rs/diesel_migrations/2.4.0/diesel_migrations/), and the [`diesel_cli` README](https://github.com/diesel-rs/diesel/blob/main/diesel_cli/README.md).
 
-The kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

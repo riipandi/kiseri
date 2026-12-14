@@ -318,7 +318,7 @@ The `Migrator` creates `kiseri_migration` on the first run, with this shape:
 
 ## Where to go next
 
-- [The kiseri command](/guide/cli) runs, rolls back, and inspects migrations from a terminal.
+- [The `kiseri` command](/guide/cli) runs, rolls back, and inspects migrations from a terminal.
 - [Schema builders](/guide/schema) are what a Rust migration calls.
 - [Transactions](/guide/transactions) explains the pinned connection a run uses.
 - [Errors](/guide/errors) lists the rest of `kiseri::Error`.

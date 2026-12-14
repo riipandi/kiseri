@@ -1,6 +1,6 @@
 # kiseri-postgres
 
-The PostgreSQL dialect for [kiseri](https://crates.io/crates/kiseri), and its driver, built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres), with a connection pool of its own. The driver runs on the async runtime you pick: tokio (the default), smol, or one of your own through the `Runtime` trait.
+The PostgreSQL dialect for [Kiseri](https://crates.io/crates/kiseri), and its driver, built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres), with a connection pool of its own. The driver runs on the async runtime you pick: tokio (the default), smol, or one of your own through the `Runtime` trait.
 
 > **Status:** runs queries, transactions, streams, and cancellation. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 

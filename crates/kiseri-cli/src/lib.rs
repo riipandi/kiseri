@@ -1,5 +1,5 @@
 //! The `kiseri` command line as a library: the clap command types, the configuration [`Context`],
-//! and [`execute`], so a program can embed kiseri's commands beside its own.
+//! and [`execute`], so a program can embed Kiseri's commands beside its own.
 //!
 //! Configuration comes from the nearest `kiseri.toml` and a `.env` beside it; the database URL from
 //! `--database-url`, the config, or `DATABASE_URL`. The `postgres` and `sqlite` Cargo features

@@ -1,6 +1,6 @@
 # kiseri-sqlite
 
-The SQLite dialect for [kiseri](https://crates.io/crates/kiseri), and its driver, built on [`rusqlite`](https://crates.io/crates/rusqlite).
+The SQLite dialect for [Kiseri](https://crates.io/crates/kiseri), and its driver, built on [`rusqlite`](https://crates.io/crates/rusqlite).
 
 ## Usage
 
@@ -22,7 +22,7 @@ let gryffindor = db
 ## What it holds
 
 - The SQLite dialect: `SqliteDialect`, its query compiler (`SqliteQueryCompiler`: `?` placeholders), adapter (`SqliteAdapter`), and introspector (`SqliteIntrospector`). `SqliteDialect::compile_only()` compiles queries without a driver.
-- `SqliteDriver`, which runs kiseri queries against a SQLite file or an in-memory database on `rusqlite` (bundled SQLite).
+- `SqliteDriver`, which runs Kiseri queries against a SQLite file or an in-memory database on `rusqlite` (bundled SQLite).
 - One connection on a dedicated thread, so the synchronous `rusqlite` calls never block your async runtime, and no async runtime is required. A second caller waits for the connection and gets `Error::ConnectionBusy` after the acquire timeout (`SqliteDriver::acquire_timeout`, 5 seconds by default).
 - Results with the rows, `insert_id` (`last_insert_rowid`), and `num_affected_rows` (`changes`). Constraint failures come back as `Error::Database` with a `DatabaseErrorKind` of unique, foreign key, not null, or check violation.
 - Row streaming in chunks through a bounded buffer.

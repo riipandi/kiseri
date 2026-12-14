@@ -1,5 +1,5 @@
 //! A migrate binary of the kind a project writes to carry Rust migrations: it hands them to
-//! kiseri's own commands, so `kiseri migration:run` can reach them through `[migrations] runner`.
+//! Kiseri's own commands, so `kiseri migration:run` can reach them through `[migrations] runner`.
 //! The CLI tests use it as that runner.
 
 use std::process::ExitCode;

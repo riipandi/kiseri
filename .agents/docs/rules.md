@@ -14,7 +14,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | A difference from Kysely, deliberate or forced, found while planning, porting, or testing | `architecture.md`, a row of "Differences with Kysely" pointing at its record |
 | A path, tool, or command | `shape.md` |
 | Findings from reading upstream code (Kysely, SQLx, other prior art) | `research/` |
-| A public item | its rustdoc, and `README.md` when the front page example changes |
+| A public item | its rustdoc, and the docsite page that shows it |
 | A user-visible change (API, emitted SQL, CLI) | an entry on the release notes page, `docsite/docs/0.x/releases.md` ("Release notes" below) |
 | Any user-visible change (a feature, a fix, a status change) | the pages of `docsite/docs/` that describe it, in the same change, with every Rust snippet run before it lands |
 | A change that removes or adds a known limit (a feature that lands, a trade-off that changes, a new gap found) | `docsite/docs/0.x/guide/limitations.md`, in the same commit; the page is the one list of what kiseri cannot do, and the release notes only record what changed |
@@ -67,6 +67,10 @@ No emoji in docs or Markdown files (README, the release notes, `.agents/`, skill
 - kiseri is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`, `[workspace.package] license`).
 - Kysely is MIT (Copyright (c) 2022 Sami Koskimäki). kiseri follows its structure, not its text; `README.md` credits Kysely in "Acknowledgements". Human docs, rustdoc, and crate descriptions never call kiseri a port of anything (owner, 2026-12-11). Copying a large block verbatim (a test fixture, an introspection query) needs the MIT notice next to it.
 - Human docs (README, the docsite, rustdoc, crate descriptions) may say kiseri feels familiar to Kysely users, and credit Kysely and other reference libraries as inspiration or the source of a concept, in an acknowledgements section. They never call kiseri a port or claim parity with Kysely. One exception: the docsite's comparison section (`docsite/docs/0.x/guide/comparison/`) may compare kiseri with other Rust database libraries (SQLx, SeaQuery, Diesel) and with hand-written SQL on its own drivers (`rusqlite`, `tokio-postgres`) when every fact comes from the library's own README, docs, or source, and the page records the versions and the date it was checked. Everywhere else, reference libraries other than Kysely appear only as inspiration in the acknowledgements (owner, 2026-12-12).
+
+## Product name
+
+Product name: "Kiseri" in prose; `kiseri` for the crate, the command, and anything that is code.
 
 ## Sample data
 
