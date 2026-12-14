@@ -1,7 +1,8 @@
 //! Timings of the Postgres hot path: one statement repeated through the driver, which prepares it
 //! on every run, and the same statement on a connection of the pool, prepared once and prepared
-//! on every run. They only
-//! print and need `DATABASE_URL`; `just bench` runs them.
+//! on every run. They only print and need `DATABASE_URL`; `just bench` runs them.
+
+#![cfg(feature = "driver")]
 
 mod common;
 
