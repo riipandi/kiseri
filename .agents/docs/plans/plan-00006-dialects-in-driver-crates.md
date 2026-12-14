@@ -1,7 +1,7 @@
 ---
 status: awaiting-approval
 created: 2026-12-14T20:30:00+07:00
-updated: 2026-12-14T20:30:00+07:00
+updated: 2026-12-14T20:45:00+07:00
 phases:
     - id: 1
       title: Core API a dialect outside the core needs
@@ -67,19 +67,10 @@ The owner wants `kiseri` database-agnostic: the core holds the query tree, build
 - **P5 (2026-12-14): nothing outside `.agents/docs/archive/` names the old paths.** The gate is `git grep -nE 'kiseri::dialect::(sqlite|postgres)|crates/kiseri/src/dialect/(sqlite|postgres)|dialect/(sqlite|postgres)/' -- ':!.agents/docs/archive'` returning nothing, plus `cargo doc` with `-D warnings` (no broken intra-doc link). Archived plans, issues, and handovers are records of their time and keep their paths.
 - **Kysely difference.** Kysely ships every dialect in `kysely`; kiseri ships each in its driver crate, with the driver behind a default feature. One K-row lands with phase 2; D7 is marked superseded by the new D entry in the same commit.
 
-## Owner picks (open)
+## Owner picks (decided 2026-12-14)
 
-Q1. Unclear: the name of the default feature that carries the driver in `kiseri-sqlite` and `kiseri-postgres`. A wrong pick means a feature users write in `Cargo.toml` and that we rename before the first release.
-
-1. `driver` in both crates: `kiseri-sqlite = { version = "…", default-features = false }` gives the dialect alone. [recommended: one name for every driver crate, and it says what is left out]
-2. The library's name: `rusqlite` and `tokio-postgres`: says which library, but differs per crate, and `kiseri-turso` would need yet another.
-3. Other: reply with the design you want
-
-Q2. Unclear: how a dialect outside the core runs its own fixed statements (catalog queries, the Postgres advisory lock). A wrong pick means a raw-SQL entry point we must keep sealed (D15 and issue-00001 closed the last one).
-
-1. `pub async fn kiseri::introspection::query(db: &QueryCreator, sql: AssertSqlSafe<&'static str>, parameters: Vec<Value>) -> Result<Vec<Row>>`: the existing helper made public, taking the text only through `AssertSqlSafe` and a `'static` string, so dynamic text cannot reach it without a visible assertion. [recommended: the smallest change; the same seal every other raw path uses]
-2. A raw query builder that executes (`sql::raw(…).execute(&db)`, as Kysely's `` sql`…`.execute(db) ``): more general and useful to users too, but it is new public builder API and a larger design than this move needs.
-3. Other: reply with the design you want
+- **Q1: the feature is `driver`, default on, in both crates.** `default-features = false` gives the dialect alone; `kiseri-turso` and `kiseri-libsql` will use `kiseri-sqlite` that way. Rejected: the library's name (`rusqlite`, `tokio-postgres`; a different name per crate).
+- **Q2: the existing helper becomes `pub async fn kiseri::introspection::query(db: &QueryCreator, sql: AssertSqlSafe<&'static str>, parameters: Vec<Value>) -> Result<Vec<Row>>`.** Text reaches it only through `AssertSqlSafe` and a `'static` string, the seal every raw path uses. Rejected: an executable raw builder (`sql::raw(…).execute(&db)`; new builder API larger than this move needs, left for the plugin and raw-SQL work of Phase 4).
 
 ## Shape and enforcement points
 
@@ -100,8 +91,8 @@ Q2. Unclear: how a dialect outside the core runs its own fixed statements (catal
 
 ## Phases
 
-1. **Core API a dialect outside the core needs.** P3 with the Q2 pick: `NoDriver` public, `DEFAULT_MIGRATION_TABLE`, the statement runner; the in-core dialects switch to them. Validation: `just verify`; the snapshot tests unchanged. _Commit: `refactor(core): expose what a dialect outside the core needs`._
-2. **Move the SQLite dialect into kiseri-sqlite.** `git mv` the four files to `crates/kiseri-sqlite/src/dialect/`, the default feature (Q1) around `rusqlite` and the driver, root re-exports, the core module removed; the core's snapshot tests and rustdoc switch to `kiseri_sqlite` through path-only dev-dependencies (P4); every other caller of the SQLite types updated in the same commit so the tree builds; the K-row and the D entry. Validation: `just verify`, `just test-sqlite`; `cargo build -p kiseri-sqlite --no-default-features` builds without `rusqlite` (`cargo tree -p kiseri-sqlite --no-default-features` shows no `rusqlite`). _Commit: `refactor(sqlite): move the SQLite dialect into kiseri-sqlite`._
+1. **Core API a dialect outside the core needs.** P3 with Q2: `NoDriver` public, `DEFAULT_MIGRATION_TABLE`, the statement runner; the in-core dialects switch to them. Validation: `just verify`; the snapshot tests unchanged. _Commit: `refactor(core): expose what a dialect outside the core needs`._
+2. **Move the SQLite dialect into kiseri-sqlite.** `git mv` the four files to `crates/kiseri-sqlite/src/dialect/`, the default feature (`driver`, Q1) around `rusqlite` and the driver, root re-exports, the core module removed; the core's snapshot tests and rustdoc switch to `kiseri_sqlite` through path-only dev-dependencies (P4); every other caller of the SQLite types updated in the same commit so the tree builds; the K-row and the D entry. Validation: `just verify`, `just test-sqlite`; `cargo build -p kiseri-sqlite --no-default-features` builds without `rusqlite` (`cargo tree -p kiseri-sqlite --no-default-features` shows no `rusqlite`). _Commit: `refactor(sqlite): move the SQLite dialect into kiseri-sqlite`._
 3. **Move the Postgres dialect into kiseri-postgres.** The same for the four Postgres files, the advisory lock moving with the adapter. Validation: `just verify`, `just test-pg`; `cargo tree -p kiseri-postgres --no-default-features` shows no `tokio-postgres`. _Commit: `refactor(postgres): move the Postgres dialect into kiseri-postgres`._
 4. **Core tests without built-in dialects.** P4 for unit tests: dialect-specific unit tests move to `crates/kiseri/tests/`, the rest use a private test dialect; `crates/kiseri/src/dialect/` holds only the traits. Validation: test counts before and after listed in the phase note (no test lost); `just verify`. _Commit: `test(core): check dialect SQL from the integration tests`._ (Phases 2 and 3 may already carry part of this to stay green; the note says which.)
 5. **Callers, examples, and READMEs.** `kiseri-cli` imports and its feature wiring (`postgres` and `sqlite` enable the driver feature), the 11 `examples/sqlite-*`, the root and crate READMEs (the root README doc test runs), `CHANGELOG.md` `[Unreleased]` (a "Changed" entry for the import path). Validation: every example runs with `cargo run -p example-sqlite-<topic>` and prints the same output as before; `just test-sqlite`, `just test-pg` (the CLI suites); P5's grep returns nothing for these paths. _Commit: `refactor: import the dialects from their driver crates`._
