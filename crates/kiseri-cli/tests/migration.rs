@@ -299,6 +299,36 @@ fn a_changed_applied_file_fails_until_checksums_are_ignored() {
 }
 
 #[test]
+fn rollback_and_reset_fail_on_a_changed_file_until_checksums_are_ignored() {
+    let project = three_batches("checksum-down");
+    project.write(
+        "migrations/000003_create_spell_table.sql",
+        &format!("{CREATE_SPELL}-- reviewed by Minerva McGonagall\n"),
+    );
+    for args in [&["migration:rollback"][..], &["migration:reset"]] {
+        let run = project.kiseri(args).failed();
+        assert!(run.stderr.contains("checksum"), "{args:?}: {}", run.stderr);
+    }
+    assert_tables(&project, &["house", "kiseri_migration", "spell", "wizard"]);
+
+    let rollback = project.kiseri(&["migration:rollback", "--ignore-checksum"]).ok();
+    assert!(
+        rollback.stdout.contains("rolled back  000003_create_spell_table"),
+        "{}",
+        rollback.stdout
+    );
+    assert_tables(&project, &["house", "kiseri_migration", "wizard"]);
+
+    project.write(
+        "migrations/000001_create_wizard_table.sql",
+        &format!("{CREATE_WIZARD}-- reviewed by Albus Dumbledore\n"),
+    );
+    project.kiseri(&["migration:reset"]).failed();
+    project.kiseri(&["migration:reset", "--ignore-checksum"]).ok();
+    assert_tables(&project, &["kiseri_migration"]);
+}
+
+#[test]
 fn the_migration_table_name_comes_from_the_config() {
     let project = Project::sqlite("table");
     project.write(

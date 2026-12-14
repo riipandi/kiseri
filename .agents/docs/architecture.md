@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T11:16:11+07:00
+updated: 2026-12-14T11:19:19+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -101,14 +101,14 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K54 | Finding the migration table for `status()` | `#doesTableExist` matches a table of the name in any schema when the name has none, then reads it unqualified | Looks in the schema `ensure_table` creates it in (the current schema); a same-named table elsewhere is ignored | D57 |
 | K55 | CLI configuration sources | kysely-ctl loads `kysely.config.ts` through c12, which also reads `.env.<environment>` files and merges layers | One `kiseri.toml` (nearest, walking up), one `.env` beside it, read by kiseri's own parser; the URL is the first of `--database-url`, the config, the process environment, the `.env`; an unknown key is an error; no `.env.<environment>` | D59 |
 | K56 | Drivers in the CLI | kysely-ctl runs the dialect the TypeScript config constructs | The URL scheme picks the driver; each driver is a Cargo feature of `kiseri-cli` (`postgres`, `sqlite`, both default), and a URL whose driver is compiled out fails naming the feature | D59 |
-| K57 | CLI migration commands | kysely-ctl: `migrate make`, `latest`, `up`, `down`, `rollback --all`, `list` | `migration:create`, `run`, `rollback` (the last batch; `--step N`; `--to <name>`), `reset` (everything, guarded), `status`, `fix`; no one-step `up` command | D12, D25, D60 |
+| K57 | CLI migration commands | kysely-ctl: `migrate make`, `latest`, `up`, `down`, `rollback --all`, `list` | `migration:create`, `run`, `rollback` (the last batch; `--step N`; `--to <name>`), `reset` (everything, guarded), `status`, `fix`; `--ignore-checksum` on `run`, `rollback`, and `reset`; no one-step `up` command | D12, D25, D60 |
 | K58 | Migration list | `migrate list` | `migration:status` prints a table of name, state (applied, pending, changed, missing), batch, and the database's time | D58, D60 |
 | K59 | New migration file | `migrate make` writes a TypeScript template under a millisecond prefix | A SQL (or `--rust`) template picked from the name: create-table, alter-table, or empty; a snake-case name is required; an existing file is never overwritten | D11, D60 |
 | K60 | Renumbering timestamp files | None | `migration:fix` renames timestamp-versioned files into the sequence and warns for a renamed file the table already records | D11, D60 |
 | K61 | Guard on destructive commands | None | `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` ask for the database name unless it is local or `--force` is given; a non-terminal stdin without `--force` fails before connecting | D31, D60 |
 | K62 | Running Rust migrations from the CLI | kysely-ctl imports the migration modules at run time | The `kiseri` binary cannot load Rust: a folder with a `.rs` file sends every command that runs migrations to `[migrations] runner`, a user binary that calls `kiseri_cli::run`; without `runner` the command fails naming the key | D8, D61 |
 | K63 | Database lifecycle | kysely-ctl has no `database` commands | `database:create`, `drop`, and `reset`: Postgres through the `postgres` maintenance database with the name quoted as an identifier, SQLite as a file with its `-wal`, `-shm`, and `-journal`; `sqlite::memory:` and the maintenance database are refused | D12, D62 |
-| K64 | Fresh start | kysely-ctl has no equivalent | `migration:fresh` drops every table and view of the current schema (Postgres `cascade`, SQLite with `foreign_keys` off), then runs every migration; types, sequences, functions, and other schemas stay | D12, D62 |
+| K64 | Fresh start | kysely-ctl has no equivalent | `migration:fresh` drops every table and view of the current schema (Postgres `cascade`, SQLite with `foreign_keys` off), then runs every migration; types, sequences, functions, other schemas, and materialized views that depend on no dropped table stay | D12, D62 |
 
 ## Decisions
 
@@ -196,9 +196,9 @@ Namespaced like Laravel's artisan. No alias for kysely-ctl's `migrate make`. `mi
 ```text
 kiseri init
 kiseri migration:create <name> [--timestamp] [--rust]
-kiseri migration:run [--seed] [--allow-unordered]
-kiseri migration:rollback [--step N | --to <name>]
-kiseri migration:reset
+kiseri migration:run [--seed] [--allow-unordered] [--ignore-checksum]
+kiseri migration:rollback [--step N | --to <name>] [--ignore-checksum]
+kiseri migration:reset [--force] [--ignore-checksum]
 kiseri migration:fresh [--seed]
 kiseri migration:status
 kiseri migration:fix
@@ -320,7 +320,7 @@ Rejected: running it silently in the next batch (Laravel).
 
 ### D28. Checksums for SQL and Rust migrations (owner, 2026-12-11)
 
-SHA-256 of the file text, stored in `checksum`; for `.rs` files the macro reads the source text at compile time. A changed applied migration fails the run; `--ignore-checksum` overrides it for an emergency fix. Kysely and goose have no check; SQLx uses SHA-384.
+SHA-256 of the file text, stored in `checksum`; for `.rs` files the macro reads the source text at compile time. A changed applied migration fails the run; `--ignore-checksum` overrides it for an emergency fix, on `migration:run`, `rollback`, and `reset` (the commands that validate the applied rows). Kysely and goose have no check; SQLx uses SHA-384.
 
 Rejected: SQL files only; no checksums.
 
@@ -651,7 +651,7 @@ Rejected: both drivers always compiled in (every embedder would build `tokio-pos
 
 ### D60. The `migration:` commands run the core `Migrator` and print its hooks (owner, 2026-12-14; P5, P6, P8, P10)
 
-`kiseri-cli/src/migration/` holds no migration logic: `run`, `rollback`, `reset`, and `status` read the folder with `read_sql_dir` (before the database opens, so a bad file fails without connecting), build a `Migrator` from the context (`table`, `allow_unordered` OR-ed with the flag, `--ignore-checksum` on `run` only) and call `migrate_to_latest`, `rollback_batch`, `migrate_down(n)` (`--step`), `migrate_to(name)` (`--to`), `reset`, and `status`. Output is one stdout line per migration from the `on_migrated` hook (`migrated  <name>  (<n> ms)`, `rolled back  <name>  (<n> ms)`), `nothing to migrate` or `nothing to roll back` for an empty run, and a table for `status`; a failure is the `error:` line of D59 with exit code 1, after the lines of the migrations that finished. `--seed` is declared and returns `NotImplemented` before anything runs.
+`kiseri-cli/src/migration/` holds no migration logic: `run`, `rollback`, `reset`, and `status` read the folder with `read_sql_dir` (before the database opens, so a bad file fails without connecting), build a `Migrator` from the context (`table`, `allow_unordered` OR-ed with the flag, `--ignore-checksum` on `run`, `rollback`, and `reset`; `status` only reports a changed file) and call `migrate_to_latest`, `rollback_batch`, `migrate_down(n)` (`--step`), `migrate_to(name)` (`--to`), `reset`, and `status`. Output is one stdout line per migration from the `on_migrated` hook (`migrated  <name>  (<n> ms)`, `rolled back  <name>  (<n> ms)`), `nothing to migrate` or `nothing to roll back` for an empty run, and a table for `status`; a failure is the `error:` line of D59 with exit code 1, after the lines of the migrations that finished. `--seed` is declared and returns `NotImplemented` before anything runs.
 
 `migration:create` validates the name (`[a-z0-9_]`, at most 200 bytes), makes the folder, and numbers the file: the next sequence is the highest version below `10^13` plus one (a gap is not filled, a 14-digit timestamp never counts), `--timestamp` or `naming = "timestamp"` writes `YYYYMMDDHHMMSS` in UTC and fails when a file already has that version. The template comes from the name: `create_<table>_table` creates the table, `add_<column>_to_<table>` and `<column>_to_<table>` alter it (the last `_to_` splits, so a column may contain one), anything else is empty. `--rust` writes `up` and `down` functions for `kiseri::migrations!`. The file is opened with `create_new`, so nothing is overwritten.
 
@@ -679,7 +679,7 @@ The schema builders have no `create database`, `drop view`, or `pragma`, and `Ki
 
 Postgres `database:create` and `drop` connect to the `postgres` database of the same server: `maintenance_url` replaces the path and drops a `dbname` parameter and keeps the rest of the URL as written, so the password is never parsed or printed. The name is `PostgresAddress::database` (the `dbname` parameter, the path, else the user, as libpq). `create database <name>` fails with the server's error when it exists; `drop database if exists <name>` does not, and dropping `postgres` itself is refused before connecting. SQLite `create` makes the file with `create_new` (and its folders) and fails when it exists; `drop` removes the file and its `-wal`, `-shm`, and `-journal`, and says `nothing to drop` when none is there. `sqlite::memory:` is refused for both: it lives inside one process. `database:reset` is drop, create, and `migration:run` over the same source, so Rust migrations go through the runner as the other commands do.
 
-`migration:fresh` (owner pick Q4) reads the migration files first, so a bad folder fails before anything is dropped, then asks the guard, then lists the tables and views with `DatabaseMetadataOptions { with_internal_tables: true }` (the introspector hides only a table named `kiseri_migration`, and the configured table is dropped in any case) and drops the views, then the tables, each `if exists` with a line `dropped  <name>`. On Postgres only objects in `current_schema()` count, each is schema-qualified and dropped with `cascade` (a foreign table with `drop foreign table`); on SQLite `foreign_keys` is read, turned off for the drops, and set back, because `drop table` on a parent with child rows fails with it on. A migration table in another schema (`audit.kiseri_migration`) is dropped explicitly. The migrations then run on the same session. `--seed` returns `NotImplemented` before anything is dropped.
+`migration:fresh` (owner pick Q4) reads the migration files first, so a bad folder fails before anything is dropped, then asks the guard, then lists the tables and views with `DatabaseMetadataOptions { with_internal_tables: true }` (the introspector hides only a table named `kiseri_migration`, and the configured table is dropped in any case) and drops the views, then the tables, each `if exists` with a line `dropped  <name>`. On Postgres only objects in `current_schema()` count, each is schema-qualified and dropped with `cascade` (a foreign table with `drop foreign table`); on SQLite `foreign_keys` is read, turned off for the drops, and set back, because `drop table` on a parent with child rows fails with it on. A migration table in another schema (`audit.kiseri_migration`) is dropped explicitly. Types, sequences, functions, other schemas, and a materialized view that depends on no dropped table stay (the introspector lists tables and views only; a dependent materialized view goes with its table through `cascade`). The migrations then run on the same session. `--seed` returns `NotImplemented` before anything is dropped.
 
 Where this differs from kysely-ctl: K63 and K64.
 

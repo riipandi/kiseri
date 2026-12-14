@@ -51,8 +51,12 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             nothing_ran(&applied, "nothing to migrate");
             Ok(())
         }
-        MigrationCommand::Rollback { step, to } => {
-            let migrator = migrator(context, source, false, false)?;
+        MigrationCommand::Rollback {
+            step,
+            to,
+            ignore_checksum,
+        } => {
+            let migrator = migrator(context, source, false, *ignore_checksum)?;
             let undone = match (step, to) {
                 (Some(steps), _) => migrator.migrate_down(*steps).await?,
                 (None, Some(name)) => migrator.migrate_to(name).await?,
@@ -61,9 +65,9 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             nothing_ran(&undone, "nothing to roll back");
             Ok(())
         }
-        MigrationCommand::Reset { force } => {
+        MigrationCommand::Reset { force, ignore_checksum } => {
             guard::confirm(&context.target()?, "roll back every migration of the database", *force)?;
-            let migrator = migrator(context, source, false, false)?;
+            let migrator = migrator(context, source, false, *ignore_checksum)?;
             nothing_ran(&migrator.reset().await?, "nothing to roll back");
             Ok(())
         }

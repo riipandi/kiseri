@@ -209,3 +209,16 @@ fn sql_only_folders_stay_with_the_binary() {
     project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
 }
+
+#[test]
+fn the_runner_gets_the_checksum_flag_of_rollback_and_reset() {
+    let project = rust_project("runner-checksum");
+    for command in ["migration:rollback", "migration:reset"] {
+        project.kiseri(&["migration:run"]).ok();
+        // A recorded checksum that no longer matches the embedded source.
+        common::sqlite_execute(&project, "update kiseri_migration set checksum = 'edited'");
+        let run = project.kiseri(&[command]).failed();
+        assert!(run.stderr.contains("checksum"), "{command}: {}", run.stderr);
+        project.kiseri(&[command, "--ignore-checksum"]).ok();
+    }
+}

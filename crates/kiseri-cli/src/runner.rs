@@ -236,7 +236,13 @@ mod tests {
         assert!(!needed(&status, &dir));
         fs::write(dir.join("000002_add_owl.rs"), "").unwrap();
         assert!(needed(&status, &dir));
-        assert!(needed(&Cmd::Migration(MigrationCommand::Reset { force: true }), &dir));
+        assert!(needed(
+            &Cmd::Migration(MigrationCommand::Reset {
+                force: true,
+                ignore_checksum: false
+            }),
+            &dir
+        ));
         assert!(!needed(&Cmd::Migration(MigrationCommand::Fix), &dir));
         assert!(!needed(
             &Cmd::Migration(MigrationCommand::Create {

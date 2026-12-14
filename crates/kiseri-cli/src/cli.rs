@@ -149,6 +149,9 @@ pub enum MigrationCommand {
         /// Roll back until this migration is the last one applied
         #[arg(long, value_name = "NAME")]
         to: Option<String>,
+        /// Do not compare the checksums of applied migrations
+        #[arg(long)]
+        ignore_checksum: bool,
     },
 
     /// Roll back every migration.
@@ -159,6 +162,9 @@ pub enum MigrationCommand {
         /// Skip the confirmation for a database that is not local
         #[arg(long)]
         force: bool,
+        /// Do not compare the checksums of applied migrations
+        #[arg(long)]
+        ignore_checksum: bool,
     },
 
     /// Drop every table, then apply every migration.
@@ -264,9 +270,9 @@ mod tests {
             &["init"][..],
             &["migration:create", "create_wizard_table", "--timestamp", "--rust"],
             &["migration:run", "--seed", "--allow-unordered", "--ignore-checksum"],
-            &["migration:rollback", "--step", "2"],
+            &["migration:rollback", "--step", "2", "--ignore-checksum"],
             &["migration:rollback", "--to", "000001_create_wizard_table"],
-            &["migration:reset", "--force"],
+            &["migration:reset", "--force", "--ignore-checksum"],
             &["migration:fresh", "--seed", "--force"],
             &["migration:status"],
             &["migration:fix"],
