@@ -1,6 +1,8 @@
 //! Transactions, savepoints, pinned connections, streams through `Kiseri`, and cancellation, on an
 //! in-memory SQLite database.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use std::future::{Future, poll_fn};
@@ -10,9 +12,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use futures_core::Stream;
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{AccessMode, CancelStrategy, Error, FromRow, IsolationLevel, Kiseri, Result, Row, sql};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 use common::{SCHEMA, block_on, run, seeded};
 

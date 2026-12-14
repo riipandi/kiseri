@@ -522,6 +522,8 @@ dependencies = [
  "futures-core",
  "jiff",
  "kiseri-macros",
+ "kiseri-postgres",
+ "kiseri-sqlite",
  "serde_json",
  "sha2",
  "thiserror",

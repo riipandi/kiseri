@@ -5,6 +5,8 @@
 //!
 //! Ignored by default; `just test-pg` runs them with `--include-ignored`.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use std::future::poll_fn;
@@ -520,7 +522,7 @@ async fn a_cancel_never_reaches_the_next_query_on_a_reused_connection() {
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
 async fn the_dialect_default_and_a_builder_override_pick_the_strategy() {
-    use kiseri::dialect::postgres::PostgresDialect;
+    use kiseri_postgres::PostgresDialect;
     let fixture = Fixture::with_pool(1, Duration::from_secs(5)).await;
     let control = control().await;
     // A dialect whose default is `IgnoreQuery`, with one query overriding it to `CancelQuery`.

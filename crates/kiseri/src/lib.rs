@@ -1,12 +1,12 @@
 //! A SQL query builder for Rust.
 //!
 //! Queries are built as an operation-node tree, passed through plugins, and compiled by a dialect
-//! into SQL text plus bound parameters. This crate carries every dialect's compiler,
-//! adapter, and introspector (SQLite, Postgres); the drivers live in their own crates:
-//! `kiseri-sqlite`, `kiseri-turso`, and `kiseri-postgres`.
+//! into SQL text plus bound parameters. This crate carries the [`Dialect`](dialect::Dialect)
+//! traits and the default compiler; each database has its own crate with its dialect and its
+//! driver: `kiseri-sqlite`, `kiseri-postgres`, and later `kiseri-turso`.
 //!
-//! The crate is at an early stage: it has the query tree, values, errors, the SQLite and Postgres
-//! compilers, [`Kiseri`] with select, insert, update, and delete builders that compile what they
+//! The crate is at an early stage: it has the query tree, values, errors, the default
+//! compiler, [`Kiseri`] with select, insert, update, and delete builders that compile what they
 //! build, the [`schema`] builders (`create table`, `alter table`, `drop table`, `create index`,
 //! `drop index`), the [`migration`] module (SQL and Rust migrations, run by a [`Migrator`] with
 //! batches, checksums, and a lock), and the [`driver`] contracts and the execute methods that run a query on a driver

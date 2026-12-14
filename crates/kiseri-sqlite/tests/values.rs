@@ -1,5 +1,7 @@
 //! Every `Value` variant stored and read back. The feature variants need the crate's features.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use kiseri::{Kiseri, Value};

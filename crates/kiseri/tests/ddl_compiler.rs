@@ -1,10 +1,9 @@
 //! Node-level compile tests for the DDL statements, per dialect.
 
-use super::QueryCompiler;
-use crate::dialect::postgres::PostgresQueryCompiler;
-use crate::dialect::sqlite::SqliteQueryCompiler;
-use crate::operation_node::*;
-use crate::{Error, QueryId, Value};
+use kiseri::operation_node::*;
+use kiseri::{Error, QueryCompiler, QueryId, Value};
+use kiseri_postgres::PostgresQueryCompiler;
+use kiseri_sqlite::SqliteQueryCompiler;
 
 fn ident(name: &str) -> IdentifierNode {
     IdentifierNode { name: name.into() }

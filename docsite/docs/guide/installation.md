@@ -31,9 +31,9 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 
 | Crate | What it is | In the repository |
 | --- | --- | --- |
-| `kiseri` | The query builders, the compiler for each dialect (SQLite, Postgres), rows, transactions, and the driver traits. The schema builders, schema introspection, and the migrator. Plugins are planned | Works |
-| `kiseri-sqlite` | SQLite driver, on `rusqlite` | Works |
-| `kiseri-postgres` | PostgreSQL driver, on `tokio-postgres` | Works |
+| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins are planned | Works |
+| `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` | Works |
+| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres` | Works |
 | `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases | No API yet |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | No API yet |
@@ -68,7 +68,7 @@ Kiseri needs Rust 1.100 or later. Watch the [releases](https://github.com/riipan
 
 ### Features
 
-No feature is on by default. Each one adds a conversion, a derive, or logging:
+Each driver crate has one default feature, `driver`, which builds the driver and the library it wraps. Every other feature is off by default and adds a conversion, a derive, or logging:
 
 | Crate | Feature | Adds |
 | --- | --- | --- |
@@ -77,9 +77,10 @@ No feature is on by default. Each one adds a conversion, a derive, or logging:
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, on `jiff` |
 | `kiseri` | `macros` | `#[derive(FromRow)]` and `migrations!`, which embeds a folder of [migrations](/guide/migrations#embed-a-folder-with-migrations). The derive's `#[kiseri(json)]` field attribute also needs `json` |
 | `kiseri` | `tracing` | One `tracing` event per query that runs: see [Logging queries](/guide/logging) |
+| `kiseri-sqlite`, `kiseri-postgres` | `driver` (default) | `SqliteDriver` and `rusqlite`, or `PostgresDriver` with `tokio-postgres`, `deadpool-postgres`, and `tokio`. Turn it off with `default-features = false` to keep the dialect alone: see [Drivers](/guide/drivers#compile-only-use-without-the-driver) |
 | `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
 
-Turn on the same features on `kiseri` and on the driver you use. Without one, its `Value` variant does not exist.
+Turn on the same value features on `kiseri` and on the driver crate you use. Without one, its `Value` variant does not exist.
 
 ### Where to go next
 

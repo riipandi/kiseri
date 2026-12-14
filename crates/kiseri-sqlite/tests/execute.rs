@@ -1,5 +1,7 @@
 //! Every builder run against an in-memory SQLite database.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use kiseri::{DatabaseErrorKind, Error, FromRow, Value};

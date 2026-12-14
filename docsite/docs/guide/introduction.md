@@ -8,7 +8,7 @@ description: What kiseri is, who it is for, and where the project stands.
 Kiseri is a SQL query builder for Rust. You build a query with method chains, kiseri turns it into a tree, and a dialect compiles that tree to SQL with bound parameters. There is no ORM and there are no hidden queries: the SQL you get is the SQL you asked for.
 
 :::warning Status
-Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres compilers, and drivers that run queries on both exist in the repository: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on both databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. The published crates (0.0.0) have no API, so trying kiseri means a local checkout of the repository. Pages and features that are not built are marked **Planned**.
+Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres dialects, and drivers that run queries on both exist in the repository: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on both databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. The published crates (0.0.0) have no API, so trying kiseri means a local checkout of the repository. Pages and features that are not built are marked **Planned**.
 :::
 
 ## Who it is for

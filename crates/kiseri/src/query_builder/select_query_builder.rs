@@ -19,7 +19,7 @@ use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Op, Result};
 ///
 /// ```
 /// use kiseri::Kiseri;
-/// use kiseri::dialect::postgres::PostgresDialect;
+/// use kiseri_postgres::PostgresDialect;
 ///
 /// let db = Kiseri::new(PostgresDialect::compile_only());
 /// let query = db
@@ -75,7 +75,7 @@ impl SelectQueryBuilder {
     ///
     /// ```
     /// # use kiseri::Kiseri;
-    /// # use kiseri::dialect::postgres::PostgresDialect;
+    /// # use kiseri_postgres::PostgresDialect;
     /// # let db = Kiseri::new(PostgresDialect::compile_only());
     /// let query = db.select_from("wizard as w").select(["w.first_name", "w.last_name as surname"]).compile()?;
     /// assert_eq!(query.sql, r#"select "w"."first_name", "w"."last_name" as "surname" from "wizard" as "w""#);
@@ -124,7 +124,7 @@ impl SelectQueryBuilder {
     ///
     /// ```
     /// # use kiseri::Kiseri;
-    /// # use kiseri::dialect::postgres::PostgresDialect;
+    /// # use kiseri_postgres::PostgresDialect;
     /// # let db = Kiseri::new(PostgresDialect::compile_only());
     /// let query = db
     ///     .select_from("wizard as w")
@@ -250,7 +250,7 @@ impl SelectQueryBuilder {
     ///
     /// ```
     /// # use kiseri::{Kiseri, OrderByDirection};
-    /// # use kiseri::dialect::postgres::PostgresDialect;
+    /// # use kiseri_postgres::PostgresDialect;
     /// # let db = Kiseri::new(PostgresDialect::compile_only());
     /// let query = db
     ///     .select_from("wizard")

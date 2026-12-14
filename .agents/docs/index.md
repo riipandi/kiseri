@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-14T13:21:45+07:00
+updated: 2026-12-14T19:17:59+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,13 +14,12 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K67), decision records (D1 to D64) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K68), decision records (D1 to D65) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00006-dialects-in-driver-crates.md` | awaiting-approval: move the SQLite and Postgres dialects (compiler, adapter, introspector) from `kiseri` into `kiseri-sqlite` and `kiseri-postgres`, the driver behind a default feature, three core items made public for outside dialects, every reference, example, and page updated; supersedes D7; runs before plan-00005; owner picks decided 2026-12-14 (`driver` feature, the `AssertSqlSafe` statement runner); awaiting the phase go-ahead. |
 | `plans/plan-00005-driver-conformance-suite.md` | awaiting-approval: one behavior suite (execution, values, errors, transactions, streams, cancellation, schema, introspection, migrations) run against every driver through a harness and a declared profile of differences; replaces the duplicated SQLite and Postgres integration tests; owner picks decided 2026-12-14 (a `publish = false` crate `kiseri-conformance`); awaiting the phase go-ahead. |
 | `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
 | `research/rust-drivers.md` | tokio-postgres, pools, rusqlite, turso and libsql, support crates, runtime features; versions and traps. |
@@ -36,7 +35,9 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reached SQL text without `AssertSqlSafe` (resolved by plan-00002 phase 1, `3bbb94f`), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (resolved by plan-00003 phase 1, `3567f16`); the unary minus stays parked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | The final audit of plan-00002: three low findings fixed (`b3f3782`), four low or informational items open with triggers (Postgres cleanup deadline, a dead SQLite worker, hot-path copies, integers in decode errors). |
 | `issues/issue-00004-migrator-table-name-edges.md` | Two edges of the migrator's table name: `status()` read another schema's table (resolved, plan-00003 follow-up), and the introspector hides only the default name (open, with its trigger; Kysely does the same). |
-| `handover/handover-00004-cli-commands.md` | done: what plan-00004 landed per commit (phases and the review fixes), decisions D59 to D64, open threads (`rollback --to` is a check not a lock, `execute` and Rust migrations, no TLS, the PR), traps. |
+| `handover/handover-00005-dialects-in-driver-crates.md` | done: what plan-00006 landed per commit (phases 1 to 7), D65 and K68, the three core items made public, the test counts before and after, open thread: phase 8 (the owner's final validation and the plan's archive), and the trap (the publish dry-run checks against the published 0.0.0). |
+| `archive/plan-00006-dialects-in-driver-crates.md` | done: the SQLite and Postgres dialects (compiler, adapter, introspector) moved from `kiseri` into `kiseri-sqlite` and `kiseri-postgres` behind a default `driver` feature; `NoDriver`, `DEFAULT_MIGRATION_TABLE`, and `introspection::query` made public; supersedes D7 (D65, K68); all eight phases done, test matrix green. |
+| `archive/handover-00004-cli-commands.md` | done: what plan-00004 landed per commit (phases and the review fixes), decisions D59 to D64, open threads (`rollback --to` is a check not a lock, `execute` and Rust migrations, no TLS, the PR), traps. |
 | `archive/plan-00004-cli-commands.md` | done: Roadmap Phase 3, the `kiseri` CLI (config and `.env` discovery, driver dispatch, migration, database, seed, and sql commands, Rust migrations through the user binary, the library for embedding, the security-review hardening); all nine phases done, test matrix green. |
 | `archive/handover-00003-schema-and-migrations.md` | done: what plan-00003 landed per commit, decisions D50 to D58, open threads (the test mutex), traps. |
 | `archive/issue-00003-migration-lock-deadlocks-with-concurrent-index.md` | resolved: a migrator that waits for the Postgres advisory lock deadlocked the one running `create index concurrently`; fixed by polling `pg_try_advisory_lock`. |

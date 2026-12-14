@@ -1,13 +1,12 @@
 # kiseri-sqlite
 
-SQLite driver for [kiseri](https://crates.io/crates/kiseri), built on [`rusqlite`](https://crates.io/crates/rusqlite).
+The SQLite dialect for [kiseri](https://crates.io/crates/kiseri), and its driver, built on [`rusqlite`](https://crates.io/crates/rusqlite).
 
 ## Usage
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 let db = Kiseri::new(SqliteDialect::new(SqliteDriver::open("hogwarts.db")?));
 let gryffindor = db
@@ -22,6 +21,7 @@ let gryffindor = db
 
 ## What it holds
 
+- The SQLite dialect: `SqliteDialect`, its query compiler (`SqliteQueryCompiler`: `?` placeholders), adapter (`SqliteAdapter`), and introspector (`SqliteIntrospector`). `SqliteDialect::compile_only()` compiles queries without a driver.
 - `SqliteDriver`, which runs kiseri queries against a SQLite file or an in-memory database on `rusqlite` (bundled SQLite).
 - One connection on a dedicated thread, so the synchronous `rusqlite` calls never block your async runtime, and no async runtime is required. A second caller waits for the connection and gets `Error::ConnectionBusy` after the acquire timeout (`SqliteDriver::acquire_timeout`, 5 seconds by default).
 - Results with the rows, `insert_id` (`last_insert_rowid`), and `num_affected_rows` (`changes`). Constraint failures come back as `Error::Database` with a `DatabaseErrorKind` of unique, foreign key, not null, or check violation.
@@ -30,7 +30,13 @@ let gryffindor = db
 - Cancellation: a query whose future or stream is dropped mid-flight is interrupted with `InterruptHandle::interrupt` (`CancelQuery`, the default, and `KillSession`, which SQLite treats the same), or left to finish (`IgnoreQuery`).
 - Cargo features `json`, `uuid`, and `jiff`, which forward to `kiseri` and store JSON as text, UUID as a 16-byte blob, dates and times as ISO 8601 text, and timestamps as RFC 3339 text in UTC.
 
-The SQL itself is compiled by `kiseri`; this crate only executes it.
+## Features
+
+The `driver` feature is on by default and holds `SqliteDriver` and the `rusqlite` it wraps. `default-features = false` leaves the dialect alone, with no C library to build, for compile-only use and for a driver crate of another SQLite-family database (the Turso crates take the compiler from here).
+
+```toml
+kiseri-sqlite = { version = "0.1", default-features = false }
+```
 
 ## Examples
 

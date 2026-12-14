@@ -1,12 +1,12 @@
-//! Mirrors Kysely's `dialect/postgres/postgres-introspector.ts`.
+//! Mirrors Kysely's `postgres-introspector.ts`.
 
-use crate::driver::BoxFuture;
-use crate::introspection::{
-    ColumnMetadata, DatabaseIntrospector, DatabaseMetadataOptions, MIGRATION_TABLE, SchemaMetadata, TableMetadata,
-    query,
+use kiseri::driver::BoxFuture;
+use kiseri::introspection::{
+    ColumnMetadata, DatabaseIntrospector, DatabaseMetadataOptions, SchemaMetadata, TableMetadata, query,
 };
-use crate::query_creator::QueryCreator;
-use crate::{Result, Row, Value};
+use kiseri::migration::DEFAULT_MIGRATION_TABLE;
+use kiseri::sql::AssertSqlSafe;
+use kiseri::{QueryCreator, Result, Row, Value};
 
 /// Reads Postgres's `pg_catalog`.
 ///
@@ -23,13 +23,8 @@ const SCHEMAS_SQL: &str = "select nspname::text as nspname from pg_catalog.pg_na
 // not exist", by oid it returns null, which the filter drops), and a column is auto-incrementing
 // when a sequence depends on it, the dependency `pg_get_serial_sequence` follows after it has
 // resolved the table by name, which fails the same way.
-fn tables_sql(options: DatabaseMetadataOptions) -> String {
-    let exclude = if options.with_internal_tables {
-        ""
-    } else {
-        " and c.relname::text != $1"
-    };
-    format!(
+macro_rules! tables_sql {
+    ($exclude:literal) => {
         concat!(
             r#"select a.attname::text as "column", a.attnotnull as not_null, a.atthasdef as has_default, "#,
             r#"c.relname::text as "table", c.relkind::text as table_type, ns.nspname::text as "schema", "#,
@@ -48,11 +43,19 @@ fn tables_sql(options: DatabaseMetadataOptions) -> String {
             "where c.relkind in ('r', 'v', 'p', 'f') ",
             "and ns.nspname !~ '^pg_' and ns.nspname != 'information_schema' and ns.nspname != 'crdb_internal' ",
             "and has_schema_privilege(ns.oid, 'USAGE') ",
-            "and a.attnum >= 0 and a.attisdropped != true{exclude} ",
-            "order by ns.nspname, c.relname, a.attnum",
-        ),
-        exclude = exclude,
-    )
+            "and a.attnum >= 0 and a.attisdropped != true",
+            $exclude,
+            " order by ns.nspname, c.relname, a.attnum",
+        )
+    };
+}
+
+fn tables_sql(options: DatabaseMetadataOptions) -> &'static str {
+    if options.with_internal_tables {
+        tables_sql!("")
+    } else {
+        tables_sql!(" and c.relname::text != $1")
+    }
 }
 
 fn column(row: &Row) -> Result<ColumnMetadata> {
@@ -70,7 +73,7 @@ fn column(row: &Row) -> Result<ColumnMetadata> {
 impl DatabaseIntrospector for PostgresIntrospector {
     fn get_schemas<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<Vec<SchemaMetadata>>> {
         Box::pin(async move {
-            query(db, SCHEMAS_SQL, Vec::new())
+            query(db, AssertSqlSafe(SCHEMAS_SQL), Vec::new())
                 .await?
                 .iter()
                 .map(|row| {
@@ -91,9 +94,9 @@ impl DatabaseIntrospector for PostgresIntrospector {
             let parameters = if options.with_internal_tables {
                 Vec::new()
             } else {
-                vec![Value::from(MIGRATION_TABLE)]
+                vec![Value::from(DEFAULT_MIGRATION_TABLE)]
             };
-            let rows = query(db, &tables_sql(options), parameters).await?;
+            let rows = query(db, AssertSqlSafe(tables_sql(options)), parameters).await?;
 
             // The rows come ordered by schema, table, and column, so one table's columns are
             // adjacent.

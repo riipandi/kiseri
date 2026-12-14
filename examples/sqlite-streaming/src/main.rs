@@ -7,9 +7,8 @@ use std::future::poll_fn;
 use std::pin::Pin;
 
 use futures_core::Stream;
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{FromRow, Kiseri, Value};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 #[derive(Debug, FromRow)]
 struct Spell {

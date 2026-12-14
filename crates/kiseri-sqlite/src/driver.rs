@@ -50,11 +50,11 @@ const DEFAULT_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 ///
 /// ```no_run
 /// use kiseri::Kiseri;
-/// use kiseri::dialect::sqlite::SqliteDialect;
-/// use kiseri_sqlite::SqliteDriver;
+/// use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 ///
 /// # async fn run() -> kiseri::Result<()> {
-/// let db = Kiseri::new(SqliteDialect::new(SqliteDriver::open("hogwarts.db")?));
+/// let driver = SqliteDriver::open("hogwarts.db")?;
+/// let db = Kiseri::new(SqliteDialect::new(driver));
 /// let wizards = db.select_from("wizard").select_all().execute().await?;
 /// # Ok(())
 /// # }

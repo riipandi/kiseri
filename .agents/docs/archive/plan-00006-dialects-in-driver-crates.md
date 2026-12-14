@@ -1,40 +1,40 @@
 ---
-status: awaiting-approval
-created: 2026-12-14T20:30:00+07:00
-updated: 2026-12-14T20:45:00+07:00
+status: done
+created: 2026-12-14T18:41:34+07:00
+updated: 2026-12-14T19:25:48+07:00
 phases:
     - id: 1
       title: Core API a dialect outside the core needs
-      status: pending
-      note: —
+      status: done
+      note: NoDriver public (Debug, Clone, Default); migration::DEFAULT_MIGRATION_TABLE replaces the private MIGRATION_TABLE and the migrator's own constant; introspection::query public with AssertSqlSafe<&'static str>, so the catalog and lock statements became literals (concat! macros per variant, same text). just verify 702 nextest + 49 doc tests, snapshots unchanged
     - id: 2
       title: Move the SQLite dialect into kiseri-sqlite
-      status: pending
-      note: —
+      status: done
+      note: git mv of the four files plus mod.rs to kiseri-sqlite/src/dialect/; driver feature (default) gates rusqlite, futures-core, and every driver module; kiseri-sqlite has no rusqlite with default-features off. Core unit tests that used SQLite moved to crates/kiseri/tests/ (query_builder.rs, query_compiler.rs, ddl_compiler.rs, kiseri_instance.rs, migrator_compile_only.rs) with a path-only dev-dependency; rustdoc, CLI, 11 examples, README updated. K68 and D65 added, D7 superseded. The SQLite introspector unit test moved with its file
     - id: 3
       title: Move the Postgres dialect into kiseri-postgres
-      status: pending
-      note: —
+      status: done
+      note: git mv of the four files plus mod.rs to kiseri-postgres/src/dialect/, advisory lock with the adapter; the driver feature gates tokio-postgres, deadpool-postgres, tokio, futures-core (value features use the weak tokio-postgres?/ form). The test files that compiled both dialects needed only import changes, since phase 2 had moved them to crates/kiseri/tests/. Citations moved by phases 1 and 2 re-pointed in this commit. K68 and D65 extended
     - id: 4
       title: Core tests without built-in dialects
-      status: pending
-      note: —
+      status: done
+      note: no separate commit, phases 2 (SQLite, 9b108ce) and 3 (Postgres, f837ed2) carried it; dialect/ holds only the traits, and no core #[cfg(test)] names a dialect. Counts, `cargo test -p kiseri --all-features`, main at 7c38389 then this branch - core unit 177 then 82; core integration 227 then 321 (+94 moved from unit, query_builder 36, query_compiler 37, ddl_compiler 12, kiseri_instance 7, migrator_compile_only 2); core doc tests 13 then 13; the 1 unit test left over (find_autoincrement) moved with the SQLite introspector to kiseri-sqlite. Workspace nextest 702 and doc tests 49, equal before and after. No test lost
     - id: 5
       title: Callers, examples, and READMEs
-      status: pending
-      note: —
+      status: done
+      note: CLI, examples, and driver tests were updated with phases 2 and 3; this commit finishes the root and crate READMEs, the changelog (Added and Changed), and records phase 4. P5 grep clean outside archive, docsite, and plans; the 11 examples print the same output
     - id: 6
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: nine guide pages re-imported from kiseri_sqlite and kiseri_postgres; drivers.md has a "Compile-only use without the driver" section (driver default feature, default-features = false, run snippet); installation.md crates and features tables, introduction, query-builder, roadmap, comparison, cancellation reworded. All 59 Rust blocks of the changed pages type-checked in a scratch crate with path deps (only blocks that continue an earlier snippet lack their own context), the new snippet ran; just docsite-build and rumdl check docsite pass; the P5 grep over docsite is empty
     - id: 7
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: architecture.md target shape, D65, K68, D7 superseded, live file:line citations re-pointed (phases 1 to 3 did the rest); index rows and counts (K68, D65); handover-00005 written as partial (phase 8 pending) and handover-00004 archived as older; the plan is not archived until phase 8; research/kysely.md maps no kiseri paths, so unchanged
     - id: 8
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-14 at 17a5010, matrix green. just verify 702 nextest and 49 doc tests, equal to main at 7c38389 (the merge base; the matrix row's 4608a1e has the same counts). just test-sqlite 123, just test-pg 247 in each of three runs, just hack green. cargo tree with no default features: no rusqlite; no tokio-postgres, deadpool, or tokio (also with json, uuid, jiff). cargo doc -D warnings clean; the reference grep empty outside archive/. The 11 examples match main's output except a millisecond timing. just docsite-build and rumdl green. Publish dry run on a copy at 0.9.0: seven crates package and verify, no example crate, no dev-dependency cycle (0.0.0 on crates.io blocks the in-place dry run). The CLI live run on SQLite matches main. The closing commit also moves the dialect names in CHANGELOG [Unreleased] to the driver crates and renumbers the handover to 00005."
 ---
 
 # Move each dialect into its driver crate, so the core knows no database
@@ -97,7 +97,7 @@ The owner wants `kiseri` database-agnostic: the core holds the query tree, build
 4. **Core tests without built-in dialects.** P4 for unit tests: dialect-specific unit tests move to `crates/kiseri/tests/`, the rest use a private test dialect; `crates/kiseri/src/dialect/` holds only the traits. Validation: test counts before and after listed in the phase note (no test lost); `just verify`. _Commit: `test(core): check dialect SQL from the integration tests`._ (Phases 2 and 3 may already carry part of this to stay green; the note says which.)
 5. **Callers, examples, and READMEs.** `kiseri-cli` imports and its feature wiring (`postgres` and `sqlite` enable the driver feature), the 11 `examples/sqlite-*`, the root and crate READMEs (the root README doc test runs), `CHANGELOG.md` `[Unreleased]` (a "Changed" entry for the import path). Validation: every example runs with `cargo run -p example-sqlite-<topic>` and prints the same output as before; `just test-sqlite`, `just test-pg` (the CLI suites); P5's grep returns nothing for these paths. _Commit: `refactor: import the dialects from their driver crates`._
 6. **Docsite sync.** The nine guide pages and any other page or `docsite/theme/` text naming the old paths; `drivers.md` explains the default feature and compile-only use; `comparison.md` notes the per-crate dialects. Every changed snippet compiled or run. Validation: `just docsite-build`, `rumdl check`, P5's grep over `docsite/`. _Commit: `docs: import the dialects from their driver crates`._
-7. **Agent docs sync, ledger close, handover.** `architecture.md` (the new D entry, D7 superseded, every live `file:line` citation that pointed into `dialect/sqlite|postgres` re-pointed, the K-row), `shape.md`, `rust.md`, `crates/AGENTS.md`, live issue-00001's paths, index rows, handover-00006. Validation: P5's full grep returns nothing outside `archive/`; `rumdl check .agents/docs`. _Commit: `docs: record the dialects in their driver crates and close plan-00006`._
+7. **Agent docs sync, ledger close, handover.** `architecture.md` (the new D entry, D7 superseded, every live `file:line` citation that pointed into `dialect/sqlite|postgres` re-pointed, the K-row), `shape.md`, `rust.md`, `crates/AGENTS.md`, live issue-00001's paths, index rows, handover-00005. Validation: P5's full grep returns nothing outside `archive/`; `rumdl check .agents/docs`. _Commit: `docs: record the dialects in their driver crates and close plan-00006`._
 8. **Final validation.** The matrix below. _Commit: none if green._
 
 ## Test matrix

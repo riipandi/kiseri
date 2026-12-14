@@ -1,9 +1,11 @@
-use super::{CompiledQuery, DefaultQueryCompiler, QueryCompiler};
-use crate::dialect::DialectAdapter;
-use crate::dialect::postgres::{PostgresAdapter, PostgresQueryCompiler};
-use crate::dialect::sqlite::{SqliteAdapter, SqliteQueryCompiler};
-use crate::operation_node::*;
-use crate::{Error, QueryId, Value};
+//! Node-level compile tests, per dialect: the SQL text and parameters each compiler writes.
+
+use kiseri::dialect::DialectAdapter;
+use kiseri::operation_node::*;
+use kiseri::sql::AssertSqlSafe;
+use kiseri::{CompiledQuery, DefaultQueryCompiler, Error, QueryCompiler, QueryId, Value};
+use kiseri_postgres::{PostgresAdapter, PostgresQueryCompiler};
+use kiseri_sqlite::{SqliteAdapter, SqliteQueryCompiler};
 
 fn ident(name: &str) -> IdentifierNode {
     IdentifierNode { name: name.into() }
@@ -89,8 +91,17 @@ fn and(left: ExpressionNode, right: ExpressionNode) -> ExpressionNode {
     })
 }
 
+/// A raw node with text between its parameters. `RawNode::new` takes one fragment, so each later
+/// fragment becomes a raw parameter of its own: the compiled text is the same.
 fn raw(fragments: &[&str], parameters: Vec<ExpressionNode>) -> RawNode {
-    RawNode::from_fragments(fragments.iter().map(|f| (*f).to_owned()).collect(), parameters)
+    let mut nodes = Vec::new();
+    for (index, parameter) in parameters.into_iter().enumerate() {
+        nodes.push(parameter);
+        if let Some(text) = fragments.get(index + 1).filter(|text| !text.is_empty()) {
+            nodes.push(ExpressionNode::Raw(RawNode::new(AssertSqlSafe((*text).to_owned()), vec![])));
+        }
+    }
+    RawNode::new(AssertSqlSafe(fragments[0].to_owned()), nodes)
 }
 
 fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {

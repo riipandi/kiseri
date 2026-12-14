@@ -20,7 +20,7 @@ There are three ways to run queries on one connection:
 The snippets run inside an `async fn` that returns `kiseri::Result<()>`. They use these tables on SQLite, and `run_statement` is the helper from [Running queries](/guide/running-queries#a-schema-to-run-against):
 
 ```rust
-use kiseri::dialect::sqlite::SqliteDialect;
+use kiseri_sqlite::SqliteDialect;
 use kiseri::{Error, Kiseri};
 use kiseri_sqlite::SqliteDriver;
 
@@ -162,7 +162,7 @@ After `commit`, the transaction accepts no queries: they return `Error::Transact
 This snippet runs on Postgres. It creates a `house` table first, with the same `run_statement` helper:
 
 ```rust
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 use kiseri::{AccessMode, IsolationLevel, Kiseri};
 use kiseri_postgres::PostgresDriver;
 

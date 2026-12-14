@@ -1,6 +1,8 @@
-use crate::dialect::postgres::PostgresDialect;
-use crate::dialect::sqlite::SqliteDialect;
-use crate::{CompiledQuery, Error, Kiseri, Op, OrderByDirection, Result, Value, sql};
+//! The query builders compiled for both dialects: SQL text and parameters.
+
+use kiseri::{CompiledQuery, Error, Kiseri, Op, OrderByDirection, Result, Value, sql};
+use kiseri_postgres::PostgresDialect;
+use kiseri_sqlite::SqliteDialect;
 
 fn postgres() -> Kiseri {
     Kiseri::new(PostgresDialect::compile_only())

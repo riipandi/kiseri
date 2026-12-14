@@ -9,8 +9,7 @@ use std::time::Duration;
 use deadpool_postgres::tokio_postgres::{self, NoTls};
 use deadpool_postgres::{Manager, Pool, Runtime};
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
-use kiseri_postgres::PostgresDriver;
+use kiseri_postgres::{PostgresDialect, PostgresDriver};
 
 const SCHEMA_SQL: &str = r#"
     create table house (

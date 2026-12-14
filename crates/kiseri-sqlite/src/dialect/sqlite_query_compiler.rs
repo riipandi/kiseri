@@ -1,6 +1,6 @@
-//! Mirrors Kysely's `dialect/sqlite/sqlite-query-compiler.ts`.
+//! Mirrors Kysely's `sqlite-query-compiler.ts`.
 
-use crate::query_compiler::DefaultQueryCompiler;
+use kiseri::query_compiler::DefaultQueryCompiler;
 
 /// Compiles to SQLite SQL: `?` placeholders and `"` identifiers.
 ///

@@ -275,6 +275,3 @@ macro_rules! execute_methods {
 pub(crate) use execute_methods;
 pub(crate) use returning_methods;
 pub(crate) use where_methods;
-
-#[cfg(test)]
-mod tests;

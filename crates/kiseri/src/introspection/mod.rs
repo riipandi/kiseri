@@ -1,5 +1,5 @@
 //! Mirrors Kysely's `dialect/database-introspector.ts`: what a database says about its own tables
-//! and columns. Each dialect has an introspector (`dialect/sqlite/`, `dialect/postgres/`);
+//! and columns. Each dialect has an introspector (in its driver crate);
 //! [`QueryCreator::introspection`] hands it the connection.
 //!
 //! Since v0.1.0.
@@ -13,9 +13,6 @@ use crate::query_creator::QueryCreator;
 use crate::query_id::QueryId;
 use crate::sql::AssertSqlSafe;
 use crate::{Result, Row, Value};
-
-/// The table the migrator keeps, which `get_tables` leaves out unless asked.
-pub(crate) const MIGRATION_TABLE: &str = "kiseri_migration";
 
 /// Reads a database's schemas, tables, and columns through a [`QueryCreator`].
 ///
@@ -142,13 +139,20 @@ impl Introspection {
     }
 }
 
-/// Runs a statement the crate wrote itself: an introspector's catalog query or an adapter's lock
-/// statement. The text is a constant of the dialect, and a value in it is bound.
-pub(crate) async fn query(db: &QueryCreator, sql: &str, parameters: Vec<Value>) -> Result<Vec<Row>> {
+/// Runs a fixed statement of a dialect: an introspector's catalog query or an adapter's lock
+/// statement. The text is compiled into the dialect crate (a `&'static str` marked with
+/// [`AssertSqlSafe`]), so it holds no input, and every value in it is bound from `parameters` with
+/// the dialect's placeholders.
+///
+/// Returns [`Error::NoDriver`](crate::Error::NoDriver) when the dialect is `compile_only()`.
+///
+/// Since v0.1.0.
+pub async fn query(db: &QueryCreator, sql: AssertSqlSafe<&'static str>, parameters: Vec<Value>) -> Result<Vec<Row>> {
+    let text = sql.0;
     let query = CompiledQuery {
-        sql: sql.to_owned(),
+        sql: text.to_owned(),
         parameters,
-        query: RootNode::Raw(RawNode::new(AssertSqlSafe(sql.to_owned()), Vec::new())),
+        query: RootNode::Raw(RawNode::new(AssertSqlSafe(text.to_owned()), Vec::new())),
         query_id: QueryId::new(),
     };
     Ok(db.context().execute(&query).await?.rows)

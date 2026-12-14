@@ -78,7 +78,7 @@ impl crate::Kiseri {
     ///
     /// ```no_run
     /// # use kiseri::Kiseri;
-    /// # use kiseri::dialect::sqlite::SqliteDialect;
+    /// # use kiseri_sqlite::SqliteDialect;
     /// # async fn run(db: Kiseri) -> kiseri::Result<()> {
     /// let id = db
     ///     .transaction(async |trx| {

@@ -1,5 +1,7 @@
 //! Kysely's `introspect.test.ts` for Postgres, in the per-test schema (`DATABASE_URL`).
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use kiseri::introspection::{ColumnMetadata, DatabaseMetadataOptions, TableMetadata};

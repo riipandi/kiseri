@@ -28,7 +28,7 @@ const POOL_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A PostgreSQL driver: a pool of `tokio-postgres` connections.
 ///
-/// Pass it to [`PostgresDialect::new`](kiseri::dialect::postgres::PostgresDialect::new). It needs
+/// Pass it to [`PostgresDialect::new`](crate::PostgresDialect::new). It needs
 /// the tokio runtime. A clone shares the pool.
 ///
 /// A connection dropped inside a transaction goes to a task that rolls back before the pool hands

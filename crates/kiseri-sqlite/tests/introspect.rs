@@ -1,11 +1,12 @@
 //! Kysely's `introspect.test.ts` for SQLite, over an in-memory database.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::introspection::{ColumnMetadata, DatabaseMetadataOptions, TableMetadata};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 use common::{block_on, run};
 

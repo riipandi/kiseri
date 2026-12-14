@@ -1,6 +1,8 @@
 //! The Migrator on an in-memory SQLite database: Kysely's `migration.test.ts` cases, and the
 //! rules of batches, per-migration transactions, checksums, and order.
 
+#![cfg(feature = "driver")]
+
 mod common;
 
 use std::sync::{Arc, Mutex};
@@ -18,7 +20,7 @@ use common::block_on;
 
 fn database() -> (SqliteDriver, Kiseri) {
     let driver = SqliteDriver::in_memory().unwrap();
-    let db = Kiseri::new(kiseri::dialect::sqlite::SqliteDialect::new(driver.clone()));
+    let db = Kiseri::new(kiseri_sqlite::SqliteDialect::new(driver.clone()));
     (driver, db)
 }
 

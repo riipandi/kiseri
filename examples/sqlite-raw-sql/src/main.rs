@@ -4,10 +4,9 @@
 //!
 //! Run it with `cargo run -p example-sqlite-raw-sql`.
 
-use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::sql::{self, AssertSqlSafe};
 use kiseri::{Kiseri, Row};
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 fn names(rows: &[Row]) -> kiseri::Result<Vec<String>> {
     rows.iter().map(|row| row.get("name")).collect()

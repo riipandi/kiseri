@@ -1,14 +1,14 @@
-//! Mirrors Kysely's `dialect/sqlite/sqlite-introspector.ts`.
+//! Mirrors Kysely's `sqlite-introspector.ts`.
 
 use std::collections::HashMap;
 
-use crate::driver::BoxFuture;
-use crate::introspection::{
-    ColumnMetadata, DatabaseIntrospector, DatabaseMetadataOptions, MIGRATION_TABLE, SchemaMetadata, TableMetadata,
-    query,
+use kiseri::driver::BoxFuture;
+use kiseri::introspection::{
+    ColumnMetadata, DatabaseIntrospector, DatabaseMetadataOptions, SchemaMetadata, TableMetadata, query,
 };
-use crate::query_creator::QueryCreator;
-use crate::{Result, Value};
+use kiseri::migration::DEFAULT_MIGRATION_TABLE;
+use kiseri::sql::AssertSqlSafe;
+use kiseri::{QueryCreator, Result, Value};
 
 /// Reads SQLite's `sqlite_master` and `pragma_table_info`.
 ///
@@ -17,39 +17,57 @@ use crate::{Result, Value};
 pub struct SqliteIntrospector;
 
 // `\_` keeps a table named `sqliteer` visible: only SQLite's own `sqlite_` tables are left out.
-const TABLE_FILTER: &str = r"type in ('table', 'view') and name not like 'sqlite\_%' escape '\'";
-
-fn tables_sql(options: DatabaseMetadataOptions) -> String {
-    let exclude = if options.with_internal_tables {
-        ""
-    } else {
-        " and name != ?"
+macro_rules! table_filter {
+    () => {
+        r"type in ('table', 'view') and name not like 'sqlite\_%' escape '\'"
     };
-    format!("select name, sql, type from sqlite_master where {TABLE_FILTER}{exclude} order by name")
 }
 
-fn columns_sql(options: DatabaseMetadataOptions) -> String {
-    let exclude = if options.with_internal_tables {
-        ""
-    } else {
-        " and name != ?"
-    };
-    format!(
+macro_rules! tables_sql {
+    ($exclude:literal) => {
         concat!(
-            "with table_list as (select name from sqlite_master where {filter}{exclude}) ",
+            "select name, sql, type from sqlite_master where ",
+            table_filter!(),
+            $exclude,
+            " order by name"
+        )
+    };
+}
+
+macro_rules! columns_sql {
+    ($exclude:literal) => {
+        concat!(
+            "with table_list as (select name from sqlite_master where ",
+            table_filter!(),
+            $exclude,
+            ") ",
             r#"select tl.name as "table", p.cid, p.name, p.type, p."notnull", p.dflt_value, p.pk "#,
             "from table_list as tl, pragma_table_info(tl.name) as p order by tl.name, p.cid",
-        ),
-        filter = TABLE_FILTER,
-        exclude = exclude,
-    )
+        )
+    };
+}
+
+fn tables_sql(options: DatabaseMetadataOptions) -> &'static str {
+    if options.with_internal_tables {
+        tables_sql!("")
+    } else {
+        tables_sql!(" and name != ?")
+    }
+}
+
+fn columns_sql(options: DatabaseMetadataOptions) -> &'static str {
+    if options.with_internal_tables {
+        columns_sql!("")
+    } else {
+        columns_sql!(" and name != ?")
+    }
 }
 
 fn parameters(options: DatabaseMetadataOptions) -> Vec<Value> {
     if options.with_internal_tables {
         Vec::new()
     } else {
-        vec![Value::from(MIGRATION_TABLE)]
+        vec![Value::from(DEFAULT_MIGRATION_TABLE)]
     }
 }
 
@@ -83,8 +101,8 @@ impl DatabaseIntrospector for SqliteIntrospector {
         options: DatabaseMetadataOptions,
     ) -> BoxFuture<'a, Result<Vec<TableMetadata>>> {
         Box::pin(async move {
-            let tables = query(db, &tables_sql(options), parameters(options)).await?;
-            let rows = query(db, &columns_sql(options), parameters(options)).await?;
+            let tables = query(db, AssertSqlSafe(tables_sql(options)), parameters(options)).await?;
+            let rows = query(db, AssertSqlSafe(columns_sql(options)), parameters(options)).await?;
 
             let mut columns_by_table: HashMap<String, Vec<Column>> = HashMap::new();
             for row in &rows {

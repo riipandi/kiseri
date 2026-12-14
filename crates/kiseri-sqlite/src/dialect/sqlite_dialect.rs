@@ -1,24 +1,25 @@
-//! Mirrors Kysely's `dialect/postgres/postgres-dialect.ts`, with the driver passed in.
+//! Mirrors Kysely's `sqlite-dialect.ts`, with the driver passed in.
 
 use std::sync::Arc;
 
-use super::{PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler};
-use crate::dialect::{Dialect, DialectAdapter};
-use crate::driver::{CancelStrategy, Driver, NoDriver};
-use crate::introspection::DatabaseIntrospector;
-use crate::query_compiler::QueryCompiler;
+use kiseri::dialect::{Dialect, DialectAdapter};
+use kiseri::driver::{CancelStrategy, Driver, NoDriver};
+use kiseri::introspection::DatabaseIntrospector;
+use kiseri::query_compiler::QueryCompiler;
 
-/// The Postgres dialect.
+use super::{SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler};
+
+/// The SQLite dialect.
 ///
 /// Since v0.1.0.
 #[derive(Clone)]
-pub struct PostgresDialect {
+pub struct SqliteDialect {
     driver: Arc<dyn Driver>,
     cancel_strategy: CancelStrategy,
 }
 
-impl PostgresDialect {
-    /// A dialect that runs queries on `driver`, from the driver crate (`kiseri-postgres`).
+impl SqliteDialect {
+    /// A dialect that runs queries on `driver`, from the driver crate (`kiseri-sqlite`).
     ///
     /// Since v0.1.0.
     pub fn new(driver: impl Driver + 'static) -> Self {
@@ -39,7 +40,7 @@ impl PostgresDialect {
     }
 
     /// A dialect that compiles queries and has no driver: running one returns
-    /// [`Error::NoDriver`](crate::Error::NoDriver).
+    /// [`Error::NoDriver`](kiseri::Error::NoDriver).
     ///
     /// Since v0.1.0.
     pub fn compile_only() -> Self {
@@ -47,23 +48,23 @@ impl PostgresDialect {
     }
 }
 
-impl std::fmt::Debug for PostgresDialect {
+impl std::fmt::Debug for SqliteDialect {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PostgresDialect").finish_non_exhaustive()
+        f.debug_struct("SqliteDialect").finish_non_exhaustive()
     }
 }
 
-impl Dialect for PostgresDialect {
+impl Dialect for SqliteDialect {
     fn create_query_compiler(&self) -> Arc<dyn QueryCompiler> {
-        Arc::new(PostgresQueryCompiler)
+        Arc::new(SqliteQueryCompiler)
     }
 
     fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
-        Arc::new(PostgresAdapter)
+        Arc::new(SqliteAdapter)
     }
 
     fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
-        Arc::new(PostgresIntrospector)
+        Arc::new(SqliteIntrospector)
     }
 
     fn create_driver(&self) -> Arc<dyn Driver> {

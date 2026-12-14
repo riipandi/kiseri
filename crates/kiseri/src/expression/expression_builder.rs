@@ -16,7 +16,7 @@ use crate::{Error, Expression, Result, Value};
 ///
 /// ```
 /// use kiseri::Kiseri;
-/// use kiseri::dialect::sqlite::SqliteDialect;
+/// use kiseri_sqlite::SqliteDialect;
 ///
 /// let db = Kiseri::new(SqliteDialect::compile_only());
 /// let query = db

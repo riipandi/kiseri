@@ -24,7 +24,7 @@ A `CancelStrategy` says what kiseri does about it. It applies when the future of
 Set the default for every query of an instance on the dialect, and override it for one query with `cancel_strategy` on the builder:
 
 ```rust
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 use kiseri::{CancelStrategy, Kiseri};
 use kiseri_postgres::PostgresDriver;
 
@@ -37,7 +37,7 @@ let query = db
     .cancel_strategy(CancelStrategy::IgnoreQuery);
 ```
 
-`SqliteDialect` has the same `cancel_strategy` method.
+`kiseri_sqlite::SqliteDialect` has the same `cancel_strategy` method.
 
 ## Postgres
 
@@ -46,7 +46,7 @@ A timeout is the usual way to cancel. This query sleeps for thirty seconds on th
 ```rust
 use std::time::Duration;
 
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 use kiseri::{CancelStrategy, Kiseri, sql};
 use kiseri_postgres::PostgresDriver;
 

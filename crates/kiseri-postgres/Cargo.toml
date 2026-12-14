@@ -13,11 +13,11 @@ categories.workspace = true
 
 [dependencies]
 kiseri.workspace = true
-futures-core.workspace = true
-tokio-postgres.workspace = true
-deadpool-postgres.workspace = true
+futures-core = { workspace = true, optional = true }
+tokio-postgres = { workspace = true, optional = true }
+deadpool-postgres = { workspace = true, optional = true }
 # Cleanup that `Drop` cannot await (a rollback, a cancel) runs as a spawned task.
-tokio.workspace = true
+tokio = { workspace = true, optional = true }
 
 [dev-dependencies]
 # `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
@@ -27,11 +27,16 @@ uuid = { workspace = true, features = ["v4"] }
 jiff.workspace = true
 
 [features]
-# No feature is on by default; each forwards to the core feature of the same name and enables the
-# matching native Postgres type in `tokio-postgres`.
-json = ["kiseri/json", "tokio-postgres/with-serde_json-1"]
-uuid = ["kiseri/uuid", "tokio-postgres/with-uuid-1"]
-jiff = ["kiseri/jiff", "tokio-postgres/with-jiff-1"]
+default = ["driver"]
+# `PostgresDriver` and the libraries it wraps (`tokio-postgres`, `deadpool-postgres`, `tokio`). Without
+# it the crate is the dialect alone (compiler, adapter, introspector), which compiles Postgres SQL and
+# pulls in no database client.
+driver = ["dep:tokio-postgres", "dep:deadpool-postgres", "dep:tokio", "dep:futures-core"]
+# Each forwards to the core feature of the same name and, with `driver`, enables the matching native
+# Postgres type in `tokio-postgres`.
+json = ["kiseri/json", "tokio-postgres?/with-serde_json-1"]
+uuid = ["kiseri/uuid", "tokio-postgres?/with-uuid-1"]
+jiff = ["kiseri/jiff", "tokio-postgres?/with-jiff-1"]
 
 [lints]
 workspace = true

@@ -12,7 +12,7 @@ use crate::{CompiledQuery, Error, Result};
 ///
 /// ```
 /// use kiseri::{Kiseri, Value};
-/// use kiseri::dialect::postgres::PostgresDialect;
+/// use kiseri_postgres::PostgresDialect;
 ///
 /// let db = Kiseri::new(PostgresDialect::compile_only());
 /// let query = db
@@ -78,7 +78,7 @@ impl InsertQueryBuilder {
     ///
     /// ```
     /// # use kiseri::Kiseri;
-    /// # use kiseri::dialect::postgres::PostgresDialect;
+    /// # use kiseri_postgres::PostgresDialect;
     /// # let db = Kiseri::new(PostgresDialect::compile_only());
     /// let query = db
     ///     .insert_into("wizard")

@@ -15,8 +15,7 @@ The snippets run inside an `async fn` that returns `kiseri::Result<()>`, on an i
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
 let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
 ```
@@ -59,7 +58,7 @@ Table-level constraints are `add_primary_key_constraint`, `add_unique_constraint
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::postgres::PostgresDialect;
+use kiseri_postgres::PostgresDialect;
 use kiseri::sql;
 
 let pg = Kiseri::new(PostgresDialect::compile_only());

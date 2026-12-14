@@ -27,8 +27,7 @@ The events use the target `kiseri::query`. A success is logged at `DEBUG` and a 
 
 ```rust
 use kiseri::Kiseri;
-use kiseri::dialect::sqlite::SqliteDialect;
-use kiseri_sqlite::SqliteDriver;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 use tracing_subscriber::EnvFilter;
 
 // No timestamps or colors, so the output below is easy to read.

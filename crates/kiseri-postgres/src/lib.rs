@@ -1,20 +1,23 @@
-//! The PostgreSQL driver for `kiseri`, on `tokio-postgres` with a `deadpool-postgres` pool.
-//! Queries compile with `kiseri`'s Postgres compiler; this crate binds the parameters, runs the
-//! SQL, and decodes the rows.
+//! The PostgreSQL dialect for `kiseri` and, behind the default `driver` feature, its driver on
+//! `tokio-postgres` with a `deadpool-postgres` pool.
 //!
-//! ```no_run
-//! # async fn run() -> kiseri::Result<()> {
+//! [`PostgresDialect`] compiles Postgres SQL, and `PostgresDriver` (feature `driver`) binds the
+//! parameters, runs the SQL, and decodes the rows. `PostgresDialect::new(driver)` joins them;
+//! `PostgresDialect::compile_only()` has no driver and only compiles:
+//!
+//! ```
 //! use kiseri::Kiseri;
-//! use kiseri::dialect::postgres::PostgresDialect;
-//! use kiseri_postgres::PostgresDriver;
+//! use kiseri_postgres::PostgresDialect;
 //!
-//! let driver = PostgresDriver::connect("postgres://kiseri:kiseri@localhost:5432/kiseri_test")?;
-//! let db = Kiseri::new(PostgresDialect::new(driver));
-//! let wizards = db.select_from("wizard").select_all().where_("house_id", "=", 1).execute().await?;
-//! # let _ = wizards;
+//! # fn main() -> kiseri::Result<()> {
+//! let db = Kiseri::new(PostgresDialect::compile_only());
+//! let query = db.select_from("wizard").select_all().where_("house_id", "=", 1).compile()?;
+//! assert_eq!(query.sql, r#"select * from "wizard" where "house_id" = $1"#);
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! With `default-features = false` the crate is the dialect alone and builds no database client.
 //!
 //! Values bind by the type the server reports for each parameter, so an `i64` reaches an `int2`,
 //! `int4`, or `int8` column (with a range check) and an `f64` reaches `float4`, `float8`, or
@@ -29,10 +32,18 @@
 //!
 //! Since v0.1.0.
 
+#[cfg(feature = "driver")]
 mod bind;
+#[cfg(feature = "driver")]
 mod decode;
+mod dialect;
+#[cfg(feature = "driver")]
 mod driver;
+#[cfg(feature = "driver")]
 mod error;
 
+pub use dialect::{PostgresAdapter, PostgresDialect, PostgresIntrospector, PostgresQueryCompiler};
+#[cfg(feature = "driver")]
 pub use driver::PostgresDriver;
+#[cfg(feature = "driver")]
 pub use error::PostgresError;

@@ -1,15 +1,18 @@
-//! Mirrors Kysely's `dialect/postgres/postgres-adapter.ts`.
+//! Mirrors Kysely's `postgres-adapter.ts`.
 
 use std::time::{Duration, Instant};
 
-use crate::dialect::DialectAdapter;
-use crate::driver::BoxFuture;
-use crate::introspection::query;
-use crate::migration::MigrationError;
-use crate::{QueryCreator, Result};
+use kiseri::dialect::DialectAdapter;
+use kiseri::driver::BoxFuture;
+use kiseri::introspection::query;
+use kiseri::migration::MigrationError;
+use kiseri::sql::AssertSqlSafe;
+use kiseri::{QueryCreator, Result};
 
-/// The key of the advisory lock the migrator takes, the one Kysely uses.
-const LOCK_KEY: i64 = 3_853_314_791_062_309_107;
+// The key of the advisory lock the migrator takes, the one Kysely uses (3853314791062309107). The
+// statements are literals because `query` takes only `'static` text.
+const TRY_LOCK_SQL: &str = "select pg_try_advisory_lock(3853314791062309107) as locked";
+const UNLOCK_SQL: &str = "select pg_advisory_unlock(3853314791062309107)";
 
 /// How long a migrator waits for the lock: one hour, as in Kysely.
 const LOCK_TIMEOUT: Duration = Duration::from_secs(60 * 60);
@@ -43,9 +46,8 @@ impl DialectAdapter for PostgresAdapter {
     fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let started = Instant::now();
-            let try_lock = format!("select pg_try_advisory_lock({LOCK_KEY}) as locked");
             loop {
-                let rows = query(db, &try_lock, Vec::new()).await?;
+                let rows = query(db, AssertSqlSafe(TRY_LOCK_SQL), Vec::new()).await?;
                 if rows
                     .first()
                     .is_some_and(|row| row.get::<bool>("locked").unwrap_or(false))
@@ -58,15 +60,12 @@ impl DialectAdapter for PostgresAdapter {
                     }
                     .into());
                 }
-                query(db, "select pg_sleep(0.1) is not null as slept", Vec::new()).await?;
+                query(db, AssertSqlSafe("select pg_sleep(0.1) is not null as slept"), Vec::new()).await?;
             }
         })
     }
 
     fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            let sql = format!("select pg_advisory_unlock({LOCK_KEY})");
-            query(db, &sql, Vec::new()).await.map(drop)
-        })
+        Box::pin(async move { query(db, AssertSqlSafe(UNLOCK_SQL), Vec::new()).await.map(drop) })
     }
 }

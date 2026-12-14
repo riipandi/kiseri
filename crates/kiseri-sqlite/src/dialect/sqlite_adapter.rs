@@ -1,7 +1,7 @@
-//! Mirrors Kysely's `dialect/sqlite/sqlite-adapter.ts`. SQLite has one connection, which the
+//! Mirrors Kysely's `sqlite-adapter.ts`. SQLite has one connection, which the
 //! migrator holds for its run, so the lock methods keep the trait's default of doing nothing.
 
-use crate::dialect::DialectAdapter;
+use kiseri::dialect::DialectAdapter;
 
 /// The capabilities of SQLite: `returning` and transactional DDL.
 ///
