@@ -1,4 +1,6 @@
-//! Kysely's `introspect.test.ts` for Postgres, in the per-test schema (`DATABASE_URL`).
+//! Kysely's `introspect.test.ts` for Postgres, in the per-test schema (`DATABASE_URL`): schema names
+//! and the exact type names, enums, comments, and partitioned tables. What every driver shares runs
+//! in `conformance.rs`.
 
 #![cfg(feature = "driver")]
 
@@ -178,49 +180,4 @@ async fn should_get_table_metadata() {
         column("last_name", "varchar", "pg_catalog", true, false, false, None)
     );
     assert_eq!(by_name("spell").columns[3].data_type, "numeric");
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn the_migration_table_is_left_out_unless_asked() {
-    let fixture = castle().await;
-    fixture
-        .batch("create table kiseri_migration (name text primary key)")
-        .await;
-    let has_migration = |tables: &[TableMetadata]| tables.iter().any(|table| table.name == "kiseri_migration");
-    assert!(!has_migration(&tables_of(&fixture, DatabaseMetadataOptions::default()).await));
-    assert!(has_migration(
-        &tables_of(
-            &fixture,
-            DatabaseMetadataOptions {
-                with_internal_tables: true
-            }
-        )
-        .await
-    ));
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn introspection_reads_through_a_transaction_and_sees_its_ddl() {
-    let fixture = castle().await;
-    let schema = fixture.schema.clone();
-    let seen = fixture
-        .db
-        .transaction(async |trx| {
-            trx.schema()
-                .create_table("scroll")
-                .add_column("title", "text")
-                .execute()
-                .await?;
-            let tables = trx.introspection().get_tables().await?;
-            Ok::<_, kiseri::Error>(
-                tables
-                    .iter()
-                    .any(|table| table.name == "scroll" && table.schema.as_deref() == Some(schema.as_str())),
-            )
-        })
-        .await
-        .unwrap();
-    assert!(seen);
 }

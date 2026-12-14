@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T19:17:59+07:00
+updated: 2026-12-14T20:21:02+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -114,6 +114,7 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K66 | Splitting a SQL script into statements | None: a migration is a function, and kysely-ctl seeds are TypeScript modules | `kiseri::migration::split_statements(text)` splits a script with the migration parser, so `-- +kiseri StatementBegin` and `StatementEnd` keep a function body whole; the `Up`, `Down`, and `NO TRANSACTION` markers are errors in a script | D64 |
 | K67 | Seeds | kysely-ctl runs the exported `seed` function of each TypeScript file in `readdir` order, with no transaction | Each seed is a `.sql` file, run in file name order, each in its own transaction, stopping at the first error with that seed rolled back; an `.rs` file is an error; `seed:create` writes a SQL file with no version prefix; every seed is read and split before the first one runs | D29, D64 |
 | K68 | Where a dialect lives | `kysely` ships every dialect (compiler, adapter, introspector) beside the core; the driver is whatever the user passes in | Each dialect is in its driver crate (`kiseri-sqlite`, `kiseri-postgres`), and the core holds only the traits and the default compiler; the driver is behind a default `driver` feature, so `default-features = false` gives the dialect alone | D65 |
+| K69 | Counts in a streamed chunk | `streamQuery` yields `{ rows }` only | A chunk is a `QueryResult`; a statement that returns no rows streams one chunk with `num_affected_rows` on every driver (SQLite from `changes`, Postgres from the command tag's count), and a statement that returns rows streams chunks without counts; `Kiseri::stream` and `stream_as` drop the counts, so only a caller of the driver trait sees it (`issue-00005`) | D47 |
 
 ## Decisions
 
@@ -153,6 +154,8 @@ The CLI picks the dialect at runtime, so `Dialect`, `Driver`, and `Connection` a
 ### D6. Transactions: Kysely's two forms over one RAII guard; the callback takes `&mut Transaction` (owner, 2026-12-11)
 
 `db.transaction(async |trx| …)` commits on `Ok` and rolls back on `Err`; `db.start_transaction()` returns a controlled transaction with `commit`, `rollback`, and savepoints. The callback receives `&mut Transaction`, which dereferences to the query creator, and the builders it makes take `&self`, so the borrow does not stop two queries from being started at once. They are serialized on the connection instead (`Pinned`, `crates/kiseri/src/executor.rs:68`): a query waits for the connection's slot, as Kysely's `SingleConnectionProvider` makes its queries wait. Underneath is one guard that ends the transaction when its owner drops (`PinnedGuard`, `executor.rs:195`); `Drop` cannot await, so the rollback is the driver's job when the connection value drops (D47). Waiting for the single SQLite connection times out with `Error::ConnectionBusy`: in Kysely, using the outer `db` inside a SQLite transaction callback hangs forever.
+
+The conformance suite restates the connection model as `Profile::single_connection` (D66): true for SQLite, false for Postgres, and a case checks `ConnectionBusy` or a second connection by it (K20).
 
 Rejected: a clonable `trx` handle as in Kysely (keeps the deadlock); the guard alone (drops Kysely's main form); SQLx's `Executor<'c>`.
 
@@ -476,6 +479,8 @@ Rejected: `Vec<Value>` plus a name map; decoding by declared column type in the 
 
 `kiseri`'s `Value` is not `#[non_exhaustive]`, so a crate that enables a feature through another dependency adds variants to every match in a driver. Each driver ends its match in a wildcard arm that returns an error (`worker.rs:23`, `bind.rs:85`).
 
+The conformance suite restates the split as `Profile::native_value_types` (`crates/kiseri-conformance/src/harness.rs`): false for SQLite, true for Postgres. A case checks the typed round trip on both, and the `Value` the column comes back as by the profile.
+
 Rejected: `Zoned` (Postgres stores no zone; a timestamp is the lossless form); `chrono` and `time` (D4).
 
 ### D44. `#[derive(FromRow)]`: SQLx's attributes in the `kiseri` namespace (owner, 2026-12-12)
@@ -502,6 +507,8 @@ Rejected: `trybuild` (not approved); a derive that fails the whole row on one mi
 - No storage-class hints from `decltype`: `FromValue` already parses text and blobs (D42).
 - `kind()` comes from the extended result code; the constraint (`check`) and table (`unique`, `not null`) names are read from SQLite's message text, since `rusqlite` exposes only the code and the message.
 
+The conformance suite restates two of these as `Profile` fields (D66): `reports_insert_id` (true for SQLite) and the extended result codes of a unique violation, a primary key violation, and a missing table (`unique_violation_code`, `primary_key_violation_code`, `missing_table_code`: `2067`, `1555`, `1`).
+
 Rejected: `tokio-rusqlite` and `async-sqlite` (pinned to an older `rusqlite`, no streaming); asking for `futures-channel` (not approved; the oneshot is small).
 
 ### D46. Postgres: `tokio-postgres` with a `deadpool-postgres` pool, bound by server type (owner, 2026-12-12)
@@ -515,6 +522,8 @@ Rejected: `tokio-rusqlite` and `async-sqlite` (pinned to an older `rusqlite`, no
 - Pool errors: a wait timeout is `Error::ConnectionBusy`; a create or recycle timeout and every other pool failure is `Error::Driver` (`crates/kiseri-postgres/src/error.rs:92`). A server error maps to a `DatabaseErrorKind` by SQLSTATE; 57014 is `Error::Cancelled`, whoever cancelled.
 - `PostgresError` is public (`crates/kiseri-postgres/src/lib.rs:49`, `error.rs:18`) and exposes `db_error()`, the server's own fields, behind `DatabaseError::as_any`. Its `Display`, `Debug`, and `source()` leave out the server's `DETAIL` and `HINT` (`error.rs:37`): the detail of a unique, foreign key, or check violation holds the row's values, and an error is logged or returned to clients. The `tracing` event leaves the message out for the same reason (D22); only `db_error()` returns the detail. Accepted (owner, 2026-12-12). `SqliteError` is not public (D45).
 - Streaming reads a portal, which lives only inside a transaction; the traps are in `rust.md`.
+
+The conformance suite restates these as `Profile` fields (D66): `reports_insert_id` is false (Postgres reports no id, as Kysely's `PostgresDriver` does), and the SQLSTATEs are `23505` for a unique and a primary key violation and `42P01` for a missing table.
 
 Rejected: `tokio-postgres-rustls` now (not approved); `bb8-postgres` (D2); deadpool's statement cache.
 
@@ -532,6 +541,8 @@ D6 sets the shape; this is the build. Where it differs from the plan:
 - A stream holds the connection's slot until it ends or is dropped, so awaiting `commit` while still holding the stream waits forever (`rust.md`, "Rust code"; Kysely has the same trap).
 
 `Kiseri::transaction` always starts with the default settings; a closure form that takes an isolation level or access mode (`transaction_with`) is deferred (owner, 2026-12-12; roadmap RI-1). `start_transaction().set_isolation_level(..).execute()` covers it with an explicit `commit`.
+
+The conformance suite restates the transaction differences as `Profile` fields (D66): `transaction_settings` (true for Postgres; SQLite ignores the isolation level and access mode, as Kysely's SQLite dialect does), and `aborts_after_error` (K23).
 
 Rejected: commands on `Driver` (the driver would have to find the connection's state); a clonable `trx` handle (D6).
 
@@ -738,3 +749,26 @@ The SQL snapshot tests stay in the core, side by side per dialect as Kysely's `t
 Where this differs from Kysely: K68.
 
 Rejected: re-exporting the core types from the driver crates (the core would still name two databases); a `kiseri-sqlite-core` crate per dialect (a crate more per database, and the default feature makes it unnecessary); no feature gate (every compile-only user and every SQLite-family driver would build the C library); `rusqlite` as the feature name (a different name per crate); an executable raw builder (`sql::raw(..).execute(&db)`) as the statement runner (new builder API larger than this move needs).
+
+### D66. One behavior suite runs against every driver, and a difference between drivers is a field of its `Profile` (owner, 2026-12-14; plan-00005 P1 to P5, Q1, Q2)
+
+Driver behavior is written once, as cases, and run against each driver; the driver crates no longer hold their own copies. The suite is the workspace crate `kiseri-conformance` (`crates/kiseri-conformance`, `publish = false`, a dev-dependency of `kiseri-sqlite` and `kiseri-postgres`; it depends on `kiseri` only, so it names no dialect and adds no cycle). The suite adds no difference from Kysely: Kysely runs one test file over every dialect (`DIALECTS`, `test/node/src/test-setup.ts:109` at the pinned commit) and branches where behavior differs, and the suite keeps that shape with the branch in a `Profile` field instead of an `if` in the case. The one gap it found, a Postgres stream that dropped a write's count, was fixed in the driver (K69, `issue-00005`), so the case asserts one behavior.
+
+- **The harness (P1).** A case is an `async fn(&Fixture)` in `cases.rs` or `cases/{transaction,stream,schema,introspect,migration}.rs`: 86 in all, plus three (`json_round_trips`, `uuid_round_trips`, `dates_and_timestamps_round_trip`) generated only when the driver crate's feature of that name is on. A driver implements `Harness` in its `tests/conformance.rs`: `profile()`, `block_on` (SQLite: the parked-thread poller, no runtime; Postgres: a current-thread tokio runtime), and `seeded()`, a fresh database holding the shared seed (SQLite: in memory; Postgres: a schema per case, dropped when the `Fixture`'s guard drops) with one connection or a pool of two. `conformance_tests!` generates one `#[test]` per case, in a `conformance` module, so a failure names its case and nextest runs the cases in parallel. Rejected: one `#[test]` that loops over every case (the first failure hides the rest); a `Box<dyn Fn>` registry (loses the test names); a `conformance` module in `kiseri` behind a feature (test helpers become published API); files shared with `#[path]` (a driver crate's packaged tests stop building); publishing the crate (Q2: the harness changes while Turso and libSQL are written; it is published when a driver outside this repository needs it).
+- **One seed (P2).** `house`, `wizard`, and `spell` have the same columns and rows on every driver, written as each dialect's DDL text in `seed.rs` (`seed::SQLITE`, `seed::POSTGRES`; an empty `artifact` table has a column per value type). Cases read it through the builders and never name a dialect. The migrator cases make their own tables (`owl`, `broom`, `cauldron`), since the seed owns the other names.
+- **The profile (P3).** `Profile` (`crates/kiseri-conformance/src/harness.rs`) holds each intended difference between drivers; a case asserts the behavior the field names and a driver that differs says how, so no case is skipped or branches on a driver name. Every field sits next to the record it restates:
+
+| Field | Restates | SQLite | Postgres |
+| --- | --- | --- | --- |
+| `reports_insert_id` | D45, D46: counts follow Kysely's `SqliteDriver`; Kysely's `PostgresDriver` reports no id | true | false |
+| `native_value_types` | D43: storage of `json`, `uuid`, and dates is the driver's | false | true |
+| `unique_violation_code`, `primary_key_violation_code`, `missing_table_code` | D45, D46, D21: `DatabaseError::code` is the extended result code or the SQLSTATE | `2067`, `1555`, `1` | `23505`, `23505`, `42P01` |
+| `single_connection` | D6, K20: the outer `db` inside a transaction | true | false |
+| `transaction_settings` | D47: isolation level and access mode reach the database; Kysely's SQLite dialect ignores them too | false | true |
+| `aborts_after_error` | D47, K23: a failed statement aborts a Postgres transaction | false | true |
+| `endless_number`, `slow_number` | none: dialect text for a scalar subquery that never returns, and one that returns after a moment, used by the cancellation cases | recursive CTE | `pg_sleep` |
+
+A field with no record is a new difference and gets a K-row in the change that adds it; the last two fields are SQL text, not behavior. What the suite does not assert stays in the driver tests: the type names a schema reports, a primary key's nullability, the server's `pg_stat_activity`, and `cancels_on_server` is not a field, because the shared cancellation cases assert only that the connection comes back.
+
+- **The deletion rule (P4).** A driver test is deleted when its case lands; what stays is what only one driver can show. SQLite keeps 22 tests (the worker and acquire timeouts, an `on conflict rollback` ending a transaction, the type names of its introspector and migration table, the `migrations!` macro's output, SQLite's own error text). Postgres keeps 32 (the pool, the connection block's pool accounting, what the server sees of a cancelled or killed query, the advisory lock, `create index concurrently`, server types and error fields, Postgres-only DDL, and the introspector's schema names and exact types). Both started at 102 and 63.
+- **A gap a case exposes (P5).** A fix of a few lines lands as its own `fix` commit with the case as its test; a larger one goes to `issues/` and the case asserts the current behavior, never `#[ignore]`. The suite found one: the Postgres stream yielded no chunk for a statement without rows, so its count was lost (`issue-00005`); the owner chose to make Postgres stream the count as SQLite does, and the fix landed as its own `fix` commit with the case as its test (`crates/kiseri-postgres/src/driver.rs`, `State::Rows` and the portal path), so the case asserts one behavior and the `Profile` has no field for it. No product code changed for the other 88 cases.

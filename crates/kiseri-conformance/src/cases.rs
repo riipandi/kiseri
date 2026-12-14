@@ -1,0 +1,545 @@
+//! The cases. Each runs against the seed in [`seed`](crate::seed) and holds on every driver; a
+//! behavior that differs reads the fixture's [`Profile`](crate::Profile).
+
+#![allow(missing_docs)]
+
+use kiseri::sql;
+use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Row, Value};
+
+use crate::Fixture;
+
+mod introspect;
+mod migration;
+mod schema;
+mod stream;
+mod transaction;
+
+pub use introspect::*;
+pub use migration::*;
+pub use schema::*;
+pub use stream::*;
+pub use transaction::*;
+
+/// The tables the seed makes; a case that lists tables leaves them out.
+const SEED_TABLES: [&str; 4] = ["artifact", "house", "spell", "wizard"];
+
+/// The tables and views of the case's own schema, as the introspector reports them.
+async fn tables_of(
+    f: &Fixture,
+    options: kiseri::introspection::DatabaseMetadataOptions,
+) -> Vec<kiseri::introspection::TableMetadata> {
+    f.db.introspection()
+        .get_tables_with(options)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|table| table.schema == f.schema)
+        .collect()
+}
+
+/// The sorted names of the tables and views the case made, the migration table included.
+async fn table_names(f: &Fixture) -> Vec<String> {
+    let options = kiseri::introspection::DatabaseMetadataOptions {
+        with_internal_tables: true,
+    };
+    let mut names: Vec<String> = tables_of(f, options)
+        .await
+        .into_iter()
+        .map(|table| table.name)
+        .filter(|name| !SEED_TABLES.contains(&name.as_str()))
+        .collect();
+    names.sort();
+    names
+}
+
+fn names(rows: &[Row]) -> Vec<String> {
+    rows.iter()
+        .map(|row| row.get::<String>("first_name").unwrap())
+        .collect()
+}
+
+pub async fn select_joins_filters_orders_and_limits(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard as w")
+            .inner_join("house as h", "h.id", "w.house_id")
+            .select(["w.first_name", "h.name as house"])
+            .where_("h.name", "=", "Gryffindor")
+            .where_("w.year", ">=", 5)
+            .order_by("w.first_name")
+            .limit(10)
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&rows), ["Harry", "Hermione"]);
+    assert_eq!(rows[0].columns(), ["first_name", "house"]);
+    assert_eq!(rows[0].get::<String>("house").unwrap(), "Gryffindor");
+}
+
+pub async fn select_orders_descending_and_pages(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select_all()
+            .where_("house_id", "=", 1)
+            .order_by(("first_name", "desc"))
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&rows), ["Hermione", "Harry", "Albus"]);
+
+    let rows =
+        f.db.select_from("wizard")
+            .select(["wizard.first_name", "house.name as house_name"])
+            .inner_join("house", "house.id", "wizard.house_id")
+            .where_("house.name", "in", ["Gryffindor", "Ravenclaw"])
+            .order_by("wizard.id")
+            .limit(2)
+            .offset(1)
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&rows), ["Hermione", "Luna"]);
+    assert_eq!(rows[1].get::<String>("house_name").unwrap(), "Ravenclaw");
+}
+
+pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select(["house_id"])
+            .group_by("house_id")
+            .having("house_id", ">", 1)
+            .order_by("house_id")
+            .limit(10)
+            .offset(1)
+            .execute()
+            .await
+            .unwrap();
+    let houses: Vec<i64> = rows.iter().map(|row| row.get::<i64>(0).unwrap()).collect();
+    assert_eq!(houses, [3, 4]);
+
+    let rows =
+        f.db.select_from("wizard")
+            .distinct()
+            .select(["year"])
+            .where_("first_name", "in", ["Harry", "Hermione", "Draco"])
+            .order_by("year")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<i32>("year").unwrap(), 5);
+}
+
+pub async fn a_null_condition_matches_null_rows(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select(["first_name"])
+            .where_("year", "=", None::<i32>)
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&rows), ["Albus"]);
+}
+
+pub async fn take_first_variants(f: &Fixture) {
+    let missing = || {
+        f.db.select_from("wizard")
+            .select_all()
+            .where_("first_name", "=", "Voldemort")
+    };
+    assert!(missing().execute_take_first().await.unwrap().is_none());
+    assert!(matches!(missing().execute_take_first_or_throw().await, Err(Error::NoResult)));
+    let first =
+        f.db.select_from("spell")
+            .select_all()
+            .order_by("name")
+            .execute_take_first()
+            .await
+            .unwrap()
+            .unwrap();
+    assert_eq!(first.get::<String>("name").unwrap(), "Disarming Charm");
+}
+
+pub async fn insert_reports_its_counts(f: &Fixture) {
+    let result =
+        f.db.insert_into("wizard")
+            .values([
+                ("first_name", "Neville".into()),
+                ("last_name", "Longbottom".into()),
+                ("house_id", 1.into()),
+                ("year", 5.into()),
+            ])
+            .execute_result()
+            .await
+            .unwrap();
+    assert_eq!(result.insert_id, f.profile.reports_insert_id.then_some(7));
+    assert_eq!(result.num_inserted_or_updated_rows, Some(1));
+
+    let result =
+        f.db.insert_into("spell")
+            .values([
+                [("name", "Stunning Spell".into()), ("incantation", "Stupefy".into())],
+                [("name", "Summoning Charm".into()), ("incantation", "Accio".into())],
+            ])
+            .execute_result()
+            .await
+            .unwrap();
+    assert_eq!(result.insert_id, f.profile.reports_insert_id.then_some(5));
+    assert_eq!(result.num_inserted_or_updated_rows, Some(2));
+}
+
+pub async fn insert_with_returning_returns_rows(f: &Fixture) {
+    let row =
+        f.db.insert_into("house")
+            .values([("name", "Durmstrang".into())])
+            .returning(["id", "name"])
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<i64>("id").unwrap(), 5);
+    assert_eq!(row.get::<String>("name").unwrap(), "Durmstrang");
+}
+
+pub async fn update_and_delete_report_their_counts(f: &Fixture) {
+    let updated =
+        f.db.update_table("wizard")
+            .set("year", 6)
+            .where_("house_id", "=", 1)
+            .execute_result()
+            .await
+            .unwrap();
+    assert_eq!(updated.num_updated_rows, 3);
+
+    let deleted =
+        f.db.delete_from("wizard")
+            .where_("house_id", "=", 1)
+            .execute_result()
+            .await
+            .unwrap();
+    assert_eq!(deleted.num_deleted_rows, 3);
+    let none =
+        f.db.delete_from("wizard")
+            .where_("house_id", "=", 1)
+            .execute_result()
+            .await
+            .unwrap();
+    assert_eq!(none.num_deleted_rows, 0);
+}
+
+pub async fn update_and_delete_with_returning_return_rows(f: &Fixture) {
+    let rows =
+        f.db.update_table("wizard")
+            .set("year", 7)
+            .where_("first_name", "=", "Luna")
+            .returning(["first_name", "year"])
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<i32>("year").unwrap(), 7);
+
+    let gone =
+        f.db.delete_from("wizard")
+            .where_("first_name", "=", "Cedric")
+            .returning("first_name")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&gone), ["Cedric"]);
+    let none =
+        f.db.delete_from("wizard")
+            .where_("first_name", "=", "Cedric")
+            .returning("first_name")
+            .execute()
+            .await
+            .unwrap();
+    assert!(none.is_empty());
+}
+
+// Values and row decoding.
+
+/// Inserts `value` into `column` of an empty `artifact` and reads the row back.
+async fn round_trip(db: &Kiseri, column: &str, value: Value) -> Row {
+    db.delete_from("artifact").execute_result().await.unwrap();
+    db.insert_into("artifact")
+        .values([(column, value)])
+        .execute_result()
+        .await
+        .unwrap();
+    db.select_from("artifact")
+        .select([column])
+        .order_by("id")
+        .execute_take_first_or_throw()
+        .await
+        .unwrap()
+}
+
+pub async fn core_values_round_trip(f: &Fixture) {
+    for (column, value, back) in [
+        ("label", Value::from("Nimbus 2000"), Value::from("Nimbus 2000")),
+        ("count", Value::from(i64::MIN), Value::I64(i64::MIN)),
+        ("count", Value::from(i64::MAX), Value::I64(i64::MAX)),
+        ("weight", Value::from(2.5_f64), Value::F64(2.5)),
+        ("payload", Value::Bytes(vec![0, 255, 7]), Value::Bytes(vec![0, 255, 7])),
+        ("label", Value::Null, Value::Null),
+    ] {
+        let row = round_trip(&f.db, column, value).await;
+        assert_eq!(row.values()[0], back, "column {column}");
+    }
+    // A boolean is stored as the driver's boolean or as 0 and 1; it decodes either way.
+    for flag in [true, false] {
+        let row = round_trip(&f.db, "flag", Value::Bool(flag)).await;
+        assert_eq!(row.get::<bool>("flag").unwrap(), flag);
+    }
+}
+
+pub async fn nulls_and_text_decode_to_values(f: &Fixture) {
+    let row =
+        f.db.select_from("wizard")
+            .select(["first_name", "year"])
+            .where_("first_name", "=", "Albus")
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<Option<i32>>("year").unwrap(), None);
+    assert_eq!(row.values()[1], Value::Null);
+    assert_eq!(row.values()[0], Value::Text("Albus".into()));
+}
+
+pub async fn text_with_quotes_and_unicode_is_bound(f: &Fixture) {
+    let nasty = "Dobby's \"sock\"; drop table artifact; -- \u{1F9E6}";
+    let row = round_trip(&f.db, "label", nasty.into()).await;
+    assert_eq!(row.values()[0], Value::from(nasty));
+    assert_eq!(f.db.select_from("artifact").select_all().execute().await.unwrap().len(), 1);
+}
+
+#[derive(Debug, PartialEq, FromRow)]
+struct Wizard {
+    first_name: String,
+    last_name: String,
+    year: Option<i32>,
+}
+
+pub async fn execute_as_decodes_into_a_derived_struct(f: &Fixture) {
+    let wizards =
+        f.db.select_from("wizard")
+            .select(["first_name", "last_name", "year"])
+            .where_("house_id", "=", 1)
+            .order_by("first_name")
+            .execute_as::<Wizard>()
+            .await
+            .unwrap();
+    let wizard = |first: &str, last: &str, year| Wizard {
+        first_name: first.into(),
+        last_name: last.into(),
+        year,
+    };
+    assert_eq!(
+        wizards,
+        [
+            wizard("Albus", "Dumbledore", None),
+            wizard("Harry", "Potter", Some(5)),
+            wizard("Hermione", "Granger", Some(5)),
+        ]
+    );
+    let luna =
+        f.db.select_from("wizard")
+            .select(["first_name", "last_name", "year"])
+            .where_("first_name", "=", "Luna")
+            .execute_take_first_or_throw_as::<Wizard>()
+            .await
+            .unwrap();
+    assert_eq!(luna.last_name, "Lovegood");
+    let nobody =
+        f.db.select_from("wizard")
+            .select(["first_name", "last_name", "year"])
+            .where_("first_name", "=", "Voldemort")
+            .execute_take_first_as::<Wizard>()
+            .await
+            .unwrap();
+    assert_eq!(nobody, None);
+}
+
+pub async fn decode_errors_name_the_column(f: &Fixture) {
+    let row =
+        f.db.select_from("wizard")
+            .select(["first_name"])
+            .where_("first_name", "=", "Harry")
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert!(matches!(row.get::<i32>("first_name"), Err(Error::Decode { column, .. }) if column == "first_name"));
+}
+
+pub async fn json_round_trips(f: &Fixture) {
+    let doc = serde_json::json!({ "wand": { "wood": "holly", "core": "phoenix feather" }, "inches": 11 });
+    let row = round_trip(&f.db, "doc", Value::Json(doc.clone())).await;
+    assert_eq!(row.get::<serde_json::Value>("doc").unwrap(), doc);
+    if f.profile.native_value_types {
+        assert!(matches!(row.values()[0], Value::Json(_)));
+    } else {
+        assert!(matches!(row.values()[0], Value::Text(_)));
+    }
+}
+
+pub async fn uuid_round_trips(f: &Fixture) {
+    let uid = uuid::Uuid::from_u128(0x6ba7_b810_9dad_11d1_80b4_00c0_4fd4_30c8);
+    let row = round_trip(&f.db, "uid", Value::Uuid(uid)).await;
+    assert_eq!(row.get::<uuid::Uuid>("uid").unwrap(), uid);
+    if f.profile.native_value_types {
+        assert_eq!(row.values()[0], Value::Uuid(uid));
+    } else {
+        assert_eq!(row.values()[0], Value::Bytes(uid.as_bytes().to_vec()));
+    }
+    let found =
+        f.db.select_from("artifact")
+            .select(["id"])
+            .where_("uid", "=", Value::Uuid(uid))
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(found.len(), 1);
+}
+
+pub async fn dates_and_timestamps_round_trip(f: &Fixture) {
+    use jiff::civil::{date, time};
+
+    let day = date(1991, 7, 31);
+    let at_time = time(23, 59, 58, 123_000_000);
+    let moment = date(1980, 7, 31).at(0, 0, 1, 0);
+    let instant = "1997-06-26T10:00:00.5+01:00".parse::<jiff::Timestamp>().unwrap();
+    f.db.insert_into("artifact")
+        .values([
+            ("day", Value::Date(day)),
+            ("at_time", Value::Time(at_time)),
+            ("moment", Value::DateTime(moment)),
+            ("instant", Value::Timestamp(instant)),
+        ])
+        .execute_result()
+        .await
+        .unwrap();
+    let row =
+        f.db.select_from("artifact")
+            .select(["day", "at_time", "moment", "instant"])
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<jiff::civil::Date>("day").unwrap(), day);
+    assert_eq!(row.get::<jiff::civil::Time>("at_time").unwrap(), at_time);
+    assert_eq!(row.get::<jiff::civil::DateTime>("moment").unwrap(), moment);
+    assert_eq!(row.get::<jiff::Timestamp>("instant").unwrap(), instant);
+    if f.profile.native_value_types {
+        assert_eq!(row.values()[0], Value::Date(day));
+        assert_eq!(row.values()[1], Value::Time(at_time));
+        assert_eq!(row.values()[2], Value::DateTime(moment));
+        assert_eq!(row.values()[3], Value::Timestamp(instant));
+    } else {
+        assert_eq!(
+            row.values(),
+            [
+                Value::from("1991-07-31"),
+                Value::from("23:59:58.123"),
+                Value::from("1980-07-31T00:00:01"),
+                Value::from("1997-06-26T09:00:00.5Z"),
+            ]
+        );
+    }
+}
+
+// Error kinds.
+
+fn database_error(error: &Error) -> &dyn kiseri::DatabaseError {
+    match error {
+        Error::Database(error) => error.as_ref(),
+        other => panic!("expected a database error, found {other:?}"),
+    }
+}
+
+/// Inserts a wizard, with `house_id` and `year` the caller picks.
+async fn insert_wizard(db: &Kiseri, first: &str, last: &str, house_id: i32, year: i32) -> kiseri::Result<()> {
+    db.insert_into("wizard")
+        .values([
+            ("first_name", first.into()),
+            ("last_name", last.into()),
+            ("house_id", house_id.into()),
+            ("year", year.into()),
+        ])
+        .execute_result()
+        .await
+        .map(|_| ())
+}
+
+pub async fn a_syntax_error_is_a_database_error(f: &Fixture) {
+    // `1 1` is no expression on any database; a raw operand is the one place text reaches the SQL as written.
+    let error =
+        f.db.select_from("wizard")
+            .select_all()
+            .where_("id", ">", sql::raw("1 1"))
+            .execute()
+            .await
+            .unwrap_err();
+    assert_eq!(database_error(&error).kind(), DatabaseErrorKind::Other);
+    assert!(error.to_string().contains("syntax error"), "{error}");
+}
+
+pub async fn a_missing_table_is_a_database_error(f: &Fixture) {
+    let error = f.db.select_from("owl").select_all().execute().await.unwrap_err();
+    let database = database_error(&error);
+    assert_eq!(database.kind(), DatabaseErrorKind::Other);
+    assert_eq!(database.code(), Some(f.profile.missing_table_code));
+}
+
+pub async fn a_unique_violation_maps_to_its_kind(f: &Fixture) {
+    let error = insert_wizard(&f.db, "Harry", "Potter", 1, 5).await.unwrap_err();
+    let database = database_error(&error);
+    assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
+    assert_eq!(database.code(), Some(f.profile.unique_violation_code));
+    assert_eq!(database.table(), Some("wizard"));
+
+    // The connection is usable after a failed statement.
+    insert_wizard(&f.db, "Neville", "Longbottom", 1, 5).await.unwrap();
+}
+
+pub async fn a_primary_key_violation_maps_to_the_unique_kind(f: &Fixture) {
+    let error =
+        f.db.insert_into("house")
+            .values([("id", 1.into()), ("name", "Beauxbatons".into())])
+            .execute_result()
+            .await
+            .unwrap_err();
+    let database = database_error(&error);
+    assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
+    assert_eq!(database.code(), Some(f.profile.primary_key_violation_code));
+}
+
+pub async fn a_foreign_key_violation_maps_to_its_kind(f: &Fixture) {
+    let error = insert_wizard(&f.db, "Newt", "Scamander", 99, 5).await.unwrap_err();
+    assert_eq!(database_error(&error).kind(), DatabaseErrorKind::ForeignKeyViolation);
+}
+
+pub async fn a_not_null_violation_maps_to_its_kind(f: &Fixture) {
+    let error =
+        f.db.insert_into("house")
+            .values([("name", Value::Null)])
+            .execute_result()
+            .await
+            .unwrap_err();
+    let database = database_error(&error);
+    assert_eq!(database.kind(), DatabaseErrorKind::NotNullViolation);
+    assert_eq!(database.table(), Some("house"));
+}
+
+pub async fn a_check_violation_maps_to_its_kind(f: &Fixture) {
+    let error = insert_wizard(&f.db, "Newt", "Scamander", 1, 0).await.unwrap_err();
+    assert_eq!(database_error(&error).kind(), DatabaseErrorKind::CheckViolation);
+}
+
+pub async fn a_second_statement_in_one_query_is_rejected(f: &Fixture) {
+    let result =
+        f.db.select_from("wizard")
+            .select_all()
+            .where_("id", ">", sql::raw("0; drop table spell"))
+            .execute()
+            .await;
+    assert!(result.is_err(), "a second statement must not run");
+    assert_eq!(f.db.select_from("spell").select_all().execute().await.unwrap().len(), 3);
+}

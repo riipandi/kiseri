@@ -35,6 +35,7 @@ quote = "1.0.47"
 proc-macro2 = "1.0.107"
 kiseri = { version = "0.0.0", path = "crates/kiseri" }
 kiseri-macros = { version = "0.0.0", path = "crates/kiseri-macros" }
+kiseri-conformance = { path = "crates/kiseri-conformance" }
 kiseri-postgres = { version = "0.0.0", path = "crates/kiseri-postgres" }
 kiseri-sqlite = { version = "0.0.0", path = "crates/kiseri-sqlite" }
 tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }

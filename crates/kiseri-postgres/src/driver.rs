@@ -438,7 +438,8 @@ async fn run(client: &Client, query: &CompiledQuery) -> Result<QueryResult> {
 /// with `returning` must keep its changes). Dropping the stream drops the transaction, which rolls
 /// it back. Inside the caller's own transaction a second `BEGIN` would nest and the final `COMMIT`
 /// would end the caller's transaction, so the stream reads the rows as the server sends them
-/// (`Rows`) and groups them into chunks.
+/// (`Rows`) and groups them into chunks. `count_write` is set until the first chunk is read: a
+/// write that returns no rows then streams one chunk holding its changed-row count, as SQLite does.
 enum State<'a> {
     Start {
         client: &'a mut Client,
@@ -450,6 +451,7 @@ enum State<'a> {
         stream: Pin<Box<RowStream>>,
         columns: Arc<[String]>,
         chunk_size: usize,
+        count_write: bool,
     },
     Reading {
         transaction: Transaction<'a>,
@@ -498,18 +500,19 @@ impl<'a> Stream for ChunkStream<'a> {
 
 /// One step of the stream: open the portal, read a chunk, or commit.
 async fn advance(state: State<'_>) -> Step<'_> {
-    let (transaction, portal, columns, chunk_size) = match state {
+    let (transaction, portal, columns, chunk_size, count_write) = match state {
         State::Start {
             client,
             query,
             chunk_size,
             in_transaction: true,
         } => match open_rows(client, query).await {
-            Ok((stream, columns)) => {
+            Ok((stream, columns, count_write)) => {
                 return read_rows(State::Rows {
                     stream,
                     columns,
                     chunk_size,
+                    count_write,
                 })
                 .await;
             }
@@ -521,7 +524,7 @@ async fn advance(state: State<'_>) -> Step<'_> {
             chunk_size,
             in_transaction: false,
         } => match open(client, query).await {
-            Ok((transaction, portal, columns)) => (transaction, portal, columns, chunk_size),
+            Ok((transaction, portal, columns, count_write)) => (transaction, portal, columns, chunk_size, count_write),
             Err(error) => return Some((Err(error), None)),
         },
         rows @ State::Rows { .. } => return read_rows(rows).await,
@@ -530,14 +533,21 @@ async fn advance(state: State<'_>) -> Step<'_> {
             portal,
             columns,
             chunk_size,
-        } => (transaction, portal, columns, chunk_size),
+        } => (transaction, portal, columns, chunk_size, false),
         State::Commit(transaction) => return finish(transaction).await,
     };
-    let rows = match read_chunk(&transaction, &portal, &columns, chunk_size).await {
-        Ok(rows) => rows,
+    let (rows, affected) = match read_chunk(&transaction, &portal, &columns, chunk_size).await {
+        Ok(read) => read,
         Err(error) => return Some((Err(error), None)),
     };
     if rows.is_empty() {
+        if count_write && affected.is_some() {
+            let result = QueryResult {
+                num_affected_rows: affected,
+                ..QueryResult::default()
+            };
+            return Some((Ok(result), Some(Box::new(State::Commit(transaction)))));
+        }
         return finish(transaction).await;
     }
     // A short chunk means the portal is exhausted: skip the empty read Kysely's cursor makes.
@@ -558,11 +568,11 @@ async fn advance(state: State<'_>) -> Step<'_> {
     Some((Ok(result), Some(Box::new(next))))
 }
 
-async fn open_rows(client: &Client, query: &CompiledQuery) -> Result<(Pin<Box<RowStream>>, Arc<[String]>)> {
+async fn open_rows(client: &Client, query: &CompiledQuery) -> Result<(Pin<Box<RowStream>>, Arc<[String]>, bool)> {
     let statement = client.prepare(&query.sql).await.map_err(map_error)?;
     let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
     let stream = client.query_raw(&statement, &params).await.map_err(map_error)?;
-    Ok((Box::pin(stream), column_names(&statement)))
+    Ok((Box::pin(stream), column_names(&statement), counts_as_write(query, &statement)))
 }
 
 /// Reads up to one chunk from the row stream of a statement inside the caller's transaction.
@@ -571,6 +581,7 @@ async fn read_rows<'a>(state: State<'a>) -> Step<'a> {
         mut stream,
         columns,
         chunk_size,
+        count_write,
     } = state
     else {
         return None;
@@ -591,13 +602,19 @@ async fn read_rows<'a>(state: State<'a>) -> Step<'a> {
         }
     }
     if rows.is_empty() {
-        return None;
+        let affected = stream.rows_affected().filter(|_| count_write && exhausted);
+        let result = QueryResult {
+            num_affected_rows: affected,
+            ..QueryResult::default()
+        };
+        return affected.map(|_| (Ok(result), None));
     }
     let next = (!exhausted).then(|| {
         Box::new(State::Rows {
             stream,
             columns,
             chunk_size,
+            count_write: false,
         })
     });
     let result = QueryResult {
@@ -614,12 +631,16 @@ async fn finish(transaction: Transaction<'_>) -> Step<'_> {
     }
 }
 
-async fn open<'a>(client: &'a mut Client, query: &CompiledQuery) -> Result<(Transaction<'a>, Portal, Arc<[String]>)> {
+async fn open<'a>(
+    client: &'a mut Client,
+    query: &CompiledQuery,
+) -> Result<(Transaction<'a>, Portal, Arc<[String]>, bool)> {
     let transaction = client.transaction().await.map_err(map_error)?;
     let statement = transaction.prepare(&query.sql).await.map_err(map_error)?;
     let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
     let portal = transaction.bind_raw(&statement, &params).await.map_err(map_error)?;
-    Ok((transaction, portal, column_names(&statement)))
+    let count_write = counts_as_write(query, &statement);
+    Ok((transaction, portal, column_names(&statement), count_write))
 }
 
 async fn read_chunk(
@@ -627,7 +648,7 @@ async fn read_chunk(
     portal: &Portal,
     columns: &Arc<[String]>,
     chunk_size: usize,
-) -> Result<Vec<kiseri::Row>> {
+) -> Result<(Vec<kiseri::Row>, Option<u64>)> {
     let max_rows = i32::try_from(chunk_size).unwrap_or(i32::MAX);
     let stream = transaction
         .query_portal_raw(portal, max_rows)
@@ -638,5 +659,5 @@ async fn read_chunk(
     while let Some(row) = next_row(&mut stream).await {
         rows.push(decode_row(&row.map_err(map_error)?, columns)?);
     }
-    Ok(rows)
+    Ok((rows, stream.rows_affected()))
 }

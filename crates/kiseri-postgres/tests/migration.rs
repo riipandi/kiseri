@@ -1,5 +1,6 @@
-//! The Migrator against a real Postgres (`DATABASE_URL`), in the per-test schema: transactional
-//! DDL, `create index concurrently`, and the advisory lock.
+//! The Migrator against a real Postgres (`DATABASE_URL`), in the per-test schema: `create index
+//! concurrently`, the advisory lock, the schema its table lives in, and the table's column types. The
+//! rest of the Migrator runs on every driver in `conformance.rs`.
 
 #![cfg(feature = "driver")]
 
@@ -10,9 +11,9 @@ use std::time::{Duration, Instant};
 use tokio::sync::{Mutex, MutexGuard};
 
 use kiseri::driver::BoxFuture;
-use kiseri::migration::{Migration, MigrationDirection, MigrationError, MigrationResult, MigrationState, Migrator};
+use kiseri::migration::{Migration, MigrationState, Migrator};
 use kiseri::sql;
-use kiseri::{Error, Kiseri, QueryCreator, Result};
+use kiseri::{Kiseri, QueryCreator, Result};
 
 use common::Fixture;
 
@@ -42,29 +43,6 @@ fn owl() -> Migration {
     )
 }
 
-fn broom() -> Migration {
-    sql_file(
-        "000002_create_broom_table.sql",
-        "create table broom (id integer primary key);",
-        "drop table broom;",
-    )
-}
-
-fn names(results: &[MigrationResult]) -> Vec<&str> {
-    results.iter().map(|result| result.name.as_str()).collect()
-}
-
-/// The count of rows `select_from(table)` with `column = value` finds.
-async fn count(db: &Kiseri, table: &str, column: &str, value: i64) -> usize {
-    db.select_from(table)
-        .select_all()
-        .where_(column, "=", value)
-        .execute()
-        .await
-        .unwrap()
-        .len()
-}
-
 async fn table_exists(fixture: &Fixture, table: &str) -> bool {
     let rows = fixture
         .db
@@ -76,78 +54,6 @@ async fn table_exists(fixture: &Fixture, table: &str) -> bool {
         .await
         .unwrap();
     !rows.is_empty()
-}
-
-fn migration_error(result: Result<Vec<MigrationResult>>) -> MigrationError {
-    match result {
-        Err(Error::Migration(error)) => (*error).clone(),
-        other => panic!("expected a migration error, got {other:?}"),
-    }
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn migrates_up_down_and_records_batches() {
-    let _turn = take_turn().await;
-    let fixture = Fixture::new().await;
-    let db = &fixture.db;
-    let migrator = Migrator::new(db, [owl(), broom()]);
-    let results = migrator.migrate_to_latest().await.unwrap();
-    assert_eq!(names(&results), ["000001_create_owl_table", "000002_create_broom_table"]);
-    assert!(results.iter().all(|result| result.batch == 1));
-    assert!(table_exists(&fixture, "owl").await && table_exists(&fixture, "broom").await);
-
-    let rows = db
-        .select_from("kiseri_migration")
-        .select(["name", "version", "batch", "checksum", "execution_time_ms"])
-        .order_by("version")
-        .execute()
-        .await
-        .unwrap();
-    assert_eq!(rows[1].get::<String>("name").unwrap(), "000002_create_broom_table");
-    assert_eq!(rows[1].get::<i64>("version").unwrap(), 2);
-    assert_eq!(rows[1].get::<String>("checksum").unwrap(), broom().checksum());
-
-    let results = migrator.rollback_batch().await.unwrap();
-    assert_eq!(results.len(), 2);
-    assert!(
-        results
-            .iter()
-            .all(|result| result.direction == MigrationDirection::Down)
-    );
-    assert!(!table_exists(&fixture, "owl").await);
-    assert_eq!(count(db, "kiseri_migration", "batch", 1).await, 0);
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn a_failing_migration_leaves_no_row_and_no_ddl() {
-    let _turn = take_turn().await;
-    let fixture = Fixture::new().await;
-    let broken = sql_file(
-        "000002_create_broom_table.sql",
-        "create table broom (id integer primary key);\ninsert into spell_book (name) values ('Lumos');",
-        "",
-    );
-    let error = migration_error(Migrator::new(&fixture.db, [owl(), broken]).migrate_to_latest().await);
-    let MigrationError::Failed {
-        migration, completed, ..
-    } = error
-    else {
-        panic!("expected Failed");
-    };
-    assert_eq!(migration, "000002_create_broom_table");
-    assert_eq!(names(&completed), ["000001_create_owl_table"]);
-    assert!(table_exists(&fixture, "owl").await);
-    assert!(!table_exists(&fixture, "broom").await);
-    let rows = fixture
-        .db
-        .select_from("kiseri_migration")
-        .select("name")
-        .execute()
-        .await
-        .unwrap();
-    assert_eq!(rows.len(), 1);
 }
 
 #[tokio::test]
@@ -252,26 +158,6 @@ async fn the_advisory_lock_is_held_during_a_run_and_released_after() {
 
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn two_migrators_at_once_apply_each_migration_once() {
-    let _turn = take_turn().await;
-    let fixture = Fixture::new().await;
-    let make = || Migrator::new(&fixture.db, [owl(), broom()]);
-    let (first, second) = (make(), make());
-    let (a, b) = tokio::join!(first.migrate_to_latest(), second.migrate_to_latest());
-    let (a, b) = (a.unwrap(), b.unwrap());
-    assert_eq!(a.len() + b.len(), 2, "each migration ran once: {a:?} {b:?}");
-    let rows = fixture
-        .db
-        .select_from("kiseri_migration")
-        .select("name")
-        .execute()
-        .await
-        .unwrap();
-    assert_eq!(rows.len(), 2);
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
 async fn a_waiting_migrator_does_not_deadlock_create_index_concurrently() {
     let _turn = take_turn().await;
     let fixture = Fixture::new().await;
@@ -329,24 +215,6 @@ async fn a_dropped_run_frees_the_lock_and_rolls_back() {
     assert_eq!(results.len(), 1);
     assert!(started.elapsed() < Duration::from_secs(2), "the lock must not outlive the run");
     assert!(!table_exists(&fixture, "cauldron").await);
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn status_reads_without_creating_the_table() {
-    let _turn = take_turn().await;
-    let fixture = Fixture::new().await;
-    let migrator = Migrator::new(&fixture.db, [owl(), broom()]);
-    let before = migrator.status().await.unwrap();
-    assert!(before.iter().all(|status| status.state == MigrationState::Pending));
-    assert!(!table_exists(&fixture, "kiseri_migration").await);
-
-    migrator.migrate_up().await.unwrap();
-    let after = migrator.status().await.unwrap();
-    assert_eq!(after[0].state, MigrationState::Applied);
-    assert_eq!(after[0].batch, Some(1));
-    assert!(after[0].executed_at.as_deref().is_some_and(|at| at.len() >= 19));
-    assert_eq!(after[1].state, MigrationState::Pending);
 }
 
 #[tokio::test]
