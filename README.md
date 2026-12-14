@@ -5,23 +5,51 @@
   </picture>
 </h1>
 
+<p align="center">
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-v1.100-orange.svg?logo=rust" alt="Rust 1.100"></a>
+  <a href="https://github.com/riipandi/kiseri/releases"><img src="https://img.shields.io/github/v/release/riipandi/kiseri?logo=github" alt="Release"></a>
+  <a href="https://github.com/riipandi/kiseri/actions/workflows/ci-rust.yml"><img src="https://github.com/riipandi/kiseri/actions/workflows/ci-rust.yml/badge.svg" alt="CI - Rust"></a>
+  <a href="https://github.com/riipandi/kiseri/actions/workflows/docsite.yml"><img src="https://github.com/riipandi/kiseri/actions/workflows/docsite.yml/badge.svg" alt="Docsite"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue.svg" alt="License: MIT or Apache-2.0"></a>
+  <a href="https://github.com/riipandi/kiseri/graphs/contributors"><img src="https://img.shields.io/badge/Contributions-welcome-gray.svg" alt="Contributions welcome"></a>
+</p>
+
+<p align="center">
+  <a href="https://riipandi.github.io/kiseri/">Documentation</a> ·
+  <a href="https://riipandi.github.io/kiseri/releases">Release notes</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
 A runtime-agnostic, database-agnostic SQL query builder for Rust, with no `unsafe` code of its own. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
-Documentation: <https://riipandi.github.io/kiseri/>. Release notes: <https://riipandi.github.io/kiseri/releases>.
+> [!WARNING]
+> Kiseri is unreleased. The crates on crates.io (0.0.0) only reserve the names and have no API yet. Until v0.1.0, depend on a local checkout of this repository: Cargo cannot fetch it as a `git` dependency, because it uses SHA-256 object IDs. The [installation guide](https://riipandi.github.io/kiseri/guide/installation) shows how.
 
-> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so depend on a local checkout until v0.1.0 (Cargo cannot fetch this repository as a `git` dependency, because it uses SHA-256 object IDs). The schema builders (`create_table`, `alter_table`, indexes), schema introspection, and the migrator, with SQL and Rust migrations, run on both databases as well. The `kiseri` command runs migrations, seeds, database commands, and one-off queries on both. The Turso and libSQL drivers are not built. `kiseri`, its core, and `kiseri-sqlite` need no async runtime, and the Postgres driver runs on the one you pick (tokio, smol, or your own). Every kiseri crate forbids `unsafe` code, but `kiseri-sqlite` links the C SQLite library through `rusqlite` (bundled), and other dependencies may use `unsafe`. The [roadmap](#roadmap) lists what comes next.
+## Features
+
+Everything below works in this repository, on SQLite and Postgres.
+
+- **Query builder.** Select, insert, update, and delete with joins, `and_where`, `group_by`, `having`, `order_by`, `limit`, and `returning`. Values are always bound as parameters, and raw SQL needs an explicit `AssertSqlSafe`.
+- **Two dialects, one API.** The same query compiles for SQLite and Postgres, and `compile()` shows you the SQL before anything runs.
+- **Rows into your types.** Read columns by name or position, or decode whole rows with `#[derive(FromRow)]`.
+- **Transactions and streams.** Closure transactions, savepoints, row streams read in chunks, and cancellation by dropping a query.
+- **Schema and migrations.** `create_table`, `alter_table`, and indexes, schema introspection, and a migrator that runs SQL files or Rust code, embedded with `migrations!` if you like.
+- **The `kiseri` command.** Migrations, seeds, database commands, and one-off queries from the terminal.
+- **Runtime-agnostic.** The core and the SQLite driver need no async runtime. The Postgres driver runs on tokio, smol, or a runtime you plug in.
+- **No `unsafe` of its own.** Every kiseri crate forbids `unsafe` code. `kiseri-sqlite` links the bundled C SQLite library through `rusqlite`, and other dependencies may use `unsafe`.
 
 ## Crates
 
-| Crate | What it is |
-| --- | --- |
-| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits; it names no database. The schema builders, schema introspection, and the migrator are in; plugins are planned |
-| `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite`; the driver needs no async runtime and sits behind the default `driver` feature |
-| `kiseri-macros` | `#[derive(FromRow)]`, re-exported by `kiseri`. `migrations!`, which embeds a folder of migrations, is re-exported the same way |
-| `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases |
-| `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases |
-| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with its own pool and the runtime of your choice (tokio by default, smol behind `runtime-smol`, or your own `Runtime`); the driver sits behind the default `driver` feature |
-| `kiseri-cli` | The `kiseri` command: migrations, seeds, and one-off queries |
+| Crate | What it is | Status |
+| --- | --- | --- |
+| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, the schema builders, introspection, the migrator, and the driver traits. It names no database | Works; plugins are planned |
+| `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite`. The driver needs no async runtime and sits behind the default `driver` feature | Works |
+| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with its own pool and the runtime of your choice (tokio by default, smol behind `runtime-smol`, or your own `Runtime`) | Works |
+| `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, both re-exported by `kiseri` | Works |
+| `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries | Works |
+| `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), for embedded databases | Name reserved |
+| `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | Name reserved |
 
 ## Example
 
