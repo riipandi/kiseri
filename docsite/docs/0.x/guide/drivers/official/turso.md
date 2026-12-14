@@ -1,0 +1,19 @@
+---
+title: Turso and libSQL (planned)
+description: "The planned Turso and libSQL drivers: which crates they will be, what they will build on, and where they stand."
+---
+
+# Turso and libSQL (planned)
+
+:::warning Planned
+Neither driver has an API yet, so nothing here can be used.
+:::
+
+| Database | Crate | Built on | Status |
+| --- | --- | --- | --- |
+| Turso (embedded) | `kiseri-turso` | `turso` | Planned: no API yet |
+| Turso Cloud (remote) | `kiseri-libsql` | `libsql` | Planned: no API yet |
+
+Turso and libSQL come after SQLite and Postgres are complete. They will take the SQLite dialect from `kiseri-sqlite` without its driver: build the crate with `default-features = false` and you get the SQLite compiler, adapter, and introspector with no C library. The new crates add the driver for their own client library.
+
+Until then, [Limitations](/guide/limitations) lists what this means for you. If you need a driver for another database or client library now, [Building your driver](/guide/drivers/building) shows how to write one.

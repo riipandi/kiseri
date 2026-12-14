@@ -1,0 +1,169 @@
+---
+title: The dialect
+description: The Dialect, QueryCompiler and DefaultQueryCompiler hooks, DialectAdapter, and DatabaseIntrospector you implement to teach Kiseri the SQL of a database.
+---
+
+# The dialect
+
+:::warning Unreleased
+These traits exist in the repository and can change before v0.1.0. See [Building your driver](/guide/drivers/building).
+:::
+
+A dialect is the one value a user hands to `Kiseri::new`. It builds the four pieces that an instance shares: the compiler, the adapter, the introspector, and the driver. Most of them are small.
+
+## `Dialect`
+
+`Dialect` is object-safe and has five methods. The first four are required:
+
+| Method | Returns |
+| --- | --- |
+| `create_query_compiler()` | An `Arc<dyn QueryCompiler>` that writes the SQL |
+| `create_adapter()` | An `Arc<dyn DialectAdapter>` that states what the database supports |
+| `create_introspector()` | An `Arc<dyn DatabaseIntrospector>` that reads tables and columns |
+| `create_driver()` | An `Arc<dyn Driver>`, the one every query of the instance runs on |
+| `default_cancel_strategy()` | The `CancelStrategy` for a dropped query unless a builder says otherwise. The default is `CancelQuery` |
+
+Follow the official dialects for the constructors: `new(driver)` takes the driver, `compile_only()` is `new(NoDriver)` so that the SQL can be compiled without a database, and `cancel_strategy(strategy)` is a chained setter for the default strategy.
+
+## The query compiler
+
+`QueryCompiler` has one method, `compile_query(&self, node, query_id)`, which turns a query tree into a `CompiledQuery`. You almost never implement it. Implement `DefaultQueryCompiler` on a unit struct instead and override the hooks where your database differs; a blanket implementation makes the type a `QueryCompiler`. The compiler holds no per-query state, so one serves every thread.
+
+Every hook has a default, and the defaults write Postgres-style SQL:
+
+| Hook | Writes | Default |
+| --- | --- | --- |
+| `get_left_identifier_wrapper`, `get_right_identifier_wrapper` | The characters around an identifier | `"` and `"` |
+| `get_current_parameter_placeholder(n)` | The placeholder for parameter `n`, counted from 1 | `$1`, `$2`, ... |
+| `sanitize_identifier(identifier)` | An identifier with each wrapper character doubled | Doubles the wrapper characters |
+| `sanitize_string_literal(value)` | Text for a single-quoted literal | Doubles each `'` |
+| `append_string_literal(sql, value)` | A quoted literal, through `sanitize_string_literal` | `'...'` |
+| `get_auto_increment()` | The keyword of an auto-incrementing column | `auto_increment` |
+| `append_immediate_value(sql, value)` | A value written into the SQL text rather than bound, as in a column default | Null, booleans, integers, finite floats, and text. Anything else is `Error::InvalidImmediateValue` |
+| `visit_default_insert_value(sql)` | The `default` keyword of an insert row | `default` |
+
+Two hooks protect against SQL injection, and an override must keep their contract. `sanitize_identifier` must return text that is one identifier between the wrappers whatever the input holds. `sanitize_string_literal` must return text that cannot end the literal early under any setting of the server. Postgres writes a text literal as `E'...'` with `\` and `'` doubled, so that it reads the same whatever `standard_conforming_strings` is set to. The SQLite compiler overrides the placeholder (`?`), the auto-increment keyword (`autoincrement`), and the default insert value (SQLite has no `default` there, so it writes `null`):
+
+```rust
+use kiseri::query_compiler::DefaultQueryCompiler;
+
+#[derive(Clone, Copy)]
+struct OwlQueryCompiler;
+
+impl DefaultQueryCompiler for OwlQueryCompiler {
+    fn get_current_parameter_placeholder(&self, _parameter_number: usize) -> String {
+        "?".to_owned()
+    }
+}
+```
+
+Test the compiler the way the official ones are tested: build a query on `compile_only()` and compare `sql` and `parameters` with the text you expect, for each statement kind.
+
+## The adapter
+
+`DialectAdapter` states what the database can do, for the code that has to work around a gap. All its methods have a default, so an adapter overrides only what is true:
+
+| Method | Default | Override it when |
+| --- | --- | --- |
+| `supports_returning()` | `false` | The database accepts `returning` on insert, update, and delete |
+| `supports_transactional_ddl()` | `false` | DDL runs inside a transaction and rolls back with it |
+| `acquire_migration_lock(db)` | No lock | Two migrators could run on one database at once, as on a pool. Take a lock on the connection the migrator holds |
+| `release_migration_lock(db)` | No lock | You took one |
+
+The SQLite adapter overrides the first two and leaves the lock alone, because the migrator already holds SQLite's single connection. The Postgres adapter also takes a session-level advisory lock for the migrator.
+
+```rust
+use kiseri::dialect::DialectAdapter;
+
+struct OwlAdapter;
+
+impl DialectAdapter for OwlAdapter {
+    fn supports_returning(&self) -> bool {
+        true
+    }
+}
+```
+
+## The introspector
+
+`DatabaseIntrospector` reads a database's own catalog. It has two methods, and each takes the `QueryCreator` to run the catalog queries through, so introspection also works inside a transaction:
+
+| Method | Returns |
+| --- | --- |
+| `get_schemas(db)` | A `Vec<SchemaMetadata>`. A database without schemas, such as SQLite, returns an empty list |
+| `get_tables(db, options)` | A `Vec<TableMetadata>`: each table and view with its `ColumnMetadata` (name, data type as the database names it, whether it is auto-incrementing, nullable, or has a default) |
+
+`DatabaseMetadataOptions` says whether to include the migrator's table: leave it out unless `with_internal_tables` is set, and honor `migration_table` when it names another table than `kiseri_migration`. The `kiseri::introspection::query` function runs a catalog query through the creator. It takes the SQL as an `AssertSqlSafe<&'static str>`, so the text is compiled into your crate and holds no input, and the parameters are bound with your dialect's placeholders.
+
+```rust
+use kiseri::driver::BoxFuture;
+use kiseri::introspection::{DatabaseIntrospector, DatabaseMetadataOptions, SchemaMetadata, TableMetadata};
+use kiseri::{QueryCreator, Result};
+
+struct OwlIntrospector;
+
+impl DatabaseIntrospector for OwlIntrospector {
+    fn get_schemas<'a>(&'a self, _db: &'a QueryCreator) -> BoxFuture<'a, Result<Vec<SchemaMetadata>>> {
+        Box::pin(async move { Ok(Vec::new()) })
+    }
+
+    fn get_tables<'a>(
+        &'a self,
+        _db: &'a QueryCreator,
+        _options: DatabaseMetadataOptions,
+    ) -> BoxFuture<'a, Result<Vec<TableMetadata>>> {
+        Box::pin(async move { Ok(Vec::new()) })
+    }
+}
+```
+
+## Putting it together
+
+```rust
+use std::sync::Arc;
+
+use kiseri::dialect::{Dialect, DialectAdapter};
+use kiseri::driver::{CancelStrategy, Driver, NoDriver};
+use kiseri::introspection::DatabaseIntrospector;
+use kiseri::query_compiler::QueryCompiler;
+
+#[derive(Clone)]
+pub struct OwlDialect {
+    driver: Arc<dyn Driver>,
+    cancel_strategy: CancelStrategy,
+}
+
+impl OwlDialect {
+    pub fn new(driver: impl Driver + 'static) -> Self {
+        Self { driver: Arc::new(driver), cancel_strategy: CancelStrategy::default() }
+    }
+
+    pub fn compile_only() -> Self {
+        Self::new(NoDriver)
+    }
+}
+
+impl Dialect for OwlDialect {
+    fn create_query_compiler(&self) -> Arc<dyn QueryCompiler> {
+        Arc::new(OwlQueryCompiler)
+    }
+
+    fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
+        Arc::new(OwlAdapter)
+    }
+
+    fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
+        Arc::new(OwlIntrospector)
+    }
+
+    fn create_driver(&self) -> Arc<dyn Driver> {
+        Arc::clone(&self.driver)
+    }
+
+    fn default_cancel_strategy(&self) -> CancelStrategy {
+        self.cancel_strategy
+    }
+}
+```
+
+With that, `Kiseri::new(OwlDialect::new(driver))` runs queries, and `Kiseri::new(OwlDialect::compile_only())` compiles them. The next step is [testing the driver](/guide/drivers/building/testing).

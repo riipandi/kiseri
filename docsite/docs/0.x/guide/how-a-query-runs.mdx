@@ -27,11 +27,11 @@ This is where input errors surface: the error a builder kept, and a tree that ha
 
 The executor needs a connection. Inside a [transaction or a `connection` block](/guide/transactions) it takes the one that is pinned. Otherwise it asks the driver for one: a pool on Postgres, and on SQLite the single connection, which fails with `ConnectionBusy` if another query holds it past its timeout.
 
-It then calls the connection's `before_query`, which lets a driver prepare for the query being cancelled, and sends the SQL with the parameters bound. With the `tracing` feature, the executed query is logged as an event: see [Logging queries](/guide/logging).
+It then calls the connection's `before_query`, which lets a driver prepare for the query being cancelled, and sends the SQL with the parameters bound. With the `tracing` feature, the executed query is logged as an event: see [Logging queries](/guide/operations/logging).
 
 ## 4. The database
 
-SQLite or Postgres runs the statement. A failure comes back as `Error::Database`, with the database's own message and code: see [Errors](/guide/errors).
+SQLite or Postgres runs the statement. A failure comes back as `Error::Database`, with the database's own message and code: see [Errors](/guide/operations/errors).
 
 ## 5. Results
 
@@ -54,7 +54,7 @@ Kysely lets a plugin rewrite the tree before step 2 and the result after step 5.
 
 ## What changes the flow
 
-- **A dropped future or stream.** If you stop awaiting a query before it finishes, the executor does not hand the connection back. It hands it to the driver's `abort_query`, which cancels the query the way the cancel strategy says. See [Cancellation](/guide/cancellation).
+- **A dropped future or stream.** If you stop awaiting a query before it finishes, the executor does not hand the connection back. It hands it to the driver's `abort_query`, which cancels the query the way the cancel strategy says. See [Cancellation](/guide/operations/cancellation).
 - **A transaction.** It pins one connection from `begin` to `commit`. Each query takes that connection in step 3 and puts it back in step 6, so queries in one transaction run one at a time, in the order they ask. See [Transactions and connections](/guide/transactions).
 
 ## Where to go next

@@ -13,13 +13,13 @@ Each command maps to one method of the `Migrator`, and each prints one line per 
 
 | Command | Method |
 | --- | --- |
-| [`kiseri migration:run`](/guide/cli#migrationrun) | `migrate_to_latest()` |
-| [`kiseri migration:rollback`](/guide/cli#migrationrollback) | `rollback_batch()`. `--step N` is `migrate_down(n)` and `--to <name>` is `migrate_to(name)` |
-| [`kiseri migration:reset`](/guide/cli#migrationreset) | `reset()` |
-| [`kiseri migration:fresh`](/guide/cli#migrationfresh) | Drops every table and view, then runs `migrate_to_latest()` |
-| [`kiseri migration:status`](/guide/cli#migrationstatus) | `status()`, printed as a table |
+| [`kiseri migration:run`](/guide/cli/migrations#migrationrun) | `migrate_to_latest()` |
+| [`kiseri migration:rollback`](/guide/cli/migrations#migrationrollback) | `rollback_batch()`. `--step N` is `migrate_down(n)` and `--to <name>` is `migrate_to(name)` |
+| [`kiseri migration:reset`](/guide/cli/migrations#migrationreset) | `reset()` |
+| [`kiseri migration:fresh`](/guide/cli/migrations#migrationfresh) | Drops every table and view, then runs `migrate_to_latest()` |
+| [`kiseri migration:status`](/guide/cli/migrations#migrationstatus) | `status()`, printed as a table |
 
-The command also writes migration files ([`migration:create`](/guide/cli#migrationcreate), which picks a create-table or alter-table template from the name) and reads the folder with `read_sql_dir`. A folder that holds Rust migrations goes to a binary of yours that calls `kiseri_cli::run`: see [Rust migrations in the CLI guide](/guide/cli#rust-migrations).
+The command also writes migration files ([`migration:create`](/guide/cli/migrations#migrationcreate), which picks a create-table or alter-table template from the name) and reads the folder with `read_sql_dir`. A folder that holds Rust migrations goes to a binary of yours that calls `kiseri_cli::run`: see [Rust migrations in the CLI guide](/guide/cli/migrations#rust-migrations).
 
 ## From your code
 
@@ -60,7 +60,7 @@ async fn main() -> kiseri::Result<()> {
 }
 ```
 
-For Postgres, build `db` from `PostgresDriver` and `PostgresDialect` as in [Drivers](/guide/drivers#postgres); the migrations and the `Migrator` stay the same.
+For Postgres, build `db` from `PostgresDriver` and `PostgresDialect` as in [Postgres driver](/guide/drivers/official/postgres); the migrations and the `Migrator` stay the same.
 
 Every operation returns the list of migrations it ran. Each `MigrationResult` has the migration's `name`, its `direction` (`Up` or `Down`), its `batch`, and how long it `duration` took. A run that has nothing to do returns an empty list.
 
@@ -189,11 +189,11 @@ The `Migrator` creates `kiseri_migration` on the first run, with this shape:
 | `executed_at` | `timestamp` | When it ran, from the database's `current_timestamp`, so every machine shares one clock |
 | `execution_time_ms` | `integer` | How long it took |
 
-`.table("name")` on the `Migrator` picks another table name, or `schema.table`. A name without a schema is created in, and read from, the connection's current schema on Postgres. `get_tables()` leaves a table named `kiseri_migration` out unless you ask for internal tables. A table you renamed with `.table(...)` is listed like any other unless you pass the same name as `DatabaseMetadataOptions::migration_table` to `get_tables_with`: [Schema builders](/guide/schema#read-the-schema) shows how.
+`.table("name")` on the `Migrator` picks another table name, or `schema.table`. A name without a schema is created in, and read from, the connection's current schema on Postgres. `get_tables()` leaves a table named `kiseri_migration` out unless you ask for internal tables. A table you renamed with `.table(...)` is listed like any other unless you pass the same name as `DatabaseMetadataOptions::migration_table` to `get_tables_with`: [Schema builders](/guide/schema/introspection) shows how.
 
 ## Where to go next
 
 - [The `kiseri` command](/guide/cli) runs, rolls back, and inspects migrations from a terminal.
 - [Schema builders](/guide/schema) are what a Rust migration calls.
 - [Transactions](/guide/transactions) explains the pinned connection a run uses.
-- [Errors](/guide/errors) lists the rest of `kiseri::Error`.
+- [Errors](/guide/operations/errors) lists the rest of `kiseri::Error`.

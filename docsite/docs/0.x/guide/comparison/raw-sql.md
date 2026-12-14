@@ -85,7 +85,7 @@ async fn search(
 
 ### With Kiseri
 
-One function serves both databases. `Kiseri` holds the dialect, and the dialect decides the placeholder and the quoting. Each `and_where` adds an `and` condition, and the value is bound:
+One function serves both databases. `Kiseri` holds the dialect, and the dialect decides the placeholder and the quoting. Each `and_where` adds an `and` condition ([why that name](/guide/query-builder#why-and_where)), and the value is bound:
 
 ```rust
 use kiseri::{FromRow, Kiseri};

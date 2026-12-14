@@ -28,7 +28,7 @@ Everything here is in the repository and not published yet. You can build querie
 
 **General**
 
-- Add the `Value` and `Error` types. `Error` is `Clone` but not `PartialEq`, so match on a variant; the variants are in [Errors](/guide/errors). ([#6](https://github.com/riipandi/kiseri/pull/6))
+- Add the `Value` and `Error` types. `Error` is `Clone` but not `PartialEq`, so match on a variant; the variants are in [Errors](/guide/operations/errors). ([#6](https://github.com/riipandi/kiseri/pull/6))
 - Add the operation-node tree, with `OperationNodeTransformer` and `OperationNodeVisitor` to rewrite or inspect a query. ([#6](https://github.com/riipandi/kiseri/pull/6))
 - Add the driver contracts `Driver`, `DatabaseConnection`, and `QueryResult` in `kiseri::driver`, object-safe with boxed futures. See [Drivers](/guide/drivers). ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `execute`, `execute_take_first`, `execute_take_first_or_throw`, and an `_as` variant of each for any `FromRow` type, on the four builders. See [Running queries](/guide/running-queries). ([#8](https://github.com/riipandi/kiseri/pull/8))
@@ -47,10 +47,10 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `Error::TransactionCommitted` for a committed transaction that is used again, and `Error::TransactionAborted` for a rolled-back or aborted one. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Kiseri::connection(async |conn| ...)`, which pins one connection for the closure. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add a rollback for a transaction that is dropped before it ends, run before its connection is used again. ([#8](https://github.com/riipandi/kiseri/pull/8))
-- Add `CancelStrategy` (`IgnoreQuery`, `CancelQuery`, `KillSession`), set on the dialect (default `CancelQuery`) and per query with `.cancel_strategy(..)`. Dropping an execute future or a stream mid-flight applies it. See [Cancellation](/guide/cancellation). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `CancelStrategy` (`IgnoreQuery`, `CancelQuery`, `KillSession`), set on the dialect (default `CancelQuery`) and per query with `.cancel_strategy(..)`. Dropping an execute future or a stream mid-flight applies it. See [Cancellation](/guide/operations/cancellation). ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Error::Cancelled` for a query the database cancelled, whoever asked. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `begin_transaction`, `commit_transaction`, `rollback_transaction`, `before_query`, `abort_query`, and `transaction_ended` to `DatabaseConnection`, for a custom driver. ([#8](https://github.com/riipandi/kiseri/pull/8))
-- Add the `tracing` feature (off by default): one event per executed query on the `kiseri::query` target, at `DEBUG` when it succeeds and `ERROR` when it fails. A stream emits one event when it ends. See [Logging queries](/guide/logging). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the `tracing` feature (off by default): one event per executed query on the `kiseri::query` target, at `DEBUG` when it succeeds and `ERROR` when it fails. A stream emits one event when it ends. See [Logging queries](/guide/operations/logging). ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add the SQL, `duration_ms`, `rows`, `affected_rows`, `query_id`, and an `outcome` (`ok`, or the error kind) to each logged event. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Kiseri::log_parameters(true)` to include parameters in the events. Error messages never carry them, since a database can echo parameter values. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add the `driver` feature (on by default) to `kiseri-sqlite` and `kiseri-postgres`. Without it, `kiseri-sqlite` is the dialect alone and builds no `rusqlite`, and `kiseri-postgres` builds no `tokio-postgres`, `deadpool`, or `tokio`. The `json`, `uuid`, and `jiff` features work either way. ([#19](https://github.com/riipandi/kiseri/pull/19), [#20](https://github.com/riipandi/kiseri/pull/20))

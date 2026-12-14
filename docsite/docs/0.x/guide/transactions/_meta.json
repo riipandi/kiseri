@@ -1,0 +1,6 @@
+[
+  { "type": "file", "name": "closure", "label": "In a closure" },
+  { "type": "file", "name": "manual", "label": "Ended by you" },
+  { "type": "file", "name": "connection", "label": "One connection" },
+  { "type": "file", "name": "dropped", "label": "When dropped" }
+]

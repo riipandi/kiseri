@@ -17,14 +17,14 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 ## Databases
 
 - **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet, and there is no MySQL or MSSQL dialect.
-- **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [Drivers](/guide/drivers#one-connection-on-its-own-thread).
-- **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. See [Decoding values](/guide/drivers#decoding-values).
+- **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
+- **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
 
 ## Query builder
 
 - **No compile-time checks.** Tables and columns are strings. A typo is an error from the database when the query runs, not from the Rust compiler. A typed layer generated from your schema is planned.
 - **Joins take one equality.** `inner_join`, `left_join`, `right_join`, and `full_join` join on `left = right`. An inner join can move extra conditions into `and_where`; an outer join with several conditions is not possible yet.
-- **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder#raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli#sql), or send it through `rusqlite` or `tokio-postgres` directly.
+- **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder#raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli/sql), or send it through `rusqlite` or `tokio-postgres` directly.
 - **Not built yet:** common table expressions (`with`), `on_conflict` (upsert), set operations (`union`), `case`, window functions, JSON helpers, and [plugins](/guide/plugins).
 
 ## Postgres driver
@@ -32,7 +32,7 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 - **Every statement is prepared before it runs.** That costs one extra round trip per query. There is no statement cache yet.
 - **A connection that dies while idle is not detected.** The pool hands it out, and the first query on it waits until the operating system gives up. `SmolRuntime` turns on no TCP keepalive.
 - **`SmolRuntime` runs each background task on its own thread.** The number of threads is bounded by the pool size, which is fine for an application, not for thousands of connections.
-- **TLS needs `sslmode=require` to be strict.** The default `prefer` falls back to plain text when the server does not offer TLS. See [Drivers](/guide/drivers#tls).
+- **TLS needs `sslmode=require` to be strict.** The default `prefer` falls back to plain text when the server does not offer TLS. See [Postgres driver](/guide/drivers/official/postgres#tls).
 
 ## Migrations and the CLI
 

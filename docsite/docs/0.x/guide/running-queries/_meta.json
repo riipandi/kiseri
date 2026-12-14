@@ -1,0 +1,6 @@
+[
+  { "type": "file", "name": "execute", "label": "The execute methods" },
+  { "type": "file", "name": "rows", "label": "Reading a row" },
+  { "type": "file", "name": "from-row", "label": "Decode into a struct" },
+  { "type": "file", "name": "streams", "label": "Streams" }
+]
