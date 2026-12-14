@@ -511,22 +511,21 @@ export function Home() {
 
       <section className="k-cta k-wrap" aria-labelledby="k-cta-title">
         <div className="k-cta__panel">
-          <div>
-            <h2 id="k-cta-title" className="k-cta__title">
-              Early, open, and easy to try
-            </h2>
-            <p className="k-cta__text">Read the introduction, run an example, or star the repository to follow the road to v0.1.0.</p>
-          </div>
+          <h2 id="k-cta-title" className="k-cta__title">
+            Run your first query in a minute
+          </h2>
+          <p className="k-cta__text">Clone the repository, run an example, and see the SQL for yourself.</p>
           <div className="k-hero__actions">
             <Link href="/guide/introduction" className="k-btn k-btn--brand">
               Get started
               <Arrow />
             </Link>
             <StarButton stars={stars} />
-            <Link href="/releases" className="k-btn k-btn--ghost">
-              Release notes
-            </Link>
           </div>
+          <CopyLine text={trySteps[2]} quiet />
+          <p className="k-cta__hint">
+            Run it from a checkout, or read the <Link href="/releases">release notes</Link>.
+          </p>
         </div>
       </section>
     </div>

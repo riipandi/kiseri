@@ -359,7 +359,7 @@ html.dark .k-hero__line--accent {
 }
 
 .k-copy--quiet .k-copy__text {
-  flex: none;
+  flex: 0 1 auto;
   padding: 0;
   font-size: inherit;
 }
@@ -888,21 +888,53 @@ html.dark .k-hero__line--accent {
 }
 
 .k-cta__panel {
+  --k-glow: 22%;
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px 48px;
-  padding: clamp(28px, 4vw, 48px);
-  border: 1px solid var(--rp-c-divider-light);
+  padding: clamp(48px, 6vw, 80px) 24px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--k-teal-500) 35%, var(--rp-c-divider-light));
   border-radius: var(--rp-radius-large);
   background: var(--rp-c-bg-soft);
+  isolation: isolate;
+  text-align: center;
+}
+
+html.rp-dark .k-cta__panel,
+html.dark .k-cta__panel {
+  --k-glow: 26%;
+}
+
+/* The hero's glow again, stronger, behind the buttons; and a teal edge that fades toward the corners. */
+.k-cta__panel::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, var(--k-teal-500) var(--k-glow), transparent), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.k-cta__panel::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--k-teal-500), transparent);
+  content: '';
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .k-cta__panel::before {
+    display: none;
+  }
 }
 
 .k-cta__title {
-  max-width: 24ch;
+  max-width: 20ch;
   margin: 0;
-  font-size: clamp(1.625rem, 1.2rem + 1.5vw, 2.375rem);
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem);
   font-weight: 650;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -910,14 +942,39 @@ html.dark .k-hero__line--accent {
 }
 
 .k-cta__text {
-  max-width: 56ch;
-  margin: 12px 0 0;
+  max-width: 48ch;
+  margin: 16px 0 0;
   color: var(--rp-c-text-2);
-  line-height: 1.65;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 
 .k-cta__panel .k-hero__actions {
-  margin-top: 0;
+  justify-content: center;
+  margin-top: 32px;
+}
+
+.k-cta__panel .k-copy {
+  margin-top: 24px;
+  font-size: 0.875rem;
+}
+
+.k-cta__hint {
+  margin: 8px 0 0;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+}
+
+.k-cta__hint a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--rp-c-divider);
+  text-underline-offset: 3px;
+}
+
+.k-cta__hint a:hover {
+  color: var(--rp-c-link);
+  text-decoration-color: currentColor;
 }
 
 /* Motion: the hero rises once. Nothing loops. */
