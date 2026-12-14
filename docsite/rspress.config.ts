@@ -1,5 +1,5 @@
 import { defineConfig } from '@rspress/core';
-import { rehypeHighlight } from './theme/rehypeHighlight';
+import { transformerCompatibleMetaHighlight } from '@rspress/core/shiki-transformers';
 
 const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
@@ -32,10 +32,18 @@ export default defineConfig({
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
   markdown: {
-    rehypePlugins: [rehypeHighlight],
-    // Rspress always runs Shiki before the plugins above. With no language loaded, no lazy
-    // loading, and no default language, it matches no block and leaves them for rehypeHighlight.
-    shiki: { langs: [], lazy: false, defaultLanguage: undefined },
+    // The gutter is CSS (a counter on each line), so the copy button copies no numbers. index.css
+    // hides it for plain-text and shell blocks and for one-line blocks.
+    showLineNumbers: true,
+    shiki: {
+      // Only the languages the pages use, loaded when the build starts; nothing loads in the browser.
+      // `text` is a built-in plain language. Anything else falls back to plain text and keeps the chrome.
+      langs: ['rust', 'sql', 'toml', 'json', 'shell'],
+      lazy: false,
+      fallbackLanguage: 'txt',
+      // Turns the `{2,4-6}` in a fence's meta into highlighted lines.
+      transformers: [transformerCompatibleMetaHighlight()],
+    },
   },
   themeConfig: {
     socialLinks: [{ icon: 'github', mode: 'link', content: 'https://github.com/riipandi/kiseri' }],

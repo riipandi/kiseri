@@ -15,7 +15,6 @@
     "@fontsource-variable/geom": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@rspress/core": "2.2.0",
-    "@tanstack/highlight": "1.2.12",
     "typescript": "7.0.2"
   }
 }

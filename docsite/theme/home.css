@@ -295,6 +295,22 @@
   font-size: 0.8125rem;
 }
 
+.k-tok-kw {
+  color: #5eead4;
+}
+.k-tok-str {
+  color: #fdba74;
+}
+.k-tok-fn {
+  color: #93c5fd;
+}
+.k-tok-param {
+  color: #c4b5fd;
+}
+.k-tok-punct {
+  color: #93a1af;
+}
+
 /* The seam is a node on the divider: the compile step. */
 .k-demo__seam {
   position: absolute;

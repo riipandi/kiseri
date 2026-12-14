@@ -110,7 +110,7 @@ Select queries also take `select_all`, `distinct`, `left_join` and the other joi
 
 The builder methods never fail, so a chain stays a chain. A mistake in the input, such as an operator that does not exist, a reference that cannot be parsed, or a `select` with nothing selected, is kept and returned by `compile()` as an `Error`. The first mistake wins:
 
-```rust error={9}
+```rust
 use kiseri::Kiseri;
 use kiseri_postgres::PostgresDialect;
 
@@ -119,7 +119,7 @@ let db = Kiseri::new(PostgresDialect::compile_only());
 let error = db
     .select_from("wizard")
     .select_all()
-    .and_where("house_id", "~~", 1)
+    .and_where("house_id", "~~", 1) // [!code error]
     .compile()
     .unwrap_err();
 println!("{error}");
