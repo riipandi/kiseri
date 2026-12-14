@@ -1,7 +1,7 @@
 ---
-status: considering
+status: resolved
 created: 2026-12-12T18:17:14+07:00
-updated: 2026-12-14T22:12:54+07:00
+updated: 2026-12-15T00:06:50+07:00
 summary: "The final security pass over crates/kiseri/src found one public path that puts a dynamic String into SQL without AssertSqlSafe (Op::Custom with a public RawNode), now sealed, and two compiler edges reachable only through hand-built nodes: the text immediate is resolved (plan-00003 phase 1), the unary minus is resolved (plan-00007 phase 1)."
 count: 3
 ---

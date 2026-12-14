@@ -1,7 +1,7 @@
 ---
 status: resolved
 created: 2026-12-13T22:10:00+07:00
-updated: 2026-12-14T23:50:38+07:00
+updated: 2026-12-15T00:06:50+07:00
 summary: "Two edges of the migrator's table name: status() read another schema's table (resolved), and the introspector hides only the default table name, not the one set with Migrator::table (resolved, plan-00007 phase 5)."
 count: 2
 ---

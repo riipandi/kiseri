@@ -1,7 +1,7 @@
 ---
-status: approved
+status: in-progress
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-15T00:08:00+07:00
+updated: 2026-12-15T00:06:50+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -34,8 +34,9 @@ phases:
 
     - id: 8
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: "K70 and K71 match the tree; architecture.md, rust.md updated (SQLite cancel thread, case counts 87 and 90, decode text, K71 name check); issue-00001 and issue-00004 archived, issue-00002 stays (two items considering); handover-00007 written, handover-00006 archived"
+
     - id: 9
       title: Final validation
       status: pending

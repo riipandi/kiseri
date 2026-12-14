@@ -1,8 +1,8 @@
 ---
-status: open
+status: considering
 created: 2026-12-12T23:25:29+07:00
-updated: 2026-12-14T23:58:46+07:00
-summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782 and four low or informational items stay open, none of which changes behavior without a decision."
+updated: 2026-12-15T00:06:50+07:00
+summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782, two more are resolved (a dead SQLite worker, integers in decode errors; plan-00007), and two stay considering with triggers: the Postgres cleanup deadline (plan-00008) and the hot-path copies (measured by plan-00007 phase 6)."
 count: 7
 ---
 
@@ -36,11 +36,11 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
 
 ## Postgres cleanup tasks have no deadline
 
-- status: considering (trigger: the owner picks `connect_with` options or a tokio `time` feature for `kiseri-postgres`)
+- status: considering (trigger: plan-00008 phase 4)
   area: kiseri-postgres/driver
   summary: `settle` and `abort` await the server with no timeout (`crates/kiseri-postgres/src/driver.rs:198`, `driver.rs:213`), and `spawn_cleanup` drops the `JoinHandle` (`driver.rs:179`). If a connection stalls (a dead network with no TCP reset), the task holds one pooled client until the OS gives up, so a burst of dropped queries on a dead link can drain the pool; callers then get `ConnectionBusy` after five seconds. A `tokio::time::timeout` that discards the client needs tokio's `time` feature, which the workspace does not enable (`Cargo.toml:40`). Not reproduced.
-  plan: none yet
-  trigger: a decision on `connect_with` (architecture.md, open decision 2) or on a cleanup timeout; add the timeout with a test that stalls a connection.
+  plan: plan-00008 phase 4 (moved there from plan-00007 phase 4, which was cancelled, 2026-12-14); it sets the deadline through the runtime trait's `sleep`, so tokio's `time` feature is not added.
+  trigger: plan-00008 is approved and its phase 4 lands, with a test that stalls a connection.
 
 ## A dead SQLite worker keeps cancel threads spinning
 
