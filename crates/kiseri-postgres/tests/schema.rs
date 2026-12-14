@@ -2,7 +2,7 @@
 //! `cascade`, access methods), in the per-test schema (`DATABASE_URL`). The schema builders every
 //! driver shares run in `conformance.rs`.
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 

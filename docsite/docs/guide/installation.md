@@ -33,7 +33,7 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 | --- | --- | --- |
 | `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins are planned | Works |
 | `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` | Works |
-| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres` | Works |
+| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice | Works |
 | `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |
 | `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases | No API yet |
 | `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | No API yet |
@@ -55,7 +55,7 @@ kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid
 kiseri-sqlite = { path = "../kiseri/crates/kiseri-sqlite", features = ["json", "uuid", "jiff"] }
 ```
 
-For Postgres, swap the driver and add tokio, which the Postgres driver needs. The SQLite driver runs on a thread of its own and needs no async runtime:
+For Postgres, swap the driver. It runs on tokio by default (`runtime-tokio`), so add tokio for your `main`. The SQLite driver runs on a thread of its own and needs no async runtime:
 
 ```toml title="Cargo.toml"
 [dependencies]
@@ -77,7 +77,10 @@ Each driver crate has one default feature, `driver`, which builds the driver and
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, on `jiff` |
 | `kiseri` | `macros` | `#[derive(FromRow)]` and `migrations!`, which embeds a folder of [migrations](/guide/migrations#embed-a-folder-with-migrations). The derive's `#[kiseri(json)]` field attribute also needs `json` |
 | `kiseri` | `tracing` | One `tracing` event per query that runs: see [Logging queries](/guide/logging) |
-| `kiseri-sqlite`, `kiseri-postgres` | `driver` (default) | `SqliteDriver` and `rusqlite`, or `PostgresDriver` with `tokio-postgres`, `deadpool-postgres`, and `tokio`. Turn it off with `default-features = false` to keep the dialect alone: see [Drivers](/guide/drivers#compile-only-use-without-the-driver) |
+| `kiseri-sqlite`, `kiseri-postgres` | `driver` (default) | `SqliteDriver` and `rusqlite`, or `PostgresDriver` with `tokio-postgres`, `deadpool`, and tokio's I/O traits. Turn it off with `default-features = false` to keep the dialect alone: see [Drivers](/guide/drivers#compile-only-use-without-the-driver) |
+| `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` and `PostgresDriver::connect(url)`, which runs on tokio |
+| `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, on `async-io` and `async-net`. It can be on beside `runtime-tokio`; the builder picks one. Turn off the default features to run with no tokio runtime: see [Drivers](/guide/drivers#postgres) |
+| `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, for a connector from `postgres-native-tls` or `tokio-postgres-rustls`: see [Drivers](/guide/drivers#tls) |
 | `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
 
 Turn on the same value features on `kiseri` and on the driver crate you use. Without one, its `Value` variant does not exist.

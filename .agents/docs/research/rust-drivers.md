@@ -12,8 +12,8 @@ Versions from the crates.io API on 2026-12-11; sources unpacked and built on aar
 | Streaming | `query_raw` returns a `RowStream`, but the server sends every row. Real cursors: `Transaction::bind`, then `query_portal_raw(&portal, max_rows)` (`transaction.rs:214-262`); portals live only inside a transaction. |
 | Cancel | `Client::cancel_token()` (`client.rs:721`); `cancel_query` needs the `runtime` feature, `cancel_query_raw(stream, tls)` does not. |
 | Parameters | Binary by default; `ToSql::encode_format` can pick text per value (`postgres-types` `lib.rs:940`). `query_typed(sql, &[(&(dyn ToSql + Sync), Type)])` skips the prepare round trip (`client.rs:442`). |
-| Without tokio's runtime | `default-features = false` drops `runtime` (`tokio/net`, `tokio/time`) and `connect`; `Config::connect_raw(stream, tls)` takes any tokio-io stream (`config.rs:740`), and `Connection` is a plain future. Compile-checked with `async-io`, not run. tokio stays a dependency for its io traits. |
-| TLS | `tokio-postgres-rustls` 0.14.0 (pick `ring` or `aws-lc-rs`); `postgres-native-tls` 0.5.3 enables the `runtime` feature through its dependency. |
+| Without tokio's runtime | `default-features = false` drops `runtime` (`tokio/net`, `tokio/time`) and `connect`; `Config::connect_raw(stream, tls)` takes any tokio-io stream (`config.rs:740`), and `Connection` is a plain future. Built and run by kiseri's `SmolRuntime` and its conformance suite on `async_io::block_on` (`architecture.md`, D67). tokio stays a dependency for its io traits. |
+| TLS | `tokio-postgres-rustls` 0.14.0 (pick `ring` or `aws-lc-rs`); `postgres-native-tls` 0.5.3 enables the `runtime` feature through its dependency; `MakeTlsConnect` is behind that feature, so kiseri's `tls` feature turns it on (D67). |
 | Pools | `deadpool-postgres` 0.15.0 (2026-12-02, active, statement cache, tokio only: `tokio::spawn` at `lib.rs:37,221`); `bb8-postgres` 0.9.0 (2024-12-09, adapter a year old); hand-rolled (a semaphore plus `Mutex<Vec<Client>>`, about 150 lines, the only runtime-neutral route). |
 
 Traps:
@@ -72,7 +72,7 @@ Traps:
 
 - SQLx exposes additive `runtime-*` features, dispatches at runtime (`Handle::try_current()`), and panics with none enabled (`sqlx-core/src/rt/mod.rs:164-170`).
 - Cargo unifies features across the graph and advises against mutually exclusive ones (they break `--all-features` and docs.rs).
-- Every maintained Postgres pool is tokio-bound; a tokio-free Postgres build means a hand-rolled pool.
+- Every maintained Postgres pool is tokio-bound at the Postgres layer; the generic `deadpool` core is not, so a tokio-free Postgres build is `deadpool`'s core plus a manager of one's own (D67).
 
 ## Verdicts
 
@@ -80,7 +80,8 @@ Traps:
 | --- | --- | --- |
 | `tokio-postgres` with `default-features = false` plus explicit features | adopt | keeps the runtime choice open and avoids dragging `net`/`time` |
 | Own `ToSql for Value` matching the server type | adopt | `i64` binds only to `INT8` |
-| `deadpool-postgres` | adopt (`architecture.md`, D2) | maintained; ties Postgres to tokio |
+| `deadpool-postgres` | dropped (`architecture.md`, D67; was adopted in D2) | calls `tokio::spawn`, so it ties Postgres to tokio |
+| `deadpool` (core, no runtime) | adopt (`architecture.md`, D67) | the pool kiseri's own `Manager` plugs into; its timeouts need a runtime enum, so the wait timeout is raced against `Runtime::sleep` instead |
 | Hand-rolled SQLite worker over a wrapper crate | adopt | wrappers trail rusqlite and do not stream |
 | `turso` with `default-features = false`, exact pin | adopt | the default build is broken and installs a global allocator |
 | `libsql` | adopt in its own crate, deferred (D1, D2) | only for remote SQL |

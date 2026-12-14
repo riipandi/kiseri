@@ -15,7 +15,7 @@ serde_json.workspace = true
 uuid.workspace = true
 kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
 kiseri-sqlite = { workspace = true, features = ["json", "uuid", "jiff"] }
-tokio.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

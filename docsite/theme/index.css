@@ -332,26 +332,81 @@ html {
   color: var(--rp-c-link);
 }
 
-/* Sidebar: active item is tinted and marked with a node in the margin, like a node in the tree. */
+/* Sidebar: labelled groups split by dividers, muted rows, a guide line under each open
+   branch, and a tinted active row with an accent bar. Class names are Rspress 2's. */
+.rp-sidebar-section-header {
+  margin-top: 0;
+  padding: 4px 12px;
+}
+
+.rp-sidebar-section-header__left {
+  color: var(--rp-c-text-0);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.rp-sidebar-divider {
+  margin: 20px 0 16px;
+  border-top-color: var(--rp-c-divider);
+}
+
 .rp-sidebar-item {
-  border-radius: var(--rp-radius-small);
+  min-height: 40px;
+  margin-top: 2px;
+  padding: 8px 12px;
+  border-radius: var(--rp-radius);
+  color: var(--rp-c-text-2);
+  font-weight: 400;
+}
+
+.rp-sidebar-item:hover {
+  color: var(--rp-c-text-0);
+  background-color: var(--rp-c-bg-mute);
 }
 
 .rp-sidebar-item--active,
 .rp-sidebar-item--active:hover {
-  font-weight: 600;
+  color: var(--rp-c-link);
+  background-color: var(--rp-c-brand-tint);
+  font-weight: 500;
+}
+
+.rp-sidebar-item:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
 }
 
 .rp-sidebar-item--active::before {
   content: '';
   position: absolute;
-  top: 50%;
-  left: -13px;
-  width: 7px;
-  height: 7px;
-  margin-top: -3.5px;
-  border-radius: 50%;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
   background: var(--rp-c-brand);
+}
+
+/* Nested rows: the bar sits on the guide line, whose x the group sets inline. */
+.rp-sidebar-item.rp-sidebar-item--group-item.rp-sidebar-item--active::before {
+  display: none;
+}
+
+.rp-sidebar-item.rp-sidebar-item--group-item.rp-sidebar-item--active .rp-sidebar-item__left::before {
+  width: 2px;
+  border-radius: 2px;
+  left: -8px;
+}
+
+.rp-sidebar-group__line {
+  background-color: var(--rp-c-divider);
+}
+
+/* Chevron: right when collapsed, down when open (Rspress rotates it inline). */
+.rp-sidebar-item__right svg {
+  width: 16px;
+  height: 16px;
+  color: var(--rp-c-text-3);
 }
 
 .rp-outline__title {

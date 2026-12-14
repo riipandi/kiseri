@@ -212,7 +212,7 @@ Kiseri ships a migrator. A migration is a SQL file with `-- +kiseri-up` and `-- 
 | --- | --- | --- |
 | Placeholders | `?` on SQLite and `$1` on Postgres, written by you | Written by the dialect |
 | Parameter types | Bound as Rust types. `tokio-postgres` needs the Rust type to match the column type | One `Value` type. The `i64` filter above ran against an `integer` column on both databases |
-| Driver API | `rusqlite` is synchronous and `tokio-postgres` is async, with different row, transaction, and error types | One async API: `execute`, `transaction`, and `Error`. The SQLite driver needs no runtime; the Postgres driver needs tokio |
+| Driver API | `rusqlite` is synchronous and `tokio-postgres` is async, with different row, transaction, and error types | One async API: `execute`, `transaction`, and `Error`. The SQLite driver needs no runtime; the Postgres driver runs on tokio or smol, or on a runtime you implement |
 | Choosing the database | At compile time, by the crate you call | At runtime: `Kiseri::new` takes the dialect, and the same function ran on both databases above |
 | SQL that only one database has | Write it as you like | The builder covers what it covers. `sql::raw` puts text into the query as written, and the text is yours to make portable |
 

@@ -4,9 +4,9 @@ use std::error::Error as StdError;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use deadpool_postgres::tokio_postgres::Row as PgRow;
-use deadpool_postgres::tokio_postgres::types::{FromSql, Type};
 use kiseri::{Error, Result, Row, Value};
+use tokio_postgres::Row as PgRow;
+use tokio_postgres::types::{FromSql, Type};
 
 /// Decodes one result row. `columns` is shared by every row of the result.
 pub(crate) fn decode_row(row: &PgRow, columns: &Arc<[String]>) -> Result<Row> {

@@ -2,7 +2,7 @@
 //! and the exact type names, enums, comments, and partitioned tables. What every driver shares runs
 //! in `conformance.rs`.
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 

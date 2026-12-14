@@ -1,8 +1,8 @@
 ---
 status: considering
 created: 2026-12-12T23:25:29+07:00
-updated: 2026-12-15T00:06:50+07:00
-summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782, two more are resolved (a dead SQLite worker, integers in decode errors; plan-00007), and two stay considering with triggers: the Postgres cleanup deadline (plan-00008) and the hot-path copies (measured by plan-00007 phase 6)."
+updated: 2026-12-15T02:15:23+07:00
+summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782, three more are resolved (a dead SQLite worker and integers in decode errors, plan-00007; the Postgres cleanup deadline, plan-00008 phase 4), and one stays considering with a trigger: the hot-path copies (measured by plan-00007 phase 6)."
 count: 7
 ---
 
@@ -36,11 +36,11 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
 
 ## Postgres cleanup tasks have no deadline
 
-- status: considering (trigger: plan-00008 phase 4)
+- status: resolved (plan-00008 phase 4, `fix(postgres): give cleanup tasks a deadline`)
   area: kiseri-postgres/driver
-  summary: `settle` and `abort` await the server with no timeout (`crates/kiseri-postgres/src/driver.rs:198`, `driver.rs:213`), and `spawn_cleanup` drops the `JoinHandle` (`driver.rs:179`). If a connection stalls (a dead network with no TCP reset), the task holds one pooled client until the OS gives up, so a burst of dropped queries on a dead link can drain the pool; callers then get `ConnectionBusy` after five seconds. A `tokio::time::timeout` that discards the client needs tokio's `time` feature, which the workspace does not enable (`Cargo.toml:40`). Not reproduced.
-  plan: plan-00008 phase 4 (moved there from plan-00007 phase 4, which was cancelled, 2026-12-14); it sets the deadline through the runtime trait's `sleep`, so tokio's `time` feature is not added.
-  trigger: plan-00008 is approved and its phase 4 lands, with a test that stalls a connection.
+  summary: `settle` and `abort` awaited the server with no timeout, so a connection that stalls (a dead network with no TCP reset) held one pooled client until the OS gave up, and a burst of dropped queries on a dead link could drain the pool; callers then got `ConnectionBusy` after five seconds. Not reproduced at the time; the test below reproduces the stall.
+  resolution: `spawn_cleanup` races the whole cleanup task against `CLEANUP_DEADLINE` (30 s; 500 ms under `cfg(test)`) through `Runtime::sleep` (`crates/kiseri-postgres/src/driver.rs:239`), so tokio's `time` feature is not needed by the driver. On expiry the task is dropped and `Held` closes the client (`discard`), never returning it to the pool; the control connection of `signal_backend` is held the same way. Test: `a_stalled_cleanup_is_discarded_on_tokio` and `..._on_smol` (`crates/kiseri-postgres/src/driver/tests.rs`) put a TCP proxy between a pool of one and the server, open a transaction, stop the proxy forwarding, and drop the connection; the client is still held before the deadline, gone from the pool within it (deadline minus 100 ms to plus two seconds), and the next checkout is a fresh connection that answers a query. With the deadline removed both tests fail ("the stalled client was never discarded"). `just verify`, `just hack`, `just test-sqlite`, and `just test-pg` (three runs) green.
+  trigger: None, closed.
 
 ## A dead SQLite worker keeps cancel threads spinning
 

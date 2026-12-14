@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-15T01:14:46+07:00
+updated: 2026-12-15T02:45:33+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -21,8 +21,8 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D47 | 2026-12-12 |
 | RI-2 | A dropped stream emits `cancelled` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
-| RI-3 | `PostgresDriver::connect_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D46 | 2026-12-12 |
-| RI-4 | Postgres TLS in `connect` | parked (owner-deferred 2026-12-12) | `architecture.md` D46 | 2026-12-12 |
+| RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
+| RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
 | RI-5 | `Display` for `QueryId` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
 | RI-6 | Rust seeds | parked (owner-deferred 2026-12-14) | `architecture.md` D64 | 2026-12-14 |
 | RI-7 | Windows runner testing | parked (unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
@@ -87,19 +87,15 @@ A stream dropped before its end emits no event (`drive`, `crates/kiseri/src/exec
 
 ### RI-3: `PostgresDriver::connect_with`
 
-- status: parked (owner-deferred 2026-12-12; unlock: an option that `from_pool` does not cover cheaply) · updated 2026-12-12
+- status: landed (plan-00008, f361d8a: `PostgresDriver::builder` with `max_size`, `wait_timeout`, `connect_timeout`, `tls`, and `runtime`; `architecture.md` D67) · updated 2026-12-15
 
-`connect(url)` fixes the pool timeouts at 5 s and takes the pool's default size (`crates/kiseri-postgres/src/driver.rs:27`, `driver.rs:104`). `from_pool` takes a pool built by hand, which covers a custom size, timeouts, and connector.
-
-**Unlock:** repeated requests for the same option. **First move:** an options type with the pool size and timeouts.
+The builder replaced both `connect_with` and `from_pool`. `connect(url)` keeps its 5 s timeouts and the pool's default size.
 
 ### RI-4: Postgres TLS in `connect`
 
-- status: parked (owner-deferred 2026-12-12; unlock: the owner approves a TLS crate) · updated 2026-12-12
+- status: landed (plan-00008, f361d8a: the `tls` feature and `PostgresDriverBuilder::tls(connector)`, a connector from a crate the user picks; `architecture.md` D67) · updated 2026-12-15
 
-`connect` builds the pool with `NoTls` (`driver.rs:106`). A later plan adds TLS behind a `tls` feature, which needs an approved crate (`rules.md`, "Dependencies").
-
-**Unlock:** the owner picks the TLS crate. **First move:** a plan that adds the `tls` feature to `kiseri-postgres` and makes `connect` use it.
+`connect` still builds the pool without TLS; the builder is the way to TLS. No TLS crate is bundled, so none needed approval.
 
 ### RI-5: `Display` for `QueryId`
 

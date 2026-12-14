@@ -1,27 +1,34 @@
 # kiseri-postgres
 
-The PostgreSQL dialect for [kiseri](https://crates.io/crates/kiseri), and its driver, built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres) and [`deadpool-postgres`](https://crates.io/crates/deadpool-postgres). The driver needs the tokio runtime.
+The PostgreSQL dialect for [kiseri](https://crates.io/crates/kiseri), and its driver, built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres), with a connection pool of its own. The driver runs on the async runtime you pick: tokio (the default), smol, or one of your own through the `Runtime` trait.
 
 > **Status:** runs queries, transactions, streams, and cancellation. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 
 ## What it holds
 
 - The Postgres dialect: `PostgresDialect`, its query compiler (`PostgresQueryCompiler`: `$1` placeholders), adapter (`PostgresAdapter`, with the migrator's advisory lock), and introspector (`PostgresIntrospector`). `PostgresDialect::compile_only()` compiles queries without a driver.
-- `PostgresDriver::connect(url)` builds a pool without TLS (a query waits at most five seconds for a free connection, then fails with `Error::ConnectionBusy`); `PostgresDriver::from_pool(pool)` takes a `deadpool_postgres::Pool` you built, with your own TLS connector, size, and timeouts.
+- `PostgresDriver::connect(url)` builds a pool without TLS (a query waits at most five seconds for a free connection, then fails with `Error::ConnectionBusy`); `PostgresDriver::builder(url)` sets the runtime, the pool size, the timeouts (always bounded), and, with the `tls` feature, a TLS connector.
 - Parameters bind by the type the server reports: an `i64` reaches `int2`, `int4`, or `int8` with a range check, an `f64` reaches `float4`, `float8`, or `numeric`, and text reaches every text type and enums.
 - Results decode in binary by column type. A column type with no `Value` (an array, an interval) is an `Error::Decode` naming the column. The builders cannot select an expression yet, so leave such a column out of `select` (name the columns you want instead of `select_all`) or expose it as text through a view. A `numeric` comes back as its exact decimal text.
 - Server errors map to `DatabaseError` kinds by SQLSTATE (unique, foreign key, not null, check) with the constraint and table; `PostgresError` gives the rest of the server's fields.
 - `stream_query` reads a portal inside a transaction, `chunk_size` rows at a time (inside the caller's own transaction it reads the rows as the server sends them, so it never commits the caller's transaction).
 - Transactions with the isolation level and access mode, and savepoints. A transaction dropped before it ends goes to a task that rolls it back before the pool hands the connection out again. `commit` of a transaction that an earlier error aborted returns `Error::TransactionAborted`, where Postgres would roll back without a word.
-- Cancellation when a query's future or stream is dropped: `CancelQuery` (the default) runs `pg_cancel_backend` on another pooled connection and keeps the connection; `KillSession` runs `pg_terminate_backend` the same way and removes the connection from the pool; `IgnoreQuery` holds the connection until the query finishes. A pool of one has no room for the second connection, so there the driver sends a cancel request (without TLS) and closes the connection instead of reusing it. A query cancelled by any session is `Error::Cancelled`.
+- Cancellation when a query's future or stream is dropped: `CancelQuery` (the default) runs `pg_cancel_backend` on another pooled connection and keeps the connection; `KillSession` runs `pg_terminate_backend` the same way and removes the connection from the pool; `IgnoreQuery` holds the connection until the query finishes. A pool of one has no room for the second connection, so there the driver sends a cancel request (secured by the builder's TLS connector, if any) and closes the connection instead of reusing it. A query cancelled by any session is `Error::Cancelled`.
 - Features `json`, `uuid`, and `jiff` bind and decode those `Value` variants as `json` and `jsonb`, `uuid`, `date`, `time`, `timestamp`, and `timestamptz`.
 
 ## Features
 
-The `driver` feature is on by default and holds `PostgresDriver` and the libraries it wraps (`tokio-postgres`, `deadpool-postgres`, `tokio`). `default-features = false` leaves the dialect alone, which builds no database client, for compile-only use.
+- `driver` (default): `PostgresDriver` and the libraries it wraps (`tokio-postgres`, `deadpool`, tokio's I/O traits). `default-features = false` leaves the dialect alone, which builds no database client, for compile-only use.
+- `runtime-tokio` (default): `TokioRuntime` and `PostgresDriver::connect(url)`.
+- `runtime-smol`: `SmolRuntime`, on `async-io` and `async-net`, with no tokio runtime. Turn off the defaults and turn this on to leave tokio out; with both on, `PostgresDriverBuilder::runtime` picks one.
+- `tls`: `PostgresDriverBuilder::tls(connector)`, taking a connector from `postgres-native-tls` or `tokio-postgres-rustls`. Set `sslmode=require` in the URL: the default `prefer` goes on in the clear when the server does not offer TLS.
+- `json`, `uuid`, `jiff`: the native Postgres types for those `Value` variants.
 
 ```toml
+# The dialect alone, for compile-only use:
 kiseri-postgres = { version = "0.1", default-features = false }
+# The driver on smol, with no tokio runtime:
+kiseri-postgres = { version = "0.1", default-features = false, features = ["runtime-smol"] }
 ```
 
 ```rust

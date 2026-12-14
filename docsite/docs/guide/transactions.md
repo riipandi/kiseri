@@ -214,7 +214,7 @@ println!("{} owls", rows.len());
 
 A destructor cannot await, so a dropped transaction is rolled back by the driver, in the background, before its connection is used again.
 
-- **A `ControlledTransaction` dropped before `commit` or `rollback` is rolled back.** The rollback happens before its connection is used again. This holds even if a builder made from the transaction is still around. On Postgres the rollback runs as a task on the tokio runtime. A drop outside a runtime closes the connection instead, and the server rolls back.
+- **A `ControlledTransaction` dropped before `commit` or `rollback` is rolled back.** The rollback happens before its connection is used again. This holds even if a builder made from the transaction is still around. On Postgres the rollback runs as a task on the driver's `Runtime`. A runtime that cannot run it (a `TokioRuntime` built and dropped outside any tokio runtime, say) closes the connection instead, and the server rolls back. A task that stalls is closed after 30 seconds, and its connection is never reused.
 - **Dropping the future of `transaction` rolls back too.**
 - **A query whose future is dropped in the middle of running aborts the transaction.** The connection goes with the query, because nobody knows what state it is in. Later queries return `Error::TransactionAborted`. See [Cancellation](/guide/cancellation).
 - **A builder or stream that outlives its transaction** returns `Error::TransactionCommitted` or `Error::TransactionAborted` when it runs.

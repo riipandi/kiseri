@@ -2,7 +2,7 @@
 //! on every run, and the same statement on a connection of the pool, prepared once and prepared
 //! on every run. They only print and need `DATABASE_URL`; `just bench` runs them.
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 
@@ -31,7 +31,7 @@ async fn time_one_statement_repeated() {
     }
     let through_driver = start.elapsed();
 
-    let client = fixture.pool.get().await.unwrap();
+    let client = fixture.client().await;
     let statement = client
         .prepare(r#"select "first_name" from "wizard" where "id" = $1"#)
         .await
