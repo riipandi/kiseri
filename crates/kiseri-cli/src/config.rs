@@ -45,17 +45,28 @@ pub(crate) struct SeedsConfig {
 }
 
 impl Config {
-    /// Parses `text`. The error holds the line and the parser's message, never the source line:
-    /// it could be the connection URL.
+    /// Parses `text`. The error holds the line and the kind of the parser's message, cut before the
+    /// first quote or backtick, because the parser quotes the offending value and that could be
+    /// the connection URL.
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         toml::from_str(text).map_err(|error| {
             let line = error
                 .span()
                 .map_or(0, |span| text[..span.start.min(text.len())].matches('\n').count() + 1);
+            let kind = error
+                .message()
+                .split(['"', '`', '\''])
+                .next()
+                .unwrap_or_default()
+                .trim_end_matches([' ', ',', ':']);
+            let kind = kind
+                .strip_suffix("expected")
+                .unwrap_or(kind)
+                .trim_end_matches([' ', ',', ':']);
             if line == 0 {
-                error.message().to_owned()
+                kind.to_owned()
             } else {
-                format!("line {line}: {}", error.message())
+                format!("line {line}: {kind}")
             }
         })
     }
@@ -125,6 +136,24 @@ mod tests {
         assert!(!error.contains("horcrux"));
         let error = Config::parse("database_url = 5").unwrap_err();
         assert!(error.starts_with("line 1: "), "{error}");
+    }
+
+    #[test]
+    fn the_error_never_echoes_a_value() {
+        for text in [
+            "[migrations]\nnaming = \"postgres://harry:SECRETPW@h/db\"",
+            "[migrations]\nallow_unordered = \"SECRETPW\"",
+            "[migrations]\ndir = 'SECRETPW",
+            "SECRETPW = 1",
+            "[SECRETPW]\ndir = 1",
+            "database_url = 'a\"SECRETPW\"' x",
+            "[migrations]\ndir = 4\nSECRETPW",
+        ] {
+            let error = Config::parse(text).unwrap_err();
+            assert!(!error.contains("SECRETPW"), "{text}: {error}");
+            assert!(error.starts_with("line "), "{text}: {error}");
+            eprintln!("{error}");
+        }
     }
 
     #[test]

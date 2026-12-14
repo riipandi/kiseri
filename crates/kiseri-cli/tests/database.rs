@@ -48,6 +48,20 @@ fn drop_removes_the_file_and_the_files_beside_it() {
 }
 
 #[test]
+fn drop_leaves_a_file_that_is_not_a_sqlite_database() {
+    let project = Project::sqlite("db-drop-foreign");
+    project.write("hogwarts.db", "the Marauder's Map");
+    project.write("hogwarts.db-wal", "");
+
+    let run = project.kiseri(&["database:drop"]).failed();
+    assert!(run.stderr.contains("not a SQLite database"), "{}", run.stderr);
+    assert_eq!(
+        project.list("."),
+        ["hogwarts.db", "hogwarts.db-wal", "kiseri.toml", "migrations"]
+    );
+}
+
+#[test]
 fn an_in_memory_database_cannot_be_created_or_dropped() {
     let project = Project::sqlite("db-memory");
     for command in ["database:create", "database:drop", "database:reset"] {

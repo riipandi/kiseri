@@ -300,7 +300,7 @@ created database /home/harry/hogwarts/hogwarts.db
 
 ### database:drop
 
-`kiseri database:drop [--force]` drops the database. On Postgres it runs `drop database if exists` through the `postgres` database, so a database that is already gone is not an error, but the server refuses while another session is connected to it. It refuses to drop `postgres` itself. On SQLite it deletes the file and its `-wal`, `-shm`, and `-journal` files, and prints `nothing to drop` when none exists. It asks for [confirmation](#the-confirmation-on-destructive-commands) when the database is not local.
+`kiseri database:drop [--force]` drops the database. On Postgres it runs `drop database if exists` through the `postgres` database, so a database that is already gone is not an error, but the server refuses while another session is connected to it. It refuses to drop `postgres` itself. On SQLite it deletes the file and its `-wal`, `-shm`, and `-journal` files, and prints `nothing to drop` when none exists. It checks the file first: one that does not start with the SQLite header (an empty file, which `database:create` writes, is fine) is an error and nothing is deleted, so a wrong path never removes someone else's file. It asks for [confirmation](#the-confirmation-on-destructive-commands) when the database is not local.
 
 ```text
 dropped database /home/harry/hogwarts/hogwarts.db
@@ -340,7 +340,7 @@ How a value prints:
 | `NULL` | `NULL` | `null` |
 | Boolean | `true`, `false` | `true`, `false` |
 | Integer, real | `1`, `2.5` (a real keeps its point: `1.0`) | a number. A NaN or infinite real is `null` |
-| Text | As is. A line break, carriage return, or tab shows as `\n`, `\r`, `\t`, so a row stays on one line | A string |
+| Text | As is, except that a line break, carriage return, and tab show as `\n`, `\r`, `\t`, so a row stays on one line, and any other control character or bidirectional override shows as `\u{1b}`, so a value cannot drive your terminal. Column names get the same treatment | A string |
 | Blob | `\x` and lowercase hex, as Postgres prints a `bytea` | The same text as a string |
 | Date, time, timestamp | ISO 8601. A `timestamptz` is RFC 3339 in UTC | A string |
 | UUID | Hyphenated | A string |
@@ -390,7 +390,7 @@ dir = "seeds"
 | `[migrations] runner` | none | The command that runs [Rust migrations](#rust-migrations) |
 | `[seeds] dir` | `seeds` | The folder of seed files |
 
-An unknown key is an error, so a typo such as `databse_url` never silently falls back to a default. A parse error names the line and the parser's message, and never prints the line itself, which could hold the connection URL.
+An unknown key is an error, so a typo such as `databse_url` never silently falls back to a default. A parse error names the line and the kind of the problem (`line 2: unknown field`), and never prints the line or any value from it, which could be the connection URL.
 
 ### Finding the file
 
@@ -444,7 +444,7 @@ An error shows a URL with its password replaced by `***`.
 
 ## The confirmation on destructive commands
 
-`migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres server. A database counts as local, and needs no confirmation, when it is a SQLite file or `sqlite::memory:`, or a Postgres URL whose host is `localhost`, `127.0.0.1`, `::1`, a Unix socket directory, or absent.
+`migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres server. A database counts as local, and needs no confirmation, when it is a SQLite file or `sqlite::memory:`, or a Postgres URL that can only reach this machine: every host (in the URL and in any `host=` parameter) is `localhost`, an address in `127.0.0.0/8`, `::1`, a Unix socket directory, or absent, and every `hostaddr=` is a loopback address. kiseri reads the URL the way the driver does, and a URL it cannot read the same way (an `@` after the credentials, a malformed host) counts as remote.
 
 Against any other host, the command prints the host and the database and waits for you to type the database name. A name that does not match changes nothing:
 
@@ -482,7 +482,7 @@ When the migrations folder holds a `.rs` file, the commands that run migrations 
 error: /home/harry/hogwarts/migrations holds Rust migrations, which the kiseri binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = "cargo run --bin migrate --"`
 ```
 
-The runner is split into words the way a shell splits them, but no shell runs it: quotes group words, a backslash outside quotes takes the next character, and nothing is expanded. It starts in the config directory with your command line, minus `-c` and `-C`, and the config file it found as `-c <absolute path>`. A runner that starts `kiseri` again fails instead of looping.
+The runner is split into words the way a shell splits them, but no shell runs it: quotes group words, a backslash outside quotes takes the next character, and nothing is expanded except `${VAR}`, which is read inside each word after the split, so a value with spaces stays one word. An unclosed quote is an error when the config loads. Before it starts the runner, kiseri prints the command to stderr (`running cargo run --bin migrate -- -c /home/harry/hogwarts/kiseri.toml migration:run`), with the password of any database URL hidden. It starts in the config directory with your command line, minus `-c` and `-C`, and the config file it found as `-c <absolute path>`. A runner that starts `kiseri` again fails instead of looping.
 
 The binary the runner starts calls `kiseri_cli::run` with the migrations. This `src/bin/migrate.rs` embeds a folder with `migrations!` (see [Migrations](/guide/migrations#embed-a-folder-with-migrations)), which needs the `macros` feature of `kiseri` and the `build.rs` that page describes:
 

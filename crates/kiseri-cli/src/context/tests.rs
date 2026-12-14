@@ -180,7 +180,10 @@ fn every_key_is_read() {
     assert_eq!(context.migration_table(), "spell_log");
     assert_eq!(context.naming(), Naming::Timestamp);
     assert!(context.allow_unordered());
-    assert_eq!(context.runner(), Some("cargo run -p hogwarts-api --bin migrate --"));
+    assert_eq!(
+        context.runner(),
+        Some(&["cargo", "run", "-p", "hogwarts-api", "--bin", "migrate", "--"].map(String::from)[..])
+    );
 }
 
 #[test]
@@ -189,7 +192,10 @@ fn an_unknown_key_fails_and_names_the_file_and_line() {
     root.write("kiseri.toml", "[migrations]\ndirr = \"x\"\n");
     let shown = error(resolve(&root.0, &GlobalArgs::default(), &[]));
     assert!(
-        shown.contains("kiseri.toml") && shown.contains("line 2") && shown.contains("dirr"),
+        shown.contains("kiseri.toml")
+            && shown.contains("line 2")
+            && shown.contains("unknown field")
+            && !shown.contains("dirr"),
         "{shown}"
     );
 }

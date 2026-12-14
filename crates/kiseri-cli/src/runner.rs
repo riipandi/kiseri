@@ -3,12 +3,14 @@
 
 use std::ffi::OsString;
 use std::fs;
+use std::io::{self, Write};
 use std::path::Path;
 use std::process::Command;
 
 use crate::cli::{Command as Cmd, DatabaseCommand, MigrationCommand};
 use crate::context::Context;
 use crate::error::CliError;
+use crate::url::mask_url;
 
 /// Set in the environment of the runner, so a runner that starts `kiseri` again (a mistaken
 /// `runner = "kiseri"`) fails instead of starting processes without end.
@@ -43,7 +45,7 @@ fn holds_rust_file(dir: &Path) -> bool {
 /// code. The runner starts in the config directory, so its own relative paths and its `kiseri.toml`
 /// lookup match this run's.
 pub(crate) fn delegate(context: &Context, args: &[OsString]) -> Result<u8, CliError> {
-    let Some(runner) = context.runner() else {
+    let Some(words) = context.runner() else {
         return Err(CliError::Runner(format!(
             "{} holds Rust migrations, which the kiseri binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = \"cargo run --bin migrate --\"`",
             context.migrations_dir().display()
@@ -54,13 +56,20 @@ pub(crate) fn delegate(context: &Context, args: &[OsString]) -> Result<u8, CliEr
             "the runner started kiseri again; `runner` must run a binary that calls `kiseri_cli::run`".to_owned(),
         ));
     }
-    let words = split(runner)?;
     let Some((program, leading)) = words.split_first() else {
         return Err(CliError::Runner("`runner` under `[migrations]` is empty".to_owned()));
     };
+    let forwarded = forwarded(args, context.config_file());
+    let shown: Vec<String> = words
+        .iter()
+        .cloned()
+        .chain(forwarded.iter().map(|arg| arg.to_string_lossy().into_owned()))
+        .map(|word| shown_word(&word))
+        .collect();
+    let _ = writeln!(io::stderr(), "running {}", shown.join(" "));
     let status = Command::new(program)
         .args(leading)
-        .args(forwarded(args, context.config_file()))
+        .args(forwarded)
         .current_dir(context.config_dir())
         .env(ACTIVE, "1")
         .status()
@@ -68,6 +77,25 @@ pub(crate) fn delegate(context: &Context, args: &[OsString]) -> Result<u8, CliEr
     match status.code() {
         Some(code) => Ok(u8::try_from(code).unwrap_or(1)),
         None => Err(CliError::Runner(format!("the runner `{program}` was stopped by a signal"))),
+    }
+}
+
+/// A word of the command line as it prints: the password of a database URL inside it hidden, and
+/// quotes around a word that a shell would split.
+fn shown_word(word: &str) -> String {
+    let word = match word.find("://") {
+        Some(at) => {
+            let start = word[..at]
+                .rfind(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
+                .map_or(0, |found| found + 1);
+            format!("{}{}", &word[..start], mask_url(&word[start..]))
+        }
+        None => word.to_owned(),
+    };
+    if word.is_empty() || word.contains(|c: char| c.is_whitespace() || matches!(c, '\'' | '"' | '\\')) {
+        format!("'{}'", word.replace('\'', "'\\''"))
+    } else {
+        word
     }
 }
 
@@ -95,8 +123,8 @@ fn forwarded(args: &[OsString], config_file: Option<&Path>) -> Vec<OsString> {
 /// Splits `text` into words the way a shell does, without running one: whitespace separates,
 /// single quotes keep everything literal, double quotes keep it too except `\"` and `\\`, and a
 /// backslash outside quotes takes the next character literally. No variable, glob, or `~`
-/// expansion: `${VAR}` in the config is expanded before this.
-fn split(text: &str) -> Result<Vec<String>, CliError> {
+/// expansion: `${VAR}` is expanded in each word afterwards, so a value with spaces stays one word.
+pub(crate) fn split(text: &str) -> Result<Vec<String>, CliError> {
     let unclosed = |quote: char| CliError::Runner(format!("`runner` has an unclosed {quote} quote"));
     let mut words = Vec::new();
     let mut word = String::new();
@@ -182,6 +210,21 @@ mod tests {
         assert_eq!(words("run '' x"), ["run", "", "x"]);
         assert_eq!(words("a'b c'd"), ["ab cd"]);
         assert!(words("").is_empty() && words("   ").is_empty());
+    }
+
+    #[test]
+    fn the_printed_command_hides_a_database_url_password() {
+        assert_eq!(shown_word("migration:run"), "migration:run");
+        assert_eq!(shown_word("Platform 9 3/4"), "'Platform 9 3/4'");
+        assert_eq!(
+            shown_word("--database-url=postgres://harry:SECRETPW@db.example.com/hogwarts"),
+            "--database-url=postgres://harry:***@db.example.com/hogwarts"
+        );
+        assert_eq!(
+            shown_word("postgres://harry:pa/SECRETPW@db.example.com/hogwarts"),
+            "postgres://harry:***@db.example.com/hogwarts"
+        );
+        assert_eq!(shown_word("ftp://x"), "ftp://x");
     }
 
     #[test]

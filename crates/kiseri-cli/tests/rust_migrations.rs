@@ -137,6 +137,36 @@ fn a_runner_exit_code_is_passed_on() {
 }
 
 #[test]
+fn the_runner_command_is_printed_with_its_url_masked_and_a_value_with_spaces_stays_one_word() {
+    let project = rust_project("runner-print");
+    project.write(".env", "WAND_CORE=Phoenix feather\n");
+    project.write(
+        "kiseri.toml",
+        "[migrations]\nrunner = \"sh -c 'echo \\\"$1\\\" >&2; exit 7' sh ${WAND_CORE}\"\n",
+    );
+    let run = project.kiseri(&[
+        "--database-url",
+        "postgres://harry:SECRETPW@db.example.com/hogwarts",
+        "migration:status",
+    ]);
+    assert_eq!(run.code, 7, "{}", run.stderr);
+    assert!(run.stderr.contains("\nPhoenix feather\n"), "{}", run.stderr);
+    assert!(
+        run.stderr
+            .contains("running sh -c 'echo \"$1\" >&2; exit 7' sh 'Phoenix feather' -c "),
+        "{}",
+        run.stderr
+    );
+    assert!(
+        run.stderr
+            .contains("--database-url postgres://harry:***@db.example.com/hogwarts migration:status"),
+        "{}",
+        run.stderr
+    );
+    assert!(!run.stderr.contains("SECRETPW"), "{}", run.stderr);
+}
+
+#[test]
 fn rust_files_without_a_runner_fail_naming_the_key() {
     let project = Project::sqlite("no-runner");
     project.write("migrations/000001_create_wizard_table.rs", "wizard");

@@ -10,6 +10,7 @@ use crate::cli::GlobalArgs;
 use crate::config::{Config, Naming};
 use crate::dotenv;
 use crate::error::CliError;
+use crate::runner;
 use crate::session::Session;
 use crate::url::{Target, mask_url};
 
@@ -40,7 +41,7 @@ struct Settings {
     table: String,
     naming: Naming,
     allow_unordered: bool,
-    runner: Option<String>,
+    runner: Option<Vec<String>>,
 }
 
 /// The process environment, then the `.env` beside the config. Never printed.
@@ -170,7 +171,13 @@ impl Context {
                 .migrations
                 .runner
                 .as_ref()
-                .map(|runner| env.expand("migrations.runner", runner))
+                .map(|runner| {
+                    // Split first, expand each word after: a value with spaces stays one word.
+                    runner::split(runner)?
+                        .iter()
+                        .map(|word| env.expand("migrations.runner", word))
+                        .collect::<Result<Vec<_>, _>>()
+                })
                 .transpose()?,
         };
         Ok(Self {
@@ -241,10 +248,12 @@ impl Context {
         self.settings.allow_unordered
     }
 
-    /// The command that runs Rust migrations (`[migrations] runner`), when one is configured.
+    /// The command that runs Rust migrations (`[migrations] runner`), when one is configured: the
+    /// program and its arguments. The text is split into words as a shell would, then `${VAR}` is
+    /// expanded inside each word, so a value that holds spaces stays one word.
     ///
     /// Since v0.1.0.
-    pub fn runner(&self) -> Option<&str> {
+    pub fn runner(&self) -> Option<&[String]> {
         self.settings.runner.as_deref()
     }
 

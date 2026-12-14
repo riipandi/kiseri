@@ -48,14 +48,37 @@ fn plural(count: u64) -> &'static str {
     if count == 1 { "row" } else { "rows" }
 }
 
-/// A cell of the text table. A line break would split a row, so it shows as its escape.
+/// Shows a control character and a bidirectional override as an escape, so a value read from the
+/// database cannot move the cursor, recolor the terminal, or reorder the text around it. A line
+/// break would also split a row.
+fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ch if ch.is_control() || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') => {
+                let _ = write!(out, "\\u{{{:x}}}", ch as u32);
+            }
+            ch => out.push(ch),
+        }
+    }
+    out
+}
+
+/// A cell of the text table.
 fn cell(value: &Value) -> String {
+    escape(&raw_cell(value))
+}
+
+fn raw_cell(value: &Value) -> String {
     match value {
         Value::Null => "NULL".to_owned(),
         Value::Bool(flag) => flag.to_string(),
         Value::I64(number) => number.to_string(),
         Value::F64(number) => format!("{number:?}"),
-        Value::Text(text) => text.replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t"),
+        Value::Text(text) => text.clone(),
         Value::Bytes(bytes) => hex(bytes),
         // Dates, times, and instants print as ISO 8601 (an instant as RFC 3339 in UTC), a UUID
         // hyphenated, and a JSON document compact.
@@ -81,7 +104,13 @@ fn hex(bytes: &[u8]) -> String {
 /// Header, a rule, then the rows, each column padded to its widest cell and separated by two
 /// spaces; the last column is not padded.
 fn table(rows: &[Row]) -> String {
-    let header: Vec<String> = rows.first().map(Row::columns).unwrap_or_default().to_vec();
+    let header: Vec<String> = rows
+        .first()
+        .map(Row::columns)
+        .unwrap_or_default()
+        .iter()
+        .map(|name| escape(name))
+        .collect();
     let body: Vec<Vec<String>> = rows.iter().map(|row| row.values().iter().map(cell).collect()).collect();
     let widths: Vec<usize> = header
         .iter()
@@ -183,6 +212,21 @@ mod tests {
             table(&rows()),
             "first_name  wand  photo\n----------  ----  ------\nHarry       11.5  \\x01ff\nNULL        1.0   true\n(2 rows)\n"
         );
+    }
+
+    #[test]
+    fn control_and_bidi_characters_show_as_escapes() {
+        let columns: Arc<[String]> = ["spell\u{7}"].map(String::from).into();
+        let row = Row::new(
+            columns,
+            vec![Value::Text("a\u{1b}[2Jb\u{7}\tc\nd\u{202e}e\u{2066}f\u{85}g".into())],
+        );
+        let shown = table(&[row]);
+        let lines: Vec<&str> = shown.lines().collect();
+        assert_eq!(lines[0], "spell\\u{7}");
+        assert_eq!(lines[2], "a\\u{1b}[2Jb\\u{7}\\tc\\nd\\u{202e}e\\u{2066}f\\u{85}g");
+        assert_eq!(lines.len(), 4);
+        assert!(!shown.contains(['\u{1b}', '\u{7}', '\u{202e}']));
     }
 
     #[test]

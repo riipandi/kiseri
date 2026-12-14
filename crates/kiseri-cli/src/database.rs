@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 
 use kiseri::introspection::{DatabaseMetadataOptions, TableMetadata};
@@ -103,9 +103,36 @@ fn create_file(path: &Path) -> Result<(), CliError> {
     }
 }
 
-/// Removes the database file and the files SQLite keeps beside it; a file that is not there is
-/// fine, as with `drop database if exists`.
+/// The first 16 bytes of every SQLite database file.
+const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
+
+/// Fails unless `path` is a SQLite database, so a wrong `sqlite:` path never deletes someone's
+/// file. A file that is not there is fine, as with `drop database if exists`, and so is an empty
+/// one: `database:create` writes an empty file, and SQLite reads it as an empty database.
+fn require_sqlite_file(path: &Path) -> Result<(), CliError> {
+    let mut header = Vec::with_capacity(SQLITE_HEADER.len());
+    match fs::File::open(path) {
+        Ok(file) => file
+            .take(SQLITE_HEADER.len() as u64)
+            .read_to_end(&mut header)
+            .map_err(|error| CliError::io(format!("cannot read {}", path.display()), error))?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(CliError::io(format!("cannot read {}", path.display()), error)),
+    };
+    if header.is_empty() || header == SQLITE_HEADER {
+        Ok(())
+    } else {
+        Err(CliError::Invalid(format!(
+            "refusing to remove {}: it is not a SQLite database file",
+            path.display()
+        )))
+    }
+}
+
+/// Removes the database file and the files SQLite keeps beside it, after checking the file is a
+/// SQLite database.
 fn drop_file(path: &Path) -> Result<(), CliError> {
+    require_sqlite_file(path)?;
     let mut removed = false;
     let beside = SQLITE_SIDE_FILES.iter().map(|suffix| {
         let mut name = OsString::from(path.as_os_str());
@@ -249,6 +276,28 @@ mod tests {
         drop_file(&path).unwrap();
         assert!(fs::read_dir(dir.join("data")).unwrap().next().is_none());
         drop_file(&path).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_sqlite_database_is_never_removed() {
+        let dir = scratch("foreign");
+        let notes = dir.join("notes.txt");
+        fs::write(&notes, "the Marauder's Map").unwrap();
+        let error = drop_file(&notes).unwrap_err().to_string();
+        assert!(error.contains("not a SQLite database"), "{error}");
+        assert_eq!(fs::read_to_string(&notes).unwrap(), "the Marauder's Map");
+
+        let short = dir.join("short.db");
+        fs::write(&short, "SQLite").unwrap();
+        assert!(drop_file(&short).is_err() && short.is_file());
+
+        let real = dir.join("hogwarts.db");
+        let mut bytes = SQLITE_HEADER.to_vec();
+        bytes.extend_from_slice(&[0; 100]);
+        fs::write(&real, bytes).unwrap();
+        drop_file(&real).unwrap();
+        assert!(!real.exists());
         fs::remove_dir_all(dir).unwrap();
     }
 
