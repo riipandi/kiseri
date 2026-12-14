@@ -1,6 +1,6 @@
 ---
 title: Roadmap
-description: What Kiseri builds first, in order.
+description: The order Kiseri is built in, which steps have landed in the repository, and what is planned next.
 ---
 
 # Roadmap

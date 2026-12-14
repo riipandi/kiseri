@@ -1,6 +1,6 @@
 ---
 title: Migrations
-description: What a migration is in Kiseri, how files are named and ordered, and where to read about SQL migrations, Rust migrations, and running them from the kiseri command or your own code.
+description: What a migration is in Kiseri, how migration files are named and ordered, and which page covers writing them and which covers running them.
 ---
 
 # Migrations

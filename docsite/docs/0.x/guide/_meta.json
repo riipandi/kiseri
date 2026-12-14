@@ -12,15 +12,18 @@
   "schema",
   { "type": "dir", "name": "migrations", "label": "Migrations", "collapsible": true, "collapsed": true },
   { "type": "divider" },
-  { "type": "section-header", "label": "Drivers and Tooling" },
+  { "type": "section-header", "label": "Drivers and Runtime" },
   "drivers",
+  { "type": "dir", "name": "operations", "label": "Operations", "collapsible": true, "collapsed": true },
+  { "type": "divider" },
+  { "type": "section-header", "label": "Tooling" },
   "cli",
-  { "type": "dir", "name": "runtime", "label": "Runtime", "collapsible": true, "collapsed": true },
+  "working-with-llms",
   { "type": "divider" },
   { "type": "section-header", "label": "Project" },
   { "type": "dir", "name": "comparison", "label": "Comparison", "collapsible": true, "collapsed": true },
-  "contributing",
   "limitations",
   "roadmap",
-  "plugins"
+  "plugins",
+  "contributing"
 ]

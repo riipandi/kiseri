@@ -67,4 +67,4 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 
 `cli-migrate-runner` is not a database walkthrough. It is the `migrate` binary that [Rust migrations through a runner](/guide/cli#rust-migrations) describe, and the CLI tests use it as their runner; run it with `cargo run -p example-cli-migrate-runner -- migration:status`.
 
-To add an example, see [Adding an example](/guide/contributing#adding-an-example).
+To add an example, see [Contributing](/guide/contributing) (the "Adding an example" section).

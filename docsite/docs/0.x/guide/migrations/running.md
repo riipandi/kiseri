@@ -1,6 +1,6 @@
 ---
 title: Running migrations
-description: Run migrations from the kiseri command or from your code with the Migrator, in batches with rollback, status, and hooks, with checks before a run, errors, a lock for two runs at once, and the migration table.
+description: Run migrations with the kiseri command or the Migrator: batches, rollback, status, hooks, checks before a run, errors, the lock, and the migration table.
 ---
 
 # Running migrations
