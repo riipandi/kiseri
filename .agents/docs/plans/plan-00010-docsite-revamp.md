@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T03:09:38+07:00
-updated: 2026-12-15T03:41:13+07:00
+updated: 2026-12-15T03:48:15+07:00
 phases:
     - id: 1
       title: Versioned docs with a 0.x switcher
@@ -43,8 +43,18 @@ phases:
         hidden under 769px with the other menu items.
     - id: 4
       title: Landing page
-      status: pending
-      note: —
+      status: done
+      note: >-
+        Home.tsx and home.css rewritten inside the existing teal, hairline look. Hero (one line, Get
+        started to the introduction, Star on GitHub with a client-side count cached in
+        sessionStorage and no number on failure, and the cargo add command with a copy button beside
+        an Unreleased note that links to Installation), a Postgres and SQLite demo with a tab switch,
+        four feature rows each linking to its guide, a comparison strip with the four pages, a
+        closing call to action, and the shared footer. Surprise item: a "Try it today, from a
+        checkout" block, a status list (Works, Planned, and a link to the limitations page) beside
+        three copyable commands that clone the repository and run the sqlite-basic example, which
+        was run to check the claim. The copy lives in the component, so index.md keeps only the page
+        type and title.
     - id: 5
       title: Agent docs sync, ledger close, handover
       status: pending
