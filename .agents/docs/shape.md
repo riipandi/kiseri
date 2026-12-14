@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-14T11:16:11+07:00
+updated: 2026-12-14T13:20:43+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -68,7 +68,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Format | `just format` / `just format-check` | rustfmt and rumdl |
 | Check | `just check` | `cargo check --workspace --all-targets` |
 | Lint | `just lint` | clippy, `-D warnings` (so `missing_docs` fails) |
-| Test | `just test` | unit, SQL snapshots, SQLite (bundled), then doc tests, which run the README example |
+| Test | `just test` | unit, SQL snapshots, SQLite (bundled), the `kiseri-cli` suites on SQLite files under the temp dir (the Postgres ones are ignored), then doc tests, which run the README example |
 | SQLite and Turso | `just test-sqlite` | `kiseri-sqlite` and `kiseri-turso` suites |
 | Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`; `just` loads `.env` only when it exists, so export the variable otherwise); runs `kiseri-postgres` and `kiseri-cli`, ignored tests too, with `--all-features` so the `json`, `uuid`, and `jiff` tests run. The CLI tests create their own uniquely named databases on that server with `database:create` and drop them with `database:drop` |
 | Docs | `just doc` | rustdoc, `-D warnings` |

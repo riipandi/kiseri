@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-14T00:51:31+07:00
+updated: 2026-12-14T13:20:59+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -16,7 +16,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 0 | AST and compiler | landed (plan-00001, 3c9873b) | `archive/plan-00001-ast-and-compiler.md` | 2026-12-12 |
 | Phase 1 | Execution | landed (plan-00002, cc04af3) | `archive/plan-00002-query-execution.md` | 2026-12-13 |
 | Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `archive/plan-00003-schema-and-migrations.md` | 2026-12-13 |
-| Phase 3 | CLI | taken (plan-00004) | `plans/plan-00004-cli-commands.md` | 2026-12-14 |
+| Phase 3 | CLI | landed (plan-00004, 678eeec) | `plans/plan-00004-cli-commands.md` | 2026-12-14 |
 | Phase 4 | Surface parity | parked | — | 2026-12-11 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D47 | 2026-12-12 |
@@ -24,6 +24,8 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | RI-3 | `PostgresDriver::connect_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D46 | 2026-12-12 |
 | RI-4 | Postgres TLS in `connect` | parked (owner-deferred 2026-12-12) | `architecture.md` D46 | 2026-12-12 |
 | RI-5 | `Display` for `QueryId` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
+| RI-6 | Rust seeds | parked (owner-deferred 2026-12-14) | `architecture.md` D64 | 2026-12-14 |
+| RI-7 | Windows runner testing | parked (unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
 
 ## Phase 0: AST and compiler (no I/O)
 
@@ -47,7 +49,7 @@ Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both 
 
 ## Phase 3: CLI
 
-- status: taken (plan-00004) · updated 2026-12-14
+- status: landed (plan-00004, 678eeec) · updated 2026-12-14
 
 The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app discovery for monorepos (D32), the destructive-command guard (D31), and `completions`; `kiseri-cli` also ships as a library whose clap commands, `Context`, and `execute` users embed in their own CLI (D33). The binary runs SQL migrations itself; for Rust migrations it delegates to the user's binary that calls `kiseri_cli::run`. Distribution (Homebrew tap, cargo-binstall archives, crates.io) is already wired in `release.yml`.
 
@@ -106,3 +108,23 @@ A stream dropped before its end emits no event (`drive`, `crates/kiseri/src/exec
 `QueryId` has no `Display` (`crates/kiseri/src/query_id.rs:13`), so the `tracing` event writes the inner `u64` (`crates/kiseri/src/query_log.rs:73`).
 
 **Unlock:** a request for the id in a log line or an error. **First move:** a `Display` that prints the number.
+
+## Parked from Phase 3
+
+The CLI ships SQL seeds only and has been run on macOS and Linux only; each entry names what would reopen it.
+
+### RI-6: Rust seeds
+
+- status: parked (owner-deferred 2026-12-14; unlock: a user needs seeds written in Rust) · updated 2026-12-14
+
+`seed:run` reads `.sql` files and fails on an `.rs` file in the seeds folder (`crates/kiseri-cli/src/seed.rs`, `load`). A Rust seed needs what Rust migrations have: a compile-time embed and a user binary that carries it.
+
+**Unlock:** a request for seeds in Rust. **First move:** a `seeds!` macro that mirrors `migrations!`, a `Seed` value, and `kiseri_cli::run` taking seeds beside migrations; the runner of `architecture.md` D61 then covers `seed:run`.
+
+### RI-7: Windows runner testing
+
+- status: parked (unlock: a Windows user or a Windows CI target) · updated 2026-12-14
+
+The runner that hands Rust migrations to the user's binary (`crates/kiseri-cli/src/runner.rs`) splits its command line without a shell and starts the program with `std::process::Command`. The tests have run on macOS and Linux only; Windows path and quoting rules are unchecked.
+
+**Unlock:** a report from a Windows user, or the owner adding a Windows target to CI. **First move:** run `tests/rust_migrations.rs` on Windows and fix what fails, starting with `split` and the program lookup.

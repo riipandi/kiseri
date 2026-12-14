@@ -1,40 +1,40 @@
 ---
 status: in-progress
 created: 2026-12-14T00:51:31+07:00
-updated: 2026-12-14T13:00:00+07:00
+updated: 2026-12-14T13:21:09+07:00
 phases:
     - id: 1
       title: CLI library, config discovery, and driver dispatch
       status: done
-      note: "committed 2026-12-14 as feat(cli): parse commands and resolve kiseri.toml, .env, and the database URL; 48 unit tests; seed:create has no --rust flag (Q2)"
+      note: "f846e3b, committed 2026-12-14 as feat(cli): parse commands and resolve kiseri.toml, .env, and the database URL; 48 unit tests; seed:create has no --rust flag (Q2)"
     - id: 2
       title: Migration commands
       status: done
-      note: "committed 2026-12-14 as feat(cli): run, roll back, reset, and inspect migrations; 23 SQLite and 4 Postgres CLI tests; migration:fresh and --seed stay not implemented; Postgres tests create their scratch database through the driver until database:create lands"
+      note: "43828bc, committed 2026-12-14 as feat(cli): run, roll back, reset, and inspect migrations; 23 SQLite and 4 Postgres CLI tests; migration:fresh and --seed stay not implemented; Postgres tests create their scratch database through the driver until database:create lands"
     - id: 3
       title: Rust migrations through the user's binary
       status: done
-      note: "committed 2026-12-14 as feat(cli): delegate Rust migrations to the user's binary; the test runner is the example crates/kiseri-cli/examples/migrate.rs (no new crate); a runner that starts kiseri again is refused through KISERI_RUNNER_ACTIVE"
+      note: "8089258, committed 2026-12-14 as feat(cli): delegate Rust migrations to the user's binary; the test runner is the example crates/kiseri-cli/examples/migrate.rs (no new crate); a runner that starts kiseri again is refused through KISERI_RUNNER_ACTIVE"
     - id: 4
       title: Database group and migration:fresh
       status: done
-      note: "committed 2026-12-14 as feat(cli): create, drop, and reset databases, and add migration:fresh; --seed on fresh stays not implemented; Postgres tests now create and drop their databases through database:create and database:drop"
+      note: "ffd8839, committed 2026-12-14 as feat(cli): create, drop, and reset databases, and add migration:fresh; --seed on fresh stays not implemented; Postgres tests now create and drop their databases through database:create and database:drop"
     - id: 5
       title: Seeds
       status: done
-      note: "committed 2026-12-14 as feat(cli): create and run seeds; SQL only (Q2); adds kiseri::migration::split_statements (owner picked option 1); each seed in its own transaction, name order, all read and split before the first runs; --seed on run and fresh; CliError::NotImplemented removed"
+      note: "678eeec, committed 2026-12-14 as feat(cli): create and run seeds; SQL only (Q2); adds kiseri::migration::split_statements (owner picked option 1); each seed in its own transaction, name order, all read and split before the first runs; --seed on run and fresh; CliError::NotImplemented removed"
     - id: 6
       title: The sql command
       status: done
-      note: "committed 2026-12-14 as feat(cli): run one-off queries with kiseri sql; text table or --json (serde_json writes each value, objects joined by hand to keep column order); a blob is \\x hex; the CLI turns on the json, uuid, and jiff value types (follow-up commit feat(cli): decode dates, uuids, and json in kiseri sql); no row count in JSON, it goes to stderr; landed before phase 5, which waits on how seeds reach the core SQL splitter"
+      note: "f06ce8b and 4af489a, committed 2026-12-14 as feat(cli): run one-off queries with kiseri sql; text table or --json (serde_json writes each value, objects joined by hand to keep column order); a blob is \\x hex; the CLI turns on the json, uuid, and jiff value types (follow-up commit feat(cli): decode dates, uuids, and json in kiseri sql); no row count in JSON, it goes to stderr; landed before phase 5, which waits on how seeds reach the core SQL splitter"
     - id: 7
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: "03397d2, committed 2026-12-14 as docs: document the kiseri CLI; guide/cli.md is new and every shell snippet ran against SQLite files under /tmp and the Rust snippets in a scratch crate; the guide's trust-model and no-TLS notes come from the security review; `MigrationError::LockTimeout` does not exist in the tree (the Postgres lock timeout is an Error::Driver), so the changelog names only split_statements"
     - id: 8
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: "committed 2026-12-14 as docs: record the CLI as built and close plan-00004; D12, D33, D61 refined to the tree, roadmap Phase 3 landed with RI-6 (Rust seeds) and RI-7 (Windows runner) parked, handover-00004 written (partial until phase 9), handover-00003 archived; the plan stays here until phase 9 passes"
     - id: 9
       title: Final validation
       status: pending

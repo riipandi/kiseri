@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-14T10:50:00+07:00
+updated: 2026-12-14T13:21:45+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,13 +14,13 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K54), decision records (D1 to D58) with rejected alternatives, and the owner's decisions on the open items of plan-00002 and plan-00003. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K67), decision records (D1 to D64) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00004-cli-commands.md` | in-progress (phase 1 done): Roadmap Phase 3, the `kiseri` CLI (config and `.env` discovery, driver dispatch, migration, database, seed, and sql commands, Rust migrations through the user binary, the library for embedding); owner picks decided 2026-12-14; phase 1 (library, config, driver dispatch, `init`, `completions`) landed, the owner approves each later phase. |
+| `plans/plan-00004-cli-commands.md` | in-progress (phases 1 to 8 done, phase 9 pending): Roadmap Phase 3, the `kiseri` CLI (config and `.env` discovery, driver dispatch, migration, database, seed, and sql commands, Rust migrations through the user binary, the library for embedding); owner picks decided 2026-12-14; waits for the final validation, then moves to `archive/`. |
 | `research/kysely.md` | Kysely's layers, nodes, builders, dialects, migrator, plugins, and kysely-ctl, with file paths at a pinned commit. The porting reference. |
 | `research/rust-drivers.md` | tokio-postgres, pools, rusqlite, turso and libsql, support crates, runtime features; versions and traps. |
 | `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |
@@ -31,11 +31,12 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1. Phases 0 to 2 landed; Phase 3 (the CLI) is taken by plan-00004. |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 3 landed (Phase 3, the CLI, by plan-00004); RI-6 and RI-7 are parked from Phase 3. |
 | `issues/issue-00001-raw-sql-reachable-without-assert.md` | Found by the final security pass: `Op::Custom(RawNode)` reached SQL text without `AssertSqlSafe` (resolved by plan-00002 phase 1, `3bbb94f`), a unary minus over a negative immediate writes `--1`, and a text immediate escapes only `'` (resolved by plan-00003 phase 1, `3567f16`); the unary minus stays parked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | The final audit of plan-00002: three low findings fixed (`b3f3782`), four low or informational items open with triggers (Postgres cleanup deadline, a dead SQLite worker, hot-path copies, integers in decode errors). |
 | `issues/issue-00004-migrator-table-name-edges.md` | Two edges of the migrator's table name: `status()` read another schema's table (resolved, plan-00003 follow-up), and the introspector hides only the default name (open, with its trigger; Kysely does the same). |
-| `handover/handover-00003-schema-and-migrations.md` | What plan-00003 landed per commit, decisions D50 to D58, open threads (the lock-timeout error type, the `just hack` gate, the test mutex), traps. done. |
+| `handover/handover-00004-cli-commands.md` | partial (phase 9 pending): what plan-00004 landed per commit, decisions D59 to D64, open threads (the `--to` help text, the embedder's help text, `execute` and Rust migrations, the lock-timeout error type), traps. |
+| `archive/handover-00003-schema-and-migrations.md` | done: what plan-00003 landed per commit, decisions D50 to D58, open threads (the lock-timeout error type, the `just hack` gate, the test mutex), traps. |
 | `archive/issue-00003-migration-lock-deadlocks-with-concurrent-index.md` | resolved: a migrator that waits for the Postgres advisory lock deadlocked the one running `create index concurrently`; fixed by polling `pg_try_advisory_lock`. |
 | `archive/handover-00002-query-execution.md` | done: what plan-00002 landed per commit, decisions D38 to D49, follow-ups, traps. |
 | `archive/plan-00003-schema-and-migrations.md` | done: Roadmap Phase 2 (DDL nodes and compilation, schema builders, introspectors, SQL migration files and checksums, the `Migrator` with the non-blocking Postgres lock, `migrations!`, the `derive` to `macros` rename); all nine phases done, test matrix green. |

@@ -13,4 +13,5 @@ The published crates. Rules: `.agents/docs/rust.md`; decisions: `.agents/docs/ar
 - A migration runs on one pinned connection, in its own transaction with its recorded row (`rust.md`, "Rust code"); the Postgres lock is polled with `pg_try_advisory_lock`, never a blocking `pg_advisory_lock`, and a dropped run kills its session so the lock never returns to the pool. `kiseri::migrations!` needs `println!("cargo:rerun-if-changed=migrations");` in the user's `build.rs`: a macro cannot track a new file on Rust 1.100.
 - Query logging: core emits the `tracing` events (feature `tracing` on `kiseri`); a driver crate has no logging code and no feature for it.
 - Postgres binding and portals: a `Value` binds by the server's parameter type (`tokio-postgres` binds `i64` to `int8` only), and a portal needs a transaction (`rust.md`, "Traps").
+- `kiseri-cli` adds no migration logic: every command drives the core `Migrator`. A name reaches the CLI's own SQL only as an identifier or table node (`Session`), and a database URL is printed only through `mask_url`.
 - Before claiming done: the `rust-verify-harden` skill.

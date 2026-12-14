@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-14T11:19:19+07:00
+updated: 2026-12-14T13:20:59+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -76,8 +76,8 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K29 | Rollback | No batches; `migrateDown` one at a time | The last batch, the last N, or back to a named migration | D25 |
 | K30 | Migration transactions | The whole run in one transaction (0.29) | One transaction per migration, recorded inside it; opt-out per migration | D26 |
 | K31 | Unordered and missing migrations | Errors unless allowed | Same, plus SHA-256 checksums of applied files | D27, D28 |
-| K32 | Seeds | kysely-ctl: directory order, no transaction | Name order, each in a transaction | D29 |
-| K33 | CLI and config | kysely-ctl nested commands; `kysely.config.ts` | `<group>:<verb>` commands; `kiseri.toml` plus the environment, one per app | D12, D30, D32 |
+| K32 | Seeds | kysely-ctl: directory order, no transaction | Name order, each in its own transaction | D29, D64 |
+| K33 | CLI and config | kysely-ctl nested commands; `kysely.config.ts` | `<group>:<verb>` commands; `kiseri.toml` plus the environment, one per app | D12, D30, D32, D59 |
 | K34 | Schema builder scope | Builders for MySQL and MSSQL options, views, schemas, types, materialized views | Only what SQLite or Postgres can run; views, schemas, types, and materialized views wait for roadmap Phase 4 | D50 |
 | K35 | Text defaults on Postgres | `'…'` with `'` doubled, wrong when `standard_conforming_strings` is off | `E'…'` with `\` and `'` doubled; SQLite keeps `'` doubling | D52 |
 | K36 | Invalid column definitions | Plain thrown errors (`on_delete` without `references`, `stored` without a generated expression) | `Error::InvalidColumnDefinition` from `compile()` | D51 |
@@ -197,22 +197,25 @@ Rejected: timestamp as the default (goose's and Laravel's choice); kysely-ctl's 
 Namespaced like Laravel's artisan. No alias for kysely-ctl's `migrate make`. `migration:create` picks a create or alter template from the name (`create_wizard_table`, `add_house_id_to_wizard`).
 
 ```text
+kiseri [-c <file>] [-C <dir>] [--database-url <url>] <command>
 kiseri init
 kiseri migration:create <name> [--timestamp] [--rust]
 kiseri migration:run [--seed] [--allow-unordered] [--ignore-checksum]
 kiseri migration:rollback [--step N | --to <name>] [--ignore-checksum]
 kiseri migration:reset [--force] [--ignore-checksum]
-kiseri migration:fresh [--seed]
+kiseri migration:fresh [--seed] [--force]
 kiseri migration:status
 kiseri migration:fix
 kiseri seed:create <name>
 kiseri seed:run [--only <name>]
 kiseri database:create
-kiseri database:drop
-kiseri database:reset
-kiseri sql "<query>"
+kiseri database:drop [--force]
+kiseri database:reset [--force]
+kiseri sql "<query>" [--json]
 kiseri completions <shell>
 ```
+
+As built (D59 to D64): the three global flags go on every command, `--force` is on the four guarded commands, and `sql` takes `--json`. `seed:create` has no `--rust`: seeds are SQL only (owner pick Q2 of plan-00004, D64), and `--rust` is a flag of `migration:create` alone.
 
 Rejected: kysely-ctl's nested subcommands (`migrate make`); flat hyphenated verbs (`create-migration`); a core-only first command set.
 
@@ -335,13 +338,13 @@ Rejected: a `kiseri_seed` table that runs each seed once (turns seeds into data 
 
 ### D30. Configuration: an optional `kiseri.toml` plus the environment (owner, 2026-12-11)
 
-`kiseri.toml` is found by walking up from the working directory; every key has a default except the connection URL, which comes from `DATABASE_URL` (the environment or a `.env` file read by kiseri's own parser) or `--database-url`. Values may reference `${VAR}`. Keys: `database_url`, `[migrations] dir, table, naming, allow_unordered, runner`, `[seeds] dir`. kysely-ctl loads a TypeScript module, which a Rust binary cannot.
+`kiseri.toml` is found by walking up from the working directory; every key has a default except the connection URL, which comes from `DATABASE_URL` (the environment or a `.env` file read by kiseri's own parser) or `--database-url`. Values may reference `${VAR}`. Keys: `database_url`, `[migrations] dir, table, naming, allow_unordered, runner`, `[seeds] dir`. kysely-ctl loads a TypeScript module, which a Rust binary cannot. As built: D59.
 
 Rejected: environment variables only; `kiseri.config.json` (no comments, unusual in Rust); `dotenvy` (last release March 2023).
 
 ### D31. Destructive commands confirm unless the database is local (owner, 2026-12-11)
 
-`migration:fresh`, `migration:reset`, `database:drop`, and `database:reset` run at once against `localhost`, `127.0.0.1`, a Unix socket, or a SQLite file. Against any other host they print the host and database and ask the user to type the database name; `--force` skips the prompt, and a non-interactive run without `--force` fails. Laravel keys the prompt on `APP_ENV=production`, which kiseri does not have.
+`migration:fresh`, `migration:reset`, `database:drop`, and `database:reset` run at once against `localhost`, `127.0.0.1`, a Unix socket, or a SQLite file. Against any other host they print the host and database and ask the user to type the database name; `--force` skips the prompt, and a non-interactive run without `--force` fails. Laravel keys the prompt on `APP_ENV=production`, which kiseri does not have. As built: D60. `migration:rollback`, `migration:run`, `seed:run`, and `sql` are not guarded.
 
 Rejected: always confirm; never confirm.
 
@@ -360,7 +363,7 @@ Rejected: one root `kiseri.toml` with `[apps.<name>]` tables and `--app` (the ro
 ### D33. Migrations are a library first; the CLI's commands are reusable building blocks (owner, 2026-12-11)
 
 - `kiseri::Migrator` carries every operation (`migrate_to_latest`, `migrate_up`, `migrate_down(n)`, `migrate_to(name)`, `rollback_batch`, `reset`, `status`) and returns results instead of printing. It takes hooks that run before and after each migration (`on_migrating`, `on_migrated`, `on_failed`), for logging, notifications, or metrics.
-- `kiseri-cli` is a library as well as the `kiseri` binary. It exports the clap command types (`MigrationCommand`, `SeedCommand`, the `database:` group) that a user can `#[command(flatten)]` into their own clap CLI beside their own commands, a `Context` (config discovery per D32, the connection, the embedded migrations, the hooks), and `execute(cmd, &ctx)`, which runs a command with the same output, confirmation guard (D31), and exit codes as `kiseri`.
+- `kiseri-cli` is a library as well as the `kiseri` binary. It exports the clap command types (`MigrationCommand`, `SeedCommand`, the `database:` group) that a user can `#[command(flatten)]` into their own clap CLI beside their own commands, a `Context` (config discovery per D32, the `.env`, the database URL, the connection), and `execute(&Command, &Context)`, which runs a command with the same output and confirmation guard (D31) as `kiseri`, and returns a `CliError` whose `exit_code()` is the code to exit with. As built (D59, D61): `execute` reads the `.sql` files of the migrations folder; embedded Rust migrations go through `run`. The `Migrator` hooks are how the CLI prints a line per migration, not an exported value.
 - `kiseri_cli::run(migrations)` is a thin wrapper over those pieces for a user binary that wants exactly kiseri's commands.
 - The binary target keeps `doc = false`; the library documents as `kiseri_cli`.
 
@@ -654,7 +657,7 @@ Rejected: both drivers always compiled in (every embedder would build `tokio-pos
 
 ### D60. The `migration:` commands run the core `Migrator` and print its hooks (owner, 2026-12-14; P5, P6, P8, P10)
 
-`kiseri-cli/src/migration/` holds no migration logic: `run`, `rollback`, `reset`, and `status` read the folder with `read_sql_dir` (before the database opens, so a bad file fails without connecting), build a `Migrator` from the context (`table`, `allow_unordered` OR-ed with the flag, `--ignore-checksum` on `run`, `rollback`, and `reset`; `status` only reports a changed file) and call `migrate_to_latest`, `rollback_batch`, `migrate_down(n)` (`--step`), `migrate_to(name)` (`--to`), `reset`, and `status`. Output is one stdout line per migration from the `on_migrated` hook (`migrated  <name>  (<n> ms)`, `rolled back  <name>  (<n> ms)`), `nothing to migrate` or `nothing to roll back` for an empty run, and a table for `status`; a failure is the `error:` line of D59 with exit code 1, after the lines of the migrations that finished. `--seed` runs the seeds after the migrations (D64).
+`kiseri-cli/src/migration/` holds no migration logic: `run`, `rollback`, `reset`, and `status` read the folder with `read_sql_dir` (before the database opens, so a bad file fails without connecting), build a `Migrator` from the context (`table`, `allow_unordered` OR-ed with the flag, `--ignore-checksum` on `run`, `rollback`, and `reset`; `status` only reports a changed file) and call `migrate_to_latest`, `rollback_batch`, `migrate_down(n)` (`--step`), `migrate_to(name)` (`--to`: it moves the database to that migration, so a pending target is applied rather than rolled back to, though the flag's help text says only "roll back"), `reset`, and `status`. Output is one stdout line per migration from the `on_migrated` hook (`migrated  <name>  (<n> ms)`, `rolled back  <name>  (<n> ms)`), `nothing to migrate` or `nothing to roll back` for an empty run, and a table for `status`; a failure is the `error:` line of D59 with exit code 1, after the lines of the migrations that finished. `--seed` runs the seeds after the migrations (D64).
 
 `migration:create` validates the name (`[a-z0-9_]`, at most 200 bytes), makes the folder, and numbers the file: the next sequence is the highest version below `10^13` plus one (a gap is not filled, a 14-digit timestamp never counts), `--timestamp` or `naming = "timestamp"` writes `YYYYMMDDHHMMSS` in UTC and fails when a file already has that version. The template comes from the name: `create_<table>_table` creates the table, `add_<column>_to_<table>` and `<column>_to_<table>` alter it (the last `_to_` splits, so a column may contain one), anything else is empty. `--rust` writes `up` and `down` functions for `kiseri::migrations!`. The file is opened with `create_new`, so nothing is overwritten.
 
@@ -668,7 +671,7 @@ Rejected: a `--step` or `--to` on `migration:reset` (it is all of them; `rollbac
 
 ### D61. Rust migrations run through the `[migrations] runner`; `kiseri_cli::run` is the other end (owner, 2026-12-14; P7)
 
-`runner::needed` (`crates/kiseri-cli/src/runner.rs`) is true for `migration:run`, `rollback`, `reset`, `fresh`, and `status` when the migrations folder holds any file ending in `.rs` (the rule `read_sql_dir` uses to reject the folder); `migration:create` and `fix` only touch files and never delegate. `delegate` then splits `runner` into words, starts the program in the config directory (so a relative program path and the runner's own `kiseri.toml` lookup match this run's), appends the command line, and returns the child's exit code. The split is the shell's quoting without a shell (`split`): whitespace separates words, single quotes are literal, double quotes keep everything but `\"` and `\\`, a backslash outside quotes takes the next character, and nothing is expanded (`${VAR}` was expanded when the config loaded). The command line is this process's arguments with `-c`, `-C`, and `--config` removed and `-c <absolute config file>` put in front: the runner starts in the config directory, where a relative `-C` or `-c` would point elsewhere. The child gets `KISERI_RUNNER_ACTIVE=1`, and a run that sees it set refuses to delegate again, so `runner = "kiseri"` fails with a message instead of starting processes without end. Without `runner` the command fails and names `runner` under `[migrations]`; a program that cannot start is an `Io` error naming it; a child killed by a signal is `CliError::Runner`.
+`runner::needed` (`crates/kiseri-cli/src/runner.rs`) is true for `migration:run`, `rollback`, `reset`, `fresh`, and `status`, and for `database:reset`, when the migrations folder holds any file ending in `.rs` (the rule `read_sql_dir` uses to reject the folder); `migration:create` and `fix` only touch files and never delegate. `delegate` then splits `runner` into words, starts the program in the config directory (so a relative program path and the runner's own `kiseri.toml` lookup match this run's), appends the command line, and returns the child's exit code. The split is the shell's quoting without a shell (`split`): whitespace separates words, single quotes are literal, double quotes keep everything but `\"` and `\\`, a backslash outside quotes takes the next character, and nothing is expanded (`${VAR}` was expanded when the config loaded). The command line is this process's arguments with `-c`, `-C`, and `--config` removed and `-c <absolute config file>` put in front: the runner starts in the config directory, where a relative `-C` or `-c` would point elsewhere. The child gets `KISERI_RUNNER_ACTIVE=1`, and a run that sees it set refuses to delegate again, so `runner = "kiseri"` fails with a message instead of starting processes without end. Without `runner` the command fails and names `runner` under `[migrations]`; a program that cannot start is an `Io` error naming it; a child killed by a signal is `CliError::Runner`.
 
 `kiseri_cli::run(Vec<Migration>) -> ExitCode` parses the same `Cli` and runs the command with the embedded list in place of `read_sql_dir` (`Source::Embedded`), never delegating; `main` is `Source::Folder` with delegation on. `execute` stays the folder form for an embedder's own CLI. The CLI tests use `crates/kiseri-cli/examples/migrate.rs`, a binary that calls `run` with `Migration::rust` entries, as the runner; the test builds it with `cargo build --example` and asks cargo for the path, because cargo builds examples for a whole package and not for `--test <name>`.
 
@@ -716,4 +719,4 @@ Each seed runs through `Session::run_in_transaction`: the statements compile fir
 
 Where this differs from kysely-ctl: K66 and K67.
 
-Rejected: `.rs` seeds and a `kiseri::seeds!` macro (owner pick Q2: new public surface with no user yet; a roadmap entry in plan-00004 phase 8); recording applied seeds in a table (D29); one transaction for every seed (a late failure would discard seeds that were fine).
+Rejected: `.rs` seeds and a `kiseri::seeds!` macro (owner pick Q2: new public surface with no user yet; roadmap entry RI-6); recording applied seeds in a table (D29); one transaction for every seed (a late failure would discard seeds that were fine).

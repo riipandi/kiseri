@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-12T23:45:59+07:00
+updated: 2026-12-14T13:20:43+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -29,7 +29,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
   - Drivers: `tokio-postgres` and `deadpool-postgres` (`kiseri-postgres`), `rusqlite` (`kiseri-sqlite`), `turso` (`kiseri-turso`), `libsql` (`kiseri-libsql`); `tokio` for `kiseri-postgres` and `kiseri-cli`, and as a dev-dependency of `kiseri-sqlite` for the README doc test (owner, 2026-12-12).
   - Core: `thiserror`, `futures-core`; feature-gated `jiff`, `uuid`, `serde_json`, `tracing`; `sha2` for migration checksums.
   - Macros: `syn` 3, `quote`, `proc-macro2` (`kiseri-macros`).
-  - CLI: `clap` (derive), `clap_complete`, `toml`, `serde`. `.env` files are read by kiseri's own parser, not `dotenvy`.
+  - CLI: `clap` (derive), `clap_complete`, `toml`, `serde`, and `serde_json` (writes the JSON of `kiseri sql`; owner, 2026-12-14). `kiseri-cli` turns on the `json`, `uuid`, and `jiff` features of `kiseri` and `kiseri-postgres` so Postgres columns of those types print. `.env` files are read by kiseri's own parser, not `dotenvy`.
   - Tests: `insta` for SQL snapshots.
   - Docsite (dev dependencies, pinned exactly): `@fontsource-variable/geom` and `@fontsource-variable/jetbrains-mono`, the self-hosted fonts (owner, 2026-12-12).
 - No backward compatibility (early-stage project): a replaced name or shape is removed, not aliased.
