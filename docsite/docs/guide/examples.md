@@ -9,7 +9,7 @@ description: Runnable SQLite examples that go from a first query to joins, trans
 The examples build against the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
 :::
 
-The repository ships eleven runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each one opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. They go from basic to advanced; the order is a suggestion.
+The repository ships eleven runnable SQLite examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each one opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. They go from basic to advanced; the order is a suggestion.
 
 Clone the repository and run an example from anywhere inside it, with the package name `example-<folder>`:
 
@@ -30,5 +30,7 @@ cargo run -p example-sqlite-basic
 | [`sqlite-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-migrations/src/main.rs) | A `Migrator` over SQL files in `migrations/` and one inline migration: run, `status`, rollback | [Migrations](/guide/migrations) |
 | [`sqlite-streaming`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-streaming/src/main.rs) | `stream` and `stream_as` read in chunks, and stopping early | [Running queries](/guide/running-queries#streams) |
 | [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | JSON, UUID, and date and time values, as stored and as read back | [Drivers](/guide/drivers#how-sqlite-stores-values) |
+
+One more example, [`cli-migrate-runner`](https://github.com/riipandi/kiseri/blob/main/examples/cli-migrate-runner/src/main.rs), is not a database walkthrough: it is the `migrate` binary of the kind [Rust migrations through a runner](/guide/cli#rust-migrations) describe, and the CLI tests use it as their runner.
 
 There are no Postgres examples yet. The query builder, transactions, schema builders, and migrations read the same on Postgres, with `PostgresDriver` in place of `SqliteDriver`: see [Drivers](/guide/drivers#postgres).

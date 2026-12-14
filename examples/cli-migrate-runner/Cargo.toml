@@ -1,0 +1,21 @@
+[package]
+name = "example-cli-migrate-runner"
+description = "Runnable kiseri-cli example: a migrate runner for Rust migrations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[[bin]]
+name = "migrate"
+path = "src/main.rs"
+
+[dependencies]
+kiseri.workspace = true
+kiseri-cli.workspace = true
+
+[lints]
+workspace = true
