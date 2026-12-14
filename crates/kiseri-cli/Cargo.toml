@@ -17,6 +17,30 @@ pkg-url = "{ repo }/releases/download/v{ version }/kiseri-{ version }-{ target }
 bin-dir = "kiseri-{ version }-{ target }/{ bin }{ binary-ext }"
 pkg-fmt = "tgz"
 
+[lib]
+name = "kiseri_cli"
+path = "src/lib.rs"
+
+# Each driver is a feature so an embedder compiles only the database it uses; a URL whose driver is
+# compiled out fails and names the feature.
+[features]
+default = ["postgres", "sqlite"]
+postgres = ["dep:kiseri-postgres"]
+sqlite = ["dep:kiseri-sqlite"]
+
+[dependencies]
+# The `json`, `uuid`, and `jiff` value types are always on: `kiseri sql` prints them, and a Postgres
+# `timestamptz`, `uuid`, or `jsonb` column fails to decode without them.
+kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
+kiseri-postgres = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
+kiseri-sqlite = { workspace = true, optional = true }
+clap.workspace = true
+clap_complete.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tokio.workspace = true
+
 [[bin]]
 name = "kiseri"
 path = "src/main.rs"

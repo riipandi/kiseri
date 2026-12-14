@@ -2,7 +2,7 @@
 
 The `kiseri` command for [kiseri](https://crates.io/crates/kiseri): migrations, seeds, and one-off queries.
 
-> **Status:** early scaffold. The binary only prints its version. See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
+> **Status:** unreleased. Every command works in the repository on SQLite and Postgres; the published 0.0.0 binary only prints its version, so build it from a checkout with `cargo install --path crates/kiseri-cli` until v0.1.0. The [project README](https://github.com/riipandi/kiseri#readme) has the roadmap.
 
 ## Install
 
@@ -14,9 +14,28 @@ cargo install kiseri-cli           # build from source
 
 Every channel installs the same binary, `kiseri`.
 
-## Planned commands
+## Commands
 
-Commands are grouped as `<group>:<verb>`. The first is `kiseri migration:create <name>`, which writes the next migration file (`000001_create_wizard_table.sql`, holding both the up and down SQL). The rest of the `migration:`, `seed:`, and `database:` groups follow.
+Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FILE>`, `-C <DIR>`, and `--database-url <URL>`.
+
+| Command | What it does |
+| --- | --- |
+| `kiseri init` | Write `kiseri.toml` and an empty `migrations/` folder |
+| `kiseri completions <shell>` | Print a shell completion script |
+| `kiseri migration:create <name>` | Write a migration file (`--timestamp`, `--rust`) |
+| `kiseri migration:run` | Apply every pending migration (`--seed`, `--allow-unordered`, `--ignore-checksum`) |
+| `kiseri migration:rollback` | Roll back the last batch, `--step N`, or `--to <name>` |
+| `kiseri migration:reset` | Roll back every migration |
+| `kiseri migration:fresh` | Drop every table and view, then run every migration (`--seed`) |
+| `kiseri migration:status` | List every migration with its state |
+| `kiseri migration:fix` | Renumber timestamp migrations into the sequence |
+| `kiseri seed:create <name>`, `kiseri seed:run` | Write and run SQL seeds (`--only <name>`) |
+| `kiseri database:create`, `database:drop`, `database:reset` | Create, drop, or rebuild the database |
+| `kiseri sql "<query>"` | Run one statement; `--json` prints the rows as an array of objects |
+
+The database comes from `--database-url`, `database_url` in `kiseri.toml`, or `DATABASE_URL` in the environment or a `.env` file, in that order. `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` ask you to type the database name before they touch a remote Postgres server; `--force` skips the question. A folder with Rust migrations goes to your own binary, set in `[migrations] runner`, which calls `kiseri_cli::run`.
+
+The crate is a library too: its clap types and `execute` let your own CLI take these commands. The [CLI guide](https://riipandi.github.io/kiseri/guide/cli) covers every flag, the `kiseri.toml` keys, and the limits.
 
 ## License
 

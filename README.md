@@ -9,7 +9,7 @@ A SQL query builder for Rust. You build queries with method chains, kiseri turns
 
 Documentation: <https://riipandi.github.io/kiseri/>.
 
-> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so depend on a local checkout until v0.1.0 (Cargo cannot fetch this repository as a `git` dependency, because it uses SHA-256 object IDs). The schema builders (`create_table`, `alter_table`, indexes), schema introspection, and the migrator, with SQL and Rust migrations, run on both databases as well. The CLI commands and the Turso and libSQL drivers are not built. The [roadmap](#roadmap) lists what comes next.
+> **Status:** unreleased. In this repository `kiseri` builds select, insert, update, and delete queries, compiles them for SQLite and Postgres, and runs them through `kiseri-sqlite` and `kiseri-postgres`, with transactions, streams, cancellation, and rows decoded into your structs. The crates on crates.io (0.0.0) have no API yet, so depend on a local checkout until v0.1.0 (Cargo cannot fetch this repository as a `git` dependency, because it uses SHA-256 object IDs). The schema builders (`create_table`, `alter_table`, indexes), schema introspection, and the migrator, with SQL and Rust migrations, run on both databases as well. The `kiseri` command runs migrations, seeds, database commands, and one-off queries on both. The Turso and libSQL drivers are not built. The [roadmap](#roadmap) lists what comes next.
 
 ## Crates
 
@@ -100,14 +100,14 @@ cargo binstall kiseri-cli          # prebuilt binary through cargo-binstall
 cargo install kiseri-cli           # build from source
 ```
 
-Every channel installs the same binary, `kiseri`.
+Every channel installs the same binary, `kiseri`. Until v0.1.0 the published one only prints its version; build it from a checkout with `cargo install --path crates/kiseri-cli`. The [CLI guide](https://riipandi.github.io/kiseri/guide/cli) lists every command.
 
 ## Roadmap
 
 1. The query tree and the SQL compilers, tested against a reference set of expected SQL for SQLite and Postgres. Done in the repository.
 2. Running queries: drivers, transactions, and decoding rows into your types. Done in the repository for SQLite and Postgres; Turso and libSQL follow.
 3. Schema builders and migrations, from SQL files or from Rust code. Done in the repository for SQLite and Postgres.
-4. The `kiseri` command.
+4. The `kiseri` command: migrations, seeds, databases, and one-off queries. Done in the repository for SQLite and Postgres.
 5. Wider query surface: CTEs, `on_conflict`, window functions, JSON helpers, plugins.
 6. An optional typed layer, generated from your database schema.
 

@@ -137,7 +137,7 @@ test-sqlite *args: kache
 [group('quality')]
 test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
-    cargo test -p kiseri-postgres --all-features {{ args }} -- --include-ignored
+    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored
 
 [doc('Build the docs, warnings as errors')]
 [group('quality')]

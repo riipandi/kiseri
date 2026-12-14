@@ -6,7 +6,7 @@ description: Write migrations as SQL files or Rust functions, embed them with mi
 # Migrations
 
 :::warning Unreleased
-Migrations work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [git dependency or a local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0. The `kiseri` command that runs migrations from a terminal is [planned](/guide/roadmap); today a migration runs from your own code.
+Migrations work in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [git dependency or a local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0. The [`kiseri` command](/guide/cli) runs the same migrations from a terminal, and your own code can run them with the `Migrator`.
 :::
 
 A migration is a change to the database, kept in a file and run once. Kiseri takes migrations as SQL files or Rust functions, applies the new ones in order, and records each in a table, so a database always knows which ones it has. This page covers the files, the `Migrator` that runs them, and what happens when one fails.
@@ -214,6 +214,19 @@ let migrator = Migrator::new(&db, kiseri::migrations!("migrations"))
 
 `on_migrating` and `on_failed` get a `MigrationInfo` (the name, the version, the direction, and the batch), and `on_migrated` gets the `MigrationResult`.
 
+## Run migrations from a terminal
+
+The [`kiseri` command](/guide/cli) drives the same `Migrator`, so a migration behaves the same from a terminal and from your code. Each command maps to one method, and each prints one line per migration that ran:
+
+| Command | Method |
+| --- | --- |
+| `kiseri migration:run` | `migrate_to_latest()` |
+| `kiseri migration:rollback` | `rollback_batch()`. `--step N` is `migrate_down(n)` and `--to <name>` is `migrate_to(name)` |
+| `kiseri migration:reset` | `reset()` |
+| `kiseri migration:status` | `status()`, printed as a table |
+
+The command also writes migration files (`migration:create`, which picks a create-table or alter-table template from the name) and reads the folder with `read_sql_dir`. A folder that holds Rust migrations goes to a binary of yours that calls `kiseri_cli::run`: see [Rust migrations in the CLI guide](/guide/cli#rust-migrations).
+
 ## Transactions
 
 Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite and Postgres, which both roll DDL back.
@@ -303,6 +316,7 @@ The `Migrator` creates `kiseri_migration` on the first run, with this shape:
 
 ## Where to go next
 
+- [The kiseri command](/guide/cli) runs, rolls back, and inspects migrations from a terminal.
 - [Schema builders](/guide/schema) are what a Rust migration calls.
 - [Transactions](/guide/transactions) explains the pinned connection a run uses.
 - [Errors](/guide/errors) lists the rest of `kiseri::Error`.

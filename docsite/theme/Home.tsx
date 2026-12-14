@@ -216,7 +216,7 @@ export function Home() {
         <h2 id="k-install-title" className="k-section__title">
           Install the CLI
         </h2>
-        <p className="k-section__lead">Every channel installs the same <code>kiseri</code> binary. It prints its version and has no commands yet.</p>
+        <p className="k-section__lead">Every channel installs the same <code>kiseri</code> binary. Until v0.1.0 the published one only prints its version, so build the commands from a checkout of the repository.</p>
         <dl className="k-install">
           {installRows.map(([label, cmd]) => (
             <div key={label} className="k-install__row">

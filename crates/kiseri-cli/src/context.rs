@@ -1,0 +1,368 @@
+use std::collections::HashMap;
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use kiseri::Kiseri;
+
+use crate::cli::GlobalArgs;
+use crate::config::{Config, Naming};
+use crate::dotenv;
+use crate::error::CliError;
+use crate::runner;
+use crate::session::Session;
+use crate::url::{Target, mask_url};
+
+const CONFIG_FILE: &str = "kiseri.toml";
+const ENV_FILE: &str = ".env";
+const DEFAULT_MIGRATIONS_DIR: &str = "migrations";
+const DEFAULT_SEEDS_DIR: &str = "seeds";
+const DEFAULT_TABLE: &str = "kiseri_migration";
+
+/// Everything a command needs to know about where it runs: the working directory, the config file
+/// and its settings, the `.env` beside it, and how to find the database. Build it with
+/// [`resolve`](Self::resolve).
+///
+/// Since v0.1.0.
+pub struct Context {
+    working_dir: PathBuf,
+    config_file: Option<PathBuf>,
+    config_dir: PathBuf,
+    settings: Settings,
+    database_url: Option<String>,
+    flag_url: Option<String>,
+    env: Env,
+}
+
+struct Settings {
+    migrations_dir: PathBuf,
+    seeds_dir: PathBuf,
+    table: String,
+    naming: Naming,
+    allow_unordered: bool,
+    runner: Option<Vec<String>>,
+}
+
+/// The process environment, then the `.env` beside the config. Never printed.
+struct Env {
+    process: HashMap<String, String>,
+    dotenv: HashMap<String, String>,
+}
+
+impl Env {
+    fn get(&self, name: &str) -> Option<&str> {
+        self.process
+            .get(name)
+            .or_else(|| self.dotenv.get(name))
+            .map(String::as_str)
+    }
+
+    /// Replaces each `${NAME}` in `value` with the variable's value. A lone `$` stays as it is, since
+    /// passwords contain it.
+    fn expand(&self, key: &str, value: &str) -> Result<String, CliError> {
+        let mut out = String::with_capacity(value.len());
+        let mut rest = value;
+        while let Some(start) = rest.find("${") {
+            out.push_str(&rest[..start]);
+            let after = &rest[start + 2..];
+            let end = after
+                .find('}')
+                .ok_or_else(|| CliError::config(format!("`{key}` has a `${{` that is never closed")))?;
+            let name = &after[..end];
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                return Err(CliError::config(format!("`{key}` has a malformed `${{...}}` reference")));
+            }
+            let found = self.get(name).ok_or_else(|| {
+                CliError::config(format!(
+                    "`{key}` reads ${{{name}}}, which is set neither in the environment nor in {ENV_FILE}"
+                ))
+            })?;
+            out.push_str(found);
+            rest = &after[end + 1..];
+        }
+        out.push_str(rest);
+        Ok(out)
+    }
+}
+
+impl Context {
+    /// Finds `kiseri.toml` and the `.env` beside it, as `kiseri` does: `-C` moves the working
+    /// directory, `-c` names the config file, and otherwise the nearest `kiseri.toml` at or above
+    /// the working directory is used. Without one, every setting has its default and the working
+    /// directory stands in for the config directory. A malformed config or `.env` is an error; a
+    /// missing database URL is not, because only some commands connect.
+    ///
+    /// Since v0.1.0.
+    pub fn resolve(global: &GlobalArgs) -> Result<Self, CliError> {
+        let cwd = std::env::current_dir().map_err(|e| CliError::io("cannot read the working directory", e))?;
+        let process = std::env::vars_os()
+            .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
+            .collect();
+        Self::resolve_in(&cwd, global, process, true)
+    }
+
+    /// Only the working directory and the flags, for commands that read no configuration (`init`
+    /// writes it; `completions` needs none), so a broken config above cannot block them.
+    pub(crate) fn bare(global: &GlobalArgs) -> Result<Self, CliError> {
+        let cwd = std::env::current_dir().map_err(|e| CliError::io("cannot read the working directory", e))?;
+        Self::resolve_in(&cwd, global, HashMap::new(), false)
+    }
+
+    fn resolve_in(
+        cwd: &Path,
+        global: &GlobalArgs,
+        process: HashMap<String, String>,
+        load: bool,
+    ) -> Result<Self, CliError> {
+        let working_dir = match &global.directory {
+            Some(dir) => enter(&cwd.join(dir))?,
+            None => cwd.to_path_buf(),
+        };
+        let config_file = if !load {
+            None
+        } else if let Some(file) = &global.config {
+            let path = working_dir.join(file);
+            let found = fs::canonicalize(&path)
+                .map_err(|e| CliError::io(format!("cannot use the config file {}", path.display()), e))?;
+            Some(found)
+        } else {
+            working_dir
+                .ancestors()
+                .map(|dir| dir.join(CONFIG_FILE))
+                .find(|path| path.is_file())
+        };
+        let config_dir = match config_file.as_deref().and_then(Path::parent) {
+            Some(dir) => dir.to_path_buf(),
+            None => working_dir.clone(),
+        };
+        let config = match &config_file {
+            Some(path) => {
+                let text =
+                    fs::read_to_string(path).map_err(|e| CliError::io(format!("cannot read {}", path.display()), e))?;
+                Config::parse(&text).map_err(|e| CliError::config(format!("{}: {e}", path.display())))?
+            }
+            None => Config::default(),
+        };
+        let dotenv = if load {
+            read_dotenv(&config_dir.join(ENV_FILE))?
+        } else {
+            HashMap::new()
+        };
+        let env = Env { process, dotenv };
+
+        let expand_path = |key: &str, value: Option<&String>, default: &str| -> Result<PathBuf, CliError> {
+            let value = match value {
+                Some(value) => env.expand(key, value)?,
+                None => default.to_owned(),
+            };
+            Ok(config_dir.join(value))
+        };
+        let settings = Settings {
+            migrations_dir: expand_path("migrations.dir", config.migrations.dir.as_ref(), DEFAULT_MIGRATIONS_DIR)?,
+            seeds_dir: expand_path("seeds.dir", config.seeds.dir.as_ref(), DEFAULT_SEEDS_DIR)?,
+            table: match &config.migrations.table {
+                Some(table) => env.expand("migrations.table", table)?,
+                None => DEFAULT_TABLE.to_owned(),
+            },
+            naming: config.migrations.naming,
+            allow_unordered: config.migrations.allow_unordered,
+            runner: config
+                .migrations
+                .runner
+                .as_ref()
+                .map(|runner| {
+                    // Split first, expand each word after: a value with spaces stays one word.
+                    runner::split(runner)?
+                        .iter()
+                        .map(|word| env.expand("migrations.runner", word))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .transpose()?,
+        };
+        Ok(Self {
+            working_dir,
+            config_file,
+            config_dir,
+            settings,
+            database_url: config.database_url,
+            flag_url: global.database_url.clone(),
+            env,
+        })
+    }
+
+    /// The directory commands run in: the working directory, or the one `-C` named.
+    ///
+    /// Since v0.1.0.
+    pub fn working_dir(&self) -> &Path {
+        &self.working_dir
+    }
+
+    /// The `kiseri.toml` in use, or `None` when none was found.
+    ///
+    /// Since v0.1.0.
+    pub fn config_file(&self) -> Option<&Path> {
+        self.config_file.as_deref()
+    }
+
+    /// The directory holding the config file, which every relative path in it resolves against; the
+    /// working directory when there is no config file.
+    ///
+    /// Since v0.1.0.
+    pub fn config_dir(&self) -> &Path {
+        &self.config_dir
+    }
+
+    /// The migrations folder (`[migrations] dir`, default `migrations`), as an absolute path.
+    ///
+    /// Since v0.1.0.
+    pub fn migrations_dir(&self) -> &Path {
+        &self.settings.migrations_dir
+    }
+
+    /// The seeds folder (`[seeds] dir`, default `seeds`), as an absolute path.
+    ///
+    /// Since v0.1.0.
+    pub fn seeds_dir(&self) -> &Path {
+        &self.settings.seeds_dir
+    }
+
+    /// The table that records applied migrations (`[migrations] table`, default `kiseri_migration`).
+    ///
+    /// Since v0.1.0.
+    pub fn migration_table(&self) -> &str {
+        &self.settings.table
+    }
+
+    /// How a new migration file is versioned (`[migrations] naming`, default sequential).
+    ///
+    /// Since v0.1.0.
+    pub fn naming(&self) -> Naming {
+        self.settings.naming
+    }
+
+    /// Whether `[migrations] allow_unordered` is set.
+    ///
+    /// Since v0.1.0.
+    pub fn allow_unordered(&self) -> bool {
+        self.settings.allow_unordered
+    }
+
+    /// The command that runs Rust migrations (`[migrations] runner`), when one is configured: the
+    /// program and its arguments. The text is split into words as a shell would, then `${VAR}` is
+    /// expanded inside each word, so a value that holds spaces stays one word.
+    ///
+    /// Since v0.1.0.
+    pub fn runner(&self) -> Option<&[String]> {
+        self.settings.runner.as_deref()
+    }
+
+    /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
+    /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
+    /// beside the config. The scheme picks the driver (`postgres://`, `postgresql://`,
+    /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`); a relative SQLite path resolves
+    /// against the config directory. A driver this build compiled out fails and names its Cargo
+    /// feature. Nothing printed from here shows a password.
+    ///
+    /// Since v0.1.0.
+    pub fn connect(&self) -> Result<Kiseri, CliError> {
+        Ok(self.open()?.db)
+    }
+
+    /// `connect`, plus a way to run the DDL the schema builders lack.
+    pub(crate) fn open(&self) -> Result<Session, CliError> {
+        match self.target()? {
+            Target::Postgres(url) => open_postgres(&url),
+            Target::SqliteMemory => open_sqlite(None),
+            Target::SqliteFile(path) => open_sqlite(Some(&path)),
+        }
+    }
+
+    pub(crate) fn target(&self) -> Result<Target, CliError> {
+        let url = if let Some(url) = &self.flag_url {
+            url.clone()
+        } else if let Some(url) = &self.database_url {
+            self.env.expand("database_url", url)?
+        } else if let Some(url) = self.env.get("DATABASE_URL") {
+            url.to_owned()
+        } else {
+            return Err(CliError::config(
+                "no database URL: pass --database-url, set `database_url` in kiseri.toml, or set DATABASE_URL in the environment or .env",
+            ));
+        };
+        Target::parse(&url, &self.config_dir)
+    }
+}
+
+impl fmt::Debug for Context {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let url = self.flag_url.as_deref().or(self.database_url.as_deref()).map(mask_url);
+        f.debug_struct("Context")
+            .field("working_dir", &self.working_dir)
+            .field("config_file", &self.config_file)
+            .field("migrations_dir", &self.settings.migrations_dir)
+            .field("seeds_dir", &self.settings.seeds_dir)
+            .field("table", &self.settings.table)
+            .field("database_url", &url)
+            .finish_non_exhaustive()
+    }
+}
+
+fn enter(path: &Path) -> Result<PathBuf, CliError> {
+    let dir =
+        fs::canonicalize(path).map_err(|e| CliError::io(format!("cannot use the directory {}", path.display()), e))?;
+    if dir.is_dir() {
+        Ok(dir)
+    } else {
+        Err(CliError::config(format!("{} is not a directory", path.display())))
+    }
+}
+
+fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {
+    match fs::read_to_string(path) {
+        Ok(text) => dotenv::parse(&text).map_err(|e| CliError::config(format!("{}: {e}", path.display()))),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(HashMap::new()),
+        Err(error) => Err(CliError::io(format!("cannot read {}", path.display()), error)),
+    }
+}
+
+#[cfg(feature = "postgres")]
+pub(crate) fn open_postgres(url: &str) -> Result<Session, CliError> {
+    use kiseri::dialect::postgres::PostgresDialect;
+    use kiseri_postgres::PostgresDriver;
+    Ok(Session::new(
+        PostgresDialect::new(PostgresDriver::connect(url)?),
+        crate::session::Engine::Postgres,
+    ))
+}
+
+#[cfg(not(feature = "postgres"))]
+pub(crate) fn open_postgres(_: &str) -> Result<Session, CliError> {
+    Err(missing_driver("Postgres", "postgres"))
+}
+
+#[cfg(feature = "sqlite")]
+fn open_sqlite(path: Option<&Path>) -> Result<Session, CliError> {
+    use kiseri::dialect::sqlite::SqliteDialect;
+    use kiseri_sqlite::SqliteDriver;
+    let driver = match path {
+        Some(path) => SqliteDriver::open(path)?,
+        None => SqliteDriver::in_memory()?,
+    };
+    Ok(Session::new(SqliteDialect::new(driver), crate::session::Engine::Sqlite))
+}
+
+#[cfg(not(feature = "sqlite"))]
+fn open_sqlite(_: Option<&Path>) -> Result<Session, CliError> {
+    Err(missing_driver("SQLite", "sqlite"))
+}
+
+#[cfg(any(not(feature = "postgres"), not(feature = "sqlite")))]
+fn missing_driver(name: &str, feature: &str) -> CliError {
+    CliError::config(format!(
+        "this URL needs the {name} driver, which this build leaves out; enable the `{feature}` feature of kiseri-cli"
+    ))
+}
+
+#[cfg(test)]
+mod tests;

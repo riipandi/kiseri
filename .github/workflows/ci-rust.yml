@@ -114,5 +114,5 @@ jobs:
       - name: Set up Rust with the crate and compiler caches
         uses: ./.github/actions/setup-sdk-rust
 
-      - name: Run the Postgres suite, ignored tests included
-        run: cargo test -p kiseri-postgres --all-features --locked -- --include-ignored
+      - name: Run the Postgres and CLI suites, ignored tests included
+        run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored

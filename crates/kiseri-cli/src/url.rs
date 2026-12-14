@@ -1,0 +1,506 @@
+//! The database URL: which driver it names, and a form of it safe to print.
+
+use std::net::IpAddr;
+use std::path::{Path, PathBuf};
+
+use crate::error::CliError;
+
+const SCHEMES: &str = "postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:";
+
+/// Where a database URL points.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Target {
+    Postgres(String),
+    SqliteMemory,
+    SqliteFile(PathBuf),
+}
+
+impl Target {
+    /// Picks the driver from the scheme. A relative SQLite path resolves against `base`. An error
+    /// shows the URL only through [`mask_url`].
+    pub(crate) fn parse(url: &str, base: &Path) -> Result<Self, CliError> {
+        let url = url.trim();
+        if let Some(rest) = url.strip_prefix("sqlite:") {
+            let path = rest.strip_prefix("//").unwrap_or(rest);
+            return match path {
+                "" => Err(CliError::config(
+                    "the sqlite URL names no file; write sqlite:<path> or sqlite::memory:",
+                )),
+                ":memory:" => Ok(Self::SqliteMemory),
+                path => Ok(Self::SqliteFile(base.join(path))),
+            };
+        }
+        match url.split_once(':').map(|(scheme, _)| scheme) {
+            Some("postgres" | "postgresql") if url.contains("://") => Ok(Self::Postgres(url.to_owned())),
+            _ if url.contains("://") => Err(CliError::config(format!(
+                "unsupported database URL `{}`; supported: {SCHEMES}",
+                mask_url(url)
+            ))),
+            Some(scheme) if !scheme.contains(['=', ' ']) && !scheme.is_empty() => Err(CliError::config(format!(
+                "unsupported database URL scheme `{scheme}`; supported: {SCHEMES}"
+            ))),
+            _ => Err(CliError::config(format!(
+                "the database URL has no scheme; supported: {SCHEMES}"
+            ))),
+        }
+    }
+}
+
+/// The parts of a Postgres URL the guard and the `database:` commands read: where it connects and
+/// which database it names. It never keeps the password.
+///
+/// It reads the URL the way `tokio-postgres` does, because that is the parser that connects: the
+/// credentials end at the first `@` anywhere in the text, a `host` or `hostaddr` parameter adds a
+/// host, and a parameter key may be percent-encoded. A reading that differs from that one could
+/// call a remote server local, so anything the parser cannot read the same way is marked
+/// unreadable and counts as remote.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct PostgresAddress {
+    /// Every host of the URL (the authority, then each `host` parameter), percent-decoded; a
+    /// directory path is a Unix socket. Empty when the URL names none, which means the local
+    /// socket.
+    hosts: Vec<String>,
+    /// Every `hostaddr` parameter: the address the driver connects to, whatever the host says.
+    hostaddrs: Vec<String>,
+    /// The `dbname` parameter, else the path, else the user, as libpq defaults the database to it.
+    pub(crate) database: Option<String>,
+    /// The URL has an `@` after its credentials, or a part the driver would reject; the hosts
+    /// listed may not be where it connects, and may hold a piece of the password.
+    unreadable: bool,
+}
+
+impl PostgresAddress {
+    pub(crate) fn parse(url: &str) -> Self {
+        let rest = url.trim().split_once("://").map_or("", |(_, rest)| rest);
+        let (userinfo, rest) = rest.split_once('@').unwrap_or(("", rest));
+        let mut unreadable = rest.contains('@');
+        let (authority, tail) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
+        let mut hosts = Vec::new();
+        if !authority.is_empty() {
+            for entry in authority.split(',') {
+                match host_of(entry) {
+                    Some(host) => hosts.push(percent_decode(host)),
+                    None => unreadable = true,
+                }
+            }
+        }
+        let (path, query) = tail.split_once('?').map_or((tail, ""), |(path, query)| (path, query));
+        let mut database = path
+            .strip_prefix('/')
+            .map(percent_decode)
+            .filter(|name| !name.is_empty());
+        let mut user = None;
+        let mut hostaddrs = Vec::new();
+        let pairs = query.split('&').collect::<Vec<_>>();
+        for (at, pair) in pairs.iter().enumerate() {
+            if pair.is_empty() && at + 1 == pairs.len() {
+                continue;
+            }
+            let Some((key, value)) = pair.split_once('=') else {
+                unreadable = true;
+                continue;
+            };
+            let (key, value) = (percent_decode(key), percent_decode(value));
+            if key.eq_ignore_ascii_case("host") {
+                hosts.extend(value.split(',').map(str::to_owned));
+            } else if key.eq_ignore_ascii_case("hostaddr") {
+                hostaddrs.extend(value.split(',').map(str::to_owned));
+            } else if key == "dbname" {
+                database = Some(value).filter(|name| !name.is_empty());
+            } else if key == "user" {
+                user = Some(value).filter(|name| !name.is_empty());
+            }
+        }
+        let user = user.or_else(|| {
+            let user = userinfo.split_once(':').map_or(userinfo, |(user, _)| user);
+            (!user.is_empty()).then(|| percent_decode(user))
+        });
+        Self {
+            hosts,
+            hostaddrs,
+            database: database.or(user),
+            unreadable,
+        }
+    }
+
+    /// Whether the URL can only reach this machine: every host is `localhost`, a loopback
+    /// address, or a socket directory, every `hostaddr` is a loopback address, and the URL is
+    /// readable. A URL with no host counts, since the driver then uses the local socket.
+    pub(crate) fn is_local(&self) -> bool {
+        !self.unreadable
+            && self.hosts.iter().all(|host| is_local_host(host))
+            && self.hostaddrs.iter().all(|address| is_loopback(address))
+    }
+
+    /// The hosts as text for a prompt. An unreadable URL shows none, since what it holds may be
+    /// part of the password.
+    pub(crate) fn host_label(&self) -> String {
+        if self.unreadable {
+            return "an address kiseri cannot read".to_owned();
+        }
+        let mut label = if self.hosts.is_empty() {
+            "the local socket".to_owned()
+        } else {
+            self.hosts.join(", ")
+        };
+        if !self.hostaddrs.is_empty() {
+            label.push_str(&format!(" (hostaddr {})", self.hostaddrs.join(", ")));
+        }
+        label
+    }
+}
+
+fn is_loopback(address: &str) -> bool {
+    address.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+fn is_local_host(host: &str) -> bool {
+    host.starts_with('/') || host.eq_ignore_ascii_case("localhost") || is_loopback(host)
+}
+
+/// The URL of the `postgres` maintenance database on the same server: the path becomes `/postgres`
+/// and a `dbname` parameter is dropped, so everything else (user, password, host, port, `sslmode`)
+/// stays as written. `create database` and `drop database` run there, since a session cannot
+/// drop the database it is connected to.
+pub(crate) fn maintenance_url(url: &str) -> String {
+    let url = url.trim();
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let (tail, fragment) = match tail.split_once('#') {
+        Some((tail, fragment)) => (tail, Some(fragment)),
+        None => (tail, None),
+    };
+    let query = tail
+        .split_once('?')
+        .map(|(_, query)| {
+            query
+                .split('&')
+                .filter(|pair| percent_decode(pair.split('=').next().unwrap_or_default()) != "dbname")
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let query = query.join("&");
+    let mut out = format!("{scheme}://{authority}/postgres");
+    if !query.is_empty() {
+        out.push('?');
+        out.push_str(&query);
+    }
+    if let Some(fragment) = fragment {
+        out.push('#');
+        out.push_str(fragment);
+    }
+    out
+}
+
+/// The host of one `host[:port]` entry, without brackets or port; `None` when a bracket is not
+/// closed or text follows it that is not a port.
+fn host_of(entry: &str) -> Option<&str> {
+    if let Some(inner) = entry.strip_prefix('[') {
+        let (host, after) = inner.split_once(']')?;
+        return (after.is_empty() || after.starts_with(':')).then_some(host);
+    }
+    Some(entry.split(':').next().unwrap_or_default())
+}
+
+/// Decodes `%XX` escapes; a malformed escape stays as written.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let escaped = match (bytes[at], bytes.get(at + 1..at + 3)) {
+            (b'%', Some(pair)) => std::str::from_utf8(pair)
+                .ok()
+                .and_then(|pair| u8::from_str_radix(pair, 16).ok()),
+            _ => None,
+        };
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                at += 3;
+            }
+            None => {
+                out.push(bytes[at]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `url` with the password of its userinfo, and any `password=` query value, replaced by `***`.
+/// The userinfo ends at the last `@`, so a password that holds `/`, `?`, `#`, or `@` is hidden
+/// whole; a query value after an `@` hides with it. Text that is not a URL with `://` comes back
+/// as `<hidden>`, since it may be a key-value connection string.
+pub(crate) fn mask_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return if url.starts_with("sqlite:") {
+            url.to_owned()
+        } else {
+            "<hidden>".to_owned()
+        };
+    };
+    // A user never holds `/`, `?`, or `#`; a colon after one is part of a path or a query, and the
+    // text before the `@` is no userinfo.
+    if let Some((userinfo, after)) = rest.rsplit_once('@')
+        && let Some((user, _)) = userinfo.split_once(':')
+        && !user.contains(['/', '?', '#'])
+    {
+        return format!("{scheme}://{user}:***@{}", mask_query(after));
+    }
+    format!("{scheme}://{}", mask_query(rest))
+}
+
+/// Hides every `password` value after the first `?`. A `#` is not a delimiter: the driver reads
+/// it as part of the value, so a secret written after one stays hidden.
+fn mask_query(tail: &str) -> String {
+    let Some((path, query)) = tail.split_once('?') else {
+        return tail.to_owned();
+    };
+    let query = query
+        .split('&')
+        .map(|pair| match pair.split_once('=') {
+            Some((key, _)) if percent_decode(key).eq_ignore_ascii_case("password") => format!("{key}=***"),
+            _ => pair.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    format!("{path}?{query}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base() -> PathBuf {
+        PathBuf::from("/srv/hogwarts")
+    }
+
+    fn message(url: &str) -> String {
+        Target::parse(url, &base()).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn postgres_schemes_open_postgres() {
+        for url in [
+            "postgres://harry@localhost/hogwarts",
+            "postgresql://harry:wand@db.example.com:5433/hogwarts?sslmode=disable",
+        ] {
+            assert_eq!(Target::parse(url, &base()).unwrap(), Target::Postgres(url.to_owned()));
+        }
+    }
+
+    #[test]
+    fn sqlite_forms_resolve_against_the_base() {
+        assert_eq!(Target::parse("sqlite::memory:", &base()).unwrap(), Target::SqliteMemory);
+        assert_eq!(Target::parse("sqlite://:memory:", &base()).unwrap(), Target::SqliteMemory);
+        assert_eq!(
+            Target::parse("sqlite:wizards.db", &base()).unwrap(),
+            Target::SqliteFile("/srv/hogwarts/wizards.db".into())
+        );
+        assert_eq!(
+            Target::parse("sqlite://data/wizards.db", &base()).unwrap(),
+            Target::SqliteFile("/srv/hogwarts/data/wizards.db".into())
+        );
+        assert_eq!(
+            Target::parse("sqlite:///var/db/wizards.db", &base()).unwrap(),
+            Target::SqliteFile("/var/db/wizards.db".into())
+        );
+        assert_eq!(
+            Target::parse("sqlite:/var/db/wizards.db", &base()).unwrap(),
+            Target::SqliteFile("/var/db/wizards.db".into())
+        );
+    }
+
+    #[test]
+    fn an_empty_sqlite_path_is_an_error() {
+        assert!(message("sqlite:").contains("names no file"));
+        assert!(message("sqlite://").contains("names no file"));
+    }
+
+    #[test]
+    fn an_unsupported_scheme_lists_the_supported_ones_and_masks_the_password() {
+        let shown = message("mysql://snape:potions@db.example.com/hogwarts");
+        assert!(shown.contains("mysql://snape:***@db.example.com/hogwarts"), "{shown}");
+        assert!(!shown.contains("potions"));
+        assert!(shown.contains("postgres://") && shown.contains("sqlite:"));
+    }
+
+    #[test]
+    fn text_without_a_url_form_is_never_echoed() {
+        let shown = message("host=db.example.com password=potions");
+        assert!(!shown.contains("potions") && !shown.contains("db.example.com"), "{shown}");
+        assert!(message("hogwarts").contains("no scheme"));
+        assert!(message("").contains("no scheme"));
+        assert!(message("redis:pass").contains("`redis`"));
+    }
+
+    #[test]
+    fn masking_hides_the_password_everywhere_it_can_sit() {
+        assert_eq!(
+            mask_url("postgres://harry:wand@localhost/hogwarts"),
+            "postgres://harry:***@localhost/hogwarts"
+        );
+        assert_eq!(
+            mask_url("postgres://harry:p:a@ss@localhost:5432/hogwarts?sslmode=disable"),
+            "postgres://harry:***@localhost:5432/hogwarts?sslmode=disable"
+        );
+        assert_eq!(
+            mask_url("postgres://harry@localhost/hogwarts"),
+            "postgres://harry@localhost/hogwarts"
+        );
+        assert_eq!(mask_url("postgres://localhost"), "postgres://localhost");
+        assert_eq!(
+            mask_url("postgres://localhost/hogwarts?user=harry&password=wand&x=1#top"),
+            "postgres://localhost/hogwarts?user=harry&password=***&x=1#top"
+        );
+        assert_eq!(mask_url("sqlite:wizards.db"), "sqlite:wizards.db");
+        assert_eq!(mask_url("host=db password=wand"), "<hidden>");
+    }
+
+    #[test]
+    fn masking_hides_a_password_that_holds_url_delimiters() {
+        for (url, masked) in [
+            ("mysql://harry:pa/SECRETPW@h/db", "mysql://harry:***@h/db"),
+            ("mysql://harry:pa?SECRETPW@h/db", "mysql://harry:***@h/db"),
+            ("mysql://harry:pa#SECRETPW@h/db", "mysql://harry:***@h/db"),
+            ("mysql://harry:pa@SECRETPW@h/db?x=1", "mysql://harry:***@h/db?x=1"),
+            ("postgres://:pa/SECRETPW@h/db", "postgres://:***@h/db"),
+            // The last `@` is in the query, so the userinfo covers everything before it.
+            ("postgres://harry:SECRETPW@h/db?application_name=x@y", "postgres://harry:***@y"),
+            (
+                "postgres://h/db?password=SECRETPW&application_name=x@y",
+                "postgres://h/db?password=***&application_name=x@y",
+            ),
+            (
+                "postgres://h/db?x=1#&%70assword=SECRETPW",
+                "postgres://h/db?x=1#&%70assword=***",
+            ),
+            ("postgres://h/db?password=SECRETPW:x@y", "postgres://h/db?password=***"),
+        ] {
+            let shown = mask_url(url);
+            assert_eq!(shown, masked);
+            assert!(!shown.contains("SECRETPW") && !shown.contains("pa/"), "{shown}");
+        }
+    }
+
+    #[test]
+    fn a_postgres_address_names_its_hosts_and_database() {
+        let address = PostgresAddress::parse("postgres://harry:wand@db.example.com:5433/hogwarts?sslmode=disable");
+        assert_eq!(address.hosts, ["db.example.com"]);
+        assert_eq!(address.database.as_deref(), Some("hogwarts"));
+        assert!(!address.is_local());
+
+        let address = PostgresAddress::parse("postgres://[::1]:5432,localhost/gringotts%2Fvault");
+        assert_eq!(address.hosts, ["::1", "localhost"]);
+        assert_eq!(address.database.as_deref(), Some("gringotts/vault"));
+        assert!(address.is_local());
+    }
+
+    #[test]
+    fn a_postgres_address_defaults_like_libpq() {
+        let address = PostgresAddress::parse("postgres://harry@/");
+        assert!(address.hosts.is_empty() && address.is_local());
+        assert_eq!(address.database.as_deref(), Some("harry"));
+        assert_eq!(PostgresAddress::parse("postgres://localhost").database, None);
+        assert_eq!(
+            PostgresAddress::parse("postgres://localhost/hogwarts?dbname=azkaban")
+                .database
+                .as_deref(),
+            Some("azkaban")
+        );
+    }
+
+    #[test]
+    fn the_host_parameter_and_a_socket_directory_count_as_local_or_remote_by_their_value() {
+        let socket = PostgresAddress::parse("postgres://%2Fvar%2Frun%2Fpostgresql/hogwarts");
+        assert_eq!(socket.hosts, ["/var/run/postgresql"]);
+        assert!(socket.is_local());
+        let moved = PostgresAddress::parse("postgres://localhost/hogwarts?host=db.example.com");
+        assert_eq!(moved.hosts, ["localhost", "db.example.com"]);
+        assert!(!moved.is_local());
+        assert!(!PostgresAddress::parse("postgres://localhost,db.example.com/x").is_local());
+        assert!(PostgresAddress::parse("postgres://LOCALHOST/x").is_local());
+        assert!(PostgresAddress::parse("postgres://127.0.0.2/x").is_local());
+        assert!(!PostgresAddress::parse("postgres://127.0.0.2/x?hostaddr=192.0.2.1").is_local());
+    }
+
+    #[test]
+    fn a_url_that_can_reach_another_machine_is_not_local() {
+        for url in [
+            "postgres://localhost/h?hostaddr=192.0.2.1",
+            "postgres:///h?hostaddr=192.0.2.1",
+            "postgres://localhost/h?application_name=x@prod.example.invalid",
+            "postgres://harry@localhost/h?application_name=x@prod.example.invalid",
+            "postgres://prod.example.invalid/h?host=localhost",
+            "postgres://127.0.0.1:1/h?%68ost=prod.example.invalid",
+            "postgres://localhost/h?HOST=prod.example.invalid",
+            "postgres://localhost/h?host=localhost,prod.example.invalid",
+            "postgres://harry:pa@ss@localhost/h",
+            "postgres://localhost#@prod.example.invalid/h",
+            "postgres://localhost/h?hostaddr=",
+            "postgres://[::1/h",
+            "postgres://[::1]x/h",
+            "postgres://localhost/h?sslmode",
+            "postgres://localhost,/h",
+            "postgres://[::ffff:127.0.0.1]/h",
+        ] {
+            assert!(!PostgresAddress::parse(url).is_local(), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_url_that_only_reaches_this_machine_is_local() {
+        for url in [
+            "postgres://localhost/h",
+            "postgres://harry:wand@127.0.0.1:5433/h?sslmode=disable",
+            "postgres://127.9.9.9/h",
+            "postgres://[::1]/h",
+            "postgres:///h",
+            "postgres://harry@/h",
+            "postgres://localhost/h?hostaddr=127.0.0.1&host=localhost",
+            "postgres://localhost/h?application_name=hogwarts&",
+            "postgres:///h?host=/var/run/postgresql",
+        ] {
+            assert!(PostgresAddress::parse(url).is_local(), "{url}");
+        }
+    }
+
+    #[test]
+    fn an_unreadable_url_shows_no_host() {
+        let address = PostgresAddress::parse("postgres://harry:SECRETPW@localhost/h");
+        assert!(!address.host_label().contains("SECRETPW"));
+        let address = PostgresAddress::parse("postgres://harry:pa@SECRETPW@localhost/h");
+        assert!(!address.host_label().contains("SECRETPW"));
+        let address = PostgresAddress::parse("postgres://localhost/h?hostaddr=192.0.2.1");
+        assert!(address.host_label().contains("192.0.2.1"));
+    }
+
+    #[test]
+    fn percent_decoding_leaves_a_malformed_escape() {
+        assert_eq!(percent_decode("a%2Fb%zz%4"), "a/b%zz%4");
+    }
+
+    #[test]
+    fn the_maintenance_url_keeps_everything_but_the_database() {
+        assert_eq!(
+            maintenance_url("postgres://harry:wand@db.example.com:5433/hogwarts?sslmode=disable&dbname=azkaban"),
+            "postgres://harry:wand@db.example.com:5433/postgres?sslmode=disable"
+        );
+        assert_eq!(maintenance_url("postgres://localhost"), "postgres://localhost/postgres");
+        assert_eq!(
+            maintenance_url("postgres://harry@localhost/hogwarts#top"),
+            "postgres://harry@localhost/postgres#top"
+        );
+        assert_eq!(
+            maintenance_url("postgres://localhost/hogwarts?%64bname=azkaban&sslmode=disable"),
+            "postgres://localhost/postgres?sslmode=disable"
+        );
+        assert_eq!(
+            maintenance_url("postgres://harry@/hogwarts?host=/var/run/postgresql"),
+            "postgres://harry@/postgres?host=/var/run/postgresql"
+        );
+    }
+}
