@@ -315,27 +315,30 @@ html:root {
 /* Footer */
 .k-sitefooter {
   margin-top: var(--k-footer-gap);
-  padding: 48px var(--k-gutter) 28px;
+  padding: 28px var(--k-gutter) 16px;
   border-top: 1px solid var(--rp-c-divider-light);
   background: var(--rp-c-bg);
   color: var(--rp-c-text-2);
   font-size: 0.875rem;
+  line-height: 1.4;
 }
 
+/* The brand takes one column and the three link columns share the rest, so no band of empty space opens up
+   between them at any width. */
 .k-sitefooter__main {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 32px 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 24px 48px;
 }
 
 .k-sitefooter__brand {
-  max-width: 28ch;
+  max-width: 30ch;
 }
 
 .k-sitefooter__brand p {
-  margin: 12px 0 0;
-  line-height: 1.6;
+  margin: 8px 0 0;
+  color: var(--rp-c-text-3);
+  font-size: 0.8125rem;
 }
 
 .k-sitefooter__logo {
@@ -358,21 +361,26 @@ html:root {
 }
 
 .k-sitefooter__cols {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px 72px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 24px;
 }
 
 .k-sitefooter__col h2 {
-  margin: 0 0 12px;
-  color: var(--rp-c-text-0);
-  font-size: 0.875rem;
-  font-weight: 650;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  color: var(--rp-c-text-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
 }
 
 .k-sitefooter__col ul {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -387,9 +395,15 @@ html:root {
 }
 
 .k-sitefooter__legal {
-  margin-top: 40px;
-  padding-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 20px;
+  padding-top: 12px;
   border-top: 1px solid var(--rp-c-divider-light);
+  color: var(--rp-c-text-3);
+  font-size: 0.8125rem;
 }
 
 .k-sitefooter__legal p {
@@ -403,7 +417,11 @@ html:root {
 }
 
 @media (max-width: 768px) {
-  .k-sitefooter {
-    padding-top: 36px;
+  .k-sitefooter__main {
+    grid-template-columns: 1fr;
+  }
+
+  .k-sitefooter__cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
