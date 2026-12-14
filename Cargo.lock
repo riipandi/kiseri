@@ -241,6 +241,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-sqlite-embedded-rust-migrations"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-embedded-sql-migrations"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
 name = "example-sqlite-filtering-and-sorting"
 version = "0.0.0"
 dependencies = [

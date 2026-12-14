@@ -1,6 +1,6 @@
 # Migrations
 
-SQL files read from the `migrations/` folder plus one migration written inline, applied by the `Migrator` in a batch, inspected with `status`, and rolled back. The folder is resolved through `CARGO_MANIFEST_DIR`, so the example runs from any directory. Read [`src/main.rs`](src/main.rs).
+SQL files read from the `migrations/` folder plus one migration written inline, applied by the `Migrator` in a batch, inspected with `status`, and rolled back. The folder is resolved through `CARGO_MANIFEST_DIR`, so the example runs from any directory. Read [`src/main.rs`](src/main.rs). To compile the migrations into the binary instead, see [`sqlite-embedded-sql-migrations`](../sqlite-embedded-sql-migrations/README.md) and [`sqlite-embedded-rust-migrations`](../sqlite-embedded-rust-migrations/README.md).
 
 ```sh
 cargo run -p example-sqlite-migrations
