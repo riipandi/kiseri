@@ -60,7 +60,7 @@ async fn main() -> kiseri::Result<()> {
 }
 ```
 
-For Postgres, build `db` from `PostgresDriver` and `PostgresDialect` as in [Drivers](/guide/drivers#postgres); the migrations and the `Migrator` stay the same.
+For Postgres, build `db` from `PostgresDriver` and `PostgresDialect` as in [Postgres driver](/guide/drivers/official/postgres); the migrations and the `Migrator` stay the same.
 
 Every operation returns the list of migrations it ran. Each `MigrationResult` has the migration's `name`, its `direction` (`Up` or `Down`), its `batch`, and how long it `duration` took. A run that has nothing to do returns an empty list.
 

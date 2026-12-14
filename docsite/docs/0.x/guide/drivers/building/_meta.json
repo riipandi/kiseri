@@ -1,0 +1,5 @@
+[
+  { "type": "file", "name": "driver", "label": "The driver contracts" },
+  { "type": "file", "name": "dialect", "label": "The dialect" },
+  { "type": "file", "name": "testing", "label": "Testing a driver" }
+]

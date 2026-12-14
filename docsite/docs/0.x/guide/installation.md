@@ -79,8 +79,8 @@ Each driver crate has one default feature, `driver`, which builds the driver and
 | `kiseri` | `tracing` | One `tracing` event per query that runs: see [Logging queries](/guide/logging) |
 | `kiseri-sqlite`, `kiseri-postgres` | `driver` (default) | `SqliteDriver` and `rusqlite`, or `PostgresDriver` with `tokio-postgres`, `deadpool`, and tokio's I/O traits. Turn it off with `default-features = false` to keep the dialect alone: see [Drivers](/guide/drivers#compile-only-use-without-the-driver) |
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` and `PostgresDriver::connect(url)`, which runs on tokio |
-| `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, on `async-io` and `async-net`. It can be on beside `runtime-tokio`; the builder picks one. Turn off the default features to run with no tokio runtime: see [Drivers](/guide/drivers#postgres) |
-| `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, for a connector from `postgres-native-tls` or `tokio-postgres-rustls`: see [Drivers](/guide/drivers#tls) |
+| `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, on `async-io` and `async-net`. It can be on beside `runtime-tokio`; the builder picks one. Turn off the default features to run with no tokio runtime: see [Postgres driver](/guide/drivers/official/postgres) |
+| `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, for a connector from `postgres-native-tls` or `tokio-postgres-rustls`: see [Postgres driver](/guide/drivers/official/postgres#tls) |
 | `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
 
 Turn on the same value features on `kiseri` and on the driver crate you use. Without one, its `Value` variant does not exist.

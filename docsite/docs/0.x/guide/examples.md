@@ -19,7 +19,7 @@ cd kiseri
 cargo run -p example-sqlite-basic
 ```
 
-The groups go from basic to advanced, and the order inside a group is a suggestion. The Database column says what an example runs on. There are no Postgres examples yet; the query builder, schema builders, and migrations read the same on Postgres, with `PostgresDriver` in place of `SqliteDriver` ([Drivers](/guide/drivers#postgres)).
+The groups go from basic to advanced, and the order inside a group is a suggestion. The Database column says what an example runs on. There are no Postgres examples yet; the query builder, schema builders, and migrations read the same on Postgres, with `PostgresDriver` in place of `SqliteDriver` ([Postgres driver](/guide/drivers/official/postgres)).
 
 ## Getting started
 
@@ -41,7 +41,7 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
 | [`sqlite-from-row`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-from-row/src/main.rs) | Decode rows into your own structs with `#[derive(FromRow)]` and its field attributes. | SQLite | [Running queries](/guide/running-queries#decode-rows-into-a-struct) |
-| [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | Store JSON, UUID, and date and time values, and read them back as Rust types. | SQLite | [Drivers](/guide/drivers#how-sqlite-stores-values) |
+| [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | Store JSON, UUID, and date and time values, and read them back as Rust types. | SQLite | [SQLite driver](/guide/drivers/official/sqlite#how-sqlite-stores-values) |
 
 ## Transactions and streaming
 

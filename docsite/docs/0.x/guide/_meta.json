@@ -13,7 +13,7 @@
   { "type": "dir", "name": "migrations", "label": "Migrations", "collapsible": true, "collapsed": true },
   { "type": "divider" },
   { "type": "section-header", "label": "Drivers and Runtime" },
-  "drivers",
+  { "type": "dir", "name": "drivers", "label": "Database Drivers", "collapsible": true, "collapsed": true },
   { "type": "dir", "name": "operations", "label": "Operations", "collapsible": true, "collapsed": true },
   { "type": "divider" },
   { "type": "section-header", "label": "Tooling" },

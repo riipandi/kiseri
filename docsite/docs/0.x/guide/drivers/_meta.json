@@ -1,0 +1,4 @@
+[
+  { "type": "dir", "name": "official", "label": "Official drivers", "collapsible": true, "collapsed": true },
+  { "type": "dir", "name": "building", "label": "Building your driver", "collapsible": true, "collapsed": true }
+]

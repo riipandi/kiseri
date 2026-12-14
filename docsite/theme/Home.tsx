@@ -12,7 +12,7 @@ const hero = {
 // Every fact links to the page that backs it.
 const trust = [
   ['No unsafe of its own', '/guide/introduction'],
-  ['tokio, smol, or your own runtime', '/guide/drivers#postgres'],
+  ['tokio, smol, or your own runtime', '/guide/drivers/official/postgres'],
   ['MIT or Apache-2.0', `${repo}#license`],
   ['Known limitations', '/guide/limitations'],
 ] as const;
@@ -45,7 +45,7 @@ const features = [
   {
     title: 'Runtime-agnostic',
     text: 'The core and the SQLite driver need no async runtime. The Postgres driver runs on tokio, smol, or any runtime that implements its Runtime trait.',
-    links: [['Drivers', '/guide/drivers#postgres']],
+    links: [['Postgres driver', '/guide/drivers/official/postgres']],
   },
   {
     title: 'Database-agnostic',

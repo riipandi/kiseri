@@ -11,7 +11,7 @@ Running queries works in the repository on SQLite and Postgres. Nothing is relea
 
 A builder that you `compile()` gives SQL text. The same builder, on an instance that holds a driver, runs the query. This page covers the execute methods, reading rows, `#[derive(FromRow)]`, and streams. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/errors), and [cancellation](/guide/cancellation) have their own pages.
 
-The snippets on this page run inside an `async fn` that returns `kiseri::Result<()>`. The SQLite driver needs no async runtime; the Postgres driver runs on the runtime you give it ([Drivers](/guide/drivers#postgres)).
+The snippets on this page run inside an `async fn` that returns `kiseri::Result<()>`. The SQLite driver needs no async runtime; the Postgres driver runs on the runtime you give it ([Postgres driver](/guide/drivers/official/postgres)).
 
 ## Connect
 
@@ -25,7 +25,7 @@ let driver = SqliteDriver::in_memory()?;
 let db = Kiseri::new(SqliteDialect::new(driver.clone()));
 ```
 
-For Postgres, build the instance from `PostgresDriver::connect(url)` and `PostgresDialect::new` the same way: see [Drivers](/guide/drivers#postgres).
+For Postgres, build the instance from `PostgresDriver::connect(url)` and `PostgresDialect::new` the same way: see [Postgres driver](/guide/drivers/official/postgres).
 
 ## A schema to run against
 
@@ -207,7 +207,7 @@ the query returned no row
 - `null` reads only as `Option<T>` (as `None`) or as `Value`. Any other type fails.
 - `bool` also reads the integers `0` and `1`, because SQLite stores booleans as integers.
 - Floats and integers do not convert to each other.
-- JSON, dates, times, timestamps, and UUIDs also read from the text or bytes that SQLite stores them as ([see Drivers](/guide/drivers#how-sqlite-stores-values)).
+- JSON, dates, times, timestamps, and UUIDs also read from the text or bytes that SQLite stores them as ([see the SQLite driver](/guide/drivers/official/sqlite#how-sqlite-stores-values)).
 
 A column that is not in the row is `Error::ColumnNotFound`. A value that does not fit the type is `Error::Decode`, and its message names the column and the two types, never the value:
 
