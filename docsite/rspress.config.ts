@@ -1,5 +1,6 @@
 import { defineConfig } from '@rspress/core';
 import { transformerCompatibleMetaHighlight } from '@rspress/core/shiki-transformers';
+import { releaseSections } from './release-sections';
 
 const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
@@ -33,6 +34,8 @@ export default defineConfig({
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
   markdown: {
+    // Lays the release notes page out as a sticky meta column beside each release.
+    rehypePlugins: [releaseSections],
     // The gutter is CSS (a counter on each line), so the copy button copies no numbers. index.css
     // hides it for plain-text and shell blocks and for one-line blocks.
     showLineNumbers: true,

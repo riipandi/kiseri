@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T03:09:38+07:00
-updated: 2026-12-15T03:18:25+07:00
+updated: 2026-12-15T03:31:52+07:00
 phases:
     - id: 1
       title: Versioned docs with a 0.x switcher
@@ -17,8 +17,15 @@ phases:
         first path segment of the current page (CONTRIBUTING.md, Adding a version).
     - id: 2
       title: Release notes move into the docsite
-      status: pending
-      note: —
+      status: done
+      note: >-
+        releases.md lives in docs/0.x (Rspress routes a page outside the version folders, but the
+        other versions' nav and switcher would link to a missing copy). Layout: sticky meta column
+        beside each release, built by a rehype plugin that wraps each release in a section (the
+        markdown stays one ## per release); no sidebar, page centred with the outline. Area labels
+        are bold lines, not h4: Rspress 2.2.0 lists h3 and h4 in the outline. Copy Markdown stays
+        (no per-page switch in 2.2.0). release.yml reads the ## vX.Y.Z section and makes site links
+        absolute for the GitHub Release; CHANGELOG.md is deleted.
     - id: 3
       title: Docs layout, header, and footer with a width toggle
       status: pending
@@ -86,11 +93,11 @@ The owner also chose to delete `CHANGELOG.md`. The docsite release notes become 
 
 ## Design (settled here; a change is a stop-and-ask)
 
-- **Release notes format.**
-  - One markdown page, `releases.md`, outside the version folders if Rspress allows it. Otherwise it goes in the default version, and the move to `1.x` keeps it in one place.
-  - Each release is an `##` heading, `## v0.1.0 (2026-12-20)`, with `### Added`, `### Changed`, and `### Fixed` groups under it. The unreleased work sits in `## Unreleased` at the top.
-  - The timeline shape is CSS on that page: a vertical line with one node per `##`, plus the date and a version badge. No parser and no data file, so `release.yml` can keep a small `awk` that extracts one `##` section.
-  - The archives ship `README.md` and the licenses, but no release notes copy. The GitHub Release body carries the notes, and the archive README links to the page.
+- **Release notes format** (revised by the owner on 2026-12-15 after the first timeline version; the format is the "Release notes" rule in `rules.md`).
+  - One markdown page, `releases.md`, in the default version folder (`docs/0.x/`): Rspress routes a page outside the version folders, but the other versions' navigation and switcher then link to a missing copy.
+  - `## Unreleased` first, then `## vX.Y.Z` with the date in italics on its own line. Each release has a short summary, `Highlights` (three to six one-line bullets linking to the guide), and its entries grouped by area (General, Query builder, Schema and migrations, CLI, SQLite, Postgres, Turso/libSQL), each entry one line starting with a verb and ending with its pull request. A release with more than about fifteen entries puts them under `All changes (N)`.
+  - The layout is two columns: a sticky meta column (version, date, a `Latest` or `Unreleased` badge) beside the content, with no sidebar and the page centred with its outline. The markdown stays plain; a small rehype plugin for that page wraps each release in a `section`, and CSS scoped to it does the rest. No parser and no data file, so `release.yml` keeps a small `awk` that extracts one `##` section.
+  - The archives ship `README.md` and the licenses, but no release notes copy. The GitHub Release body carries the notes, and the README links to the page.
 - **Width toggle.**
   - A header button sets `data-layout="compact|wide"` on `<html>` and stores the choice in `localStorage`.
   - An inline script in `head` applies the stored value before the first paint, so the layout does not flash.
@@ -132,7 +139,7 @@ The owner approved every phase (1 to 6) on 2026-12-15.
    - Write a short "Adding a version" section in `CONTRIBUTING.md`.
    - _Commit: `docs: version the docsite, starting with 0.x`._
 2. **Release notes move into the docsite.**
-   - Write `releases.md` from `CHANGELOG.md` (`Unreleased` and `v0.0.0`), with the timeline CSS.
+   - Write `releases.md` from `CHANGELOG.md` (`Unreleased` and `v0.0.0`) in the area-grouped format, with the sticky two-column layout.
    - Add it to the header nav as "Releases".
    - Delete `CHANGELOG.md`.
    - Point `release.yml` at the page: the `awk` reads `## vX.Y.Z`, and a missing section still fails the tag run. Drop the archive copy.

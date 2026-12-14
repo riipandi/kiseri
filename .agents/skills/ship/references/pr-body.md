@@ -55,7 +55,7 @@ Drop `## Heads-up` and `## Notes` when empty. The last line is the PR trailer fr
 
 - **kiseri:** `OnConflictNode`, `OnConflictBuilder`, and the compiler's visit for it.
 - **kiseri-sqlite:** a snapshot test for the `excluded.` reference.
-- **Docs:** `CHANGELOG.md`, `README.md`.
+- **Docs:** `docsite/docs/0.x/releases.md`, `README.md`.
 
 ## Testing
 

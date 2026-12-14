@@ -1,0 +1,211 @@
+/* The release notes page. Each release is a row: a sticky meta column (version, date, badge) beside
+   its content. The row markup comes from the page's own build step; only this page has `.release`. */
+
+/* No sidebar here. Drop the slot Rspress keeps for it and centre the text and the outline as one
+   group in the layout, and let the sticky meta scroll with the page (`overflow-x: auto` on the doc
+   column would make it the scroll container). */
+.rp-doc-layout__container:has(.release) {
+  justify-content: center;
+  padding-inline: 2rem;
+  box-sizing: border-box;
+}
+
+.rp-doc-layout__container:has(.release) > .rp-doc-layout__sidebar-placeholder {
+  display: none;
+}
+
+.rp-doc-layout__container:has(.release) > .rp-doc-layout__doc {
+  flex: 0 1 62rem;
+  max-width: 62rem;
+  overflow: visible;
+}
+
+.rp-doc-layout__container:has(.release) > .rp-doc-layout__outline {
+  margin-right: 0;
+}
+
+.rp-doc-layout__container:has(.release) .rp-doc-layout__doc-container {
+  padding-inline: 0;
+}
+
+.rp-doc > .release {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  column-gap: 3rem;
+  padding: 3rem 0;
+  border-top: 1px solid var(--rp-c-divider-light);
+}
+
+.release__meta {
+  position: sticky;
+  top: calc(var(--rp-nav-height) + 2rem);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.rp-doc .release__meta h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.rp-doc .release__meta h2::before {
+  display: none;
+}
+
+.rp-doc .release__date {
+  margin: 0;
+  color: var(--rp-c-text-3);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.release__badge {
+  margin-top: 0.35rem;
+  padding: 0.125rem 0.55rem;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 999px;
+  color: var(--rp-c-text-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.release__badge--latest {
+  border-color: var(--rp-c-text-code-border);
+  background: var(--rp-c-text-code-bg);
+  color: var(--rp-c-brand);
+}
+
+.release__body {
+  min-width: 0;
+}
+
+.rp-doc .release__body > p:first-child {
+  margin-top: 0;
+}
+
+/* "Highlights" (and, in a release with no disclosure, an area name): a small muted label. */
+.rp-doc .release__body > p:has(> strong:only-child) {
+  margin: 1.75rem 0 0.5rem;
+  color: var(--rp-c-text-3);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rp-doc .release__body > ul {
+  margin: 0;
+}
+
+.rp-doc .release__body > ul > li {
+  margin: 0.3rem 0;
+  line-height: 1.55;
+}
+
+/* "All changes (N)": a disclosure that holds every entry, grouped by area. */
+.release__body details {
+  margin-top: 1.75rem;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: var(--rp-radius-large);
+}
+
+.release__body summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--rp-radius-large);
+  color: var(--rp-c-text-1);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 0.15s ease;
+}
+
+.release__body summary::-webkit-details-marker {
+  display: none;
+}
+
+.release__body summary::before {
+  content: '';
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid var(--rp-c-text-3);
+  border-bottom: 2px solid var(--rp-c-text-3);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.release__body details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.release__body summary:hover {
+  background: var(--rp-c-bg-soft);
+}
+
+.release__body summary:focus-visible {
+  outline: 2px solid var(--k-focus, var(--rp-c-brand));
+  outline-offset: -2px;
+}
+
+.release__body details > :not(summary) {
+  margin-inline: 1.25rem;
+}
+
+.rp-doc .release__body details > p:has(> strong:only-child) {
+  margin-top: 1.75rem;
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--rp-c-divider-light);
+  color: var(--rp-c-text-1);
+  font-size: 0.9375rem;
+}
+
+.rp-doc .release__body details > ul {
+  margin-block: 0;
+  padding-bottom: 0.25rem;
+}
+
+.rp-doc .release__body details > ul > li {
+  margin: 0.4rem 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.rp-doc .release__body details > :last-child {
+  margin-bottom: 1rem;
+}
+
+@media (width <= 768px) {
+  .rp-doc > .release {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.25rem;
+    padding: 2rem 0;
+  }
+
+  .release__meta {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 0.9rem;
+  }
+
+  .release__badge {
+    margin-top: 0;
+    align-self: center;
+  }
+}

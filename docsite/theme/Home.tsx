@@ -236,8 +236,7 @@ export function Home() {
         </p>
         <nav className="k-footer__links" aria-label="Project">
           <a href={repo}>GitHub</a>
-          <a href={`${repo}/releases`}>Releases</a>
-          <a href={`${repo}/blob/main/CHANGELOG.md`}>Changelog</a>
+          <Link href="/releases">Release notes</Link>
           <Link href="/guide/introduction#acknowledgements">Acknowledgements</Link>
         </nav>
       </footer>

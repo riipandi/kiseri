@@ -3,7 +3,7 @@ name: ship
 description: >-
     Ship the current work end to end on GitHub: branch, atomic commits, sync with the default branch, the full gate,
     push, open or update the pull request, wait for CI, merge, then decide whether the merged work needs a release and,
-    only if it does, cut it (changelog section, release PR, tag, crates.io publish, and the GitHub Release). Use when the owner says ship, "commit push PR merge", "merge and release", or /ship. An optional
+    only if it does, cut it (release notes section, release PR, tag, crates.io publish, and the GitHub Release). Use when the owner says ship, "commit push PR merge", "merge and release", or /ship. An optional
     argument narrows it: "no-merge" stops after the PR, "no-release" skips the release, "release" forces one,
     "patch|minor|major" overrides the bump.
 argument-hint: "[no-merge | no-release | release | patch | minor | major]"
@@ -44,7 +44,7 @@ Leave out, and list in the final report: secrets (`.env*`, keys, tokens), build 
 - **Never pushed** (`git ls-remote --heads origin <branch>` is empty): `git rebase origin/<default>`.
 - **Already pushed:** `git merge --no-edit origin/<default>`. A rebase would need a force push, which this project forbids.
 
-Conflicts: resolve the mechanical ones (both sides added lines to `CHANGELOG.md` `[Unreleased]`, adjacent rows in a doc table, an import list) by keeping both sides in order, as `references/conflicts.md` shows. A conflict in behavior (both sides changed the same logic, a decision, a test's expectation) is the owner's: stop, show both sides, ask. If a rebase floods add/add conflicts in files the branch never touched, `git rebase --abort`, `git fetch --quiet --unshallow origin`, and rebase again.
+Conflicts: resolve the mechanical ones (both sides added lines under `## Unreleased` of the release notes, adjacent rows in a doc table, an import list) by keeping both sides in order, as `references/conflicts.md` shows. A conflict in behavior (both sides changed the same logic, a decision, a test's expectation) is the owner's: stop, show both sides, ask. If a rebase floods add/add conflicts in files the branch never touched, `git rebase --abort`, `git fetch --quiet --unshallow origin`, and rebase again.
 
 ## 4. Test
 
@@ -87,15 +87,15 @@ A GitHub issue tied to the work (in the branch name, a commit message, or this t
 Run this after the merge, on the updated default branch. Unless the owner said `release` or `no-release`, a release is due only when all hold:
 
 - Commits since the last tag (`git describe --tags --abbrev=0`, then `git log <tag>..HEAD --no-merges`) change what a crate user gets: any path outside `.agents/`, `.claude/`, `.github/`, `AGENTS.md`, and the scoped `AGENTS.md` files.
-- `CHANGELOG.md` `## [Unreleased]` has at least one entry.
+- The release notes (`docsite/docs/0.x/releases.md`) have at least one entry under `## Unreleased`.
 
-If only CI or agent files (`.agents/`, `.claude/`, `AGENTS.md`) changed, there is no release: say "no release: <reason>" and stop. If code changed but `[Unreleased]` is empty, stop and ask: the changelog is missing an entry, or the change is internal and needs none.
+If only CI or agent files (`.agents/`, `.claude/`, `AGENTS.md`) changed, there is no release: say "no release: <reason>" and stop. If code changed but `## Unreleased` is empty, stop and ask: the release notes are missing an entry, or the change is internal and needs none.
 
 The bump (`references/release.md`, "Version"): before 1.0, any `### Added`, `### Changed`, or `### Removed` entry is a minor bump; only `### Fixed` is a patch. The owner's `patch|minor|major` argument wins.
 
 ## 10. Release
 
-Follow `references/release.md` step by step: the `release/vX.Y.Z` branch with the `CHANGELOG.md` section, its PR through steps 4 to 8, the tag on the merged default branch, and the release workflow that tag runs (archives, GitHub Release, Homebrew tap, crates.io) with that section as its notes. Verify the release page shows the tag and the notes before calling the release done.
+Follow `references/release.md` step by step: the `release/vX.Y.Z` branch with the release notes section, its PR through steps 4 to 8, the tag on the merged default branch, and the release workflow that tag runs (archives, GitHub Release, Homebrew tap, crates.io) with that section as its notes. Verify the release page shows the tag and the notes before calling the release done.
 
 ## Report
 

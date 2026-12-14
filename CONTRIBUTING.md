@@ -49,7 +49,8 @@ When a new major version ships (for example 1.0):
 
 1. Copy the default folder: `cp -R docsite/docs/0.x docsite/docs/1.x`. The old folder stays as it was, a frozen copy of the docs for that line; fix a mistake in it, but write new content in the new folder.
 2. In `docsite/rspress.config.ts`, add the version and make it the default: `multiVersion: { default: '1.x', versions: ['0.x', '1.x'] }`. The old version's URLs now carry the `/0.x/` prefix, and the unprefixed URLs show the new docs.
-3. Build (`just docsite-build`) and open the switcher on a page of each version. Rspress shows its own switcher once there are two versions; until then `docsite/theme/VersionSwitcher.tsx` draws one for a single version and steps aside. In Rspress 2.2.0, the default version's own entry in the switcher drops the first path segment of the current page (`/guide/errors` becomes `/errors`), so check that entry; a link crawl over `docsite/doc_build` finds it.
+3. Keep the release notes in step: `releases.md` is in each version folder. The new folder's copy is the live one, where `## Unreleased` and new releases go, and the old folder's copy stays as it was. `.github/workflows/release.yml` reads the copy in the default version's folder, so change the `notes=` path there to the new folder.
+4. Build (`just docsite-build`) and open the switcher on a page of each version. Rspress shows its own switcher once there are two versions; until then `docsite/theme/VersionSwitcher.tsx` draws one for a single version and steps aside. In Rspress 2.2.0, the default version's own entry in the switcher drops the first path segment of the current page (`/guide/errors` becomes `/errors`), so check that entry; a link crawl over `docsite/doc_build` finds it.
 
 ## Design reference
 
@@ -81,7 +82,7 @@ cargo test -p kiseri-postgres --all-features --test conformance -- --include-ign
 ## Pull requests
 
 1. Branch from `main`.
-2. Add tests, update the docs the change touches, and add an entry under `[Unreleased]` in `CHANGELOG.md` for anything a user can see.
+2. Add tests, update the docs the change touches, and add an entry for anything a user can see on the [release notes](https://riipandi.github.io/kiseri/releases) page (`docsite/docs/0.x/releases.md`): under `## Unreleased`, in the area it belongs to, one line that starts with a verb (Add, Change, Fix, Remove). The format is the "Release notes" rule in `.agents/docs/rules.md`.
 3. Run `just verify`.
 4. Write commits as `type(scope): what changed`, where the type is one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, and the scope is a crate without its prefix (`core`, `sqlite`, `turso`, `postgres`, `cli`).
 5. Open the pull request with the template filled in.

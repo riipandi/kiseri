@@ -1,5 +1,6 @@
 import './index.css';
 import './home.css';
+import './releases.css';
 import { Layout as BaseLayout } from '@rspress/core/theme-original';
 import { Home } from './Home';
 import { VersionSwitcher } from './VersionSwitcher';

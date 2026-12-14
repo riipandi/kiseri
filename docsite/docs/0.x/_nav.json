@@ -1,1 +1,4 @@
-[{ "text": "Guide", "link": "/guide/introduction", "activeMatch": "^/guide/" }]
+[
+  { "text": "Guide", "link": "/guide/introduction", "activeMatch": "^/guide/" },
+  { "text": "Releases", "link": "/releases", "activeMatch": "^/releases" }
+]
