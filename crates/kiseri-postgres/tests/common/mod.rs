@@ -63,16 +63,22 @@ impl Fixture {
 
     /// A pool of `max_size` connections whose callers wait at most `wait` for a free one.
     pub(crate) async fn with_pool(max_size: usize, wait: Duration) -> Self {
+        Self::with_seed(max_size, wait, &[SCHEMA_SQL]).await
+    }
+
+    /// Like `with_pool`, with the statements of `seed` run in the new schema instead of the default tables.
+    pub(crate) async fn with_seed(max_size: usize, wait: Duration, seed: &[&str]) -> Self {
         let url = database_url();
         let schema = format!("kiseri_pg_{}_{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst));
         let (client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
         tokio::spawn(connection);
         client
-            .batch_execute(&format!(
-                r#"create schema "{schema}"; set search_path to "{schema}"; {SCHEMA_SQL}"#
-            ))
+            .batch_execute(&format!(r#"create schema "{schema}"; set search_path to "{schema}""#))
             .await
             .unwrap();
+        for statement in seed {
+            client.batch_execute(statement).await.unwrap();
+        }
 
         let mut config: tokio_postgres::Config = url.parse().unwrap();
         config.options(format!("-c search_path={schema}"));

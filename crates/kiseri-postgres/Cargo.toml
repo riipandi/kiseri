@@ -25,6 +25,7 @@ kiseri = { workspace = true, features = ["macros"] }
 serde_json.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 jiff.workspace = true
+kiseri-conformance.workspace = true
 
 [features]
 default = ["driver"]

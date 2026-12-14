@@ -1,12 +1,12 @@
 ---
 status: approved
 created: 2026-12-14T18:22:18+07:00
-updated: 2026-12-14T19:29:11+07:00
+updated: 2026-12-14T19:36:00+07:00
 phases:
     - id: 1
       title: Conformance harness and query execution cases
-      status: pending
-      note: —
+      status: done
+      note: "kiseri-conformance (Harness, Fixture, Profile, conformance_tests!, seed, 9 cases) runs on SQLite and Postgres. Moved: SQLite execute.rs 7 (select_with_join_where_order_and_limit, select_group_by_having_distinct_offset_and_in_list, a_null_condition_matches_null_rows, take_first_variants, insert_reports_the_row_id_and_count, insert_with_returning_returns_rows, update_and_delete_report_their_counts); Postgres postgres.rs 2 (select_with_where_join_order_limit_and_offset, insert_update_and_delete_report_what_they_changed). Kept: SQLite execute.rs 11, all for phase 2 (storage-class decode, FromRow, syntax, missing table, five constraint kinds, decode error, second statement); Postgres postgres.rs 14, of which phase 2 takes 7 (int binding, numbers and bytes, FromRow, constraint kinds, json, uuid, dates) and the other 7 stay driver-only (debug output, connect, unreachable, malformed URL, busy pool, ten-thousand-row stream, write with returning stream). Start 102 SQLite and 63 Postgres; now 95 and 61 hand-written plus 9 conformance cases per driver. The cases need no product fix."
     - id: 2
       title: Values, row decoding, and error kinds
       status: pending

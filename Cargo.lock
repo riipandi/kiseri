@@ -547,6 +547,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kiseri-conformance"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+]
+
+[[package]]
 name = "kiseri-libsql"
 version = "0.0.0"
 
@@ -567,6 +574,7 @@ dependencies = [
  "futures-core",
  "jiff",
  "kiseri",
+ "kiseri-conformance",
  "serde_json",
  "tokio",
  "tokio-postgres",
@@ -580,6 +588,7 @@ dependencies = [
  "futures-core",
  "jiff",
  "kiseri",
+ "kiseri-conformance",
  "rusqlite",
  "serde_json",
  "tokio",
