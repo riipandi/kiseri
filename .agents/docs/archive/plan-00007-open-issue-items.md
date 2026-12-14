@@ -1,44 +1,46 @@
 ---
-status: awaiting-approval
+status: done
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T20:52:55+07:00
+updated: 2026-12-15T00:17:54+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
-      status: pending
-      note: —
+      status: done
+      note: "`unary_operation` spaces a `-` before an operand that starts with `-`; snapshots on both dialects; K70; issue-00001 resolved"
     - id: 2
       title: Decode errors name the variant, not the integer
-      status: pending
-      note: —
+      status: done
+      note: "`bool` and the integer decoders no longer put the number in the message; issue-00002 item resolved"
     - id: 3
       title: Cancel threads stop when the SQLite worker is gone
-      status: pending
-      note: —
+      status: done
+      note: "the worker's drop guard sets `Inner::worker_gone` and the cancel loop stops on it; unit test kills the worker; issue-00002 item resolved"
     - id: 4
       title: A deadline for Postgres cleanup tasks
       status: cancelled
       note: moved to plan-00008 (owner, 2026-12-14), which adds the deadline through the runtime trait's timer instead of tokio's `time` feature
     - id: 5
       title: The introspector hides a renamed migration table
-      status: pending
-      note: —
+      status: done
+      note: "`DatabaseMetadataOptions::migration_table` hides the configured table in both introspectors (name bound; `schema.table` form; SQLite honors `main` only); conformance case on both drivers; K71; issue-00004 resolved"
     - id: 6
       title: Measure the hot-path copies and the prepare round trip
-      status: pending
-      note: —
+      status: done
+      note: "`just bench` runs the ignored timing tests of both drivers in release; numbers in issue-00002: the SQLite clone is half the driver overhead of a 1 MiB value and nothing for a small one, the Postgres prepare is about half the per-query time on localhost; the item stays considering with a trigger"
     - id: 7
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: "schema.md documents `migration_table` (and the struct literal now needs `..Default::default()`), migrations.md points to it, CHANGELOG has the four lines; the cleanup deadline is not documented because phase 4 moved to plan-00008; the decode, unary minus, and cancellation pages already matched the tree"
+
     - id: 8
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: "K70 and K71 match the tree; architecture.md, rust.md updated (SQLite cancel thread, case counts 87 and 90, decode text, K71 name check); issue-00001 and issue-00004 archived, issue-00002 stays (two items considering); handover-00007 written, handover-00006 archived"
+
     - id: 9
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "`just verify` (715 tests), `just test-sqlite`, `just test-pg` three runs, `just hack`, `cargo nextest run -p kiseri`, `just bench`, `rumdl check`, `just docsite-build` green; `just hack` first failed on the ungated Postgres bench test, fixed by gating it on the `driver` feature; live CLI run with `table = \"schema_history\"`: `migration:run` records into it, `migration:fresh` drops it with the rest, no `kiseri_migration` created; the CLI matrix row was corrected"
 ---
 
 # Close the open items of issues 1, 2, and 4
@@ -60,7 +62,7 @@ Three issue files still carry open or parked items that the owner wants settled 
 
 - **P1: a unary minus is followed by a space when its operand's text starts with `-`.** Text that does not start with `-` stays as it is (`-x`), so no existing snapshot changes. This differs from Kysely, which writes `--1`, so it gets a K-row.
 
-- **P2: decode errors for `bool` and the integers say `found an integer`.** They no longer show the number. This matches the other decode messages, and no database value reaches a log.
+- **P2: decode errors for `bool` and the integers say `found integer`.** They no longer show the number, and `bool` words it through `mismatch` like every other type. This matches the other decode messages, and no database value reaches a log.
 
 - **P3: a cancel thread ends when the worker is gone.** It ends once its send to the worker fails, or once the driver marks the worker dead in `Inner`; the executor picks whichever needs less code. The test kills the worker through a `#[cfg(test)]` hook in the crate's unit tests, never through a public item.
 
@@ -73,6 +75,10 @@ Three issue files still carry open or parked items that the owner wants settled 
   - Postgres with one statement repeated, with the extra prepare in place.
 
   The numbers go into issue-00002, and the item stays `considering` with a trigger based on them. No statement cache is built in this plan.
+
+## Approval
+
+The owner approved every remaining phase (1 to 3 and 5 to 9) on 2026-12-14. Phase 4 stays cancelled; it moved to plan-00008.
 
 ## Owner picks (decided 2026-12-14)
 
@@ -97,7 +103,7 @@ Three issue files still carry open or parked items that the owner wants settled 
 4. **A deadline for Postgres cleanup tasks (cancelled; moved to plan-00008).** P4, with the stalled-connection unit test. `cargo tree -p kiseri-postgres -e features` shows `time` on tokio. Resolve the issue-00002 item. _Commit: `fix(postgres): give cleanup tasks a deadline`._
 5. **The introspector hides a renamed migration table.** P5 in `crates/kiseri/src/introspection/mod.rs`, in both introspectors, and in the CLI's introspection calls. Add a conformance case in `kiseri-conformance`: a renamed table is hidden, listed with `with_internal_tables`, and the default name shows when a renamed one is configured. Add the K-row and resolve issue-00004. _Commit: `feat(core): hide a renamed migration table from the introspector`._
 6. **Measure the hot-path copies and the prepare round trip.** P6: the timing tests and `just bench`, with the numbers recorded in issue-00002 together with the machine and the build profile. _Commit: `test: time the driver hot paths`._
-7. **Docsite sync.** Update `docsite/docs/` where it describes introspection options, decode errors, or cancellation cleanup; check each page and update it only where it now says less than the tree, or something different. Run every changed Rust snippet. Add a CHANGELOG `[Unreleased]` line for P1, P2, P4, and P5. Validation: `just docsite-build`, `rumdl check`. _Commit: `docs: describe the renamed migration table option and the cleanup deadline`._
+7. **Docsite sync.** Update `docsite/docs/` where it describes introspection options, decode errors, or cancellation cleanup; check each page and update it only where it now says less than the tree, or something different. Run every changed Rust snippet. Add a CHANGELOG `[Unreleased]` line for P1, P2, P3, and P5 (P4 moved to plan-00008, so no deadline is documented). Validation: `just docsite-build`, `rumdl check`. _Commit: `docs: describe the renamed migration table option`._
 8. **Agent docs sync, ledger close, handover.** Update `architecture.md` (the K-rows), `rust.md`, and `shape.md` (`just bench`). Close or archive the issue files whose items are all settled, update the index rows, and write the next handover. _Commit: `docs: close plan-00007`._
 9. **Final validation.** Run the matrix below. _Commit: none if green._
 
@@ -110,7 +116,7 @@ Three issue files still carry open or parked items that the owner wants settled 
 | Postgres | `just test-pg`, three runs | no flake |
 | Features | `just hack` | every feature combination builds |
 | Snapshots | `cargo nextest run -p kiseri` | the unary minus snapshots on both dialects |
-| CLI | a live `kiseri` run against a scratch SQLite database under `/tmp` with `table = "schema_history"` | the introspection output omits `schema_history` |
+| CLI | a live `kiseri` run against a scratch SQLite database under `/tmp` with `table = "schema_history"` | `migration:run` records into `schema_history`; `migration:fresh`, the CLI's only introspection call, lists it with `with_internal_tables` and drops it (corrected 2026-12-15: the CLI never lists tables with hiding on, so "omits" was a wrong expectation) |
 | Bench | `just bench` | runs, prints its timings, and the numbers are in issue-00002 |
 
 ## Explicitly out of scope

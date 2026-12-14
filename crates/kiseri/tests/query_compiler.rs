@@ -553,6 +553,31 @@ fn unary_operators() {
 }
 
 #[test]
+fn unary_minus_over_a_negative_immediate_is_spaced() {
+    let minus = |operand| {
+        ExpressionNode::UnaryOperation(UnaryOperationNode {
+            operator: OperatorNode { operator: Op::Minus },
+            operand: Box::new(operand),
+        })
+    };
+    // `--1` would be a line comment on both dialects.
+    check_same(
+        &select_where(op(col("id"), Op::Eq, minus(lit(-1)))),
+        r#"select "id" from "wizard" where "id" = - -1"#,
+    );
+    check(
+        &select_where(op(col("id"), Op::Eq, minus(val(-1)))),
+        r#"select "id" from "wizard" where "id" = -$1"#,
+        r#"select "id" from "wizard" where "id" = -?"#,
+        vec![Value::I64(-1)],
+    );
+    check_same(
+        &select_where(op(minus(minus(col("id"))), Op::Lt, lit(0))),
+        r#"select "id" from "wizard" where - -"id" < 0"#,
+    );
+}
+
+#[test]
 fn insert_with_columns_and_primitive_rows() {
     let values = ValuesNode {
         values: vec![

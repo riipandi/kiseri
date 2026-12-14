@@ -266,7 +266,26 @@ house (view: false)
 
 A column carries `name`, `data_type`, `data_type_schema`, `is_nullable`, `is_auto_incrementing`, `has_default_value`, and `comment`. The type is the name the database reports, so Postgres says `int4` where you wrote `integer`. A table carries `name`, `schema`, `is_view`, `is_foreign`, and `columns`.
 
-`get_tables()` leaves out the migrator's own table (`kiseri_migration`) and SQLite's internal `sqlite_` tables. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true })` includes them. The call runs through whichever handle you call it on, so `trx.introspection()` sees the uncommitted changes of a transaction.
+`get_tables()` leaves out the migrator's own table (`kiseri_migration`) and SQLite's internal `sqlite_` tables. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() })` includes them. The call runs through whichever handle you call it on, so `trx.introspection()` sees the uncommitted changes of a transaction.
+
+If you renamed the migrator's table with `.table(...)`, tell the introspector the same name through `migration_table`, or it lists that table like any other. It takes `table` or `schema.table`, as `.table(...)` does:
+
+```rust
+use kiseri::introspection::DatabaseMetadataOptions;
+
+db.schema().create_table("spell_log").add_column("name", "text").execute().await?;
+db.schema().create_table("wizard").add_column("name", "text").execute().await?;
+
+let options = DatabaseMetadataOptions {
+    migration_table: Some("spell_log".to_owned()),
+    ..Default::default()
+};
+for table in db.introspection().get_tables_with(options).await? {
+    println!("{}", table.name);
+}
+```
+
+`spell_log` is left out and `wizard` is listed. With `migration_table` set, `kiseri_migration` is no longer hidden, so a table of that name shows. On Postgres a name without a schema hides that table in every schema, and `schema.table` hides it in that schema only. SQLite has no schemas: `main.spell_log` hides `spell_log`, and any other schema name hides nothing. `with_internal_tables: true` lists every table whatever `migration_table` says. A name that is empty or has more than two parts gives `Error::InvalidReference`.
 
 ## What is not here yet
 

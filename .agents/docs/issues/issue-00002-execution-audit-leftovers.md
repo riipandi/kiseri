@@ -1,8 +1,8 @@
 ---
-status: open
+status: considering
 created: 2026-12-12T23:25:29+07:00
-updated: 2026-12-12T23:25:29+07:00
-summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782 and four low or informational items stay open, none of which changes behavior without a decision."
+updated: 2026-12-15T00:06:50+07:00
+summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782, two more are resolved (a dead SQLite worker, integers in decode errors; plan-00007), and two stay considering with triggers: the Postgres cleanup deadline (plan-00008) and the hot-path copies (measured by plan-00007 phase 6)."
 count: 7
 ---
 
@@ -36,32 +36,42 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
 
 ## Postgres cleanup tasks have no deadline
 
-- status: considering (trigger: the owner picks `connect_with` options or a tokio `time` feature for `kiseri-postgres`)
+- status: considering (trigger: plan-00008 phase 4)
   area: kiseri-postgres/driver
   summary: `settle` and `abort` await the server with no timeout (`crates/kiseri-postgres/src/driver.rs:198`, `driver.rs:213`), and `spawn_cleanup` drops the `JoinHandle` (`driver.rs:179`). If a connection stalls (a dead network with no TCP reset), the task holds one pooled client until the OS gives up, so a burst of dropped queries on a dead link can drain the pool; callers then get `ConnectionBusy` after five seconds. A `tokio::time::timeout` that discards the client needs tokio's `time` feature, which the workspace does not enable (`Cargo.toml:40`). Not reproduced.
-  plan: none yet
-  trigger: a decision on `connect_with` (architecture.md, open decision 2) or on a cleanup timeout; add the timeout with a test that stalls a connection.
+  plan: plan-00008 phase 4 (moved there from plan-00007 phase 4, which was cancelled, 2026-12-14); it sets the deadline through the runtime trait's `sleep`, so tokio's `time` feature is not added.
+  trigger: plan-00008 is approved and its phase 4 lands, with a test that stalls a connection.
 
 ## A dead SQLite worker keeps cancel threads spinning
 
-- status: considering (trigger: the first report of a worker panic, or a change that lets caller code run on the worker)
+- status: resolved (plan-00007 phase 3)
   area: kiseri-sqlite/driver
-  summary: the cancel thread loops until `finished >= seq` or the driver is dropped (`crates/kiseri-sqlite/src/driver.rs:463`). If the worker thread died (a panic inside `rusqlite`), `finished` never advances and each aborted query leaves a thread that wakes every 5 ms for as long as a driver clone lives. Nothing but `rusqlite` and kiseri's own code runs on the worker, so this needs a library bug. Read from the code, not reproduced.
-  plan: none yet
-  trigger: have `send` failure (the worker's receiver is gone) end the loop, or mark the worker dead in `Inner`.
+  summary: the cancel thread looped until `finished >= seq` or the driver was dropped. If the worker thread died (a panic inside `rusqlite`), `finished` never advanced and each aborted query left a thread that woke every 5 ms for as long as a driver clone lived. Nothing but `rusqlite` and kiseri's own code runs on the worker, so this needed a library bug. Read from the code, not reproduced outside the test.
+  resolution: the worker thread sets `Inner::worker_gone` through a drop guard when it ends, a panic included, and the cancel loop stops on it (`crates/kiseri-sqlite/src/driver.rs:481`). Test: `a_cancel_thread_ends_when_the_worker_is_gone` (`crates/kiseri-sqlite/src/driver.rs:559`) kills the worker, aborts a query that never finished while a driver handle is alive, and waits for the cancel thread to free the gate; it fails (5 s timeout) with the new condition removed. `just verify` and `just test-sqlite` green.
+  trigger: None, closed.
 
 ## Hot-path copies and a prepare round trip
 
 - status: considering (trigger: a benchmark that shows the cost)
   area: kiseri-sqlite, kiseri-postgres
   summary: SQLite clones the SQL and every text or blob parameter to hand them to the worker thread (`crates/kiseri-sqlite/src/driver.rs:377`, `driver.rs:405`, `crates/kiseri-sqlite/src/worker.rs:29`), because the command is `'static` and the trait lends `&CompiledQuery`. Postgres prepares every statement before running it, a round trip per query (`crates/kiseri-postgres/src/driver.rs:410`, `driver.rs:557`, `driver.rs:614`), by the choice recorded in D46 (a bounded cache is a later change). No measurement was taken; these are opportunities, not claims of a speedup.
-  plan: none yet
-  trigger: a benchmark, or the bounded statement cache for Postgres.
+  plan: plan-00007 phase 6 measured both with `just bench` (`crates/kiseri-sqlite/tests/bench.rs`, `crates/kiseri-postgres/tests/bench.rs`); nothing was changed on the hot path.
+  measured: Apple M2 Pro (`arm64`), release profile (`cargo test --release`, no LTO), SQLite in memory, Postgres 18.7 in the `kiseri-pgsql-1` container on localhost; microseconds per run, three runs, typical value.
+
+  | Case | Through the driver | Directly (`rusqlite`, or the client) | One clone of the parameter |
+  | --- | --- | --- | --- |
+  | SQLite, small text (16 B) | 3.4 | 0.16 | 0.02 |
+  | SQLite, large text (1 MiB) | 50 to 54 | 17 | 17 |
+  | SQLite, large blob (1 MiB) | 49 to 56 | 17 | 17 |
+  | Postgres, one statement repeated | 285 to 296 | 116 to 126 (prepared once), 259 to 281 (prepared each run) | |
+
+  reading: for a small value the driver costs 3.2 us over `rusqlite` and the clone is 0.02 us of that, so the copy is not the cost: the thread hop and the reply channel are. A 1 MiB text or blob adds about 33 us over `rusqlite`, and one clone of it takes 17 us, so about half of the driver's extra time on a large value is the copy. On Postgres the prepare round trip is about 140 us of 290 us per query on localhost, close to half, and the driver adds about 20 us (compile, pool) over the client that prepares each run; a cache that skips the prepare would roughly halve the latency of a repeated statement here and save one round trip anywhere.
+  trigger: a workload that binds values of 1 MiB or more at a high rate (the SQLite copy is half of its overhead), or any workload of many short statements on Postgres, where the prepare is about half the per-query time (the bounded statement cache of D46). Re-run `just bench` on the target machine first.
 
 ## Decode errors echo an integer
 
-- status: considering (trigger: a request to treat every decoded value as sensitive)
+- status: resolved (plan-00007 phase 2)
   area: kiseri/row
-  summary: `FromValue` for `bool` and the integer types names the integer it read (`crates/kiseri/src/row.rs:194`, `row.rs:206`), while every other decode message names only the variant (`kind`, `row.rs:154`). The value comes from the caller's own database and the caller asked for it, so this is informational (low): an error that is logged would show, for example, a salary column read as `bool`.
-  plan: none yet
-  trigger: drop the number from both messages (`found an integer`) if the owner wants uniform treatment; the tests at `row.rs:339` and `row.rs:343` match on the current text.
+  summary: `FromValue` for `bool` and the integer types named the integer it read, while every other decode message names only the variant (`kind`). The value comes from the caller's own database and the caller asked for it, so this was informational (low): an error that is logged would show, for example, a salary column read as `bool`.
+  resolution: the messages are `expected bool, found integer` (from `mismatch`, as for every other type) and `the integer is out of range for i8` (`crates/kiseri/src/row.rs:194`, `row.rs:205`); no database value reaches an error text. Test: `integer_decode_errors_leave_the_number_out` (`crates/kiseri/src/row.rs:347`); the out-of-range tests in `row.rs` and `crates/kiseri/tests/execute.rs:297` match the new text; `just verify`, `just test-sqlite`, `just test-pg` green.
+  trigger: None, closed.

@@ -22,6 +22,7 @@ fn creates_the_migration_table_with_the_recorded_columns() {
     block_on(Migrator::new(&db, [migration]).migrate_to_latest()).unwrap();
     let columns: Vec<_> = block_on(db.introspection().get_tables_with(DatabaseMetadataOptions {
         with_internal_tables: true,
+        ..Default::default()
     }))
     .unwrap()
     .into_iter()

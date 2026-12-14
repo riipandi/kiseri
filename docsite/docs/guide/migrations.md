@@ -314,7 +314,7 @@ The `Migrator` creates `kiseri_migration` on the first run, with this shape:
 | `executed_at` | `timestamp` | When it ran, from the database's `current_timestamp`, so every machine shares one clock |
 | `execution_time_ms` | `integer` | How long it took |
 
-`.table("name")` on the `Migrator` picks another table name, or `schema.table`. A name without a schema is created in, and read from, the connection's current schema on Postgres. `get_tables()` leaves a table named `kiseri_migration` out unless you ask for internal tables. A table you renamed with `.table(...)` is listed like any other.
+`.table("name")` on the `Migrator` picks another table name, or `schema.table`. A name without a schema is created in, and read from, the connection's current schema on Postgres. `get_tables()` leaves a table named `kiseri_migration` out unless you ask for internal tables. A table you renamed with `.table(...)` is listed like any other unless you pass the same name as `DatabaseMetadataOptions::migration_table` to `get_tables_with`: [Schema builders](/guide/schema#read-the-schema) shows how.
 
 ## Where to go next
 

@@ -176,6 +176,7 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
         .introspection()
         .get_tables_with(DatabaseMetadataOptions {
             with_internal_tables: true,
+            migration_table: Some(migration_table.to_owned()),
         })
         .await?;
     let objects = in_current_schema(session, found).await?;

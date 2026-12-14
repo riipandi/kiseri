@@ -110,6 +110,7 @@ pub async fn the_migration_table_has_the_recorded_columns(f: &Fixture) {
     Migrator::new(&f.db, [owl()]).migrate_to_latest().await.unwrap();
     let options = DatabaseMetadataOptions {
         with_internal_tables: true,
+        ..Default::default()
     };
     let table = tables_of(f, options)
         .await

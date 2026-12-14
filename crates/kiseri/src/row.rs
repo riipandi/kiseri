@@ -191,7 +191,6 @@ impl FromValue for bool {
             Value::Bool(b) => Ok(*b),
             Value::I64(0) => Ok(false),
             Value::I64(1) => Ok(true),
-            Value::I64(n) => Err(format!("expected bool, found the integer {n}")),
             _ => mismatch(value, "bool"),
         }
     }
@@ -203,7 +202,7 @@ macro_rules! integers {
             fn from_value(value: &Value) -> std::result::Result<Self, String> {
                 match value {
                     Value::I64(n) => <$ty>::try_from(*n)
-                        .map_err(|_| format!("the integer {n} is out of range for {}", stringify!($ty))),
+                        .map_err(|_| format!("the integer is out of range for {}", stringify!($ty))),
                     _ => mismatch(value, stringify!($ty)),
                 }
             }
@@ -340,8 +339,18 @@ mod tests {
         ));
         assert!(matches!(
             i64::from_value(&Value::I64(-1)).and_then(|n| u64::from_value(&Value::I64(n))),
-            Err(message) if message.contains("u64")
+            Err(message) if message == "the integer is out of range for u64"
         ));
+    }
+
+    #[test]
+    fn integer_decode_errors_leave_the_number_out() {
+        assert_eq!(
+            bool::from_value(&Value::I64(1234)),
+            Err("expected bool, found integer".to_owned())
+        );
+        let message = i8::from_value(&Value::I64(1234)).unwrap_err();
+        assert!(!message.contains("1234"), "{message}");
     }
 
     #[test]

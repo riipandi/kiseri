@@ -116,6 +116,7 @@ impl Project {
         let tables = runtime
             .block_on(db.introspection().get_tables_with(DatabaseMetadataOptions {
                 with_internal_tables: true,
+                ..Default::default()
             }))
             .unwrap();
         tables.into_iter().map(|table| table.name).collect()
@@ -245,6 +246,7 @@ impl ScratchDatabase {
         let mut tables: Vec<String> = runtime
             .block_on(db.introspection().get_tables_with(DatabaseMetadataOptions {
                 with_internal_tables: true,
+                ..Default::default()
             }))
             .unwrap()
             .into_iter()

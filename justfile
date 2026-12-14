@@ -139,6 +139,12 @@ test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
     cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored
 
+[doc('Time the driver hot paths: SQLite parameter sizes, a repeated Postgres statement (needs DATABASE_URL)')]
+[group('quality')]
+bench *args: kache
+    @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
+    cargo test --release -p kiseri-sqlite -p kiseri-postgres --all-features --test bench {{ args }} -- --ignored --nocapture
+
 [doc('Build the docs, warnings as errors')]
 [group('quality')]
 doc *args: kache
