@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-12T23:25:29+07:00
-updated: 2026-12-14T22:16:57+07:00
+updated: 2026-12-14T23:58:46+07:00
 summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782 and four low or informational items stay open, none of which changes behavior without a decision."
 count: 7
 ---
@@ -55,8 +55,18 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
 - status: considering (trigger: a benchmark that shows the cost)
   area: kiseri-sqlite, kiseri-postgres
   summary: SQLite clones the SQL and every text or blob parameter to hand them to the worker thread (`crates/kiseri-sqlite/src/driver.rs:377`, `driver.rs:405`, `crates/kiseri-sqlite/src/worker.rs:29`), because the command is `'static` and the trait lends `&CompiledQuery`. Postgres prepares every statement before running it, a round trip per query (`crates/kiseri-postgres/src/driver.rs:410`, `driver.rs:557`, `driver.rs:614`), by the choice recorded in D46 (a bounded cache is a later change). No measurement was taken; these are opportunities, not claims of a speedup.
-  plan: none yet
-  trigger: a benchmark, or the bounded statement cache for Postgres.
+  plan: plan-00007 phase 6 measured both with `just bench` (`crates/kiseri-sqlite/tests/bench.rs`, `crates/kiseri-postgres/tests/bench.rs`); nothing was changed on the hot path.
+  measured: Apple M2 Pro (`arm64`), release profile (`cargo test --release`, no LTO), SQLite in memory, Postgres 18.7 in the `kiseri-pgsql-1` container on localhost; microseconds per run, three runs, typical value.
+
+  | Case | Through the driver | Directly (`rusqlite`, or the client) | One clone of the parameter |
+  | --- | --- | --- | --- |
+  | SQLite, small text (16 B) | 3.4 | 0.16 | 0.02 |
+  | SQLite, large text (1 MiB) | 50 to 54 | 17 | 17 |
+  | SQLite, large blob (1 MiB) | 49 to 56 | 17 | 17 |
+  | Postgres, one statement repeated | 285 to 296 | 116 to 126 (prepared once), 259 to 281 (prepared each run) | |
+
+  reading: for a small value the driver costs 3.2 us over `rusqlite` and the clone is 0.02 us of that, so the copy is not the cost: the thread hop and the reply channel are. A 1 MiB text or blob adds about 33 us over `rusqlite`, and one clone of it takes 17 us, so about half of the driver's extra time on a large value is the copy. On Postgres the prepare round trip is about 140 us of 290 us per query on localhost, close to half, and the driver adds about 20 us (compile, pool) over the client that prepares each run; a cache that skips the prepare would roughly halve the latency of a repeated statement here and save one round trip anywhere.
+  trigger: a workload that binds values of 1 MiB or more at a high rate (the SQLite copy is half of its overhead), or any workload of many short statements on Postgres, where the prepare is about half the per-query time (the bounded statement cache of D46). Re-run `just bench` on the target machine first.
 
 ## Decode errors echo an integer
 

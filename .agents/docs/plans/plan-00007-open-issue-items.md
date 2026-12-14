@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T23:50:46+07:00
+updated: 2026-12-14T23:58:46+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -25,8 +25,8 @@ phases:
       note: "`DatabaseMetadataOptions::migration_table` hides the configured table in both introspectors (name bound; `schema.table` form; SQLite honors `main` only); conformance case on both drivers; K71; issue-00004 resolved"
     - id: 6
       title: Measure the hot-path copies and the prepare round trip
-      status: pending
-      note: —
+      status: done
+      note: "`just bench` runs the ignored timing tests of both drivers in release; numbers in issue-00002: the SQLite clone is half the driver overhead of a 1 MiB value and nothing for a small one, the Postgres prepare is about half the per-query time on localhost; the item stays considering with a trigger"
     - id: 7
       title: Docsite sync
       status: pending
