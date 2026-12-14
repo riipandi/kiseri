@@ -85,6 +85,15 @@ cargo test -p kiseri-sqlite --all-features --test conformance
 cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored
 ```
 
+## Adding an example
+
+Examples are crates under `examples/`; `examples/README.md` ("Layout") has the Cargo conventions.
+
+- Name the folder `sqlite-<topic>` or `postgres-<topic>`, and the package `example-<folder>`.
+- Give the folder a `README.md` with what it shows, the run command, and a sample of the output.
+- Add the example to the [Examples page](https://riipandi.github.io/kiseri/guide/examples) (`docsite/docs/0.x/guide/examples.md`) and to `examples/README.md`, in the same topic group and with the same one-sentence description, so the two lists agree.
+- Run `cargo run -p example-<folder>` before you open the pull request.
+
 ## Pull requests
 
 1. Branch from `main`.
