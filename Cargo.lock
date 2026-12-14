@@ -224,6 +224,109 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
+name = "example-sqlite-basic"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-filtering-and-sorting"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-from-row"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-insert-update-delete"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-joins"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-migrations"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-raw-sql"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-schema-and-introspection"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-streaming"
+version = "0.0.0"
+dependencies = [
+ "futures-core",
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-transactions"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-sqlite",
+ "tokio",
+]
+
+[[package]]
+name = "example-sqlite-value-types"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "kiseri",
+ "kiseri-sqlite",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

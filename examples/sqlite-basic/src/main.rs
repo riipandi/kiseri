@@ -1,7 +1,7 @@
 //! The first steps: open a database, create a table with the schema builder, insert rows, select
 //! them, and read the values out of a `Row`.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 01_basic`.
+//! Run it with `cargo run -p example-sqlite-basic`.
 
 use kiseri::Kiseri;
 use kiseri::dialect::sqlite::SqliteDialect;

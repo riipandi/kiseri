@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cli`: `migration:create` (a template from the name, `--timestamp`, `--rust`), `migration:run` (`--seed`, `--allow-unordered`, `--ignore-checksum`), `migration:rollback` (the last batch, `--step N`, `--to <name>`), `migration:reset`, `migration:fresh`, `migration:status`, and `migration:fix`. `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` ask for the database name unless it is local or `--force` is given; without a terminal they fail before connecting.
 - `cli`: `seed:create` and `seed:run` (`--only <name>`), SQL files run in name order, each in its own transaction. `database:create`, `database:drop`, and `database:reset` for Postgres (through the `postgres` database) and SQLite files. `kiseri sql "<query>"` prints a text table, or one JSON array of row objects with `--json`.
 - `cli`: a folder with Rust migrations goes to the command in `[migrations] runner`, a binary of yours that calls `kiseri_cli::run(kiseri::migrations!("migrations"))`. `kiseri-cli` is also a library (`Cli`, `Command`, `MigrationCommand`, `SeedCommand`, `DatabaseCommand`, `GlobalArgs`, `Context`, `execute`, `run`, `CliError`), so your own clap CLI can `#[command(flatten)]` its commands.
-- `sqlite`: eleven runnable examples in `crates/kiseri-sqlite/examples/`, from a first query to joins, `FromRow`, transactions, raw SQL, schema builders, migrations, streaming, and the `json`, `uuid`, and `jiff` value types.
+- `sqlite`: eleven runnable example crates in `examples/` (`example-sqlite-basic` and ten more), from a first query to joins, `FromRow`, transactions, raw SQL, schema builders, migrations, streaming, and the `json`, `uuid`, and `jiff` value types.
 
 ### Changed
 

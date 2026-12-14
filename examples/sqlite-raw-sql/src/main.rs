@@ -2,7 +2,7 @@
 //! you wrote, `AssertSqlSafe` for text you built, a plain bound value for anything that comes from
 //! outside, and `sql::id` for an identifier that does.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 07_raw_sql`.
+//! Run it with `cargo run -p example-sqlite-raw-sql`.
 
 use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::sql::{self, AssertSqlSafe};

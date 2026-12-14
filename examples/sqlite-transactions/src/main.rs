@@ -1,7 +1,7 @@
 //! Transactions: a closure that commits on `Ok` and rolls back on `Err`, a rollback you can see,
 //! and a transaction you end yourself, with a savepoint to undo part of it.
 //!
-//! Run it with `cargo run -p kiseri-sqlite --example 06_transactions`.
+//! Run it with `cargo run -p example-sqlite-transactions`.
 
 use kiseri::dialect::sqlite::SqliteDialect;
 use kiseri::{Error, Kiseri};

@@ -34,7 +34,7 @@ The SQL itself is compiled by `kiseri`; this crate only executes it.
 
 ## Examples
 
-Eleven runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/crates/kiseri-sqlite/examples) go from a first query to joins, transactions, raw SQL, migrations, and streaming. Run one with `cargo run -p kiseri-sqlite --example 01_basic`.
+Eleven runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples) go from a first query to joins, transactions, raw SQL, migrations, and streaming. Run one with `cargo run -p example-sqlite-basic`.
 
 ## License
 
