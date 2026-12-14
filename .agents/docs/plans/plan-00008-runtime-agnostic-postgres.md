@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-14T20:52:55+07:00
+updated: 2026-12-15T01:47:02+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
@@ -109,6 +109,10 @@ kiseri says it is runtime-agnostic, and today that is true for `kiseri` and `kis
 - **Q2:** `deadpool`'s core with kiseri's own `Manager`. Rejected: a pool written from scratch (about 200 to 300 lines to maintain).
 - **Q3:** a builder. Rejected: exposing `deadpool::managed::Pool<Manager>` (deadpool's version would become part of kiseri's public API).
 - **Q4:** plan-00007's cleanup deadline moves here, built on `Runtime::sleep`. Rejected: tokio's `time` now and a rework later.
+
+## Approval
+
+The owner approved phases 1 to 4 on 2026-12-15. Phases 5 to 8 wait for a later go-ahead.
 
 ## Execution rules
 
