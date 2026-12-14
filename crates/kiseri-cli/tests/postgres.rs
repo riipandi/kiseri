@@ -243,3 +243,32 @@ fn sql_counts_affected_rows_and_reports_the_server_message_on_an_error() {
     assert!(run.stderr.contains("syntax error"), "{}", run.stderr);
     assert_eq!(database.tables(), ["wizard"]);
 }
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn sql_decodes_timestamps_dates_uuids_and_json() {
+    let (project, _database) = project("pg_sql_types");
+    let query = "select now() as sorted_at, '2026-12-14 05:30:00+00'::timestamptz as ts, \
+                 '2026-12-14 05:30:00'::timestamp as dt, '1991-07-31'::date as born, '05:30:00'::time as at, \
+                 '67e55044-10b1-426f-9247-bb680e5fe0c8'::uuid as id, \
+                 '{\"owls\": [1, 2], \"house\": \"Gryffindor\"}'::jsonb as doc";
+    let json = project.kiseri(&["sql", query, "--json"]).ok();
+    assert!(json.stdout.starts_with("[{\"sorted_at\":\"20"), "{}", json.stdout);
+    let rest = &json.stdout[json.stdout.find(",\"ts\"").unwrap()..];
+    assert_eq!(
+        rest,
+        ",\"ts\":\"2026-12-14T05:30:00Z\",\"dt\":\"2026-12-14T05:30:00\",\"born\":\"1991-07-31\",\"at\":\"05:30:00\",\
+         \"id\":\"67e55044-10b1-426f-9247-bb680e5fe0c8\",\"doc\":{\"house\":\"Gryffindor\",\"owls\":[1,2]}}]\n"
+    );
+    let now = project.kiseri(&["sql", "select now() as sorted_at"]).ok();
+    let value = now.lines()[2].to_owned();
+    assert!(value.ends_with('Z') && value.contains('T'), "{value}");
+    let table = project.kiseri(&["sql", query]).ok();
+    assert!(
+        table.lines()[2].ends_with(
+            "2026-12-14T05:30:00Z  2026-12-14T05:30:00  1991-07-31  05:30:00  67e55044-10b1-426f-9247-bb680e5fe0c8  {\"house\":\"Gryffindor\",\"owls\":[1,2]}"
+        ),
+        "{}",
+        table.stdout
+    );
+}

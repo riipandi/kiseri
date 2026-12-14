@@ -61,10 +61,14 @@ fn cell(value: &Value) -> String {
         Value::F64(number) => format!("{number:?}"),
         Value::Text(text) => text.replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t"),
         Value::Bytes(bytes) => hex(bytes),
-        // A build of `kiseri` with more value types (json, uuid, jiff) has no case of its own
-        // here yet; their `Debug` text is still readable.
-        #[allow(unreachable_patterns)]
-        other => format!("{other:?}"),
+        // Dates, times, and instants print as ISO 8601 (an instant as RFC 3339 in UTC), a UUID
+        // hyphenated, and a JSON document compact.
+        Value::Date(date) => date.to_string(),
+        Value::Time(time) => time.to_string(),
+        Value::DateTime(datetime) => datetime.to_string(),
+        Value::Timestamp(timestamp) => timestamp.to_string(),
+        Value::Uuid(uuid) => uuid.to_string(),
+        Value::Json(json) => json.to_string(),
     }
 }
 
@@ -146,8 +150,13 @@ fn json_value(value: &Value) -> String {
         Value::F64(number) => serde_json::to_string(number).unwrap_or_else(|_| "null".to_owned()),
         Value::Text(text) => json_text(text),
         Value::Bytes(bytes) => json_text(&hex(bytes)),
-        #[allow(unreachable_patterns)]
-        other => json_text(&format!("{other:?}")),
+        Value::Date(date) => json_text(&date.to_string()),
+        Value::Time(time) => json_text(&time.to_string()),
+        Value::DateTime(datetime) => json_text(&datetime.to_string()),
+        Value::Timestamp(timestamp) => json_text(&timestamp.to_string()),
+        Value::Uuid(uuid) => json_text(&uuid.to_string()),
+        // A document stays a document, not a string holding one.
+        Value::Json(json) => json.to_string(),
     }
 }
 
@@ -216,5 +225,27 @@ mod tests {
         assert_eq!(text(render(&QueryResult::default(), false)), "(0 rows)\n");
         assert_eq!(text(render(&QueryResult::default(), true)), "[]\n");
         assert_eq!(text(render(&changed(3), true)), "note: 3 rows affected");
+    }
+
+    #[test]
+    fn dates_uuids_and_json_print_in_their_standard_forms() {
+        let values = [
+            Value::Date("2026-12-14".parse().unwrap()),
+            Value::Time("05:30:00".parse().unwrap()),
+            Value::DateTime("2026-12-14T05:30:00".parse().unwrap()),
+            Value::Timestamp("2026-12-14T05:30:00Z".parse().unwrap()),
+            Value::Uuid("67e55044-10b1-426f-9247-bb680e5fe0c8".parse().unwrap()),
+            Value::Json(serde_json::json!({"house": "Gryffindor", "owls": [1, 2]})),
+        ];
+        let columns: Arc<[String]> = ["d", "t", "dt", "ts", "id", "doc"].map(String::from).into();
+        let row = Row::new(columns, values.to_vec());
+        assert_eq!(
+            table(std::slice::from_ref(&row)).lines().nth(2).unwrap(),
+            r#"2026-12-14  05:30:00  2026-12-14T05:30:00  2026-12-14T05:30:00Z  67e55044-10b1-426f-9247-bb680e5fe0c8  {"house":"Gryffindor","owls":[1,2]}"#
+        );
+        assert_eq!(
+            json_array(&[row]),
+            r#"[{"d":"2026-12-14","t":"05:30:00","dt":"2026-12-14T05:30:00","ts":"2026-12-14T05:30:00Z","id":"67e55044-10b1-426f-9247-bb680e5fe0c8","doc":{"house":"Gryffindor","owls":[1,2]}}]"#
+        );
     }
 }

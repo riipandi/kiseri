@@ -26,7 +26,7 @@ phases:
     - id: 6
       title: The sql command
       status: done
-      note: "committed 2026-12-14 as feat(cli): run one-off queries with kiseri sql; text table or --json (serde_json writes each value, objects joined by hand to keep column order); a blob is \\x hex; no row count in JSON, it goes to stderr; landed before phase 5, which waits on how seeds reach the core SQL splitter"
+      note: "committed 2026-12-14 as feat(cli): run one-off queries with kiseri sql; text table or --json (serde_json writes each value, objects joined by hand to keep column order); a blob is \\x hex; the CLI turns on the json, uuid, and jiff value types (follow-up commit feat(cli): decode dates, uuids, and json in kiseri sql); no row count in JSON, it goes to stderr; landed before phase 5, which waits on how seeds reach the core SQL splitter"
     - id: 7
       title: Docsite sync
       status: pending

@@ -29,8 +29,10 @@ postgres = ["dep:kiseri-postgres"]
 sqlite = ["dep:kiseri-sqlite"]
 
 [dependencies]
-kiseri.workspace = true
-kiseri-postgres = { workspace = true, optional = true }
+# The `json`, `uuid`, and `jiff` value types are always on: `kiseri sql` prints them, and a Postgres
+# `timestamptz`, `uuid`, or `jsonb` column fails to decode without them.
+kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
+kiseri-postgres = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-sqlite = { workspace = true, optional = true }
 clap.workspace = true
 clap_complete.workspace = true
