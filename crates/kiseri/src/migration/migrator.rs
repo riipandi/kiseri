@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 use super::migration::{Kind, sort_and_check};
 use super::{
-    Migration, MigrationDirection, MigrationError, MigrationInfo, MigrationResult, MigrationState, MigrationStatus,
+    DEFAULT_MIGRATION_TABLE, Migration, MigrationDirection, MigrationError, MigrationInfo, MigrationResult,
+    MigrationState, MigrationStatus,
 };
 use crate::executor::{Pinned, PinnedGuard};
 use crate::operation_node::{ExpressionNode, RawNode, RootNode};
@@ -23,8 +24,6 @@ use crate::{CancelStrategy, Error, Kiseri, Result, Value};
 type InfoHook = Arc<dyn Fn(&MigrationInfo) + Send + Sync>;
 type ResultHook = Arc<dyn Fn(&MigrationResult) + Send + Sync>;
 type FailedHook = Arc<dyn Fn(&MigrationInfo, &Error) + Send + Sync>;
-
-const DEFAULT_TABLE: &str = "kiseri_migration";
 
 /// Runs [`Migration`]s against a database and records them in a table.
 ///
@@ -122,7 +121,7 @@ impl Migrator {
         Self {
             db: db.clone(),
             migrations: migrations.into_iter().collect(),
-            table: DEFAULT_TABLE.to_owned(),
+            table: DEFAULT_MIGRATION_TABLE.to_owned(),
             allow_unordered: false,
             ignore_checksum: false,
             on_migrating: None,
@@ -643,7 +642,8 @@ async fn current_schema(creator: &QueryCreator) -> Result<Option<String>> {
     if creator.introspection().get_schemas().await?.is_empty() {
         return Ok(None);
     }
-    let rows = crate::introspection::query(creator, "select current_schema() as schema", Vec::new()).await?;
+    let rows =
+        crate::introspection::query(creator, AssertSqlSafe("select current_schema() as schema"), Vec::new()).await?;
     let schema = rows
         .first()
         .map(|row| row.get::<Option<String>>("schema"))

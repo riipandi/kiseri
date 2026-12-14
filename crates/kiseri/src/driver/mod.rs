@@ -14,7 +14,7 @@ use std::pin::Pin;
 
 use futures_core::Stream;
 
-pub(crate) use no_driver::NoDriver;
+pub use no_driver::NoDriver;
 
 use crate::{CompiledQuery, Result, Row};
 

@@ -14,6 +14,12 @@ mod results;
 mod source;
 mod sql_parser;
 
+/// The table a [`Migrator`] records applied migrations in unless [`Migrator::table`] says otherwise,
+/// which an introspector hides from `get_tables`.
+///
+/// Since v0.1.0.
+pub const DEFAULT_MIGRATION_TABLE: &str = "kiseri_migration";
+
 pub use error::MigrationError;
 pub use migration::{Migration, MigrationFn};
 pub use migrator::Migrator;

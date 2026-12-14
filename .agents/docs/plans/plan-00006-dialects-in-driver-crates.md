@@ -1,12 +1,12 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-14T20:30:00+07:00
 updated: 2026-12-14T20:45:00+07:00
 phases:
     - id: 1
       title: Core API a dialect outside the core needs
-      status: pending
-      note: —
+      status: done
+      note: NoDriver public (Debug, Clone, Default); migration::DEFAULT_MIGRATION_TABLE replaces the private MIGRATION_TABLE and the migrator's own constant; introspection::query public with AssertSqlSafe<&'static str>, so the catalog and lock statements became literals (concat! macros per variant, same text). just verify 702 nextest + 49 doc tests, snapshots unchanged
     - id: 2
       title: Move the SQLite dialect into kiseri-sqlite
       status: pending

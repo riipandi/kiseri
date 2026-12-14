@@ -21,7 +21,7 @@ Found while removing the Postgres test mutex (issue-00003 fix) and while writing
 ## The introspector hides only the default migration table name
 
 - status: open
-  area: kiseri/introspection (`MIGRATION_TABLE`, `crates/kiseri/src/introspection/mod.rs:18`)
+  area: kiseri/introspection (`DEFAULT_MIGRATION_TABLE`, `crates/kiseri/src/migration/mod.rs:21`)
   summary: `get_tables` leaves out `kiseri_migration`, a constant, unless `with_internal_tables` is set (`sqlite_introspector.rs:52`, `postgres_introspector.rs:94`). A migrator configured with `Migrator::table("schema_history")` keeps a table the introspector lists as an ordinary user table, so Phase 5's codegen would emit a model for it. `Migrator::status` itself reads with `with_internal_tables: true`, so it is unaffected.
   plan: none yet. The introspector has no way to know the custom name: it takes the name through `DatabaseMetadataOptions` (a new public field) or codegen skips the configured name (`kiseri.toml`, Phase 3).
   trigger: Phase 5 (codegen) or Phase 3 (the CLI reads the configured table name), whichever lands first. Kysely hides only its default migration table names too, so this matches it and is not a difference.

@@ -5,7 +5,12 @@
 use super::{BoxFuture, DatabaseConnection, Driver};
 use crate::{Error, Result};
 
-pub(crate) struct NoDriver;
+/// A driver with no database: acquiring a connection returns [`Error::NoDriver`]. A dialect's
+/// `compile_only()` is built on it.
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoDriver;
 
 impl Driver for NoDriver {
     fn acquire_connection(&self) -> BoxFuture<'_, Result<Box<dyn DatabaseConnection>>> {
