@@ -5,14 +5,13 @@
 //!
 //! Ignored by default; `just test-pg` runs them with `--include-ignored`.
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 
 use std::future::poll_fn;
 use std::time::{Duration, Instant};
 
-use deadpool_postgres::tokio_postgres::{self, NoTls};
 use futures_core::Stream;
 use kiseri::query_builder::SelectQueryBuilder;
 use kiseri::sql::{self, AssertSqlSafe};
@@ -39,9 +38,7 @@ fn sleeping(db: &QueryCreator, seconds: &str) -> SelectQueryBuilder {
 
 /// A connection to the server from outside the pool, for looking at `pg_stat_activity`.
 async fn control() -> tokio_postgres::Client {
-    let (client, connection) = tokio_postgres::connect(&database_url(), NoTls).await.unwrap();
-    tokio::spawn(connection);
-    client
+    common::raw_client(&database_url()).await
 }
 
 /// The backends sleeping in a statement that sleeps for `seconds`. `wait_event` matters: a statement

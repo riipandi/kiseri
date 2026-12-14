@@ -4,10 +4,12 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use deadpool_postgres::tokio_postgres::Error as PgError;
-use deadpool_postgres::tokio_postgres::error::{DbError, SqlState};
-use deadpool_postgres::{PoolError, TimeoutType};
+use deadpool::managed::PoolError;
 use kiseri::{DatabaseError, DatabaseErrorKind, Error};
+use tokio_postgres::Error as PgError;
+use tokio_postgres::error::{DbError, SqlState};
+
+use crate::pool::ConnectError;
 
 /// An error the Postgres server sent for a query: the SQLSTATE, the message, and the constraint
 /// and table involved. [`Error::Database`] holds it, and [`DatabaseError::as_any`] downcasts to
@@ -103,12 +105,13 @@ pub(crate) fn map_error(error: PgError) -> Error {
     }
 }
 
-/// Waiting too long for a free pooled connection is [`Error::ConnectionBusy`]; a timeout while
-/// opening or recycling one, and every other pool failure, is [`Error::Driver`].
-pub(crate) fn map_pool_error(error: PoolError) -> Error {
+/// A server error while opening a connection (a wrong password, an unknown database) keeps its
+/// kind through [`map_error`]; waiting too long for a free pooled connection is
+/// [`Error::ConnectionBusy`], decided where the wait is timed; everything else (an unreachable
+/// host, a connect timeout, a closed pool) is [`Error::Driver`].
+pub(crate) fn map_pool_error(error: PoolError<ConnectError>) -> Error {
     match error {
-        PoolError::Timeout(TimeoutType::Wait) => Error::ConnectionBusy,
-        PoolError::Backend(error) => map_error(error),
+        PoolError::Backend(ConnectError::Postgres(error)) => map_error(error),
         other => Error::Driver(Arc::new(other)),
     }
 }

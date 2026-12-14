@@ -2,7 +2,7 @@
 //!
 //! Ignored by default; `just test-pg` runs it with `--include-ignored`.
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 

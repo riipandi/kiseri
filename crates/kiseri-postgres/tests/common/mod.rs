@@ -3,13 +3,14 @@
 
 #![allow(dead_code)]
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use deadpool_postgres::tokio_postgres::{self, NoTls};
-use deadpool_postgres::{Manager, Pool, Runtime};
 use kiseri::Kiseri;
-use kiseri_postgres::{PostgresDialect, PostgresDriver};
+use kiseri_postgres::{Manager, Pool, PostgresDialect, PostgresDriver, TokioRuntime};
+use tokio_postgres::NoTls;
+use tokio_postgres::config::Host;
 
 const SCHEMA_SQL: &str = r#"
     create table house (
@@ -44,6 +45,20 @@ pub(crate) fn database_url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL must point at the test database (see .env.example)")
 }
 
+/// A plain `tokio-postgres` client for `url`, outside the driver, whose connection runs on the
+/// current tokio runtime.
+pub(crate) async fn raw_client(url: &str) -> tokio_postgres::Client {
+    let config: tokio_postgres::Config = url.parse().unwrap();
+    let Some(Host::Tcp(host)) = config.get_hosts().first() else {
+        panic!("DATABASE_URL must name a TCP host");
+    };
+    let port = config.get_ports().first().copied().unwrap_or(5432);
+    let stream = tokio::net::TcpStream::connect((host.as_str(), port)).await.unwrap();
+    let (client, connection) = config.connect_raw(stream, NoTls).await.unwrap();
+    tokio::spawn(connection);
+    client
+}
+
 /// A schema made for one test, a pool whose connections use it, and a `Kiseri` over that pool.
 pub(crate) struct Fixture {
     pub(crate) schema: String,
@@ -70,8 +85,7 @@ impl Fixture {
     pub(crate) async fn with_seed(max_size: usize, wait: Duration, seed: &[&str]) -> Self {
         let url = database_url();
         let schema = format!("kiseri_pg_{}_{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst));
-        let (client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
-        tokio::spawn(connection);
+        let client = raw_client(&url).await;
         client
             .batch_execute(&format!(r#"create schema "{schema}"; set search_path to "{schema}""#))
             .await
@@ -82,12 +96,8 @@ impl Fixture {
 
         let mut config: tokio_postgres::Config = url.parse().unwrap();
         config.options(format!("-c search_path={schema}"));
-        let pool = Pool::builder(Manager::new(config, NoTls))
-            .max_size(max_size)
-            .runtime(Runtime::Tokio1)
-            .wait_timeout(Some(wait))
-            .build()
-            .unwrap();
+        let manager = Manager::new(config, Arc::new(TokioRuntime::new())).wait_timeout(Some(wait));
+        let pool = Pool::builder(manager).max_size(max_size).build().unwrap();
         let driver = PostgresDriver::from_pool(pool.clone());
         let db = Kiseri::new(PostgresDialect::new(driver.clone()));
         Self {
@@ -100,8 +110,7 @@ impl Fixture {
 
     /// Runs setup SQL in this test's schema.
     pub(crate) async fn batch(&self, sql: &str) {
-        let (client, connection) = tokio_postgres::connect(&database_url(), NoTls).await.unwrap();
-        tokio::spawn(connection);
+        let client = raw_client(&database_url()).await;
         client
             .batch_execute(&format!(r#"set search_path to "{}"; {sql}"#, self.schema))
             .await
@@ -120,8 +129,7 @@ impl Drop for Fixture {
                 .build()
                 .unwrap();
             runtime.block_on(async {
-                let (client, connection) = tokio_postgres::connect(&database_url(), NoTls).await.unwrap();
-                tokio::spawn(connection);
+                let client = raw_client(&database_url()).await;
                 client
                     .batch_execute(&format!(
                         r#"drop schema if exists "{schema}" cascade; drop schema if exists "{schema}_decoy" cascade"#

@@ -1,5 +1,5 @@
 //! The PostgreSQL dialect for `kiseri` and, behind the default `driver` feature, its driver on
-//! `tokio-postgres` with a `deadpool-postgres` pool.
+//! `tokio-postgres` with a pool on `deadpool`, on the async runtime of your choice.
 //!
 //! [`PostgresDialect`] compiles Postgres SQL, and `PostgresDriver` (feature `driver`) binds the
 //! parameters, runs the SQL, and decodes the rows. `PostgresDialect::new(driver)` joins them;
@@ -42,6 +42,8 @@ mod driver;
 #[cfg(feature = "driver")]
 mod error;
 #[cfg(feature = "driver")]
+mod pool;
+#[cfg(feature = "driver")]
 mod runtime;
 
 pub use dialect::{PostgresAdapter, PostgresDialect, PostgresIntrospector, PostgresQueryCompiler};
@@ -49,6 +51,8 @@ pub use dialect::{PostgresAdapter, PostgresDialect, PostgresIntrospector, Postgr
 pub use driver::PostgresDriver;
 #[cfg(feature = "driver")]
 pub use error::PostgresError;
+#[cfg(feature = "driver")]
+pub use pool::{ConnectError, Manager, Pool, PooledClient};
 #[cfg(feature = "runtime-smol")]
 pub use runtime::SmolRuntime;
 #[cfg(feature = "runtime-tokio")]

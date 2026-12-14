@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-15T01:57:30+07:00
+updated: 2026-12-15T02:12:51+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
@@ -9,12 +9,12 @@ phases:
       note: "2026-12-15T01:57:30+07:00: the Runtime trait, Socket, TokioRuntime (a captured Handle, keepalive on, nodelay), SmolRuntime (async-io and async-net, a thread per spawned task driven by async_io::block_on, no executor crate; the socket adapter polls readiness through Async and std Read/Write, so no futures-io), features runtime-tokio (default) and runtime-smol; one shared check (tcp, refused connection, unix, spawn, sleep) runs on each runtime; just verify and just hack green"
     - id: 2
       title: Connections and the pool without deadpool-postgres
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T02:12:51+07:00: Manager (hosts, ports, hostaddr, load_balance_hosts, target_session_attrs, connect_timeout on Runtime::sleep, connect_raw, Connection spawned through the runtime, the raw cancel on the address that answered), the wait timeout on Runtime::sleep, spawn_cleanup on the stored runtime with a Held guard; deadpool-postgres and tokio-postgres's runtime feature removed; recycle was RecyclingMethod::Fast and still only checks is_closed; from_pool now takes Pool<Manager> (temporary, phase 3 removes it); cargo tree (no dev) shows tokio with io-util and sync only; just verify, hack, test-sqlite and test-pg x3 green; blocked finding: MakeTlsConnect needs tokio-postgres's runtime feature, so the driver has no TLS until issue-00006 is decided"
     - id: 3
       title: The driver builder replaces from_pool
       status: pending
-      note: —
+      note: "blocked on issue-00006: the builder's tls(connector) cannot take a MakeTlsConnect without tokio-postgres's runtime feature; the owner picks an option first"
     - id: 4
       title: A deadline for cleanup tasks
       status: pending

@@ -4,6 +4,7 @@
 
 use std::fmt;
 use std::io;
+use std::net::SocketAddr;
 use std::path::Path;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -61,7 +62,10 @@ pub trait Runtime: fmt::Debug + Send + Sync + 'static {
 /// and `AsyncWrite`, the traits `tokio-postgres` and the TLS connectors are written against.
 ///
 /// Since v0.1.0.
-pub struct Socket(Box<dyn Stream>);
+pub struct Socket {
+    stream: Box<dyn Stream>,
+    peer: Option<SocketAddr>,
+}
 
 trait Stream: AsyncRead + AsyncWrite + Send + Unpin {}
 
@@ -72,7 +76,28 @@ impl Socket {
     ///
     /// Since v0.1.0.
     pub fn new(stream: impl AsyncRead + AsyncWrite + Send + Unpin + 'static) -> Self {
-        Self(Box::new(stream))
+        Self {
+            stream: Box::new(stream),
+            peer: None,
+        }
+    }
+
+    /// Records the address the socket connected to, which a TCP [`Runtime`] should do. The driver
+    /// sends a later cancel request to this address, not to a fresh lookup of the host name that
+    /// might name another server.
+    ///
+    /// Since v0.1.0.
+    #[must_use]
+    pub fn with_peer_addr(mut self, peer: SocketAddr) -> Self {
+        self.peer = Some(peer);
+        self
+    }
+
+    /// The address recorded by [`with_peer_addr`](Self::with_peer_addr).
+    ///
+    /// Since v0.1.0.
+    pub fn peer_addr(&self) -> Option<SocketAddr> {
+        self.peer
     }
 }
 
@@ -84,21 +109,21 @@ impl fmt::Debug for Socket {
 
 impl AsyncRead for Socket {
     fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut *self.0).poll_read(cx, buf)
+        Pin::new(&mut *self.stream).poll_read(cx, buf)
     }
 }
 
 impl AsyncWrite for Socket {
     fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
-        Pin::new(&mut *self.0).poll_write(cx, buf)
+        Pin::new(&mut *self.stream).poll_write(cx, buf)
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut *self.0).poll_flush(cx)
+        Pin::new(&mut *self.stream).poll_flush(cx)
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut *self.0).poll_shutdown(cx)
+        Pin::new(&mut *self.stream).poll_shutdown(cx)
     }
 }
 
@@ -144,6 +169,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || echo_once(listener.accept().unwrap().0));
         let mut socket = runtime.connect_tcp("127.0.0.1", port).await.unwrap();
+        assert_eq!(socket.peer_addr().map(|peer| peer.port()), Some(port));
         socket.write_all(b"Hogwarts").await.unwrap();
         let mut word = [0; 8];
         socket.read_exact(&mut word).await.unwrap();

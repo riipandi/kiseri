@@ -4,7 +4,7 @@
 //! Ignored by default; `just test-pg` runs them with `--include-ignored`. The feature variants
 //! (`json`, `uuid`, `jiff`) run when those features are on (`--all-features`).
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 
@@ -335,4 +335,87 @@ async fn a_utc_instant_does_not_bind_to_a_zoneless_column() {
         .execute()
         .await;
     assert!(matches!(wrong, Err(Error::Driver(_))));
+}
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn a_required_tls_without_a_connector_fails_instead_of_connecting_in_the_clear() {
+    // The URL asks for TLS and `connect` has no connector, so the connection must not open.
+    let url = format!(
+        "{}{}sslmode=require",
+        database_url(),
+        if database_url().contains('?') { '&' } else { '?' }
+    );
+    let driver = PostgresDriver::connect(&url).unwrap();
+    let db = Kiseri::new(PostgresDialect::new(driver));
+    let result = db.select_from("pg_catalog.pg_namespace").select_all().execute().await;
+    assert!(matches!(result, Err(Error::Driver(_))), "{result:?}");
+}
+
+#[cfg(feature = "runtime-smol")]
+#[test]
+#[ignore = "needs DATABASE_URL"]
+fn the_driver_runs_a_query_and_a_cancel_on_smol_without_tokio() {
+    use std::sync::Arc;
+
+    use kiseri::CancelStrategy;
+    use kiseri_postgres::{Manager, Pool, SmolRuntime};
+
+    let config = database_url().parse().unwrap();
+    // A pool of one has no room for a control connection, so the cancel goes out as a request
+    // over a socket of the smol runtime.
+    let manager = Manager::new(config, Arc::new(SmolRuntime::new())).wait_timeout(Some(Duration::from_secs(2)));
+    let driver = PostgresDriver::from_pool(Pool::builder(manager).max_size(1).build().unwrap());
+    let db = Kiseri::new(PostgresDialect::new(driver));
+    async_io::block_on(async {
+        let rows = db
+            .select_from("pg_catalog.pg_namespace")
+            .select("nspname")
+            .execute()
+            .await
+            .unwrap();
+        assert!(rows.len() >= 2);
+
+        let slow = db
+            .select_from("pg_catalog.pg_namespace")
+            .select("nspname")
+            .and_where(
+                "oid",
+                ">",
+                kiseri::sql::raw(kiseri::sql::AssertSqlSafe("(select count(*) - 1 from pg_sleep(30))")),
+            )
+            .cancel_strategy(CancelStrategy::CancelQuery);
+        let started = std::time::Instant::now();
+        let timed_out = async_io::Timer::after(Duration::from_millis(300));
+        let outcome = finishes_before(slow.execute(), timed_out).await;
+        assert!(outcome.is_none(), "the slow query must still be running when the timer fires");
+        // The dropped query was cancelled and its connection replaced: the pool answers again.
+        let rows = db
+            .select_from("pg_catalog.pg_namespace")
+            .select("nspname")
+            .execute()
+            .await
+            .unwrap();
+        assert!(rows.len() >= 2);
+        assert!(started.elapsed() < Duration::from_secs(10));
+    });
+}
+
+/// `Some` when `work` finishes first, `None` when `timer` does; the loser is dropped.
+#[cfg(feature = "runtime-smol")]
+async fn finishes_before<T>(
+    work: impl std::future::Future<Output = T>,
+    timer: impl std::future::Future<Output = std::time::Instant>,
+) -> Option<T> {
+    use std::pin::pin;
+    use std::task::Poll;
+
+    let (mut work, mut timer) = (pin!(work), pin!(timer));
+    std::future::poll_fn(|cx| {
+        if let Poll::Ready(output) = work.as_mut().poll(cx) {
+            return Poll::Ready(Some(output));
+        }
+        timer.as_mut().poll(cx).map(|_| None)
+    })
+    .await
 }

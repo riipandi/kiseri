@@ -15,8 +15,8 @@ categories.workspace = true
 kiseri.workspace = true
 futures-core = { workspace = true, optional = true }
 tokio-postgres = { workspace = true, optional = true }
-deadpool-postgres = { workspace = true, optional = true }
-# Cleanup that `Drop` cannot await (a rollback, a cancel) runs as a spawned task.
+deadpool = { workspace = true, optional = true }
+# The `AsyncRead` and `AsyncWrite` traits of `Socket`; the runtime itself is behind `runtime-tokio`.
 tokio = { workspace = true, optional = true }
 async-io = { workspace = true, optional = true }
 async-net = { workspace = true, optional = true }
@@ -33,10 +33,10 @@ tokio = { workspace = true, features = ["macros", "rt", "io-util", "net", "sync"
 
 [features]
 default = ["driver", "runtime-tokio"]
-# `PostgresDriver` and the libraries it wraps (`tokio-postgres`, `deadpool-postgres`, `tokio`). Without
+# `PostgresDriver` and the libraries it wraps (`tokio-postgres`, `deadpool`, and tokio's I/O traits). Without
 # it the crate is the dialect alone (compiler, adapter, introspector), which compiles Postgres SQL and
 # pulls in no database client.
-driver = ["dep:tokio-postgres", "dep:deadpool-postgres", "dep:tokio", "dep:futures-core"]
+driver = ["dep:tokio-postgres", "dep:deadpool", "dep:tokio", "dep:futures-core"]
 # `TokioRuntime`, the tokio services behind the `Runtime` trait. On by default.
 runtime-tokio = ["driver", "tokio/rt", "tokio/net", "tokio/time"]
 # `SmolRuntime`, the same services on `async-io` and `async-net`. Additive with `runtime-tokio`.

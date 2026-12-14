@@ -125,7 +125,7 @@ impl Runtime for SmolRuntime {
                 match Async::<TcpStream>::connect(addr).await {
                     Ok(stream) => {
                         stream.get_ref().set_nodelay(true)?;
-                        return Ok(Socket::new(Adapter(stream)));
+                        return Ok(Socket::new(Adapter(stream)).with_peer_addr(addr));
                     }
                     Err(error) => last = Some(error),
                 }

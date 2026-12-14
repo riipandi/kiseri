@@ -8,19 +8,22 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use deadpool_postgres::tokio_postgres::error::SqlState;
-use deadpool_postgres::tokio_postgres::{Config, Error as PgError, NoTls, Portal, Row as PgRow, RowStream, Statement};
-use deadpool_postgres::{Client, Manager, ObjectId, Pool, Runtime, Transaction};
+use deadpool::managed::{Object, ObjectId};
 use futures_core::Stream;
 use kiseri::driver::{
     BoxFuture, BoxStream, CancelStrategy, DatabaseConnection, Driver, QueryResult, TransactionSettings,
 };
 use kiseri::operation_node::RootNode;
 use kiseri::{CompiledQuery, Error, Result};
+use tokio_postgres::error::SqlState;
+use tokio_postgres::{Config, Error as PgError, Portal, Row as PgRow, RowStream, Statement, Transaction};
 
 use crate::bind::Param;
 use crate::decode::decode_row;
-use crate::error::{map_error, map_pool_error};
+use crate::error::map_error;
+use crate::pool::{Client, Manager, Pool};
+#[cfg(feature = "runtime-tokio")]
+use crate::runtime::TokioRuntime;
 
 /// How long `connect` waits for a free connection, for a new one to open, and for a recycled one
 /// to answer, before the query fails.
@@ -28,11 +31,12 @@ const POOL_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A PostgreSQL driver: a pool of `tokio-postgres` connections.
 ///
-/// Pass it to [`PostgresDialect::new`](crate::PostgresDialect::new). It needs
-/// the tokio runtime. A clone shares the pool.
+/// Pass it to [`PostgresDialect::new`](crate::PostgresDialect::new). It runs on the [`Runtime`](crate::Runtime)
+/// its pool was built with, so it needs no particular async runtime. A clone shares the pool.
 ///
-/// A connection dropped inside a transaction goes to a task that rolls back before the pool hands
-/// it out again (a connection dropped outside a runtime is closed instead). When a query's future
+/// A connection dropped inside a transaction goes to a task on that runtime that rolls back before
+/// the pool hands it out again (when the runtime cannot run the task, the connection is closed
+/// instead, and the server rolls back). When a query's future
 /// or stream is dropped mid-flight, the cancel strategy decides:
 ///
 /// - `CancelQuery` runs `pg_cancel_backend` for the connection's backend (its process id is read
@@ -40,9 +44,9 @@ const POOL_TIMEOUT: Duration = Duration::from_secs(5);
 ///   pool. That is the only cancel that cannot hit the next query: it has been delivered when it
 ///   returns, and the connection is held until the cancelled query is over. When the pool has no
 ///   room for that second connection (a pool of one), the driver sends a cancel request the
-///   `tokio-postgres` way instead, which opens a connection **without TLS** and gives no
-///   acknowledgement, so it cannot say when the cancel has been handled: the connection is then
-///   closed rather than reused.
+///   `tokio-postgres` way instead, over a new connection that gives no acknowledgement, so it
+///   cannot say when the cancel has been handled: the connection is then closed rather than
+///   reused.
 /// - `KillSession` runs `pg_terminate_backend` the same way and removes the connection from the
 ///   pool.
 /// - `IgnoreQuery` waits for the query to finish before the connection goes back to the pool.
@@ -86,36 +90,48 @@ impl Backends {
         if status.available == 0 && status.size >= status.max_size {
             return None;
         }
-        self.pool.get().await.ok()
+        Manager::checkout(&self.pool).await.ok()
     }
+
+    /// Runs `task` on the pool's runtime.
+    fn spawn(&self, task: BoxFuture<'static, ()>) {
+        self.pool.manager().runtime().spawn(task);
+    }
+}
+
+/// Builds the pool `connect` hands out: opening a connection and waiting for a free one each
+/// take at most five seconds.
+#[cfg(feature = "runtime-tokio")]
+fn default_pool(config: Config) -> Result<Pool> {
+    let manager = Manager::new(config, Arc::new(TokioRuntime::new()))
+        .connect_timeout(Some(POOL_TIMEOUT))
+        .wait_timeout(Some(POOL_TIMEOUT));
+    Pool::builder(manager)
+        .build()
+        .map_err(|error| Error::Driver(Arc::new(error)))
 }
 
 impl PostgresDriver {
     /// Builds a pool for `url` (`postgres://user:password@host:port/database`, or the key-value
-    /// form `tokio-postgres` accepts) without TLS. The pool opens connections on first use, so a
-    /// wrong host or password fails the first query, not this call. A query waits at most five
-    /// seconds for a free connection ([`Error::ConnectionBusy`]).
+    /// form `tokio-postgres` accepts) on tokio, without TLS. The pool opens connections on first
+    /// use, so a wrong host or password fails the first query, not this call. A query waits at
+    /// most five seconds for a free connection ([`Error::ConnectionBusy`]).
     ///
     /// The connection is not encrypted, so every query and result crosses the network in the
-    /// clear; use this for a local or otherwise trusted network. For TLS or other pool settings build a [`deadpool_postgres::Pool`] and pass it to
+    /// clear; use this for a local or otherwise trusted network. For TLS, another runtime, or
+    /// other pool settings build a [`Pool`] over a [`Manager`] and pass it to
     /// [`from_pool`](Self::from_pool).
     ///
     /// Since v0.1.0.
+    #[cfg(feature = "runtime-tokio")]
     pub fn connect(url: &str) -> Result<Self> {
         let config: Config = url.parse().map_err(map_error)?;
-        let pool = Pool::builder(Manager::new(config, NoTls))
-            .runtime(Runtime::Tokio1)
-            .wait_timeout(Some(POOL_TIMEOUT))
-            .create_timeout(Some(POOL_TIMEOUT))
-            .recycle_timeout(Some(POOL_TIMEOUT))
-            .build()
-            .map_err(|error| Error::Driver(Arc::new(error)))?;
-        Ok(Self::from_pool(pool))
+        Ok(Self::from_pool(default_pool(config)?))
     }
 
-    /// Uses a pool the caller built, with their TLS connector, size, and timeouts. A pool without
-    /// a wait timeout (and a runtime, which timeouts need) makes a query wait for a free
-    /// connection without limit.
+    /// Uses a pool the caller built over a [`Manager`], with their TLS connector, runtime, size,
+    /// and timeouts. A manager without a wait timeout makes a query wait for a free connection
+    /// without limit.
     ///
     /// Since v0.1.0.
     pub fn from_pool(pool: Pool) -> Self {
@@ -128,8 +144,8 @@ impl PostgresDriver {
 impl Driver for PostgresDriver {
     fn acquire_connection(&self) -> BoxFuture<'_, Result<Box<dyn DatabaseConnection>>> {
         Box::pin(async {
-            let client = self.backends.pool.get().await.map_err(map_pool_error)?;
-            let object_id = Client::id(&client);
+            let client = Manager::checkout(&self.backends.pool).await?;
+            let object_id = Object::id(&client);
             let backend_pid = self.backends.pids().get(&object_id).copied();
             Ok(Box::new(PostgresConnection {
                 client: Some(client),
@@ -173,44 +189,68 @@ impl PostgresConnection {
     }
 }
 
-/// Runs `cleanup` on the tokio runtime with the pooled client. Without a runtime (a drop outside
-/// one) nothing can wait for the server, so the client is taken out of the pool and closed: the
-/// server ends the session and rolls back.
-fn spawn_cleanup<Fut>(client: Client, cleanup: impl FnOnce(Client) -> Fut)
+/// A pooled client in the hands of a cleanup task. The cleanup is what makes the connection safe
+/// to reuse, so a task that is dropped before it finishes (a runtime that could not run it, or one
+/// that shut down) closes the connection instead of returning it to the pool.
+struct Held(Option<Client>);
+
+impl Held {
+    /// Lets the connection go back to the pool.
+    fn release(mut self) {
+        drop(self.0.take());
+    }
+}
+
+impl std::ops::Deref for Held {
+    type Target = Client;
+
+    fn deref(&self) -> &Client {
+        // INVARIANT: the client is taken only by `release` and `drop`, which consume or end the value.
+        self.0.as_ref().expect("a held client is present until it is released")
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if let Some(client) = self.0.take() {
+            discard(client);
+        }
+    }
+}
+
+/// Runs `cleanup` on the pool's runtime with the pooled client. A runtime that cannot run it
+/// drops the task, and the client is closed (see [`Held`]): the server ends the session and rolls
+/// back.
+fn spawn_cleanup<Fut>(backends: &Backends, client: Client, cleanup: impl FnOnce(Held) -> Fut)
 where
     Fut: Future<Output = ()> + Send + 'static,
 {
-    match tokio::runtime::Handle::try_current() {
-        Ok(handle) => {
-            handle.spawn(cleanup(client));
-        }
-        Err(_) => discard(client),
-    }
+    backends.spawn(Box::pin(cleanup(Held(Some(client)))));
 }
 
 /// Removes the client from the pool and closes it; the pool opens a fresh one when it needs one.
 fn discard(client: Client) {
-    drop(Client::take(client));
+    drop(Object::take(client));
 }
 
 /// Waits for everything sent on the client to finish, by running `sql` after it, then lets the
-/// client go back to the pool. A client whose connection broke is discarded instead.
-async fn settle(client: Client, sql: &str) {
+/// client go back to the pool. A client whose connection broke is closed instead.
+async fn settle(client: Held, sql: &str) {
     match client.batch_execute(sql).await {
         // A server error means the connection answered; only that statement failed.
-        Ok(()) => {}
-        Err(error) if error.as_db_error().is_some() => {}
-        Err(_) => discard(client),
+        Ok(()) => client.release(),
+        Err(error) if error.as_db_error().is_some() => client.release(),
+        Err(_) => drop(client),
     }
 }
 
-async fn rollback_and_return(client: Client) {
+async fn rollback_and_return(client: Held) {
     settle(client, "rollback").await;
 }
 
 /// The cancellation of a dropped query, per strategy. The client is held until it is done, so the
 /// connection cannot reach another caller while a cancel is still on its way.
-async fn abort(client: Client, backends: Arc<Backends>, strategy: CancelStrategy, pid: Option<i32>) {
+async fn abort(client: Held, backends: Arc<Backends>, strategy: CancelStrategy, pid: Option<i32>) {
     // Always a `ROLLBACK`: outside a transaction it only warns, and a stream that was dropped has
     // an internal transaction open whose own `ROLLBACK` the cancel may have cut short.
     let settle_sql = "rollback";
@@ -227,16 +267,20 @@ async fn abort(client: Client, backends: Arc<Backends>, strategy: CancelStrategy
         // The signal is pending in the backend before this returns, so whatever it hits is
         // already over by the time `settle` is answered.
         if strategy == CancelStrategy::KillSession {
-            backends.pids().remove(&Client::id(&client));
-            return discard(client);
+            backends.pids().remove(&Object::id(&client));
+            return drop(client);
         }
         return settle(client, settle_sql).await;
     }
     // No control connection: a cancel request says nothing about when it takes effect, so the
     // connection cannot be trusted to be free of it afterwards.
-    let _ = client.cancel_token().cancel_query(NoTls).await;
-    backends.pids().remove(&Client::id(&client));
-    discard(client);
+    let _ = backends
+        .pool
+        .manager()
+        .cancel(&client.target, client.cancel_token())
+        .await;
+    backends.pids().remove(&Object::id(&client));
+    drop(client);
 }
 
 /// Runs `pg_cancel_backend(pid)` or `pg_terminate_backend(pid)` on another pooled connection, as
@@ -273,7 +317,7 @@ impl Drop for PostgresConnection {
         if self.in_transaction
             && let Some(client) = self.client.take()
         {
-            spawn_cleanup(client, rollback_and_return);
+            spawn_cleanup(&self.backends, client, rollback_and_return);
         }
     }
 }
@@ -367,7 +411,8 @@ impl DatabaseConnection for PostgresConnection {
         self.in_transaction = false;
         let (backends, pid) = (Arc::clone(&self.backends), self.backend_pid);
         if let Some(client) = self.client.take() {
-            spawn_cleanup(client, move |client| abort(client, backends, strategy, pid));
+            let cleanup_backends = Arc::clone(&backends);
+            spawn_cleanup(&cleanup_backends, client, move |client| abort(client, backends, strategy, pid));
         }
     }
 }

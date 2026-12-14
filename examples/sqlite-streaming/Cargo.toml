@@ -13,7 +13,7 @@ publish = false
 futures-core.workspace = true
 kiseri = { workspace = true, features = ["macros"] }
 kiseri-sqlite.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

@@ -2,7 +2,7 @@
 //! on every run, and the same statement on a connection of the pool, prepared once and prepared
 //! on every run. They only print and need `DATABASE_URL`; `just bench` runs them.
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 

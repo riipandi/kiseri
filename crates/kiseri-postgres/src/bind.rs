@@ -7,9 +7,9 @@
 
 use std::error::Error as StdError;
 
-use deadpool_postgres::tokio_postgres::types::private::BytesMut;
-use deadpool_postgres::tokio_postgres::types::{Format, IsNull, Kind, ToSql, Type, to_sql_checked};
 use kiseri::Value;
+use tokio_postgres::types::private::BytesMut;
+use tokio_postgres::types::{Format, IsNull, Kind, ToSql, Type, to_sql_checked};
 
 type BoxError = Box<dyn StdError + Sync + Send>;
 

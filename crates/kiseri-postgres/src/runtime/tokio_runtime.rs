@@ -81,7 +81,7 @@ impl Runtime for TokioRuntime {
             let mut last = None;
             for addr in lookup_host((host, port)).await? {
                 match connect_addr(addr).await {
-                    Ok(stream) => return Ok(Socket::new(stream)),
+                    Ok(stream) => return Ok(Socket::new(stream).with_peer_addr(addr)),
                     Err(error) => last = Some(error),
                 }
             }

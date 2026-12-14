@@ -2,7 +2,7 @@
 //! concurrently`, the advisory lock, the schema its table lives in, and the table's column types. The
 //! rest of the Migrator runs on every driver in `conformance.rs`.
 
-#![cfg(feature = "driver")]
+#![cfg(all(feature = "driver", feature = "runtime-tokio"))]
 
 mod common;
 
