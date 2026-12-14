@@ -1,0 +1,53 @@
+---
+title: Kiseri and SQLx
+description: How kiseri compares with SQLx, a toolkit for handwritten SQL checked at compile time, and which fits which job.
+---
+
+# Kiseri and SQLx
+
+SQLx is a released toolkit for handwritten SQL, optionally checked by macros, and it includes its own drivers and pool. This page sets it next to kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
+
+Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other kiseri cell exists in the repository today.
+
+Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
+
+## Writing queries
+
+| | Kiseri (unreleased) | SQLx |
+| --- | --- | --- |
+| Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | Handwritten SQL, optionally checked by macros. Its `QueryBuilder` appends text and binds values |
+| How a query is written | Method chains with string table and column names | SQL strings, values bound with `bind` |
+| Compile-time checking | None in the untyped builder. An optional typed layer is planned | `query!` macros check SQL against a development database or an offline cache |
+| Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | The `Any` driver picks the database from the URL scheme. Otherwise each database has its own types |
+| Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | `&'static str` only. Dynamic text needs `AssertSqlSafe` |
+| The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. Plugins that rewrite it before it compiles are planned | No tree: `QueryBuilder` holds a `String` and its arguments |
+
+## Running queries
+
+| | Kiseri (unreleased) | SQLx |
+| --- | --- | --- |
+| Databases | SQLite and Postgres run today. Turso and libSQL are planned | PostgreSQL, MySQL, MariaDB, SQLite |
+| Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver needs tokio | Async. tokio or async-std, chosen by a feature |
+| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a `deadpool-postgres` pool. Turso and libSQL drivers are planned | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
+| Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `FromRow` derive, `query_as`, or anonymous records from `query!` |
+
+## Migrations and tooling
+
+| | Kiseri (unreleased) | SQLx |
+| --- | --- | --- |
+| Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | SQL files, embedded with `migrate!`. Reversible ones are `.up.sql` and `.down.sql` pairs |
+| Rollback | The last batch, the last N, or back to a named migration | `sqlx migrate revert`, for reversible migrations |
+| CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the kiseri command](/guide/cli) | `sqlx-cli`: `database create`, `migrate`, and `prepare` for the offline query cache |
+| Maturity | Unreleased. The tree, the dialects, the SQLite and Postgres drivers, the schema builders, the migrator, and the CLI are in the repository | 0.9.1, published 2026-11-18. Not yet 1.0 |
+
+## When SQLx is the better choice
+
+Pick SQLx when you want to write SQL yourself and have the compiler check it. `query!` asks a development database to validate each statement, so you get checked SQL and typed results without learning a query language, and any syntax your database accepts works. It includes its own drivers and pool, and it covers MySQL and MariaDB, which kiseri does not. Kiseri is aimed at queries that are assembled at runtime, such as optional filters or one query shape compiled for two databases, where a SQL literal does not fit. It does not check SQL strings at compile time, and it leaves that job to SQLx.
+
+## Sources
+
+Checked on 2026-12-12:
+
+- SQLx 0.9.1: [crates.io](https://crates.io/crates/sqlx), the [README](https://github.com/transact-rs/sqlx), the [`sqlx-cli` README](https://github.com/transact-rs/sqlx/blob/main/sqlx-cli/README.md), and the source of `QueryBuilder` and `SqlSafeStr` in `sqlx-core`. [Docs](https://docs.rs/sqlx/0.9.1/sqlx/).
+
+The kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

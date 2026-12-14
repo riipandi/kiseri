@@ -1,1 +1,1 @@
-["introduction", "comparison", "installation", "query-builder", "running-queries", "transactions", "schema", "migrations", "examples", "cli", "drivers", "errors", "cancellation", "logging", "roadmap"]
+["introduction", { "type": "dir", "name": "comparison", "label": "Comparison" }, "installation", "query-builder", "running-queries", "transactions", "schema", "migrations", "examples", "cli", "drivers", "errors", "cancellation", "logging", "roadmap"]
