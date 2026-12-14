@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-14T13:20:59+07:00
+updated: 2026-12-15T01:14:46+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -31,7 +31,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 
 - status: landed (plan-00001, 3c9873b) · updated 2026-12-12
 
-`Node` enums for the select, insert, update, and delete trees; the `Transformer` and `Visitor` traits (from `operation-node/operation-node-transformer.ts`); the `QueryCompiler` trait and `DefaultQueryCompiler` with overridable hooks; `CompiledQuery { sql, parameters }`; the untyped select, insert, update, and delete builders with `where_`, joins, `order_by`, `limit`, and `returning`; the SQLite and Postgres compilers, all in `kiseri`. Tests compare explicit SQL and parameters per dialect, ported from Kysely's `test/node/src/`.
+`Node` enums for the select, insert, update, and delete trees; the `Transformer` and `Visitor` traits (from `operation-node/operation-node-transformer.ts`); the `QueryCompiler` trait and `DefaultQueryCompiler` with overridable hooks; `CompiledQuery { sql, parameters }`; the untyped select, insert, update, and delete builders with `and_where`, joins, `order_by`, `limit`, and `returning`; the SQLite and Postgres compilers, all in `kiseri`. Tests compare explicit SQL and parameters per dialect, ported from Kysely's `test/node/src/`.
 
 **First move:** the `Value` enum, the reference and table nodes, and `select_from(..).select(..)` compiling for both dialects.
 
@@ -45,7 +45,7 @@ The `Dialect`, `Driver`, `Connection`, and `Adapter` traits; `QueryResult`; the 
 
 - status: landed (plan-00003, 2d12635) · updated 2026-12-13
 
-Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` (`kiseri_migration` table, batches, per-migration transactions, SHA-256 checksums, Postgres advisory lock), and two providers: single-file SQL migrations with `-- +kiseri Up`/`Down` markers, and Rust migrations embedded by `kiseri::migrations!`. Callable from the user's application and from the CLI, with hooks around each migration (D33).
+Schema builders (`create_table`, `alter_table`, `create_index`, `drop_*`), both introspectors, the `Migrator` (`kiseri_migration` table, batches, per-migration transactions, SHA-256 checksums, Postgres advisory lock), and two providers: single-file SQL migrations with `-- +kiseri-up` and `-- +kiseri-down` markers, and Rust migrations embedded by `kiseri::migrations!`. Callable from the user's application and from the CLI, with hooks around each migration (D33).
 
 ## Phase 3: CLI
 

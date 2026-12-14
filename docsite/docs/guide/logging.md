@@ -45,7 +45,7 @@ db.insert_into("house")
     .await?;
 db.select_from("house")
     .select(["name"])
-    .where_("name", "=", "Gryffindor")
+    .and_where("name", "=", "Gryffindor")
     .execute()
     .await?;
 
@@ -91,7 +91,7 @@ let db = db.log_parameters(true);
 
 db.select_from("house")
     .select(["name"])
-    .where_("name", "=", "Gryffindor")
+    .and_where("name", "=", "Gryffindor")
     .execute()
     .await?;
 ```

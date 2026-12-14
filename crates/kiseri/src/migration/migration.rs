@@ -54,9 +54,9 @@ pub(crate) enum Kind {
 ///
 /// let migration = Migration::sql(
 ///     "000001_create_wizard_table.sql",
-///     "-- +kiseri Up\n\
+///     "-- +kiseri-up\n\
 ///      create table wizard (id integer primary key, first_name text not null);\n\
-///      -- +kiseri Down\n\
+///      -- +kiseri-down\n\
 ///      drop table wizard;\n",
 /// );
 /// assert_eq!(migration.name(), "000001_create_wizard_table");
@@ -90,9 +90,9 @@ impl Migration {
     /// A SQL migration from the text of the file `file_name` (`000001_create_wizard_table.sql`;
     /// the extension is optional). The checksum is the SHA-256 of `text`.
     ///
-    /// The text follows the marker format: `-- +kiseri Up`, optionally `-- +kiseri Down`,
-    /// `-- +kiseri NO TRANSACTION` to run it outside a transaction (`create index concurrently`),
-    /// and `-- +kiseri StatementBegin` / `StatementEnd` around a statement that holds semicolons,
+    /// The text follows the marker format: `-- +kiseri-up`, optionally `-- +kiseri-down`,
+    /// `-- +kiseri-no-transaction` to run it outside a transaction (`create index concurrently`),
+    /// and `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` around a statement that holds semicolons,
     /// such as a Postgres function. Outside such a block a statement ends at a line whose last
     /// word, before a `--` comment, ends with `;`.
     ///
@@ -192,7 +192,7 @@ impl Migration {
 
     /// Whether this Rust migration runs in a transaction (the default for a database that rolls
     /// back DDL). Pass `false` for a statement that cannot run inside one, such as
-    /// `create index concurrently`. A SQL migration says so with `-- +kiseri NO TRANSACTION`.
+    /// `create index concurrently`. A SQL migration says so with `-- +kiseri-no-transaction`.
     ///
     /// Since v0.1.0.
     #[must_use]
@@ -239,7 +239,7 @@ impl Migration {
         self.transaction
     }
 
-    /// Whether the migration can be rolled back: it has a `Down` section with statements, or a
+    /// Whether the migration can be rolled back: it has a `-- +kiseri-down` section with statements, or a
     /// `down` function.
     ///
     /// Since v0.1.0.
@@ -327,7 +327,7 @@ pub(crate) fn sort_and_check(mut migrations: Vec<Migration>) -> std::result::Res
 mod tests {
     use super::*;
 
-    const SQL: &str = "-- +kiseri Up\nselect 1;\n";
+    const SQL: &str = "-- +kiseri-up\nselect 1;\n";
 
     fn names(migrations: &[Migration]) -> Vec<&str> {
         migrations.iter().map(Migration::name).collect()
@@ -434,8 +434,8 @@ mod tests {
 
     #[test]
     fn an_edit_changes_the_checksum() {
-        let a = Migration::sql("000001_a.sql", "-- +kiseri Up\nselect 1;\n");
-        let b = Migration::sql("000001_a.sql", "-- +kiseri Up\nselect 2;\n");
+        let a = Migration::sql("000001_a.sql", "-- +kiseri-up\nselect 1;\n");
+        let b = Migration::sql("000001_a.sql", "-- +kiseri-up\nselect 2;\n");
         assert_ne!(a.checksum(), b.checksum());
     }
 
@@ -451,7 +451,7 @@ mod tests {
         assert!(plain.uses_transaction() && !plain.has_down());
         let concurrent = Migration::sql(
             "000002_b.sql",
-            "-- +kiseri NO TRANSACTION\n-- +kiseri Up\nselect 1;\n-- +kiseri Down\nselect 2;\n",
+            "-- +kiseri-no-transaction\n-- +kiseri-up\nselect 1;\n-- +kiseri-down\nselect 2;\n",
         );
         assert!(!concurrent.uses_transaction() && concurrent.has_down());
     }

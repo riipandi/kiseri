@@ -1,4 +1,4 @@
--- +kiseri Up
+-- +kiseri-up
 create table wizard (
     id integer primary key,
     first_name text not null,
@@ -6,5 +6,5 @@ create table wizard (
     house_id integer references house (id)
 );
 
--- +kiseri Down
+-- +kiseri-down
 drop table wizard;

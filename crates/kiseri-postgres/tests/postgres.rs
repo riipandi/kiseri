@@ -38,7 +38,7 @@ async fn connect_runs_a_query_through_the_default_pool() {
     let rows = db
         .select_from("pg_catalog.pg_namespace")
         .select("nspname")
-        .where_("nspname", "=", "pg_catalog")
+        .and_where("nspname", "=", "pg_catalog")
         .execute()
         .await
         .unwrap();
@@ -72,7 +72,7 @@ async fn parameters_bind_to_int2_int4_and_int8_columns() {
     let by_age = db
         .select_from("wizard")
         .select("id")
-        .where_("age", "=", 16)
+        .and_where("age", "=", 16)
         .execute()
         .await
         .unwrap();
@@ -80,7 +80,7 @@ async fn parameters_bind_to_int2_int4_and_int8_columns() {
     let by_id = db
         .select_from("wizard")
         .select("id")
-        .where_("id", "=", 2)
+        .and_where("id", "=", 2)
         .execute()
         .await
         .unwrap();
@@ -88,7 +88,7 @@ async fn parameters_bind_to_int2_int4_and_int8_columns() {
     let spell = db
         .select_from("spell")
         .select("name")
-        .where_("id", "=", 3_i64)
+        .and_where("id", "=", 3_i64)
         .execute_take_first_or_throw()
         .await
         .unwrap();
@@ -96,7 +96,7 @@ async fn parameters_bind_to_int2_int4_and_int8_columns() {
     let big = db
         .select_from("spell")
         .select("id")
-        .where_("id", "<", i64::MAX)
+        .and_where("id", "<", i64::MAX)
         .execute()
         .await
         .unwrap();
@@ -106,14 +106,14 @@ async fn parameters_bind_to_int2_int4_and_int8_columns() {
     let too_big = db
         .select_from("wizard")
         .select("id")
-        .where_("age", "=", 40_000)
+        .and_where("age", "=", 40_000)
         .execute()
         .await;
     assert!(matches!(too_big, Err(Error::Driver(_))));
     let too_big = db
         .select_from("wizard")
         .select("id")
-        .where_("id", "=", 3_000_000_000_i64)
+        .and_where("id", "=", 3_000_000_000_i64)
         .execute()
         .await;
     assert!(matches!(too_big, Err(Error::Driver(_))));
@@ -179,7 +179,7 @@ async fn numbers_text_and_bytes_round_trip() {
     let cheap = db
         .select_from("spell")
         .select("name")
-        .where_("mana", "<", 2)
+        .and_where("mana", "<", 2)
         .execute()
         .await
         .unwrap();
@@ -187,7 +187,7 @@ async fn numbers_text_and_bytes_round_trip() {
     let weak = db
         .select_from("spell")
         .select("name")
-        .where_("power", "<", 2.0)
+        .and_where("power", "<", 2.0)
         .execute()
         .await
         .unwrap();
@@ -323,7 +323,7 @@ async fn a_utc_instant_does_not_bind_to_a_zoneless_column() {
         .db
         .select_from("lesson")
         .select_all()
-        .where_("dt", "=", Value::Timestamp(timestamp))
+        .and_where("dt", "=", Value::Timestamp(timestamp))
         .execute()
         .await;
     assert!(matches!(wrong, Err(Error::Driver(_))));
@@ -331,7 +331,7 @@ async fn a_utc_instant_does_not_bind_to_a_zoneless_column() {
         .db
         .select_from("lesson")
         .select_all()
-        .where_("ts", "=", Value::DateTime(jiff::civil::datetime(1991, 9, 1, 11, 0, 0, 0)))
+        .and_where("ts", "=", Value::DateTime(jiff::civil::datetime(1991, 9, 1, 11, 0, 0, 0)))
         .execute()
         .await;
     assert!(matches!(wrong, Err(Error::Driver(_))));

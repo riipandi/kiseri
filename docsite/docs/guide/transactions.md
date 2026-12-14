@@ -79,7 +79,7 @@ let result = db
     })
     .await;
 println!("{}", result.unwrap_err());
-let errol = db.select_from("owl").select(["name"]).where_("name", "=", "Errol").execute().await?;
+let errol = db.select_from("owl").select(["name"]).and_where("name", "=", "Errol").execute().await?;
 println!("{} rows named Errol", errol.len());
 ```
 
@@ -224,7 +224,7 @@ A destructor cannot await, so a dropped transaction is rolled back by the driver
     let trx = db.start_transaction().execute().await?;
     trx.insert_into("owl").values([("name", "Crookshanks".into())]).execute_result().await?;
 }
-let crookshanks = db.select_from("owl").select(["name"]).where_("name", "=", "Crookshanks").execute().await?;
+let crookshanks = db.select_from("owl").select(["name"]).and_where("name", "=", "Crookshanks").execute().await?;
 println!("{} rows named Crookshanks", crookshanks.len());
 ```
 
@@ -258,7 +258,7 @@ let count = db
             count += 1;
         }
         drop(names);
-        trx.delete_from("owl").where_("name", "=", "Errol").execute_result().await?;
+        trx.delete_from("owl").and_where("name", "=", "Errol").execute_result().await?;
         Ok::<_, Error>(count)
     })
     .await?;

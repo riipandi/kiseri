@@ -282,7 +282,7 @@ mod tests {
     fn expands_sql_and_rust_files_in_version_order() {
         let dir = Scratch::new("order");
         dir.file("000002_seed_houses.rs", &format!("{UP}pub async fn down(db: &kiseri::QueryCreator) -> kiseri::Result<()> {{ Ok(()) }}\npub const TRANSACTION: bool = false;\n"));
-        dir.file("000001_create_wizard_table.sql", "-- +kiseri Up\nselect 1;\n");
+        dir.file("000001_create_wizard_table.sql", "-- +kiseri-up\nselect 1;\n");
         dir.file("README.md", "ignored");
         let tokens = dir.expand().unwrap();
         let list = &tokens[tokens.find("vec !").unwrap()..];
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn a_bad_file_name_names_the_file() {
         let dir = Scratch::new("bad-name");
-        dir.file("create_wizard.sql", "-- +kiseri Up\nselect 1;\n");
+        dir.file("create_wizard.sql", "-- +kiseri-up\nselect 1;\n");
         let error = dir.error();
         assert!(error.contains("create_wizard.sql"), "{error}");
     }
@@ -312,7 +312,7 @@ mod tests {
     #[test]
     fn a_duplicate_version_names_both_files() {
         let dir = Scratch::new("duplicate");
-        dir.file("000001_create_wizard.sql", "-- +kiseri Up\nselect 1;\n");
+        dir.file("000001_create_wizard.sql", "-- +kiseri-up\nselect 1;\n");
         dir.file("1_create_house.rs", UP);
         let error = dir.error();
         assert!(

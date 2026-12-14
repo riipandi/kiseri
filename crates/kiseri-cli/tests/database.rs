@@ -151,7 +151,7 @@ fn fresh_reads_the_migrations_before_it_drops_anything() {
     let project = Project::sqlite("fresh-bad-folder");
     project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/wizard.sql", "-- +kiseri Up\nselect 1;\n");
+    project.write("migrations/wizard.sql", "-- +kiseri-up\nselect 1;\n");
     let run = project.kiseri(&["migration:fresh"]).failed();
     assert!(run.stderr.contains("wizard.sql"), "{}", run.stderr);
     let mut tables = project.tables();
@@ -163,7 +163,7 @@ fn fresh_reads_the_migrations_before_it_drops_anything() {
 fn a_failing_migration_after_fresh_leaves_what_ran() {
     let project = Project::sqlite("fresh-fails");
     project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.write("migrations/000002_bad.sql", "-- +kiseri Up\nselect * from azkaban;\n");
+    project.write("migrations/000002_bad.sql", "-- +kiseri-up\nselect * from azkaban;\n");
     let run = project.kiseri(&["migration:fresh"]).failed();
     assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
     assert!(run.stderr.contains("000002_bad"), "{}", run.stderr);

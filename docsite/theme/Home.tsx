@@ -56,7 +56,7 @@ function RustExample() {
       <P>])</P>
       {'\n    '}
       <P>.</P>
-      <F>where_</F>
+      <F>and_where</F>
       <P>(</P>
       <S>"h.name"</S>
       <P>,</P> <S>"="</S>

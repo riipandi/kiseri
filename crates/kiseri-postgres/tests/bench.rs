@@ -22,7 +22,7 @@ fn per_run(total: Duration) -> String {
 async fn time_one_statement_repeated() {
     let fixture = Fixture::new().await;
     let db = &fixture.db;
-    let query = || db.select_from("wizard").select("first_name").where_("id", "=", 1);
+    let query = || db.select_from("wizard").select("first_name").and_where("id", "=", 1);
 
     black_box(query().execute().await.unwrap());
     let start = Instant::now();

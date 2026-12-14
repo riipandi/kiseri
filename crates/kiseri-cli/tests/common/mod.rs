@@ -144,9 +144,9 @@ pub(crate) fn run(dir: &Path, args: &[&str]) -> Run {
     }
 }
 
-pub(crate) const CREATE_WIZARD: &str = "-- +kiseri Up\ncreate table wizard (id integer primary key, first_name text not null);\n\n-- +kiseri Down\ndrop table wizard;\n";
-pub(crate) const CREATE_HOUSE: &str = "-- +kiseri Up\ncreate table house (id integer primary key, name text not null);\n\n-- +kiseri Down\ndrop table house;\n";
-pub(crate) const CREATE_SPELL: &str = "-- +kiseri Up\ncreate table spell (id integer primary key, name text not null);\n\n-- +kiseri Down\ndrop table spell;\n";
+pub(crate) const CREATE_WIZARD: &str = "-- +kiseri-up\ncreate table wizard (id integer primary key, first_name text not null);\n\n-- +kiseri-down\ndrop table wizard;\n";
+pub(crate) const CREATE_HOUSE: &str = "-- +kiseri-up\ncreate table house (id integer primary key, name text not null);\n\n-- +kiseri-down\ndrop table house;\n";
+pub(crate) const CREATE_SPELL: &str = "-- +kiseri-up\ncreate table spell (id integer primary key, name text not null);\n\n-- +kiseri-down\ndrop table spell;\n";
 
 /// Runs one statement against the SQLite database of a project, through the library.
 #[cfg(feature = "sqlite")]

@@ -45,14 +45,14 @@ async fn main() -> kiseri::Result<()> {
     let updated = db
         .update_table("artifact")
         .set("location", "Hogwarts")
-        .where_("location", "is", None::<&str>)
+        .and_where("location", "is", None::<&str>)
         .execute_result()
         .await?;
     println!("{updated:?}");
     let cryptex = db
         .update_table("artifact")
         .set("visits", sql::raw("visits + 1"))
-        .where_("name", "=", "Cryptex")
+        .and_where("name", "=", "Cryptex")
         .returning(["name", "visits"])
         .execute_take_first_or_throw()
         .await?;
@@ -62,7 +62,7 @@ async fn main() -> kiseri::Result<()> {
     let rows = db
         .update_table("artifact")
         .set("location", "Rosslyn Chapel")
-        .where_("name", "=", "Priory Keystone")
+        .and_where("name", "=", "Priory Keystone")
         .returning(["name", "location"])
         .execute()
         .await?;
@@ -74,12 +74,12 @@ async fn main() -> kiseri::Result<()> {
 
     let deleted = db
         .delete_from("artifact")
-        .where_("location", "in", ["Gringotts", "Hogwarts"])
+        .and_where("location", "in", ["Gringotts", "Hogwarts"])
         .execute_result()
         .await?;
     println!("{deleted:?}");
 
-    // A delete without a `where_` removes every row; `returning` lists them.
+    // A delete without an `and_where` removes every row; `returning` lists them.
     let rows = db.delete_from("artifact").returning("name").execute().await?;
     let names: Vec<String> = rows.iter().map(|row| row.get("name")).collect::<kiseri::Result<_>>()?;
     println!("deleted the rest: {names:?}");

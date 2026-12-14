@@ -30,9 +30,9 @@ fn sql_file(file: &str, up: &str, down: &str) -> Migration {
     let down = if down.is_empty() {
         String::new()
     } else {
-        format!("-- +kiseri Down\n{down}\n")
+        format!("-- +kiseri-down\n{down}\n")
     };
-    Migration::sql(file, &format!("-- +kiseri Up\n{up}\n{down}"))
+    Migration::sql(file, &format!("-- +kiseri-up\n{up}\n{down}"))
 }
 
 fn owl() -> Migration {
@@ -48,8 +48,8 @@ async fn table_exists(fixture: &Fixture, table: &str) -> bool {
         .db
         .select_from("information_schema.tables")
         .select("table_name")
-        .where_("table_schema", "=", fixture.schema.as_str())
-        .where_("table_name", "=", table)
+        .and_where("table_schema", "=", fixture.schema.as_str())
+        .and_where("table_name", "=", table)
         .execute()
         .await
         .unwrap();
@@ -63,10 +63,10 @@ async fn no_transaction_runs_create_index_concurrently() {
     let fixture = Fixture::new().await;
     let index = Migration::sql(
         "000001_index_wizard_last_name.sql",
-        "-- +kiseri NO TRANSACTION\n\
-         -- +kiseri Up\n\
+        "-- +kiseri-no-transaction\n\
+         -- +kiseri-up\n\
          create index concurrently wizard_last_name_idx on wizard (last_name);\n\
-         -- +kiseri Down\n\
+         -- +kiseri-down\n\
          drop index concurrently wizard_last_name_idx;\n",
     );
     let migrator = Migrator::new(&fixture.db, [index]);
@@ -77,8 +77,8 @@ async fn no_transaction_runs_create_index_concurrently() {
         async move {
             db.select_from("pg_indexes")
                 .select_all()
-                .where_("schemaname", "=", schema.as_str())
-                .where_("indexname", "=", "wizard_last_name_idx")
+                .and_where("schemaname", "=", schema.as_str())
+                .and_where("indexname", "=", "wizard_last_name_idx")
                 .execute()
                 .await
                 .unwrap()
@@ -97,15 +97,15 @@ async fn a_function_inside_a_block_runs_as_one_statement() {
     let fixture = Fixture::new().await;
     let migration = Migration::sql(
         "000001_add_house_count_function.sql",
-        "-- +kiseri Up\n\
-         -- +kiseri StatementBegin\n\
+        "-- +kiseri-up\n\
+         -- +kiseri-statement-begin\n\
          create function house_count() returns bigint as $$\n\
          begin\n\
          \x20 return (select count(*) from house);\n\
          end;\n\
          $$ language plpgsql;\n\
-         -- +kiseri StatementEnd\n\
-         -- +kiseri Down\n\
+         -- +kiseri-statement-end\n\
+         -- +kiseri-down\n\
          drop function house_count();\n",
     );
     Migrator::new(&fixture.db, [migration])
@@ -123,9 +123,9 @@ fn assert_lock_held(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
         let rows = db
             .select_from("pg_locks")
             .select("pid")
-            .where_("locktype", "=", "advisory")
-            .where_("granted", "=", true)
-            .where_("pid", "=", sql::raw("pg_backend_pid()"))
+            .and_where("locktype", "=", "advisory")
+            .and_where("granted", "=", true)
+            .and_where("pid", "=", sql::raw("pg_backend_pid()"))
             .execute()
             .await?;
         assert!(!rows.is_empty(), "the migration must run while the advisory lock is held");
@@ -148,7 +148,7 @@ async fn the_advisory_lock_is_held_during_a_run_and_released_after() {
         .db
         .select_from("pg_locks")
         .select("pid")
-        .where_("locktype", "=", "advisory")
+        .and_where("locktype", "=", "advisory")
         .execute()
         .await
         .unwrap();
@@ -165,8 +165,8 @@ async fn a_waiting_migrator_does_not_deadlock_create_index_concurrently() {
     let index = || {
         Migration::sql(
             "000001_index_wizard_last_name.sql",
-            "-- +kiseri NO TRANSACTION\n\
-             -- +kiseri Up\n\
+            "-- +kiseri-no-transaction\n\
+             -- +kiseri-up\n\
              select pg_sleep(2) is not null;\n\
              create index concurrently wizard_last_name_idx on wizard (last_name);\n",
         )
@@ -190,7 +190,7 @@ fn slow_up(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
         // Long enough to drop the run in the middle of it.
         db.select_from("house")
             .select("id")
-            .where_("id", ">", sql::raw("(select count(*) - 100 from pg_sleep(3))"))
+            .and_where("id", ">", sql::raw("(select count(*) - 100 from pg_sleep(3))"))
             .execute()
             .await?;
         Ok(())
@@ -274,8 +274,8 @@ async fn the_migration_table_has_the_recorded_shape() {
         .db
         .select_from("information_schema.columns")
         .select(["column_name", "data_type", "is_nullable"])
-        .where_("table_schema", "=", fixture.schema.as_str())
-        .where_("table_name", "=", "kiseri_migration")
+        .and_where("table_schema", "=", fixture.schema.as_str())
+        .and_where("table_name", "=", "kiseri_migration")
         .order_by("ordinal_position")
         .execute()
         .await

@@ -40,7 +40,7 @@ fn should_update_one_row() {
             db.update_table("wizard")
                 .set("first_name", "Neville")
                 .set("last_name", "Longbottom")
-                .where_("house_id", "=", 1)
+                .and_where("house_id", "=", 1)
                 .compile()
         },
         expected(
@@ -62,7 +62,7 @@ fn should_update_one_row_using_the_key_value_variant_of_set_method() {
                 .set("first_name", "Neville")
                 .set(sql::ref_("last_name"), "Longbottom")
                 .set("house_id", sql::val(3))
-                .where_("house_id", "=", 1)
+                .and_where("house_id", "=", 1)
                 .compile()
         },
         expected(
@@ -83,7 +83,7 @@ fn should_update_one_row_with_table_alias() {
             db.update_table("wizard as w")
                 .set("first_name", "Neville")
                 .set("last_name", "Longbottom")
-                .where_("w.house_id", "=", 1)
+                .and_where("w.house_id", "=", 1)
                 .compile()
         },
         expected(
@@ -106,9 +106,9 @@ fn should_update_one_row_using_a_subquery() {
                     "last_name",
                     db.select_from("spell")
                         .select("name")
-                        .where_ref("wizard.id", "=", "wizard_id"),
+                        .and_where_ref("wizard.id", "=", "wizard_id"),
                 )
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -134,7 +134,7 @@ fn should_update_one_row_using_an_expression() {
         |db| {
             db.update_table("wizard")
                 .set_expr("first_name", |eb| eb.cmp("first_name", "||", "2"))
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -175,7 +175,7 @@ fn should_update_one_row_using_a_raw_expression() {
         |db| {
             db.update_table("wizard")
                 .set("last_name", sql::ref_("first_name"))
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -195,7 +195,7 @@ fn should_update_some_rows_and_return_updated_rows_when_returning_is_used() {
         |db| {
             db.update_table("wizard")
                 .set("last_name", "Longbottom")
-                .where_("house_id", "=", 2)
+                .and_where("house_id", "=", 2)
                 .returning(["first_name", "last_name"])
                 .compile()
         },

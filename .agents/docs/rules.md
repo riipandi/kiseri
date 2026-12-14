@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-14T13:20:43+07:00
+updated: 2026-12-15T01:14:46+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -40,7 +40,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 - A comment carries what the code cannot: a why, a contract, a trap. It never restates the next line.
 - A comment in code or config (Rust, `Cargo.toml`, workflows, `justfile`) never cites a plan, a roadmap entry, a decision ID, or a doc file; it states the reason itself. The trail lives in the ledger and the commit message. Only files under `.agents/docs/` carry plan numbers.
 - Names say what a thing does, never which plan made it: branches, tests, functions, files, CI workflows, jobs, and steps, release and PR titles.
-- A builder method keeps Kysely's name in snake_case (`select_from`, `inner_join`, `on_conflict`, `returning_all`). A name that collides with a Rust keyword takes a trailing underscore (`where_`, `as_`); a different name needs an `architecture.md` record.
+- A builder method keeps Kysely's name in snake_case (`select_from`, `inner_join`, `on_conflict`, `returning_all`). A name that collides with a Rust keyword takes a trailing underscore (`as_`); a different name needs an `architecture.md` record (`and_where` for Kysely's `where`: K72).
 - The doc comment of each item a feature adds (a module, a public type, trait, or function, a CLI command, a config key) ends with `Since v<x.y.z>.`: the release that will first ship it, the next version after the last `CHANGELOG.md` release by the `ship` skill's bump rule. A change to an existing item and a fix add none.
 
 ## Emoji

@@ -66,7 +66,7 @@ pub async fn ten_thousand_rows_arrive_in_bounded_chunks(f: &Fixture) {
     let query =
         f.db.select_from("spell")
             .select(["id", "name"])
-            .where_("name", "like", "Charm %")
+            .and_where("name", "like", "Charm %")
             .order_by("id")
             .compile()
             .unwrap();
@@ -103,7 +103,7 @@ pub async fn an_empty_result_ends_without_a_chunk(f: &Fixture) {
     let query =
         f.db.select_from("wizard")
             .select_all()
-            .where_("id", "=", 0)
+            .and_where("id", "=", 0)
             .compile()
             .unwrap();
     assert!(f.chunks(&query, 5).await.is_empty());
@@ -133,7 +133,7 @@ pub async fn a_statement_without_rows_streams_its_counts(f: &Fixture) {
     let query =
         f.db.update_table("wizard")
             .set("year", 6)
-            .where_("year", "=", 5)
+            .and_where("year", "=", 5)
             .compile()
             .unwrap();
     let chunks = f.chunks(&query, 5).await;
@@ -145,7 +145,7 @@ pub async fn a_statement_without_rows_streams_its_counts(f: &Fixture) {
     let changed =
         f.db.select_from("wizard")
             .select("id")
-            .where_("year", "=", 6)
+            .and_where("year", "=", 6)
             .execute()
             .await
             .unwrap();
@@ -156,7 +156,7 @@ pub async fn a_write_streamed_inside_a_transaction_reports_its_count(f: &Fixture
     let query =
         f.db.update_table("wizard")
             .set("year", 6)
-            .where_("year", "=", 5)
+            .and_where("year", "=", 5)
             .compile()
             .unwrap();
     let mut connection = f.driver.acquire_connection().await.unwrap();
@@ -279,7 +279,7 @@ pub async fn a_dropped_long_query_is_interrupted(f: &Fixture) {
             let mut query =
                 f.db.select_from("house")
                     .select("id")
-                    .where_("id", "<", sql::raw(f.profile.endless_number));
+                    .and_where("id", "<", sql::raw(f.profile.endless_number));
             if let Some(strategy) = strategy {
                 query = query.cancel_strategy(strategy);
             }
@@ -299,7 +299,7 @@ pub async fn a_dropped_long_stream_is_interrupted(f: &Fixture) {
         let mut stream = Box::pin(
             f.db.select_from("house")
                 .select("id")
-                .where_("id", "<", sql::raw(f.profile.endless_number))
+                .and_where("id", "<", sql::raw(f.profile.endless_number))
                 .stream(10),
         );
         poll_for(poll_fn(|cx| stream.as_mut().poll_next(cx)), STARTED).await;
@@ -315,7 +315,7 @@ pub async fn ignore_query_lets_the_statement_finish(f: &Fixture) {
     let update =
         f.db.update_table("spell")
             .set("incantation", "Done")
-            .where_("id", "<", sql::raw(f.profile.slow_number))
+            .and_where("id", "<", sql::raw(f.profile.slow_number))
             .cancel_strategy(CancelStrategy::IgnoreQuery);
     poll_for(update.execute(), STARTED).await;
     drop(update);
@@ -326,7 +326,7 @@ pub async fn ignore_query_lets_the_statement_finish(f: &Fixture) {
         let done =
             f.db.select_from("spell")
                 .select("id")
-                .where_("incantation", "=", "Done")
+                .and_where("incantation", "=", "Done")
                 .execute()
                 .await;
         match done {

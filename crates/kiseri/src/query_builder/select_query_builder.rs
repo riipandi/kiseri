@@ -25,8 +25,8 @@ use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Op, Result};
 /// let query = db
 ///     .select_from("wizard")
 ///     .select(["id", "first_name"])
-///     .where_("house_id", "in", [1, 2])
-///     .where_("last_name", "like", "P%")
+///     .and_where("house_id", "in", [1, 2])
+///     .and_where("last_name", "like", "P%")
 ///     .limit(10)
 ///     .compile()?;
 /// assert_eq!(
@@ -179,7 +179,7 @@ impl SelectQueryBuilder {
     }
 
     /// Adds a condition `lhs op rhs` to the `having` clause, joined to the earlier ones with `and`.
-    /// `rhs` is read as in [`where_`](Self::where_).
+    /// `rhs` is read as in [`and_where`](Self::and_where).
     ///
     /// Since v0.1.0.
     pub fn having(

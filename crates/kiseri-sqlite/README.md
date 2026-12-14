@@ -12,7 +12,7 @@ let db = Kiseri::new(SqliteDialect::new(SqliteDriver::open("hogwarts.db")?));
 let gryffindor = db
     .select_from("wizard")
     .select(["first_name", "last_name"])
-    .where_("house_id", "=", 1)
+    .and_where("house_id", "=", 1)
     .execute()
     .await?;
 ```

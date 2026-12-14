@@ -81,7 +81,7 @@ async fn main() -> kiseri::Result<()> {
     let remaining = db
         .select_from("spell")
         .select(["id"])
-        .where_("id", ">", 495)
+        .and_where("id", ">", 495)
         .execute()
         .await?;
     println!("{} rows with id above 495", remaining.len());

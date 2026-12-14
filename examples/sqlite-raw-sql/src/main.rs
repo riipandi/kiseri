@@ -45,7 +45,7 @@ async fn main() -> kiseri::Result<()> {
     let rows = db
         .select_from("spell")
         .select(["name"])
-        .where_(sql::raw("length(incantation)"), ">", 12)
+        .and_where(sql::raw("length(incantation)"), ">", 12)
         .order_by(sql::raw("length(name)"))
         .execute()
         .await?;
@@ -61,10 +61,10 @@ async fn main() -> kiseri::Result<()> {
     println!("{}", query.compile()?.sql);
     println!("by incantation: {:?}", names(&query.execute().await?)?);
 
-    // Input from a user is never raw SQL. A value given to `where_` is bound as a parameter, so
+    // Input from a user is never raw SQL. A value given to `and_where` is bound as a parameter, so
     // this hostile string is only ever compared as text. `sql::val` does the same inside an expression.
     let input = "x'; drop table spell; --";
-    let query = db.select_from("spell").select(["name"]).where_("name", "=", input);
+    let query = db.select_from("spell").select(["name"]).and_where("name", "=", input);
     let compiled = query.compile()?;
     println!("{} with {:?}", compiled.sql, compiled.parameters);
     println!("matches: {}", query.execute().await?.len());

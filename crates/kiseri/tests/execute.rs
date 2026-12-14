@@ -184,7 +184,7 @@ fn execute_returns_every_row_and_runs_the_compiled_query() {
         let rows = block_on(
             db.select_from("wizard")
                 .select_all()
-                .where_("house_id", "=", 1)
+                .and_where("house_id", "=", 1)
                 .execute(),
         )
         .unwrap();
@@ -209,7 +209,7 @@ fn the_sql_follows_the_dialect() {
     let sqls: Vec<_> = both(with_rows(vec![]))
         .into_iter()
         .map(|(db, log)| {
-            block_on(db.select_from("wizard").select_all().where_("id", "=", 1).execute()).unwrap();
+            block_on(db.select_from("wizard").select_all().and_where("id", "=", 1).execute()).unwrap();
             log.executed.lock().unwrap()[0].0.clone()
         })
         .collect();
@@ -505,7 +505,7 @@ fn a_raw_value_helper_still_binds_through_the_executor() {
         block_on(
             db.select_from("wizard")
                 .select_all()
-                .where_("id", "=", sql::val(7))
+                .and_where("id", "=", sql::val(7))
                 .execute(),
         )
         .unwrap();
@@ -584,7 +584,7 @@ mod logging {
     fn a_query_logs_its_sql_rows_and_outcome_but_not_its_parameters() {
         let db = sqlite(with_rows(wizards()));
         let events = capture(|| {
-            block_on(db.select_from("wizard").select_all().where_("id", "=", 1).execute()).unwrap();
+            block_on(db.select_from("wizard").select_all().and_where("id", "=", 1).execute()).unwrap();
         });
         assert_eq!(events.len(), 1);
         let (level, fields) = &events[0];
@@ -604,7 +604,7 @@ mod logging {
             block_on(
                 db.select_from("wizard")
                     .select_all()
-                    .where_("first_name", "=", "Harry")
+                    .and_where("first_name", "=", "Harry")
                     .execute(),
             )
             .unwrap();
@@ -619,7 +619,7 @@ mod logging {
             block_on(db.transaction(async |trx| {
                 trx.select_from("wizard")
                     .select_all()
-                    .where_("id", "=", 7)
+                    .and_where("id", "=", 7)
                     .execute()
                     .await?;
                 Ok::<_, Error>(())

@@ -288,13 +288,13 @@ fn seeds_run_in_order_roll_back_a_failure_and_keep_a_function_body_whole() {
     project.kiseri(&["migration:run"]).ok();
     project.write(
         "seeds/a_function.sql",
-        "-- +kiseri StatementBegin\n\
+        "-- +kiseri-statement-begin\n\
          create or replace function shout(name text) returns text as $$\n\
          begin\n\
          \x20 return upper(name) || '!';\n\
          end;\n\
          $$ language plpgsql;\n\
-         -- +kiseri StatementEnd\n\
+         -- +kiseri-statement-end\n\
          insert into wizard (first_name) values (shout('Harry'));\n",
     );
     project.write(

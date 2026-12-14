@@ -64,8 +64,8 @@ pub async fn select_joins_filters_orders_and_limits(f: &Fixture) {
         f.db.select_from("wizard as w")
             .inner_join("house as h", "h.id", "w.house_id")
             .select(["w.first_name", "h.name as house"])
-            .where_("h.name", "=", "Gryffindor")
-            .where_("w.year", ">=", 5)
+            .and_where("h.name", "=", "Gryffindor")
+            .and_where("w.year", ">=", 5)
             .order_by("w.first_name")
             .limit(10)
             .execute()
@@ -80,7 +80,7 @@ pub async fn select_orders_descending_and_pages(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")
             .select_all()
-            .where_("house_id", "=", 1)
+            .and_where("house_id", "=", 1)
             .order_by(("first_name", "desc"))
             .execute()
             .await
@@ -91,7 +91,7 @@ pub async fn select_orders_descending_and_pages(f: &Fixture) {
         f.db.select_from("wizard")
             .select(["wizard.first_name", "house.name as house_name"])
             .inner_join("house", "house.id", "wizard.house_id")
-            .where_("house.name", "in", ["Gryffindor", "Ravenclaw"])
+            .and_where("house.name", "in", ["Gryffindor", "Ravenclaw"])
             .order_by("wizard.id")
             .limit(2)
             .offset(1)
@@ -121,7 +121,7 @@ pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {
         f.db.select_from("wizard")
             .distinct()
             .select(["year"])
-            .where_("first_name", "in", ["Harry", "Hermione", "Draco"])
+            .and_where("first_name", "in", ["Harry", "Hermione", "Draco"])
             .order_by("year")
             .execute()
             .await
@@ -134,7 +134,7 @@ pub async fn a_null_condition_matches_null_rows(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")
             .select(["first_name"])
-            .where_("year", "=", None::<i32>)
+            .and_where("year", "=", None::<i32>)
             .execute()
             .await
             .unwrap();
@@ -145,7 +145,7 @@ pub async fn take_first_variants(f: &Fixture) {
     let missing = || {
         f.db.select_from("wizard")
             .select_all()
-            .where_("first_name", "=", "Voldemort")
+            .and_where("first_name", "=", "Voldemort")
     };
     assert!(missing().execute_take_first().await.unwrap().is_none());
     assert!(matches!(missing().execute_take_first_or_throw().await, Err(Error::NoResult)));
@@ -204,7 +204,7 @@ pub async fn update_and_delete_report_their_counts(f: &Fixture) {
     let updated =
         f.db.update_table("wizard")
             .set("year", 6)
-            .where_("house_id", "=", 1)
+            .and_where("house_id", "=", 1)
             .execute_result()
             .await
             .unwrap();
@@ -212,14 +212,14 @@ pub async fn update_and_delete_report_their_counts(f: &Fixture) {
 
     let deleted =
         f.db.delete_from("wizard")
-            .where_("house_id", "=", 1)
+            .and_where("house_id", "=", 1)
             .execute_result()
             .await
             .unwrap();
     assert_eq!(deleted.num_deleted_rows, 3);
     let none =
         f.db.delete_from("wizard")
-            .where_("house_id", "=", 1)
+            .and_where("house_id", "=", 1)
             .execute_result()
             .await
             .unwrap();
@@ -230,7 +230,7 @@ pub async fn update_and_delete_with_returning_return_rows(f: &Fixture) {
     let rows =
         f.db.update_table("wizard")
             .set("year", 7)
-            .where_("first_name", "=", "Luna")
+            .and_where("first_name", "=", "Luna")
             .returning(["first_name", "year"])
             .execute()
             .await
@@ -240,7 +240,7 @@ pub async fn update_and_delete_with_returning_return_rows(f: &Fixture) {
 
     let gone =
         f.db.delete_from("wizard")
-            .where_("first_name", "=", "Cedric")
+            .and_where("first_name", "=", "Cedric")
             .returning("first_name")
             .execute()
             .await
@@ -248,7 +248,7 @@ pub async fn update_and_delete_with_returning_return_rows(f: &Fixture) {
     assert_eq!(names(&gone), ["Cedric"]);
     let none =
         f.db.delete_from("wizard")
-            .where_("first_name", "=", "Cedric")
+            .and_where("first_name", "=", "Cedric")
             .returning("first_name")
             .execute()
             .await
@@ -297,7 +297,7 @@ pub async fn nulls_and_text_decode_to_values(f: &Fixture) {
     let row =
         f.db.select_from("wizard")
             .select(["first_name", "year"])
-            .where_("first_name", "=", "Albus")
+            .and_where("first_name", "=", "Albus")
             .execute_take_first_or_throw()
             .await
             .unwrap();
@@ -324,7 +324,7 @@ pub async fn execute_as_decodes_into_a_derived_struct(f: &Fixture) {
     let wizards =
         f.db.select_from("wizard")
             .select(["first_name", "last_name", "year"])
-            .where_("house_id", "=", 1)
+            .and_where("house_id", "=", 1)
             .order_by("first_name")
             .execute_as::<Wizard>()
             .await
@@ -345,7 +345,7 @@ pub async fn execute_as_decodes_into_a_derived_struct(f: &Fixture) {
     let luna =
         f.db.select_from("wizard")
             .select(["first_name", "last_name", "year"])
-            .where_("first_name", "=", "Luna")
+            .and_where("first_name", "=", "Luna")
             .execute_take_first_or_throw_as::<Wizard>()
             .await
             .unwrap();
@@ -353,7 +353,7 @@ pub async fn execute_as_decodes_into_a_derived_struct(f: &Fixture) {
     let nobody =
         f.db.select_from("wizard")
             .select(["first_name", "last_name", "year"])
-            .where_("first_name", "=", "Voldemort")
+            .and_where("first_name", "=", "Voldemort")
             .execute_take_first_as::<Wizard>()
             .await
             .unwrap();
@@ -364,7 +364,7 @@ pub async fn decode_errors_name_the_column(f: &Fixture) {
     let row =
         f.db.select_from("wizard")
             .select(["first_name"])
-            .where_("first_name", "=", "Harry")
+            .and_where("first_name", "=", "Harry")
             .execute_take_first_or_throw()
             .await
             .unwrap();
@@ -394,7 +394,7 @@ pub async fn uuid_round_trips(f: &Fixture) {
     let found =
         f.db.select_from("artifact")
             .select(["id"])
-            .where_("uid", "=", Value::Uuid(uid))
+            .and_where("uid", "=", Value::Uuid(uid))
             .execute()
             .await
             .unwrap();
@@ -474,7 +474,7 @@ pub async fn a_syntax_error_is_a_database_error(f: &Fixture) {
     let error =
         f.db.select_from("wizard")
             .select_all()
-            .where_("id", ">", sql::raw("1 1"))
+            .and_where("id", ">", sql::raw("1 1"))
             .execute()
             .await
             .unwrap_err();
@@ -538,7 +538,7 @@ pub async fn a_second_statement_in_one_query_is_rejected(f: &Fixture) {
     let result =
         f.db.select_from("wizard")
             .select_all()
-            .where_("id", ">", sql::raw("0; drop table spell"))
+            .and_where("id", ">", sql::raw("0; drop table spell"))
             .execute()
             .await;
     assert!(result.is_err(), "a second statement must not run");

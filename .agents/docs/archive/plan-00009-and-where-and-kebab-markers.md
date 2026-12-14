@@ -1,28 +1,28 @@
 ---
-status: awaiting-approval
+status: done
 created: 2026-12-14T21:09:32+07:00
-updated: 2026-12-14T21:09:32+07:00
+updated: 2026-12-15T01:18:26+07:00
 phases:
     - id: 1
       title: Rename where_ to and_where
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T00:40:26+07:00: 220 call lines in 35 Rust files and 3 READMEs (the root and two crate READMEs, which are doc tests); private helpers renamed push_where; K72 and D37 written; SQL snapshots unedited"
     - id: 2
       title: Kebab-case migration markers
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T01:00:22+07:00: parser, errors, and docs on the five kebab-case markers; 28 files rewritten (fixtures, examples, CLI template, tests); new parser and CLI tests; D8, K26, and K66 updated; the live CLI run passed"
     - id: 3
       title: Docsite, READMEs, and changelog sync
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T01:14:52+07:00: f5dbbab; 12 docsite pages and the home page snippet, two example READMEs, and the CHANGELOG (an entry per rename, five existing lines rewritten); the root and crate READMEs had only code lines, done in phase 1; changed snippets compiled in a scratch test (deleted); rumdl and docsite-build green"
     - id: 4
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T01:14:52+07:00: architecture.md (K8, D35, the layer sketch, D49, D55, the split_statements record), rules.md, rust.md, shape.md, the roadmap, and the index rows; handover-00008 written, handover-00007 archived; the plan stays open for phase 5"
     - id: 5
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: "`just verify` (721 tests), `just test-sqlite`, `just test-pg` three runs, `just hack` green; the 13 SQLite examples print the same as `main` apart from one migration timing (0 ms vs 1 ms); the stale-name grep (with `\\b` so `and_where_ref(` does not match) hits only the private compiler visitor and its test helper, the parser's old-name table and tests, the CLI old-marker test, the docsite line quoting the error, D8, and this plan"
 ---
 
 # Rename where_ to and_where and give migration markers one style
@@ -74,6 +74,10 @@ Neither rename changes the SQL a builder emits or how a migration runs.
 - **Kysely and goose.**
   - Kysely calls the method `where`; add a K-row "Filter method name" (Kysely `where` and its overloads; kiseri `and_where`, `and_where_ref`, `and_where_expr`), and update D37's text.
   - Kysely has no SQL migration files, so the marker change is a difference from goose, recorded in D8. Its "Rejected" line already turns down goose's own `-- +goose` markers. If a K-row describes the SQL migration format, it is updated too.
+
+## Approval
+
+The owner approved every phase (1 to 5) on 2026-12-15.
 
 ## Execution rules
 

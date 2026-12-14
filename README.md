@@ -70,7 +70,7 @@ async fn main() -> kiseri::Result<()> {
         .select_from("wizard as w")
         .inner_join("house as h", "h.id", "w.house_id")
         .select(["w.first_name", "h.name as house"])
-        .where_("h.name", "=", "Gryffindor")
+        .and_where("h.name", "=", "Gryffindor")
         .order_by("w.first_name");
 
     println!("{}", query.compile()?.sql);

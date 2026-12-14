@@ -94,12 +94,12 @@ fn shape(name: &str) -> Shape<'_> {
 fn template(name: &str, rust: bool) -> String {
     match (shape(name), rust) {
         (Shape::Create { table }, false) => format!(
-            "-- +kiseri Up\ncreate table {table} (\n    id integer primary key\n);\n\n-- +kiseri Down\ndrop table {table};\n"
+            "-- +kiseri-up\ncreate table {table} (\n    id integer primary key\n);\n\n-- +kiseri-down\ndrop table {table};\n"
         ),
         (Shape::Alter { column, table }, false) => format!(
-            "-- +kiseri Up\nalter table {table}\n    add column {column} integer;\n\n-- +kiseri Down\nalter table {table}\n    drop column {column};\n"
+            "-- +kiseri-up\nalter table {table}\n    add column {column} integer;\n\n-- +kiseri-down\nalter table {table}\n    drop column {column};\n"
         ),
-        (Shape::Empty, false) => "-- +kiseri Up\n\n-- +kiseri Down\n\n".to_owned(),
+        (Shape::Empty, false) => "-- +kiseri-up\n\n-- +kiseri-down\n\n".to_owned(),
         (Shape::Create { table }, true) => rust_template(
             &format!(
                 "db.schema()\n        .create_table(\"{table}\")\n        .add_column_with(\"id\", \"integer\", |column| column.primary_key())\n        .execute()\n        .await"
@@ -216,12 +216,12 @@ mod tests {
     #[test]
     fn sql_templates_carry_both_markers() {
         let created = template("create_wizard_table", false);
-        assert!(created.starts_with("-- +kiseri Up\ncreate table wizard ("));
-        assert!(created.ends_with("-- +kiseri Down\ndrop table wizard;\n"));
+        assert!(created.starts_with("-- +kiseri-up\ncreate table wizard ("));
+        assert!(created.ends_with("-- +kiseri-down\ndrop table wizard;\n"));
         let altered = template("add_house_id_to_wizard", false);
         assert!(altered.contains("alter table wizard\n    add column house_id integer;"));
         assert!(altered.contains("drop column house_id;"));
-        assert_eq!(template("sort_houses", false), "-- +kiseri Up\n\n-- +kiseri Down\n\n");
+        assert_eq!(template("sort_houses", false), "-- +kiseri-up\n\n-- +kiseri-down\n\n");
     }
 
     #[test]
@@ -246,10 +246,10 @@ mod tests {
     fn an_existing_file_is_never_overwritten() {
         let path = std::env::temp_dir().join(format!("kiseri-cli-write-new-{}.sql", std::process::id()));
         let _ = fs::remove_file(&path);
-        write_new(&path, "-- +kiseri Up\n").unwrap();
+        write_new(&path, "-- +kiseri-up\n").unwrap();
         let error = write_new(&path, "-- replaced\n").unwrap_err();
         assert!(matches!(error, CliError::Exists(ref exists) if *exists == path));
-        assert_eq!(fs::read_to_string(&path).unwrap(), "-- +kiseri Up\n");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "-- +kiseri-up\n");
         fs::remove_file(path).unwrap();
     }
 

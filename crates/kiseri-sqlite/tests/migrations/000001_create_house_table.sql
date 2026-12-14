@@ -1,4 +1,4 @@
--- +kiseri Up
+-- +kiseri-up
 create table house (
     id integer primary key,
     name text not null unique,
@@ -6,5 +6,5 @@ create table house (
 );
 insert into house (name, founder) values ('Gryffindor', 'Godric Gryffindor'), ('Ravenclaw', 'Rowena Ravenclaw');
 
--- +kiseri Down
+-- +kiseri-down
 drop table house;

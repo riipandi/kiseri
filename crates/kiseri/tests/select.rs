@@ -37,7 +37,7 @@ fn should_select_all_columns() {
         |db| {
             db.select_from("wizard")
                 .select_all()
-                .where_("first_name", "=", "Harry")
+                .and_where("first_name", "=", "Harry")
                 .compile()
         },
         expected(r#"select * from "wizard" where "first_name" = $1"#, params!["Harry"]),
@@ -51,7 +51,7 @@ fn should_select_all_columns_of_a_table() {
         |db| {
             db.select_from("wizard")
                 .select_all_from("wizard")
-                .where_("first_name", "=", "Harry")
+                .and_where("first_name", "=", "Harry")
                 .compile()
         },
         expected(r#"select "wizard".* from "wizard" where "first_name" = $1"#, params!["Harry"]),
@@ -78,7 +78,7 @@ fn should_select_one_column() {
         |db| {
             db.select_from("wizard")
                 .select("last_name")
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -98,7 +98,7 @@ fn should_select_one_column_with_an_alias() {
         |db| {
             db.select_from("wizard")
                 .select("last_name as ln")
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -118,7 +118,7 @@ fn should_select_one_column_with_a_table_name() {
         |db| {
             db.select_from("wizard")
                 .select("wizard.last_name")
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -138,7 +138,7 @@ fn should_select_one_column_with_a_table_name_and_an_alias() {
         |db| {
             db.select_from("wizard")
                 .select("wizard.last_name as ln")
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .compile()
         },
         expected(
@@ -159,7 +159,7 @@ fn should_select_columns_from_joined_tables() {
             db.select_from("wizard")
                 .inner_join("spell", "wizard_id", "wizard.id")
                 .inner_join("artifact", "spell_id", "spell.id")
-                .where_("first_name", "=", "Hermione")
+                .and_where("first_name", "=", "Hermione")
                 .select([
                     "first_name",
                     "spell.name as spell_name",

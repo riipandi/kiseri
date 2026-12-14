@@ -111,12 +111,12 @@ println!("{harry:?}");
 let updated = db
     .update_table("wizard")
     .set("wand", "Holly, 11 inches")
-    .where_("last_name", "=", "Potter")
+    .and_where("last_name", "=", "Potter")
     .execute_result()
     .await?;
 println!("{updated:?}");
 
-let deleted = db.delete_from("wizard").where_("last_name", "=", "Potter").execute_result().await?;
+let deleted = db.delete_from("wizard").and_where("last_name", "=", "Potter").execute_result().await?;
 println!("{deleted:?}");
 ```
 
@@ -146,7 +146,7 @@ db.insert_into("wizard")
 let rows = db
     .select_from("wizard")
     .select(["first_name", "wand"])
-    .where_("house_id", "=", 1)
+    .and_where("house_id", "=", 1)
     .order_by("first_name")
     .execute()
     .await?;
@@ -170,7 +170,7 @@ To read only the first row, use `execute_take_first`, which gives `None` for an 
 let draco = db
     .select_from("wizard")
     .select(["first_name"])
-    .where_("last_name", "=", "Malfoy")
+    .and_where("last_name", "=", "Malfoy")
     .execute_take_first()
     .await?;
 println!("{:?}", draco.map(|row| row.get::<String>("first_name")));
@@ -178,7 +178,7 @@ println!("{:?}", draco.map(|row| row.get::<String>("first_name")));
 let nobody = db
     .select_from("wizard")
     .select(["first_name"])
-    .where_("last_name", "=", "Riddle")
+    .and_where("last_name", "=", "Riddle")
     .execute_take_first()
     .await?;
 println!("{nobody:?}");
@@ -186,7 +186,7 @@ println!("{nobody:?}");
 let error = db
     .select_from("wizard")
     .select(["first_name"])
-    .where_("last_name", "=", "Riddle")
+    .and_where("last_name", "=", "Riddle")
     .execute_take_first_or_throw()
     .await
     .unwrap_err();
@@ -215,7 +215,7 @@ A column that is not in the row is `Error::ColumnNotFound`. A value that does no
 let row = db
     .select_from("wizard")
     .select(["first_name", "house_id"])
-    .where_("last_name", "=", "Potter")
+    .and_where("last_name", "=", "Potter")
     .execute_take_first_or_throw()
     .await?;
 println!("{}", row.get::<String>("middle_name").unwrap_err());
@@ -260,7 +260,7 @@ println!("{wizards:?}");
 let riddle = db
     .select_from("wizard")
     .select(["first_name", "last_name", "wand"])
-    .where_("last_name", "=", "Riddle")
+    .and_where("last_name", "=", "Riddle")
     .execute_take_first_or_throw_as::<Wizard>()
     .await;
 println!("{riddle:?}");

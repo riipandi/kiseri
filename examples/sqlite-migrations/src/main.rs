@@ -14,10 +14,10 @@ async fn main() -> kiseri::Result<()> {
     // `read_sql_dir` reads the folder when the program runs. The path is anchored to this example crate so
     // the example works from any directory.
     let mut migrations = read_sql_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))?;
-    // A migration needs no file: the name carries the version (`3`) and the text the `Up` and `Down`.
+    // A migration needs no file: the name carries the version (`3`) and the text the `-- +kiseri-up` and `-- +kiseri-down` sections.
     migrations.push(Migration::sql(
         "000003_add_wand_column.sql",
-        "-- +kiseri Up\nalter table wizard add column wand text;\n\n-- +kiseri Down\nalter table wizard drop column wand;\n",
+        "-- +kiseri-up\nalter table wizard add column wand text;\n\n-- +kiseri-down\nalter table wizard drop column wand;\n",
     ));
 
     let migrator = Migrator::new(&db, migrations).on_migrated(|result| {
@@ -55,7 +55,7 @@ async fn main() -> kiseri::Result<()> {
     // Running again finds nothing to do.
     println!("again: {} applied", migrator.migrate_to_latest().await?.len());
 
-    // A rollback undoes the newest batch whole, running each `Down` in reverse order.
+    // A rollback undoes the newest batch whole, running each `-- +kiseri-down` in reverse order.
     println!("rollback batch:");
     let undone = migrator.rollback_batch().await?;
     println!("{} rolled back", undone.len());

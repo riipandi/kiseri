@@ -1,5 +1,5 @@
 -- A SQL file can sit next to Rust files in the same folder.
--- +kiseri Up
+-- +kiseri-up
 create table wizard (
     id integer primary key,
     first_name text not null,
@@ -12,5 +12,5 @@ insert into wizard (first_name, last_name, house_id) values
     ('Hermione', 'Granger', 1),
     ('Luna', 'Lovegood', 4);
 
--- +kiseri Down
+-- +kiseri-down
 drop table wizard;

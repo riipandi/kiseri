@@ -15,7 +15,7 @@ use crate::{CompiledQuery, Error, Result};
 /// let db = Kiseri::new(PostgresDialect::compile_only());
 /// let query = db
 ///     .delete_from("spell")
-///     .where_("name", "=", "Avada Kedavra")
+///     .and_where("name", "=", "Avada Kedavra")
 ///     .returning("id")
 ///     .compile()?;
 /// assert_eq!(query.sql, r#"delete from "spell" where "name" = $1 returning "id""#);

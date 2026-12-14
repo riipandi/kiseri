@@ -16,7 +16,7 @@ async fn table_names(fixture: &Fixture) -> Vec<String> {
         .db
         .select_from("information_schema.tables")
         .select("table_name")
-        .where_("table_schema", "=", fixture.schema.as_str())
+        .and_where("table_schema", "=", fixture.schema.as_str())
         .order_by("table_name")
         .execute()
         .await
@@ -83,7 +83,7 @@ async fn temporary_tables_drop_on_commit_and_drop_table_cascades() {
         .as_(
             db.select_from("wizard")
                 .select(["first_name", "house_id"])
-                .where_("house_id", "=", 2),
+                .and_where("house_id", "=", 2),
         )
         .execute()
         .await
@@ -227,7 +227,7 @@ async fn indexes_take_an_access_method_and_drop_with_cascade() {
         .on("wizard")
         .using("btree")
         .columns(["first_name", "last_name desc"])
-        .where_("age", ">", 0)
+        .and_where("age", ">", 0)
         .execute()
         .await
         .unwrap();

@@ -59,18 +59,18 @@ created /home/harry/hogwarts/migrations/000002_create_wizard_table.sql
 Each file is a template made from its name. Fill in both sections of each file:
 
 ```sql
--- +kiseri Up
+-- +kiseri-up
 create table house (
     id integer primary key,
     name text not null unique
 );
 
--- +kiseri Down
+-- +kiseri-down
 drop table house;
 ```
 
 ```sql
--- +kiseri Up
+-- +kiseri-up
 create table wizard (
     id integer primary key,
     first_name text not null,
@@ -78,7 +78,7 @@ create table wizard (
     house_id integer references house (id)
 );
 
--- +kiseri Down
+-- +kiseri-down
 drop table wizard;
 ```
 
@@ -180,9 +180,9 @@ The name is snake case: `a-z`, `0-9`, and `_`, at most 200 characters. The name 
 
 | Name | Template |
 | --- | --- |
-| `create_<table>_table` | `create table <table>` in `Up`, `drop table` in `Down` |
-| `add_<column>_to_<table>` or `<column>_to_<table>` | `alter table <table> add column <column>` in `Up`, `drop column` in `Down`. The last `_to_` splits the name, so a column may contain one |
-| anything else | empty `Up` and `Down` sections |
+| `create_<table>_table` | `create table <table>` in the up section, `drop table` in the down section |
+| `add_<column>_to_<table>` or `<column>_to_<table>` | `alter table <table> add column <column>` in the up section, `drop column` in the down section. The last `_to_` splits the name, so a column may contain one |
+| anything else | empty up and down sections |
 
 The version is the next sequence number: one above the highest sequential version in the folder, as six digits (`000001`). A gap is not filled, and a timestamp version never counts. `--timestamp`, or `naming = "timestamp"` in `kiseri.toml`, writes a UTC `YYYYMMDDHHMMSS` version instead. `--rust` writes a `.rs` file with `up` and `down` functions in place of a `.sql` file; see [Rust migrations](#rust-migrations).
 
@@ -217,7 +217,7 @@ On Postgres, a second migrator that starts while another holds the migration loc
 
 ### migration:rollback
 
-`kiseri migration:rollback [--step <N> | --to <NAME>] [--ignore-checksum]` undoes migrations newest first, running each `Down` section.
+`kiseri migration:rollback [--step <N> | --to <NAME>] [--ignore-checksum]` undoes migrations newest first, running each down section.
 
 | Form | What it rolls back |
 | --- | --- |
@@ -225,7 +225,7 @@ On Postgres, a second migrator that starts while another holds the migration loc
 | `--step 2` | The last two applied migrations |
 | `--to 000001_create_house_table` | Everything newer than that migration, so it is the last one applied. A migration that is not applied (pending, or no such name) is an error, and nothing runs: `--to` never applies a migration |
 
-`--step` and `--to` cannot be combined. A rollback that reaches a migration with no `Down` section fails before it changes anything, so a batch is never half undone. It prints `rolled back  <name>  (<n> ms)` per migration, or `nothing to roll back`.
+`--step` and `--to` cannot be combined. A rollback that reaches a migration with no down section fails before it changes anything, so a batch is never half undone. It prints `rolled back  <name>  (<n> ms)` per migration, or `nothing to roll back`.
 
 ### migration:reset
 
@@ -276,7 +276,7 @@ A checksum covers the file text, not its name, so a renamed migration that alrea
 
 `kiseri seed:run [--only <name>]` runs every `.sql` file of the seeds folder, sorted by file name.
 
-A seed has no markers: the whole file is the script. Statements are split as in a migration's `Up` section, so `-- +kiseri StatementBegin` and `-- +kiseri StatementEnd` keep a function body in one statement. The `Up`, `Down`, and `NO TRANSACTION` markers are an error in a seed.
+A seed has no markers: the whole file is the script. Statements are split as in a migration's up section, so `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` keep a function body in one statement. The `-- +kiseri-up`, `-- +kiseri-down`, and `-- +kiseri-no-transaction` markers are an error in a seed.
 
 Each seed runs in its own transaction. The first failing statement rolls that seed back and stops the run; seeds before it stay applied.
 

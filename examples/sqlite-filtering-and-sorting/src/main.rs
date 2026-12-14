@@ -1,4 +1,4 @@
-//! Filtering with `where_` (comparisons, `in`, `like`, `is null`, `and`/`or` groups), sorting with
+//! Filtering with `and_where` (comparisons, `in`, `like`, `is null`, `and`/`or` groups), sorting with
 //! `order_by`, paging with `limit` and `offset`, and reading one row with `execute_take_first` and
 //! `execute_take_first_or_throw`.
 //!
@@ -59,20 +59,20 @@ async fn main() -> kiseri::Result<()> {
         .execute()
         .await?;
 
-    // `where_(column, operator, value)`: the operator is its SQL spelling, the value is bound.
+    // `and_where(column, operator, value)`: the operator is its SQL spelling, the value is bound.
     let fifth_years = db
         .select_from("wizard")
         .select(["first_name", "year"])
-        .where_("year", ">=", 5);
+        .and_where("year", ">=", 5);
     println!("{}", fifth_years.compile()?.sql);
     println!("year >= 5: {:?}", names(&fifth_years.order_by("first_name").execute().await?)?);
 
-    // Calling `where_` twice joins the conditions with `and`.
+    // Calling `and_where` twice joins the conditions with `and`.
     let rows = db
         .select_from("wizard")
         .select(["first_name"])
-        .where_("year", "=", 5)
-        .where_("last_name", "like", "%o%")
+        .and_where("year", "=", 5)
+        .and_where("last_name", "like", "%o%")
         .execute()
         .await?;
     println!("year 5 and a last name with an o: {:?}", names(&rows)?);
@@ -81,7 +81,7 @@ async fn main() -> kiseri::Result<()> {
     let rows = db
         .select_from("wizard")
         .select(["first_name"])
-        .where_("last_name", "in", ["Potter", "Diggory"])
+        .and_where("last_name", "in", ["Potter", "Diggory"])
         .order_by("id")
         .execute()
         .await?;
@@ -91,16 +91,16 @@ async fn main() -> kiseri::Result<()> {
     let rows = db
         .select_from("wizard")
         .select(["first_name"])
-        .where_("wand", "is", None::<&str>)
+        .and_where("wand", "is", None::<&str>)
         .execute()
         .await?;
     println!("no wand: {:?}", names(&rows)?);
 
-    // `or` needs a group, which `where_expr` builds.
+    // `or` needs a group, which `and_where_expr` builds.
     let rows = db
         .select_from("wizard")
         .select(["first_name"])
-        .where_expr(|eb| eb.or([eb.cmp("year", "=", 4), eb.cmp("last_name", "=", "Diggory")]))
+        .and_where_expr(|eb| eb.or([eb.cmp("year", "=", 4), eb.cmp("last_name", "=", "Diggory")]))
         .order_by("id")
         .execute()
         .await?;
@@ -131,7 +131,7 @@ async fn main() -> kiseri::Result<()> {
     let nobody = db
         .select_from("wizard")
         .select(["first_name"])
-        .where_("last_name", "=", "Riddle");
+        .and_where("last_name", "=", "Riddle");
     println!("take first: {:?}", nobody.execute_take_first().await?.is_some());
     match nobody.execute_take_first_or_throw().await {
         Err(Error::NoResult) => println!("take first or throw: no row, as an error"),

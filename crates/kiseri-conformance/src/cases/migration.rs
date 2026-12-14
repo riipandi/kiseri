@@ -24,9 +24,9 @@ fn sql_file(file: &str, up: &str, down: &str) -> Migration {
     let down = if down.is_empty() {
         String::new()
     } else {
-        format!("-- +kiseri Down\n{down}\n")
+        format!("-- +kiseri-down\n{down}\n")
     };
-    Migration::sql(file, &format!("-- +kiseri Up\n{up}\n{down}"))
+    Migration::sql(file, &format!("-- +kiseri-up\n{up}\n{down}"))
 }
 
 fn owl() -> Migration {
@@ -275,7 +275,7 @@ pub async fn a_failing_migration_leaves_no_row_and_no_ddl(f: &Fixture) {
 pub async fn no_transaction_keeps_the_statements_that_ran_before_a_failure(f: &Fixture) {
     let broken = Migration::sql(
         "000001_create_broom_table.sql",
-        "-- +kiseri NO TRANSACTION\n-- +kiseri Up\ncreate table broom (id integer primary key);\ninsert into spell_book (name) values ('Lumos');\n",
+        "-- +kiseri-no-transaction\n-- +kiseri-up\ncreate table broom (id integer primary key);\ninsert into spell_book (name) values ('Lumos');\n",
     );
     assert!(!broken.uses_transaction());
     migration_error(Migrator::new(&f.db, [broken]).migrate_to_latest().await);
@@ -538,7 +538,7 @@ pub async fn migrations_read_from_a_folder_run(f: &Fixture) {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("000001_create_owl_table.sql"),
-        "-- +kiseri Up\ncreate table owl (id integer primary key);\n-- +kiseri Down\ndrop table owl;\n",
+        "-- +kiseri-up\ncreate table owl (id integer primary key);\n-- +kiseri-down\ndrop table owl;\n",
     )
     .unwrap();
     let migrations = read_sql_dir(&dir).unwrap();

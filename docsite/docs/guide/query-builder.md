@@ -21,7 +21,7 @@ let query = db
     .select_from("wizard as w")
     .inner_join("house as h", "h.id", "w.house_id")
     .select(["w.first_name", "h.name as house"])
-    .where_("h.name", "=", "Gryffindor")
+    .and_where("h.name", "=", "Gryffindor")
     .order_by("w.first_name")
     .compile()?;
 
@@ -52,7 +52,7 @@ let query = db
     .select_from("wizard as w")
     .inner_join("house as h", "h.id", "w.house_id")
     .select(["w.first_name", "h.name as house"])
-    .where_("h.name", "=", "Gryffindor")
+    .and_where("h.name", "=", "Gryffindor")
     .order_by("w.first_name")
     .compile()?;
 
@@ -84,10 +84,10 @@ let insert = db
 let update = db
     .update_table("wizard")
     .set("house_id", 1)
-    .where_("last_name", "=", "Potter")
+    .and_where("last_name", "=", "Potter")
     .compile()?;
 
-let delete = db.delete_from("spell").where_("wizard_id", "=", 7).compile()?;
+let delete = db.delete_from("spell").and_where("wizard_id", "=", 7).compile()?;
 
 for query in [insert, update, delete] {
     println!("{}", query.sql);
@@ -119,7 +119,7 @@ let db = Kiseri::new(PostgresDialect::compile_only());
 let error = db
     .select_from("wizard")
     .select_all()
-    .where_("house_id", "~~", 1)
+    .and_where("house_id", "~~", 1)
     .compile()
     .unwrap_err();
 println!("{error}");
@@ -149,7 +149,7 @@ let db = Kiseri::new(PostgresDialect::compile_only());
 let query = db
     .select_from("spell")
     .select(["name"])
-    .where_("created_at", "<", sql::raw("now()"))
+    .and_where("created_at", "<", sql::raw("now()"))
     .order_by(sql::raw("random()"))
     .compile()?;
 println!("{}", query.sql);
