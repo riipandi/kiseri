@@ -1,0 +1,53 @@
+---
+title: Kiseri and Diesel
+description: How kiseri compares with Diesel, a schema-typed ORM and query builder, and which fits which job.
+---
+
+# Kiseri and Diesel
+
+Diesel is a released ORM and query builder with a typed DSL over a generated schema, and it includes its own drivers, migrations, and CLI. This page sets it next to kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
+
+Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other kiseri cell exists in the repository today.
+
+Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
+
+## Writing queries
+
+| | Kiseri (unreleased) | Diesel |
+| --- | --- | --- |
+| Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | ORM and query builder with a typed DSL |
+| How a query is written | Method chains with string table and column names | `users::table.filter(...)` over a generated schema module |
+| Compile-time checking | None in the untyped builder. An optional typed layer is planned | The compiler checks queries and result types against your schema |
+| Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | `#[derive(MultiConnection)]` makes an enum of connections to different databases. Otherwise the backend is a type |
+| Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | `sql_query`, with values bound through `bind` |
+| The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. Plugins that rewrite it before it compiles are planned | Extended through traits, including third-party backends |
+
+## Running queries
+
+| | Kiseri (unreleased) | Diesel |
+| --- | --- | --- |
+| Databases | SQLite and Postgres run today. Turso and libSQL are planned | PostgreSQL, MySQL, SQLite, MariaDB |
+| Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver needs tokio | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
+| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a `deadpool-postgres` pool. Turso and libSQL drivers are planned | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
+| Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `Queryable`, `Selectable`, and `QueryableByName` derives |
+
+## Migrations and tooling
+
+| | Kiseri (unreleased) | Diesel |
+| --- | --- | --- |
+| Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code. Each runs in its own transaction by default |
+| Rollback | The last batch, the last N, or back to a named migration | `diesel migration revert` runs the most recent `down.sql`. `redo` reverts and reapplies it |
+| CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the kiseri command](/guide/cli) | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
+| Maturity | Unreleased. The tree, the dialects, the SQLite and Postgres drivers, the schema builders, the migrator, and the CLI are in the repository | 2.4.1, published 2026-12-04 |
+
+## When Diesel is the better choice
+
+Pick Diesel when you want the compiler to check queries against your schema, together with a migration tool and a CLI that prints that schema. It is an ORM-style toolkit, and its typed DSL rejects a wrong column or type before the program runs. That precision costs a generated schema module and a type-heavy API. Kiseri starts from the opposite end: an untyped builder that is complete on its own, with a typed layer generated from the schema planned for later and building the same queries.
+
+## Sources
+
+Checked on 2026-12-12:
+
+- Diesel 2.4.1: [crates.io](https://crates.io/crates/diesel), the [README](https://github.com/diesel-rs/diesel), the [docs](https://docs.rs/diesel/2.4.1/diesel/) (including [`MultiConnection`](https://docs.rs/diesel/2.4.1/diesel/derive.MultiConnection.html)), [`diesel_migrations` 2.4.0](https://docs.rs/diesel_migrations/2.4.0/diesel_migrations/), and the [`diesel_cli` README](https://github.com/diesel-rs/diesel/blob/main/diesel_cli/README.md).
+
+The kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

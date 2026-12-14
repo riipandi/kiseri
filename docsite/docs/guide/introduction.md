@@ -37,7 +37,7 @@ Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by
 
 ## Next
 
-- [Comparison](/guide/comparison) sets kiseri next to SQLx, SeaQuery, and Diesel.
+- [Comparison](/guide/comparison/) sets kiseri next to hand-written SQL, SQLx, SeaQuery, and Diesel.
 - [Installation](/guide/installation) lists the CLI install channels, the crates, and how to add kiseri from a local checkout.
 - [The kiseri command](/guide/cli) is the reference for every command and flag.
 - [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
