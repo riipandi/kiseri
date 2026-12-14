@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: approved
 created: 2026-12-14T18:22:18+07:00
-updated: 2026-12-14T18:40:00+07:00
+updated: 2026-12-14T19:29:11+07:00
 phases:
     - id: 1
       title: Conformance harness and query execution cases
@@ -50,6 +50,7 @@ Every driver crate writes its own integration tests today, so the SQLite and Pos
 - **Different seeds.** SQLite seeds `house (id, name, founder)`, `wizard (…, year)`, `spell (id, name, incantation)` (`kiseri-sqlite/tests/common/mod.rs:57-66`); Postgres seeds `wizard (…, age)` and `spell (…, mana, power)` in a schema per test (`kiseri-postgres/tests/common/mod.rs`). A case cannot be shared until the data is.
 - **Different runners.** SQLite tests are plain `#[test]` functions driving futures with a hand-written `block_on` (`kiseri-sqlite/tests/common/mod.rs:16`); Postgres tests are `#[tokio::test]`, run with `--include-ignored` against `DATABASE_URL` (`justfile` `test-pg`).
 - **Kysely runs one suite over every dialect.** `DIALECTS` (`test/node/src/test-setup.ts:109` at the pinned commit `5c32a230`) drives each test file, which loops `for (const dialect of DIALECTS)` (`transaction.test.ts:40`) and branches on the dialect where behavior differs. This plan follows that shape.
+- **Dialects live in the driver crates** (since PR #20): each driver's harness builds its `Kiseri` with `kiseri_sqlite::SqliteDialect` or `kiseri_postgres::PostgresDialect`; `kiseri-conformance` depends on `kiseri` only, so it never names a dialect and adds no cycle.
 - **Empty drivers.** `kiseri-turso` and `kiseri-libsql` expose no API yet; they will be the first drivers written against the suite.
 
 ## Decisions
@@ -60,6 +61,10 @@ Every driver crate writes its own integration tests today, so the SQLite and Pos
 - **P4 (2026-12-14): a duplicate test is deleted when its case lands.** Each phase removes the driver tests its cases replace and keeps the driver-only ones (SQLite worker ordering and acquire timeouts, Postgres pool timeouts, the advisory lock, `create index concurrently`, `kill session` and the pool). Each phase note lists which tests moved and which stayed, so the count of behaviors never drops.
 - **P5 (2026-12-14): a gap the suite exposes is fixed in its own commit when it is small, otherwise filed.** Running a SQLite-only case on Postgres (or the reverse) may fail. A fix of a few lines lands as `fix(<crate>): …` before the phase commit, with the case as its test; anything larger goes to `.agents/docs/issues/` and the case asserts the current behavior with a comment naming the trap, never `#[ignore]`.
 - **No Kysely difference expected.** The suite is test code and follows Kysely's own structure; it changes no behavior. A difference a case uncovers is recorded as a K-row in the phase that finds it.
+
+## Approval
+
+The owner approved all phases (1 to 8) on 2026-12-14 with the picks below.
 
 ## Owner picks (decided 2026-12-14)
 
