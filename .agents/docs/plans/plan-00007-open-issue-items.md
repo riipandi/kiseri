@@ -1,7 +1,7 @@
 ---
 status: awaiting-approval
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T20:35:46+07:00
+updated: 2026-12-14T20:52:55+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -17,8 +17,8 @@ phases:
       note: —
     - id: 4
       title: A deadline for Postgres cleanup tasks
-      status: pending
-      note: —
+      status: cancelled
+      note: moved to plan-00008 (owner, 2026-12-14), which adds the deadline through the runtime trait's timer instead of tokio's `time` feature
     - id: 5
       title: The introspector hides a renamed migration table
       status: pending
@@ -64,7 +64,7 @@ Three issue files still carry open or parked items that the owner wants settled 
 
 - **P3: a cancel thread ends when the worker is gone.** It ends once its send to the worker fails, or once the driver marks the worker dead in `Inner`; the executor picks whichever needs less code. The test kills the worker through a `#[cfg(test)]` hook in the crate's unit tests, never through a public item.
 
-- **P4: Postgres cleanup has a fixed internal deadline.** `kiseri-postgres` turns on tokio's `time` feature, a feature of a dependency the crate already has. `settle` and `abort` run under `tokio::time::timeout`; on expiry the client is discarded, never returned to the pool. The deadline is a private constant (30 s) with no public setting; making it configurable waits for `connect_with` (architecture.md, open decision 2). The test is a unit test in the crate that shortens the deadline under `cfg(test)` and stalls a connection through a local TCP proxy that stops forwarding.
+- **P4 (moved to plan-00008, 2026-12-14): Postgres cleanup has a fixed internal deadline.** The owner made `kiseri-postgres` runtime-agnostic; plan-00008 sets the deadline with its runtime trait's `sleep`, so the tokio `time` feature below is not added. Original text: `kiseri-postgres` turns on tokio's `time` feature, a feature of a dependency the crate already has. `settle` and `abort` run under `tokio::time::timeout`; on expiry the client is discarded, never returned to the pool. The deadline is a private constant (30 s) with no public setting; making it configurable waits for `connect_with` (architecture.md, open decision 2). The test is a unit test in the crate that shortens the deadline under `cfg(test)` and stalls a connection through a local TCP proxy that stops forwarding.
 
 - **P5: `DatabaseMetadataOptions` gains `migration_table: Option<String>`.** `None` hides `kiseri_migration`, as today. `Some(name)` hides that name instead and accepts the `schema.table` form that `Migrator::table` accepts. `with_internal_tables: true` still lists every table. The CLI passes its configured name wherever it introspects. This is a new public field (`Since v0.1.0.`), and a difference from Kysely, which hides only its default names, so it gets a K-row; issue-00004 is resolved by it.
 
@@ -77,7 +77,7 @@ Three issue files still carry open or parked items that the owner wants settled 
 ## Owner picks (decided 2026-12-14)
 
 - **Q1 (issue-00004):** a public `migration_table` field on `DatabaseMetadataOptions` (P5). Rejected: filtering in the CLI only, which leaves library users of the introspector seeing the table; leaving it as Kysely does.
-- **Q2 (Postgres cleanup):** add the deadline now with tokio's `time` feature (P4). Rejected: keeping it parked until `connect_with`.
+- **Q2 (Postgres cleanup, superseded by plan-00008):** add the deadline now with tokio's `time` feature (P4). Rejected: keeping it parked until `connect_with`.
 - **Q3 (hot path):** benchmark first (P6). Rejected: a bounded Postgres statement cache now; leaving it out of scope.
 - **Q4 (decode errors):** drop the integer (P2). Rejected: keeping it.
 
@@ -85,20 +85,20 @@ Three issue files still carry open or parked items that the owner wants settled 
 
 - One atomic commit per phase, with the message its heading names, pushed to this plan's draft pull request. The owner's go-ahead names the phases it covers.
 - A fix phase carries its test in the same commit; a compiler change carries SQL snapshots (text and parameters) for both dialects.
-- The only dependency change is tokio's `time` feature for `kiseri-postgres` (P4), which the owner approved on 2026-12-14. No new crate.
+- No dependency change: the tokio `time` feature of P4 moved to plan-00008 as a runtime-neutral timer. No new crate.
 - Each phase updates its issue item, adding the status, the commit, and the evidence.
-- Per-phase validation: `just verify`; `just test-sqlite` for phases 2, 3, 5, and 6; `just test-pg` for phases 2, 4, 5, and 6; `just hack` for phase 4.
+- Per-phase validation: `just verify`; `just test-sqlite` for phases 2, 3, 5, and 6; `just test-pg` for phases 2, 5, and 6.
 
 ## Phases
 
 1. **Space a unary minus before its operand.** P1 in `default_query_compiler.rs`, with a snapshot test per dialect for `-` over `-1` and over a column. Add the K-row and resolve the issue-00001 item. _Commit: `fix(core): space a unary minus before a negative operand`._
 2. **Decode errors name the variant, not the integer.** P2 in `row.rs`; update the tests at `row.rs:339` and `:343`; resolve the issue-00002 item. _Commit: `fix(core): leave the integer out of decode errors`._
 3. **Cancel threads stop when the SQLite worker is gone.** P3, tested with a worker killed in the crate's unit tests: the cancel thread exits and no query hangs. Resolve the issue-00002 item. _Commit: `fix(sqlite): stop cancel threads when the worker is gone`._
-4. **A deadline for Postgres cleanup tasks.** P4, with the stalled-connection unit test. `cargo tree -p kiseri-postgres -e features` shows `time` on tokio. Resolve the issue-00002 item. _Commit: `fix(postgres): give cleanup tasks a deadline`._
+4. **A deadline for Postgres cleanup tasks (cancelled; moved to plan-00008).** P4, with the stalled-connection unit test. `cargo tree -p kiseri-postgres -e features` shows `time` on tokio. Resolve the issue-00002 item. _Commit: `fix(postgres): give cleanup tasks a deadline`._
 5. **The introspector hides a renamed migration table.** P5 in `crates/kiseri/src/introspection/mod.rs`, in both introspectors, and in the CLI's introspection calls. Add a conformance case in `kiseri-conformance`: a renamed table is hidden, listed with `with_internal_tables`, and the default name shows when a renamed one is configured. Add the K-row and resolve issue-00004. _Commit: `feat(core): hide a renamed migration table from the introspector`._
 6. **Measure the hot-path copies and the prepare round trip.** P6: the timing tests and `just bench`, with the numbers recorded in issue-00002 together with the machine and the build profile. _Commit: `test: time the driver hot paths`._
 7. **Docsite sync.** Update `docsite/docs/` where it describes introspection options, decode errors, or cancellation cleanup; check each page and update it only where it now says less than the tree, or something different. Run every changed Rust snippet. Add a CHANGELOG `[Unreleased]` line for P1, P2, P4, and P5. Validation: `just docsite-build`, `rumdl check`. _Commit: `docs: describe the renamed migration table option and the cleanup deadline`._
-8. **Agent docs sync, ledger close, handover.** Update `architecture.md` (the K-rows, plus P4 against D46/D47 where cleanup is described), `rust.md`, and `shape.md` (`just bench`). Close or archive the issue files whose items are all settled, update the index rows, and write the next handover. _Commit: `docs: close plan-00007`._
+8. **Agent docs sync, ledger close, handover.** Update `architecture.md` (the K-rows), `rust.md`, and `shape.md` (`just bench`). Close or archive the issue files whose items are all settled, update the index rows, and write the next handover. _Commit: `docs: close plan-00007`._
 9. **Final validation.** Run the matrix below. _Commit: none if green._
 
 ## Test matrix
@@ -107,8 +107,8 @@ Three issue files still carry open or parked items that the owner wants settled 
 | --- | --- | --- |
 | Full workspace | `just verify` | 0 new warnings, all tests |
 | SQLite | `just test-sqlite` | the conformance suite and the SQLite-only tests, including the dead-worker test |
-| Postgres | `just test-pg`, three runs | no flake; the stalled-cleanup test passes |
-| Features | `just hack` | `kiseri-postgres` builds with and without `driver` |
+| Postgres | `just test-pg`, three runs | no flake |
+| Features | `just hack` | every feature combination builds |
 | Snapshots | `cargo nextest run -p kiseri` | the unary minus snapshots on both dialects |
 | CLI | a live `kiseri` run against a scratch SQLite database under `/tmp` with `table = "schema_history"` | the introspection output omits `schema_history` |
 | Bench | `just bench` | runs, prints its timings, and the numbers are in issue-00002 |
@@ -116,5 +116,5 @@ Three issue files still carry open or parked items that the owner wants settled 
 ## Explicitly out of scope
 
 - A Postgres statement cache, and changes to how SQLite hands values to its worker (they wait on the P6 numbers).
-- A public setting for the cleanup deadline (waits on `connect_with`).
+- The Postgres cleanup deadline (plan-00008).
 - Issue-00003 and issue-00005.
