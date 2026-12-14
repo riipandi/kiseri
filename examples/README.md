@@ -1,6 +1,6 @@
 # Examples
 
-Runnable programs that show kiseri against a real database. Each one is self-contained: it opens an in-memory database, builds its own tables, and prints what it does. They are listed in learning order, from a first query to value types. Run one from anywhere in the repository:
+Runnable programs that show kiseri against a real database. Every example lives here, one crate per folder; no crate has an `examples/` folder of its own. The SQLite examples are self-contained: each opens an in-memory database, builds its own tables, and prints what it does. They are listed in learning order, from a first query to value types. Run one from anywhere in the repository:
 
 ```sh
 cargo run -p example-<folder>
@@ -21,6 +21,7 @@ cargo run -p example-<folder>
 | [`sqlite-embedded-rust-migrations`](sqlite-embedded-rust-migrations/README.md) | `kiseri::migrations!` over Rust migrations (`up` and `down` with the schema and query builders) and a SQL file in one folder | `cargo run -p example-sqlite-embedded-rust-migrations` |
 | [`sqlite-streaming`](sqlite-streaming/README.md) | `stream` and `stream_as` read in chunks, and stopping early | `cargo run -p example-sqlite-streaming` |
 | [`sqlite-value-types`](sqlite-value-types/README.md) | JSON, UUID, and date and time values, as stored and as read back | `cargo run -p example-sqlite-value-types` |
+| [`cli-migrate-runner`](cli-migrate-runner/README.md) | A migrate runner: the binary `[migrations] runner` in `kiseri.toml` starts so `kiseri migration:run` reaches Rust migrations through `kiseri_cli::run` | `cargo run -p example-cli-migrate-runner -- migration:status` |
 
 The data comes from Harry Potter and Dan Brown's novels. The crates are unreleased, so the examples build against this checkout. There are no Postgres examples yet.
 
@@ -35,6 +36,8 @@ examples/
     README.md
     src/main.rs
   sqlite-migrations/   also holds the SQL files under migrations/
+  sqlite-embedded-sql-migrations/  adds a build.rs; migrations/ is compiled in
+  cli-migrate-runner/  kiseri + kiseri-cli (a binary, not a self-contained demo)
   postgres-wizards/    kiseri + kiseri-postgres (a future Postgres example)
 ```
 

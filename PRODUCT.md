@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Kiseri is a SQL query builder for Rust: you write queries in a shape close to SQL, the library compiles them correctly for your database, and nothing runs that you did not ask for.
+Kiseri is a runtime-agnostic, database-agnostic SQL query builder for Rust: you write queries in a shape close to SQL, the library compiles them correctly for your database, and nothing runs that you did not ask for.
 
 ## Users
 
 - Rust developers who want to write SQL-shaped queries without string concatenation and without an ORM.
 - Teams coming from Kysely who want the same mental model in a Rust service.
-- Projects that target more than one database (SQLite or Turso locally, Postgres in production) and need one query to compile for each.
+- Projects that run on more than one database (SQLite, Turso, libSQL, or Postgres) and need one query to compile for each.
 
 ## Principles
 

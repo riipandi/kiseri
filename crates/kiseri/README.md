@@ -1,6 +1,6 @@
 # kiseri
 
-A dialect-aware SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.
+A runtime-agnostic, database-agnostic SQL query builder for Rust. You build queries with method chains, kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.
 
 > **Status:** unreleased. Builds and compiles queries, and runs them through a driver crate (`kiseri-sqlite`, `kiseri-postgres`). See the [project README](https://github.com/riipandi/kiseri#readme) for the roadmap.
 

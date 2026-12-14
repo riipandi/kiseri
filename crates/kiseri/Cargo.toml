@@ -1,6 +1,6 @@
 [package]
 name = "kiseri"
-description = "A dialect-aware SQL query builder for Rust"
+description = "A runtime-agnostic, database-agnostic SQL query builder for Rust"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
