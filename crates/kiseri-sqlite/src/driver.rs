@@ -95,9 +95,13 @@ impl SqliteDriver {
     fn from_connection(connection: Connection) -> Result<Self> {
         let interrupt = Arc::new(connection.get_interrupt_handle());
         let (commands, receiver) = mpsc::channel::<Command>();
+        let worker_gone = Arc::new(AtomicBool::new(false));
+        let gone = WorkerGone(Arc::clone(&worker_gone));
         thread::Builder::new()
             .name("kiseri-sqlite".into())
             .spawn(move || {
+                // Set on the way out, a panic included.
+                let _gone = gone;
                 let mut connection = connection;
                 // The loop ends, and the connection closes, when the last sender is dropped.
                 while let Ok(command) = receiver.recv() {
@@ -113,6 +117,7 @@ impl SqliteDriver {
                 next_seq: AtomicU64::new(0),
                 cancelled_upto: AtomicU64::new(0),
                 finished: AtomicU64::new(0),
+                worker_gone,
                 in_transaction: AtomicBool::new(false),
             }),
             acquire_timeout: DEFAULT_ACQUIRE_TIMEOUT,
@@ -153,6 +158,15 @@ fn deadline_after(timeout: Duration) -> Instant {
         .unwrap_or_else(|| now + Duration::from_secs(30 * 365 * 24 * 3600))
 }
 
+/// Sets its flag when dropped, which for the worker thread is when it ends.
+struct WorkerGone(Arc<AtomicBool>);
+
+impl Drop for WorkerGone {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
 /// What the driver and its connections share.
 struct Inner {
     commands: mpsc::Sender<Command>,
@@ -164,6 +178,9 @@ struct Inner {
     cancelled_upto: AtomicU64,
     /// The highest sequence number whose command the worker has finished.
     finished: AtomicU64,
+    /// Set when the worker thread has ended; its commands then never run, so `finished` never
+    /// advances again.
+    worker_gone: Arc<AtomicBool>,
     /// Whether the connection was inside a transaction when the last command finished.
     in_transaction: AtomicBool,
 }
@@ -459,8 +476,12 @@ impl DatabaseConnection for SqliteConnection {
             .name("kiseri-sqlite-cancel".into())
             .spawn(move || {
                 // An interrupt only reaches a statement that is running, and the worker may not have
-                // started this one yet, so repeat it until the worker reports the command finished.
-                while inner.finished.load(Ordering::SeqCst) < seq && Arc::strong_count(&inner) > 2 {
+                // started this one yet, so repeat it until the worker reports the command finished
+                // or is gone, because a dead worker never will.
+                while inner.finished.load(Ordering::SeqCst) < seq
+                    && !inner.worker_gone.load(Ordering::SeqCst)
+                    && Arc::strong_count(&inner) > 2
+                {
                     inner.interrupt.interrupt();
                     thread::sleep(Duration::from_millis(5));
                 }
@@ -515,5 +536,49 @@ impl Stream for QueryStream {
             Some(receiver) => Pin::new(receiver).poll_next(cx),
             None => Poll::Ready(None),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Polls `condition` for up to five seconds.
+    fn wait_for(condition: impl Fn() -> bool) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if condition() {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        condition()
+    }
+
+    #[test]
+    fn a_cancel_thread_ends_when_the_worker_is_gone() {
+        let driver = SqliteDriver::in_memory().expect("opens");
+        let inner = Arc::clone(&driver.inner);
+        // `resume_unwind` ends the worker thread without printing a panic message.
+        inner
+            .send(Box::new(|_| std::panic::resume_unwind(Box::new("worker killed"))))
+            .expect("the worker is running");
+        assert!(wait_for(|| inner.worker_gone.load(Ordering::SeqCst)), "the worker ends");
+
+        // A connection whose statement was sent and never finished.
+        lock(&inner.gate).busy = true;
+        let seq = inner.next_seq();
+        let connection = SqliteConnection {
+            inner: Arc::clone(&inner),
+            in_transaction: false,
+            last_seq: seq,
+        };
+        Box::new(connection).abort_query(CancelStrategy::CancelQuery);
+
+        // The cancel thread owns the connection and frees the gate when it ends; `driver` still
+        // holds a handle, so only the dead worker can end the loop.
+        assert!(wait_for(|| !lock(&inner.gate).busy), "the cancel thread exits");
+        assert!(inner.send(Box::new(|_| {})).is_err());
+        drop(driver);
     }
 }

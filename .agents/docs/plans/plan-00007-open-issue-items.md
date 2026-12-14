@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T22:14:28+07:00
+updated: 2026-12-14T22:16:57+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -13,8 +13,8 @@ phases:
       note: "`bool` and the integer decoders no longer put the number in the message; issue-00002 item resolved"
     - id: 3
       title: Cancel threads stop when the SQLite worker is gone
-      status: pending
-      note: —
+      status: done
+      note: "the worker's drop guard sets `Inner::worker_gone` and the cancel loop stops on it; unit test kills the worker; issue-00002 item resolved"
     - id: 4
       title: A deadline for Postgres cleanup tasks
       status: cancelled

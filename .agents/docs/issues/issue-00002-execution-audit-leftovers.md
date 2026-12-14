@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-12T23:25:29+07:00
-updated: 2026-12-14T22:14:28+07:00
+updated: 2026-12-14T22:16:57+07:00
 summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782 and four low or informational items stay open, none of which changes behavior without a decision."
 count: 7
 ---
@@ -44,11 +44,11 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
 
 ## A dead SQLite worker keeps cancel threads spinning
 
-- status: considering (trigger: the first report of a worker panic, or a change that lets caller code run on the worker)
+- status: resolved (plan-00007 phase 3)
   area: kiseri-sqlite/driver
-  summary: the cancel thread loops until `finished >= seq` or the driver is dropped (`crates/kiseri-sqlite/src/driver.rs:463`). If the worker thread died (a panic inside `rusqlite`), `finished` never advances and each aborted query leaves a thread that wakes every 5 ms for as long as a driver clone lives. Nothing but `rusqlite` and kiseri's own code runs on the worker, so this needs a library bug. Read from the code, not reproduced.
-  plan: none yet
-  trigger: have `send` failure (the worker's receiver is gone) end the loop, or mark the worker dead in `Inner`.
+  summary: the cancel thread looped until `finished >= seq` or the driver was dropped. If the worker thread died (a panic inside `rusqlite`), `finished` never advanced and each aborted query left a thread that woke every 5 ms for as long as a driver clone lived. Nothing but `rusqlite` and kiseri's own code runs on the worker, so this needed a library bug. Read from the code, not reproduced outside the test.
+  resolution: the worker thread sets `Inner::worker_gone` through a drop guard when it ends, a panic included, and the cancel loop stops on it (`crates/kiseri-sqlite/src/driver.rs:481`). Test: `a_cancel_thread_ends_when_the_worker_is_gone` (`crates/kiseri-sqlite/src/driver.rs:559`) kills the worker, aborts a query that never finished while a driver handle is alive, and waits for the cancel thread to free the gate; it fails (5 s timeout) with the new condition removed. `just verify` and `just test-sqlite` green.
+  trigger: None, closed.
 
 ## Hot-path copies and a prepare round trip
 
