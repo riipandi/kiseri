@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-15T02:50:00+07:00
+updated: 2026-12-15T02:44:00+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
@@ -22,11 +22,11 @@ phases:
     - id: 5
       title: The conformance suite on smol
       status: done
-      note: "2026-12-15T02:50:00+07:00: tests/conformance.rs holds one harness per runtime in the modules tokio_runtime (current-thread tokio, TokioRuntime) and smol_runtime (async_io::block_on, SmolRuntime), each behind its runtime feature, so the macro's conformance module does not collide and no macro change was needed; the shared fixture opens its raw clients on the current tokio runtime or, when none runs (smol), on a background current-thread runtime of the test binary; every case passes on both: 180 tests (90 per runtime) green, test-pg x3 417 passed each; just test-pg already runs both because it passes --all-features, so the recipe is unchanged (its doc line says so), and CI's Postgres job runs the same command, so it needed no new job (a comment says so); the tests of driver.rs are gated on a runtime feature, which removed 12 dead-code warnings from the driver-only hack run; just verify and hack green"
+      note: "2026-12-15T02:40:25+07:00: tests/conformance.rs holds one harness per runtime in the modules tokio_runtime (current-thread tokio, TokioRuntime) and smol_runtime (async_io::block_on, SmolRuntime), each behind its runtime feature, so the macro's conformance module does not collide and no macro change was needed; the shared fixture opens its raw clients on the current tokio runtime or, when none runs (smol), on a background current-thread runtime of the test binary; every case passes on both: 180 tests (90 per runtime) green, test-pg x3 417 passed each; just test-pg already runs both because it passes --all-features, so the recipe is unchanged (its doc line says so), and CI's Postgres job runs the same command, so it needed no new job (a comment says so); the tests of driver.rs are gated on a runtime feature, which removed 12 dead-code warnings from the driver-only hack run; just verify and hack green"
     - id: 6
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-15T02:44:00+07:00: drivers.md (the runtime choice, the builder table and its bounded timeouts, a sketch of another runtime, TLS through the tls feature with a connector crate and the sslmode=prefer caveat), installation.md (the runtime-tokio, runtime-smol, and tls features), introduction, running-queries, transactions and cancellation prose, the Async rows of the four comparison pages and raw-sql, both READMEs, CHANGELOG (new lines, line 28 and the driver-feature line rewritten); PRODUCT.md said nothing to change; the snippets ran in a scratch crate outside the repo against the real database (connect, the builder on tokio, smol on async_io::block_on, a Runtime of its own on tokio types, the native-tls builder; sslmode=require fails against the local server, prefer goes on in the clear), then the crate was deleted; the live TLS handshake is still untested (no TLS server); just docsite-build, rumdl check ., just verify green"
     - id: 7
       title: Agent docs sync, ledger close, handover
       status: pending

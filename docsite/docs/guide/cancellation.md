@@ -77,7 +77,7 @@ On a local server the cancelled query is gone from `pg_stat_activity` a moment a
 How Postgres carries each strategy out:
 
 - `CancelQuery` and `KillSession` run their `pg_*` call on a second connection from the same pool. The call has been delivered when it returns, and the cancelled connection is held until its query is over, so a late cancel cannot hit the next caller's query.
-- A pool with room for only one connection has no second connection to use. The driver then sends a cancel request the `tokio-postgres` way instead, which opens a connection **without TLS** and gets no acknowledgement. Because it cannot say when the cancel took effect, the connection is closed rather than reused. Size the pool above one if that matters to you.
+- A pool with room for only one connection has no second connection to use. The driver then sends a cancel request the `tokio-postgres` way instead, which opens a connection of its own and gets no acknowledgement. That connection uses the TLS connector you gave the builder, and has **no TLS** when you gave none. Because it cannot say when the cancel took effect, the connection is closed rather than reused. Size the pool above one if that matters to you.
 - The backend process id that the call needs is read once per connection, before the first query that may need it.
 - A query that the server cancels, whoever asked, returns `Error::Cancelled` to a caller that is still waiting.
 
