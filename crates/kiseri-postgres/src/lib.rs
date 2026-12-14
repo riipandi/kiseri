@@ -35,6 +35,8 @@
 #[cfg(feature = "driver")]
 mod bind;
 #[cfg(feature = "driver")]
+mod builder;
+#[cfg(feature = "driver")]
 mod decode;
 mod dialect;
 #[cfg(feature = "driver")]
@@ -46,13 +48,13 @@ mod pool;
 #[cfg(feature = "driver")]
 mod runtime;
 
+#[cfg(feature = "driver")]
+pub use builder::PostgresDriverBuilder;
 pub use dialect::{PostgresAdapter, PostgresDialect, PostgresIntrospector, PostgresQueryCompiler};
 #[cfg(feature = "driver")]
 pub use driver::PostgresDriver;
 #[cfg(feature = "driver")]
 pub use error::PostgresError;
-#[cfg(feature = "driver")]
-pub use pool::{ConnectError, Manager, Pool, PooledClient};
 #[cfg(feature = "runtime-smol")]
 pub use runtime::SmolRuntime;
 #[cfg(feature = "runtime-tokio")]

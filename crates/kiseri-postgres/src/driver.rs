@@ -16,18 +16,15 @@ use kiseri::driver::{
 use kiseri::operation_node::RootNode;
 use kiseri::{CompiledQuery, Error, Result};
 use tokio_postgres::error::SqlState;
-use tokio_postgres::{Config, Error as PgError, Portal, Row as PgRow, RowStream, Statement, Transaction};
+use tokio_postgres::{Error as PgError, Portal, Row as PgRow, RowStream, Statement, Transaction};
 
 use crate::bind::Param;
+use crate::builder::PostgresDriverBuilder;
 use crate::decode::decode_row;
 use crate::error::map_error;
 use crate::pool::{Client, Manager, Pool, with_timeout};
 #[cfg(feature = "runtime-tokio")]
 use crate::runtime::TokioRuntime;
-
-/// How long `connect` waits for a free connection, for a new one to open, and for a recycled one
-/// to answer, before the query fails.
-const POOL_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a cleanup task (a rollback, a cancel) may run before its connection is closed instead
 /// of returned to the pool.
@@ -106,42 +103,32 @@ impl Backends {
     }
 }
 
-/// Builds the pool `connect` hands out: opening a connection and waiting for a free one each
-/// take at most five seconds.
-#[cfg(feature = "runtime-tokio")]
-fn default_pool(config: Config) -> Result<Pool> {
-    let manager = Manager::new(config, Arc::new(TokioRuntime::new()))
-        .connect_timeout(Some(POOL_TIMEOUT))
-        .wait_timeout(Some(POOL_TIMEOUT));
-    Pool::builder(manager)
-        .build()
-        .map_err(|error| Error::Driver(Arc::new(error)))
-}
-
 impl PostgresDriver {
-    /// Builds a pool for `url` (`postgres://user:password@host:port/database`, or the key-value
-    /// form `tokio-postgres` accepts) on tokio, without TLS. The pool opens connections on first
-    /// use, so a wrong host or password fails the first query, not this call. A query waits at
-    /// most five seconds for a free connection ([`Error::ConnectionBusy`]).
+    /// A builder for a driver that connects to `url` (`postgres://user:password@host:port/database`,
+    /// or the key-value form `tokio-postgres` accepts). It sets the pool, the timeouts, the TLS
+    /// connector, and the [`Runtime`](crate::Runtime).
+    ///
+    /// Since v0.1.0.
+    pub fn builder(url: &str) -> PostgresDriverBuilder {
+        PostgresDriverBuilder::new(url)
+    }
+
+    /// Builds a pool for `url` on tokio, without TLS, with the builder's default settings. The
+    /// pool opens connections on first use, so a wrong host or password fails the first query,
+    /// not this call. A query waits at most five seconds for a free connection
+    /// ([`Error::ConnectionBusy`]).
     ///
     /// The connection is not encrypted, so every query and result crosses the network in the
     /// clear; use this for a local or otherwise trusted network. For TLS, another runtime, or
-    /// other pool settings build a [`Pool`] over a [`Manager`] and pass it to
-    /// [`from_pool`](Self::from_pool).
+    /// other pool settings use [`builder`](Self::builder).
     ///
     /// Since v0.1.0.
     #[cfg(feature = "runtime-tokio")]
     pub fn connect(url: &str) -> Result<Self> {
-        let config: Config = url.parse().map_err(map_error)?;
-        Ok(Self::from_pool(default_pool(config)?))
+        Self::builder(url).runtime(TokioRuntime::new()).build()
     }
 
-    /// Uses a pool the caller built over a [`Manager`], with their TLS connector, runtime, size,
-    /// and timeouts. A manager without a wait timeout makes a query wait for a free connection
-    /// without limit.
-    ///
-    /// Since v0.1.0.
-    pub fn from_pool(pool: Pool) -> Self {
+    pub(crate) fn with_pool(pool: Pool) -> Self {
         Self {
             backends: Backends::new(pool),
         }

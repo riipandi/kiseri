@@ -107,7 +107,7 @@ async fn a_cancelled_connection_goes_back_to_the_pool_when_a_control_connection_
     let control = control().await;
     // Warm the pool: the victim is its only connection.
     count(db, "house").await;
-    assert_eq!(fixture.pool.status().size, 1);
+    assert_eq!(fixture.backend_states().await.len(), 1);
 
     let task = start_sleeping(&control, sleeping(db, "31.6"), "31.6").await;
     task.abort();
@@ -117,12 +117,11 @@ async fn a_cancelled_connection_goes_back_to_the_pool_when_a_control_connection_
     })
     .await;
     eventually("the connections to settle", async || {
-        let status = fixture.pool.status();
-        status.available == status.size
+        fixture.backend_states().await.iter().all(|state| state == "idle")
     })
     .await;
     // The cancel used a second connection from the pool, and the victim stayed: two, not one.
-    assert_eq!(fixture.pool.status().size, 2);
+    assert_eq!(fixture.backend_states().await.len(), 2);
     assert_eq!(count(db, "house").await, 4);
 }
 
@@ -205,7 +204,7 @@ async fn kill_session_ends_the_backend_and_the_pool_drops_the_connection() {
     let control = control().await;
     // Warm the pool so the killed connection is the one the pool counts.
     count(db, "house").await;
-    assert_eq!(fixture.pool.status().size, 1);
+    assert_eq!(fixture.backend_states().await.len(), 1);
 
     let query = sleeping(db, "31.3").cancel_strategy(CancelStrategy::KillSession);
     let task = start_sleeping(&control, query, "31.3").await;
@@ -224,11 +223,14 @@ async fn kill_session_ends_the_backend_and_the_pool_drops_the_connection() {
     // The kill borrowed a second connection from the pool as its control connection, which stays;
     // the killed one is gone. Had it gone back, the pool would hold both.
     eventually("the control connection to settle", async || {
-        let status = fixture.pool.status();
-        status.available == 1
+        fixture.backend_states().await == ["idle"]
     })
     .await;
-    assert_eq!(fixture.pool.status().size, 1, "the killed connection is not in the pool");
+    assert_eq!(
+        fixture.backend_states().await.len(),
+        1,
+        "the killed connection is not in the pool"
+    );
     assert_eq!(count(db, "house").await, 4);
 }
 

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-14T20:52:55+07:00
-updated: 2026-12-15T02:15:23+07:00
+updated: 2026-12-15T02:30:11+07:00
 phases:
     - id: 1
       title: The Runtime trait with tokio and smol implementations
@@ -13,8 +13,8 @@ phases:
       note: "2026-12-15T02:12:51+07:00: Manager (hosts, ports, hostaddr, load_balance_hosts, target_session_attrs, connect_timeout on Runtime::sleep, connect_raw, Connection spawned through the runtime, the raw cancel on the address that answered), the wait timeout on Runtime::sleep, spawn_cleanup on the stored runtime with a Held guard; deadpool-postgres and tokio-postgres's runtime feature removed; recycle was RecyclingMethod::Fast and still only checks is_closed; from_pool now takes Pool<Manager> (temporary, phase 3 removes it); cargo tree (no dev) shows tokio with io-util and sync only; just verify, hack, test-sqlite and test-pg x3 green; blocked finding: MakeTlsConnect needs tokio-postgres's runtime feature, so the driver has no TLS until issue-00006 is decided"
     - id: 3
       title: The driver builder replaces from_pool
-      status: pending
-      note: "runs after phase 4; blocked on issue-00006: the builder's tls(connector) cannot take a MakeTlsConnect without tokio-postgres's runtime feature; the owner picks an option first"
+      status: done
+      note: "2026-12-15T02:30:11+07:00: PostgresDriver::builder(url) and PostgresDriverBuilder (max_size, wait_timeout, connect_timeout, tls under the new tls feature, runtime, build); connect(url) is builder(url).runtime(TokioRuntime::new()).build() under runtime-tokio; build without a runtime, with a zero max_size, or with a bad URL is Error::Driver, not a panic; from_pool removed, Manager, Pool, PooledClient and ConnectError are pub(crate); the TLS connector sits behind a private Connect trait (one place where Socket meets the connector's types), is asked for the host of the settings and not the hostaddr, and also secures the fallback cancel request; the integration tests read the pool from pg_stat_activity (Fixture::backend_states, application_name = the schema); tests: the builder accepts a TLS connector (NoTls), a recording connector sees the host name over a live connection; the live TLS handshake is NOT tested, the test container has no TLS server; K73; issue-00006 resolved (Q5), issue-00007 filed (liveness); live CLI run, security-review, just verify, hack, test-sqlite, test-pg x3 green"
     - id: 4
       title: A deadline for cleanup tasks
       status: done
@@ -86,7 +86,7 @@ kiseri says it is runtime-agnostic, and today that is true for `kiseri` and `kis
     - `max_size`;
     - `wait_timeout`;
     - `connect_timeout`;
-    - `tls(connector)`, where the connector implements `tokio_postgres::tls::MakeTlsConnect<Socket>`, so `tokio-postgres-rustls` and `postgres-native-tls` fit;
+    - `tls(connector)`, behind the `tls` feature (off by default; owner pick Q5), where the connector implements `tokio_postgres::tls::MakeTlsConnect<Socket>`, so `tokio-postgres-rustls` and `postgres-native-tls` fit;
     - `runtime(impl Runtime)`;
     - `build() -> Result<PostgresDriver>`.
   - `connect(url)` stays as the shortcut: the default settings it has today, no TLS, and `TokioRuntime`.
@@ -109,6 +109,7 @@ kiseri says it is runtime-agnostic, and today that is true for `kiseri` and `kis
 - **Q2:** `deadpool`'s core with kiseri's own `Manager`. Rejected: a pool written from scratch (about 200 to 300 lines to maintain).
 - **Q3:** a builder. Rejected: exposing `deadpool::managed::Pool<Manager>` (deadpool's version would become part of kiseri's public API).
 - **Q4:** plan-00007's cleanup deadline moves here, built on `Runtime::sleep`. Rejected: tokio's `time` now and a rework later.
+- **Q5 (2026-12-15, issue-00006):** a `tls` feature on `kiseri-postgres`, off by default, turns on `tokio-postgres/runtime`, and `PostgresDriverBuilder::tls(connector)` takes any `C: MakeTlsConnect<Socket>`. Builds without `tls` keep `tokio` at `io-util` and `sync`; connector crates such as `postgres-native-tls` turn `tokio-postgres/runtime` on themselves, so they fit as they are. Rejected: a kiseri-owned connector trait (no connector crate fits as it is) and `runtime` on for every build (the no-tokio-runtime promise would shrink to "no tokio `rt`").
 
 ## Approval
 
@@ -118,7 +119,7 @@ The owner approved phases 1 to 4 on 2026-12-15. Phases 5 to 8 wait for a later g
 
 - One atomic commit per phase, with the message its heading names, pushed to this plan's draft pull request. The owner's go-ahead names the phases it covers.
 - **Dependencies:** `async-io` and `async-net` are added (Q1), `deadpool` becomes direct (Q2), and `deadpool-postgres` is removed. Nothing else is added: if the smol executor or the stream adapter seems to need another crate, stop and ask.
-- **No tokio runtime in a smol build.** After phase 2, `cargo tree -p kiseri-postgres --no-default-features --features driver,runtime-smol -e features` shows `tokio` with only `io-util` and `sync`, and no `rt`, `net`, or `time`.
+- **No tokio runtime in a smol build.** After phase 2, and without the `tls` feature, `cargo tree -p kiseri-postgres --no-default-features --features driver,runtime-smol -e features` shows `tokio` with only `io-util` and `sync`, and no `rt`, `net`, or `time`.
 - **Validation:** `just verify` and `just test-pg` (three runs) before each phase commit from phase 2 on; `just hack` for phases 1, 2, 3, and 5; a live CLI run against Postgres in phase 3.
 - **Security review:** phase 2 or 3 changes how a connection string and TLS are handled, so `security-review` runs on it before its commit.
 
@@ -126,7 +127,7 @@ The owner approved phases 1 to 4 on 2026-12-15. Phases 5 to 8 wait for a later g
 
 1. **The Runtime trait with tokio and smol implementations.** P1 and P2: the trait, `Socket` with the stream adapter, `TokioRuntime`, `SmolRuntime`, and the features. Unit tests open a socket to a local listener on each runtime and check that `spawn` and `sleep` run. The driver does not use the trait yet. _Commit: `feat(postgres): a runtime trait with tokio and smol implementations`._
 2. **Connections and the pool without deadpool-postgres.** P3 and P6: the `Manager`, the wait timeout on `Runtime::sleep`, `connect_raw`, the spawned `Connection`, the raw cancel, and `spawn_cleanup` on the stored runtime. `connect(url)` keeps its behavior on tokio. Swap the dependencies, and run the `cargo tree` check above. The whole Postgres suite stays green on tokio. _Commit: `refactor(postgres): pool connections through deadpool's core and the runtime trait`._
-3. **The driver builder replaces from_pool.** P4: `PostgresDriver::builder` and `PostgresDriverBuilder`; remove `from_pool`; update the CLI, the tests, the harness, and `lib.rs`'s re-exports. Add a TLS test that builds with a connector type and confirms the builder accepts it; running a live TLS handshake needs a TLS server, which the test container does not have, so record that gap in the phase note. Do a live CLI run. _Commit: `feat(postgres): build the driver with a builder instead of a deadpool pool`._
+3. **The driver builder replaces from_pool.** P4: `PostgresDriver::builder` and `PostgresDriverBuilder` (with the `tls` feature, Q5); remove `from_pool` and make `Manager`, `Pool`, `PooledClient`, and `ConnectError` private; update the CLI, the tests, the harness, and `lib.rs`'s re-exports. Add a TLS test that builds with a connector type and confirms the builder accepts it; running a live TLS handshake needs a TLS server, which the test container does not have, so record that gap in the phase note. Do a live CLI run. _Commit: `feat(postgres): build the driver with a builder instead of a deadpool pool`._
 4. **A deadline for cleanup tasks.** P5 with the stalled-connection test on both runtimes. _Commit: `fix(postgres): give cleanup tasks a deadline`._
 5. **The conformance suite on smol.** P7: a second Postgres harness on `SmolRuntime`, driven by `async_io::block_on`; add a `just test-pg` step or recipe that runs both, and add the CI job if it does not already run them. Every case passes on both runtimes. _Commit: `test(postgres): run the conformance suite on smol`._
 6. **Docsite sync.** Update `drivers.md` (runtime choice, the builder, TLS through the builder), `installation.md` (the features), the comparison pages (the "Async and runtime" rows), the README (drop "the Postgres driver runs on tokio for now"), `crates/kiseri-postgres/README.md`, and `PRODUCT.md` if it says otherwise. Add CHANGELOG `[Unreleased]` lines. Run every changed snippet. Validation: `just docsite-build`, `rumdl check`. _Commit: `docs: choose the runtime the Postgres driver runs on`._
@@ -141,7 +142,7 @@ The owner approved phases 1 to 4 on 2026-12-15. Phases 5 to 8 wait for a later g
 | Postgres on tokio | `just test-pg`, three runs | conformance plus Postgres-only tests, no flake |
 | Postgres on smol | the smol harness in `just test-pg` | every conformance case |
 | Features | `just hack` | `runtime-tokio`, `runtime-smol`, both, and neither (builder only) build and test |
-| No tokio runtime on smol | `cargo tree -e features` (above) | `tokio` has only `io-util` and `sync` |
+| No tokio runtime on smol | `cargo tree -e features` (above, without `tls`) | `tokio` has only `io-util` and `sync` |
 | Cleanup deadline | the stalled-connection test on both runtimes | the client is discarded within the deadline |
 | CLI | a live `kiseri` run against Postgres (migrate, status, `sql`) | unchanged output |
 | Packaging | `cargo package` on a copy at a bumped version | every published crate packages |

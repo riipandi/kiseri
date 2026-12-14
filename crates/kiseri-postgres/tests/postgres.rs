@@ -272,18 +272,19 @@ async fn a_busy_pool_times_out_with_connection_busy() {
 async fn a_connection_block_holds_one_connection_of_the_pool() {
     let fixture = Fixture::with_pool(2, Duration::from_secs(5)).await;
     let db = &fixture.db;
-    let checked_out = db
+    let backends = db
         .connection(async |conn| {
             conn.select_from("house").select_all().execute().await?;
             conn.select_from("spell").select_all().execute().await?;
-            let status = fixture.pool.status();
-            Ok::<_, Error>(status.size - status.available)
+            // The block holds its connection, so this query opens the pool's second one.
+            db.select_from("house").select_all().execute().await?;
+            Ok::<_, Error>(fixture.backend_states().await.len())
         })
         .await
         .unwrap();
-    assert_eq!(checked_out, 1);
-    let status = fixture.pool.status();
-    assert_eq!(status.size, status.available, "the connection went back to the pool");
+    assert_eq!(backends, 2);
+    // Both went back to the pool: it is full and idle, with none held.
+    assert!(fixture.backend_states().await.iter().all(|state| state == "idle"));
 }
 
 #[cfg(feature = "json")]
@@ -356,16 +357,17 @@ async fn a_required_tls_without_a_connector_fails_instead_of_connecting_in_the_c
 #[test]
 #[ignore = "needs DATABASE_URL"]
 fn the_driver_runs_a_query_and_a_cancel_on_smol_without_tokio() {
-    use std::sync::Arc;
-
     use kiseri::CancelStrategy;
-    use kiseri_postgres::{Manager, Pool, SmolRuntime};
+    use kiseri_postgres::SmolRuntime;
 
-    let config = database_url().parse().unwrap();
     // A pool of one has no room for a control connection, so the cancel goes out as a request
     // over a socket of the smol runtime.
-    let manager = Manager::new(config, Arc::new(SmolRuntime::new())).wait_timeout(Some(Duration::from_secs(2)));
-    let driver = PostgresDriver::from_pool(Pool::builder(manager).max_size(1).build().unwrap());
+    let driver = PostgresDriver::builder(&database_url())
+        .runtime(SmolRuntime::new())
+        .max_size(1)
+        .wait_timeout(Duration::from_secs(2))
+        .build()
+        .unwrap();
     let db = Kiseri::new(PostgresDialect::new(driver));
     async_io::block_on(async {
         let rows = db
@@ -418,4 +420,72 @@ async fn finishes_before<T>(
         timer.as_mut().poll(cx).map(|_| None)
     })
     .await
+}
+
+/// A connector that secures nothing and records the server name it was asked for.
+#[cfg(feature = "tls")]
+struct RecordingConnector(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+#[cfg(feature = "tls")]
+impl<S> tokio_postgres::tls::MakeTlsConnect<S> for RecordingConnector {
+    type Stream = tokio_postgres::tls::NoTlsStream;
+    type TlsConnect = tokio_postgres::NoTls;
+    type Error = tokio_postgres::tls::NoTlsError;
+
+    fn make_tls_connect(&mut self, domain: &str) -> Result<tokio_postgres::NoTls, Self::Error> {
+        self.0.lock().unwrap().push(domain.to_owned());
+        Ok(tokio_postgres::NoTls)
+    }
+}
+
+#[cfg(feature = "tls")]
+#[tokio::test]
+async fn the_builder_accepts_a_tls_connector() {
+    // A connector from a crate such as `postgres-native-tls` has the same shape as `NoTls`:
+    // `MakeTlsConnect` for any stream. Nothing connects until the first query.
+    let built = PostgresDriver::builder("postgres://hermione:crookshanks@db.example.com:5432/hogwarts?sslmode=require")
+        .runtime(kiseri_postgres::TokioRuntime::new())
+        .tls(tokio_postgres::NoTls)
+        .build();
+    assert!(built.is_ok());
+}
+
+#[cfg(feature = "tls")]
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn the_connector_is_asked_for_the_host_name_not_the_address_dialed() {
+    use std::net::ToSocketAddrs;
+    use std::sync::{Arc, Mutex};
+
+    let real: tokio_postgres::Config = database_url().parse().unwrap();
+    let Some(tokio_postgres::config::Host::Tcp(host)) = real.get_hosts().first() else {
+        panic!("DATABASE_URL must name a TCP host");
+    };
+    let port = real.get_ports().first().copied().unwrap_or(5432);
+    let address = (host.as_str(), port).to_socket_addrs().unwrap().next().unwrap().ip();
+    let quoted = |text: Option<&str>| text.unwrap_or_default().replace('\\', "\\\\").replace('\'', "\\'");
+    let password = real.get_password().map(String::from_utf8_lossy);
+    // The host name is a name the address does not answer to: only a connector told the `host` of
+    // the settings can verify a certificate against it.
+    let settings = format!(
+        "host=hogwarts.example.com hostaddr={address} port={port} user='{}' password='{}' dbname='{}'",
+        quoted(real.get_user()),
+        quoted(password.as_deref()),
+        quoted(real.get_dbname())
+    );
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let driver = PostgresDriver::builder(&settings)
+        .runtime(kiseri_postgres::TokioRuntime::new())
+        .tls(RecordingConnector(Arc::clone(&asked)))
+        .build()
+        .unwrap();
+    let db = Kiseri::new(PostgresDialect::new(driver));
+    let rows = db
+        .select_from("pg_catalog.pg_namespace")
+        .select("nspname")
+        .execute()
+        .await
+        .unwrap();
+    assert!(rows.len() >= 2);
+    assert_eq!(*asked.lock().unwrap(), ["hogwarts.example.com"]);
 }

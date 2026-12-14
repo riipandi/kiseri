@@ -1,14 +1,14 @@
 //! Shared setup: a schema made for one test, a pool whose connections use it, and a `Kiseri` over
-//! that pool.
+//! that pool. The pool itself is private to the driver, so a test that needs to know how many
+//! connections it holds asks the server (`Fixture::backend_states`).
 
 #![allow(dead_code)]
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use kiseri::Kiseri;
-use kiseri_postgres::{Manager, Pool, PostgresDialect, PostgresDriver, TokioRuntime};
+use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
 use tokio_postgres::NoTls;
 use tokio_postgres::config::Host;
 
@@ -64,7 +64,6 @@ pub(crate) struct Fixture {
     pub(crate) schema: String,
     pub(crate) db: Kiseri,
     pub(crate) driver: PostgresDriver,
-    pub(crate) pool: Pool,
 }
 
 impl Fixture {
@@ -94,18 +93,45 @@ impl Fixture {
             client.batch_execute(statement).await.unwrap();
         }
 
-        let mut config: tokio_postgres::Config = url.parse().unwrap();
-        config.options(format!("-c search_path={schema}"));
-        let manager = Manager::new(config, Arc::new(TokioRuntime::new())).wait_timeout(Some(wait));
-        let pool = Pool::builder(manager).max_size(max_size).build().unwrap();
-        let driver = PostgresDriver::from_pool(pool.clone());
+        // The schema names the pool's connections to the server, so `backend_states` finds them.
+        let url = format!(
+            "{url}{}options=-c%20search_path%3D{schema}&application_name={schema}",
+            if url.contains('?') { '&' } else { '?' }
+        );
+        let driver = PostgresDriver::builder(&url)
+            .runtime(TokioRuntime::new())
+            .max_size(max_size)
+            .wait_timeout(wait)
+            .build()
+            .unwrap();
         let db = Kiseri::new(PostgresDialect::new(driver.clone()));
-        Self {
-            schema,
-            db,
-            driver,
-            pool,
-        }
+        Self { schema, db, driver }
+    }
+
+    /// The state (`idle`, `active`, `idle in transaction`, ...) of each connection the driver of
+    /// this fixture holds open, as `pg_stat_activity` shows them.
+    pub(crate) async fn backend_states(&self) -> Vec<String> {
+        raw_client(&database_url())
+            .await
+            .query(
+                "select state from pg_stat_activity where application_name = $1",
+                &[&self.schema],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.get::<_, Option<String>>(0).unwrap_or_default())
+            .collect()
+    }
+
+    /// A client outside the driver whose statements run in this test's schema.
+    pub(crate) async fn client(&self) -> tokio_postgres::Client {
+        let client = raw_client(&database_url()).await;
+        client
+            .batch_execute(&format!(r#"set search_path to "{}""#, self.schema))
+            .await
+            .unwrap();
+        client
     }
 
     /// Runs setup SQL in this test's schema.

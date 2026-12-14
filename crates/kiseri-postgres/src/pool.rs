@@ -12,35 +12,40 @@ use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(feature = "tls")]
+use std::sync::{Mutex, PoisonError};
 use std::task::Poll;
 use std::time::Duration;
 
 use deadpool::managed::{self, Metrics, RecycleError, RecycleResult};
 use tokio_postgres::config::{Host, LoadBalanceHosts, TargetSessionAttrs};
-use tokio_postgres::tls::NoTls;
+#[cfg(feature = "tls")]
+use tokio_postgres::tls::MakeTlsConnect;
+use tokio_postgres::tls::{NoTls, TlsConnect};
 use tokio_postgres::{CancelToken, Client as PgClient, Config, Error as PgError, SimpleQueryMessage};
+
+use kiseri::driver::BoxFuture;
 
 use crate::runtime::{Runtime, Socket};
 
 /// A pool of Postgres connections opened through a [`Manager`].
-///
-/// Since v0.1.0.
-pub type Pool = managed::Pool<Manager>;
+pub(crate) type Pool = managed::Pool<Manager>;
 
 /// A connection checked out of a [`Pool`].
 pub(crate) type Client = managed::Object<Manager>;
 
 /// Why a connection could not be opened.
-///
-/// Since v0.1.0.
 #[derive(Debug)]
-pub enum ConnectError {
+pub(crate) enum ConnectError {
     /// The server, or the Postgres protocol, refused or failed.
     Postgres(PgError),
     /// The socket could not be opened.
     Io(io::Error),
     /// The connection settings cannot name a server.
     Config(String),
+    /// The TLS connector could not be set up for the server's name.
+    #[cfg(feature = "tls")]
+    Tls(Box<dyn StdError + Send + Sync>),
     /// Opening the connection took longer than the connect timeout.
     TimedOut,
 }
@@ -51,6 +56,8 @@ impl fmt::Display for ConnectError {
             Self::Postgres(error) => write!(f, "cannot connect: {error}"),
             Self::Io(error) => write!(f, "cannot connect: {error}"),
             Self::Config(message) => write!(f, "invalid connection settings: {message}"),
+            #[cfg(feature = "tls")]
+            Self::Tls(error) => write!(f, "cannot set up TLS: {error}"),
             Self::TimedOut => f.write_str("connecting timed out"),
         }
     }
@@ -61,8 +68,126 @@ impl StdError for ConnectError {
         match self {
             Self::Postgres(error) => Some(error),
             Self::Io(error) => Some(error),
+            #[cfg(feature = "tls")]
+            Self::Tls(error) => Some(&**error),
             Self::Config(_) | Self::TimedOut => None,
         }
+    }
+}
+
+/// How a connection is secured: the TLS connector, or none. It is the one place the `Socket` and
+/// the connector's own types meet, so the manager holds it without being generic.
+pub(crate) trait Connect: Send + Sync {
+    /// Logs in over `socket`. The second value runs the connection's I/O until the server hangs
+    /// up or the client is dropped.
+    fn connect<'a>(
+        &'a self,
+        config: &'a Config,
+        server_name: &'a str,
+        socket: Socket,
+    ) -> BoxFuture<'a, Result<(PgClient, BoxFuture<'static, ()>), ConnectError>>;
+
+    /// Sends a cancel request over `socket`, secured the way `connect` secures a connection.
+    fn cancel<'a>(
+        &'a self,
+        token: CancelToken,
+        server_name: &'a str,
+        socket: Socket,
+    ) -> BoxFuture<'a, Result<(), ConnectError>>;
+}
+
+async fn connect_with<T>(
+    config: &Config,
+    socket: Socket,
+    tls: T,
+) -> Result<(PgClient, BoxFuture<'static, ()>), ConnectError>
+where
+    T: TlsConnect<Socket> + Send,
+    T::Stream: Send + 'static,
+    T::Future: Send,
+{
+    let (client, connection) = config.connect_raw(socket, tls).await.map_err(ConnectError::Postgres)?;
+    // Nobody waits on the connection: the next query on the client reports what went wrong.
+    Ok((
+        client,
+        Box::pin(async move {
+            let _ = connection.await;
+        }),
+    ))
+}
+
+/// No TLS: a server that insists on it (`sslmode=require`) is refused, never spoken to in the clear.
+struct Plain;
+
+impl Connect for Plain {
+    fn connect<'a>(
+        &'a self,
+        config: &'a Config,
+        _: &'a str,
+        socket: Socket,
+    ) -> BoxFuture<'a, Result<(PgClient, BoxFuture<'static, ()>), ConnectError>> {
+        Box::pin(connect_with(config, socket, NoTls))
+    }
+
+    fn cancel<'a>(&'a self, token: CancelToken, _: &'a str, socket: Socket) -> BoxFuture<'a, Result<(), ConnectError>> {
+        Box::pin(async move {
+            token
+                .cancel_query_raw(socket, NoTls)
+                .await
+                .map_err(ConnectError::Postgres)
+        })
+    }
+}
+
+/// The caller's connector. `make_tls_connect` takes `&mut self`, so it sits behind a lock held
+/// only for that call.
+#[cfg(feature = "tls")]
+pub(crate) struct Tls<C>(pub(crate) Mutex<C>);
+
+#[cfg(feature = "tls")]
+impl<C> Tls<C>
+where
+    C: MakeTlsConnect<Socket>,
+{
+    fn make(&self, server_name: &str) -> Result<C::TlsConnect, ConnectError> {
+        let mut connector = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        connector
+            .make_tls_connect(server_name)
+            .map_err(|error| ConnectError::Tls(error.into()))
+    }
+}
+
+#[cfg(feature = "tls")]
+impl<C> Connect for Tls<C>
+where
+    C: MakeTlsConnect<Socket> + Send,
+    C::Stream: Send + 'static,
+    C::TlsConnect: Send + 'static,
+    <C::TlsConnect as TlsConnect<Socket>>::Future: Send,
+{
+    fn connect<'a>(
+        &'a self,
+        config: &'a Config,
+        server_name: &'a str,
+        socket: Socket,
+    ) -> BoxFuture<'a, Result<(PgClient, BoxFuture<'static, ()>), ConnectError>> {
+        let tls = self.make(server_name);
+        Box::pin(async move { connect_with(config, socket, tls?).await })
+    }
+
+    fn cancel<'a>(
+        &'a self,
+        token: CancelToken,
+        server_name: &'a str,
+        socket: Socket,
+    ) -> BoxFuture<'a, Result<(), ConnectError>> {
+        let tls = self.make(server_name);
+        Box::pin(async move {
+            token
+                .cancel_query_raw(socket, tls?)
+                .await
+                .map_err(ConnectError::Postgres)
+        })
     }
 }
 
@@ -71,6 +196,9 @@ impl StdError for ConnectError {
 pub(crate) struct Target {
     address: Address,
     port: u16,
+    /// The host name the TLS connector verifies the server's certificate against: the `host` of
+    /// the settings, even when `hostaddr` gives the IP to dial.
+    server_name: String,
 }
 
 #[derive(Clone, Debug)]
@@ -83,9 +211,7 @@ enum Address {
 }
 
 /// A pooled connection: the client and where it connected, which a cancel request needs.
-///
-/// Since v0.1.0.
-pub struct PooledClient {
+pub(crate) struct PooledClient {
     client: PgClient,
     pub(crate) target: Target,
 }
@@ -117,11 +243,10 @@ impl DerefMut for PooledClient {
 ///
 /// A connection that is not closed is "recycled" by checking that it is still open, which is
 /// what `deadpool-postgres` did with its default recycling method: it sends no query.
-///
-/// Since v0.1.0.
-pub struct Manager {
+pub(crate) struct Manager {
     config: Config,
     runtime: Arc<dyn Runtime>,
+    tls: Box<dyn Connect>,
     connect_timeout: Option<Duration>,
     wait_timeout: Option<Duration>,
     /// How many `create` calls are running, so a waiter's timer does not cut a connection short.
@@ -142,12 +267,11 @@ impl fmt::Debug for Manager {
 impl Manager {
     /// A manager for the servers `config` names, without TLS, no connect timeout, and no limit on
     /// the wait for a free connection.
-    ///
-    /// Since v0.1.0.
-    pub fn new(config: Config, runtime: Arc<dyn Runtime>) -> Self {
+    pub(crate) fn new(config: Config, runtime: Arc<dyn Runtime>) -> Self {
         Self {
             config,
             runtime,
+            tls: Box::new(Plain),
             connect_timeout: None,
             wait_timeout: None,
             creating: AtomicUsize::new(0),
@@ -156,21 +280,25 @@ impl Manager {
 
     /// The longest one attempt to open a connection to one host takes, name lookup, TLS, and
     /// login included. The `connect_timeout` of the settings applies too; the shorter one wins.
-    ///
-    /// Since v0.1.0.
     #[must_use]
-    pub fn connect_timeout(mut self, timeout: Option<Duration>) -> Self {
+    pub(crate) fn connect_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.connect_timeout = timeout;
         self
     }
 
     /// The longest [`PostgresDriver`](crate::PostgresDriver) waits for a free connection when the
     /// pool is full, before it reports [`Error::ConnectionBusy`](kiseri::Error::ConnectionBusy).
-    ///
-    /// Since v0.1.0.
     #[must_use]
-    pub fn wait_timeout(mut self, timeout: Option<Duration>) -> Self {
+    pub(crate) fn wait_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.wait_timeout = timeout;
+        self
+    }
+
+    /// Negotiates TLS with `connector` on every connection and cancel request.
+    #[cfg(feature = "tls")]
+    #[must_use]
+    pub(crate) fn connector(mut self, connector: Box<dyn Connect>) -> Self {
+        self.tls = connector;
         self
     }
 
@@ -201,10 +329,7 @@ impl Manager {
     pub(crate) async fn cancel(&self, target: &Target, token: CancelToken) -> Result<(), ConnectError> {
         let request = async {
             let socket = self.open(target).await.map_err(ConnectError::Io)?;
-            token
-                .cancel_query_raw(socket, NoTls)
-                .await
-                .map_err(ConnectError::Postgres)
+            self.tls.cancel(token, &target.server_name, socket).await
         };
         with_timeout(&*self.runtime, self.connect_limit(), request)
             .await
@@ -218,16 +343,8 @@ impl Manager {
         if let (Address::Tcp(host), Some(peer)) = (&mut target.address, socket.peer_addr()) {
             *host = peer.ip().to_string();
         }
-        let (client, connection) = self
-            .config
-            .connect_raw(socket, NoTls)
-            .await
-            .map_err(ConnectError::Postgres)?;
-        self.runtime.spawn(Box::pin(async move {
-            // The connection ends when the client is dropped or the server hangs up; nobody is
-            // waiting on it, and the next query on the client reports what went wrong.
-            let _ = connection.await;
-        }));
+        let (client, connection) = self.tls.connect(&self.config, &target.server_name, socket).await?;
+        self.runtime.spawn(connection);
         self.check_session(&client).await?;
         Ok((client, target))
     }
@@ -286,6 +403,11 @@ impl Manager {
             .into_iter()
             .map(|i| {
                 let host = hosts.get(i);
+                let server_name = match (host, addrs.get(i)) {
+                    (Some(Host::Tcp(name)), _) => name.clone(),
+                    (None, Some(ip)) => ip.to_string(),
+                    _ => String::new(),
+                };
                 let address = match (addrs.get(i), host) {
                     (Some(ip), _) => Address::Tcp(ip.to_string()),
                     (None, Some(Host::Tcp(name))) => Address::Tcp(name.clone()),
@@ -296,6 +418,7 @@ impl Manager {
                 };
                 Target {
                     address,
+                    server_name,
                     port: ports.get(i).or_else(|| ports.first()).copied().unwrap_or(5432),
                 }
             })

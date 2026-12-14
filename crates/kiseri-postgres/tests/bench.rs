@@ -31,7 +31,7 @@ async fn time_one_statement_repeated() {
     }
     let through_driver = start.elapsed();
 
-    let client = fixture.pool.get().await.unwrap();
+    let client = fixture.client().await;
     let statement = client
         .prepare(r#"select "first_name" from "wizard" where "id" = $1"#)
         .await

@@ -41,6 +41,10 @@ driver = ["dep:tokio-postgres", "dep:deadpool", "dep:tokio", "dep:futures-core"]
 runtime-tokio = ["driver", "tokio/rt", "tokio/net", "tokio/time"]
 # `SmolRuntime`, the same services on `async-io` and `async-net`. Additive with `runtime-tokio`.
 runtime-smol = ["driver", "dep:async-io", "dep:async-net"]
+# `PostgresDriverBuilder::tls`, which takes a connector from a crate such as `postgres-native-tls` or
+# `tokio-postgres-rustls`. The `MakeTlsConnect` trait is behind `tokio-postgres`'s `runtime` feature,
+# which compiles tokio's `net` and `time` (a tokio runtime is not started). Off by default.
+tls = ["driver", "tokio-postgres/runtime"]
 # Each forwards to the core feature of the same name and, with `driver`, enables the matching native
 # Postgres type in `tokio-postgres`.
 json = ["kiseri/json", "tokio-postgres?/with-serde_json-1"]

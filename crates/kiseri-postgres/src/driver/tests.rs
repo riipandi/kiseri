@@ -101,7 +101,7 @@ async fn stalled_cleanup_discards_the_client(runtime: Arc<dyn Runtime>) {
         .connect_timeout(Some(Duration::from_secs(5)))
         .wait_timeout(Some(Duration::from_secs(5)));
     let pool = Pool::builder(manager).max_size(1).build().unwrap();
-    let driver = super::PostgresDriver::from_pool(pool.clone());
+    let driver = super::PostgresDriver::with_pool(pool.clone());
 
     // A transaction left open: dropping the connection hands it to a rollback task.
     let mut connection = driver.acquire_connection().await.unwrap();
