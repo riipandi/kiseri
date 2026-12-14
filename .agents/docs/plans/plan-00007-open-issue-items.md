@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-14T20:35:46+07:00
-updated: 2026-12-14T23:58:46+07:00
+updated: 2026-12-15T00:08:00+07:00
 phases:
     - id: 1
       title: Space a unary minus before its operand
@@ -29,8 +29,9 @@ phases:
       note: "`just bench` runs the ignored timing tests of both drivers in release; numbers in issue-00002: the SQLite clone is half the driver overhead of a 1 MiB value and nothing for a small one, the Postgres prepare is about half the per-query time on localhost; the item stays considering with a trigger"
     - id: 7
       title: Docsite sync
-      status: pending
-      note: —
+      status: done
+      note: "schema.md documents `migration_table` (and the struct literal now needs `..Default::default()`), migrations.md points to it, CHANGELOG has the four lines; the cleanup deadline is not documented because phase 4 moved to plan-00008; the decode, unary minus, and cancellation pages already matched the tree"
+
     - id: 8
       title: Agent docs sync, ledger close, handover
       status: pending
@@ -101,7 +102,7 @@ The owner approved every remaining phase (1 to 3 and 5 to 9) on 2026-12-14. Phas
 4. **A deadline for Postgres cleanup tasks (cancelled; moved to plan-00008).** P4, with the stalled-connection unit test. `cargo tree -p kiseri-postgres -e features` shows `time` on tokio. Resolve the issue-00002 item. _Commit: `fix(postgres): give cleanup tasks a deadline`._
 5. **The introspector hides a renamed migration table.** P5 in `crates/kiseri/src/introspection/mod.rs`, in both introspectors, and in the CLI's introspection calls. Add a conformance case in `kiseri-conformance`: a renamed table is hidden, listed with `with_internal_tables`, and the default name shows when a renamed one is configured. Add the K-row and resolve issue-00004. _Commit: `feat(core): hide a renamed migration table from the introspector`._
 6. **Measure the hot-path copies and the prepare round trip.** P6: the timing tests and `just bench`, with the numbers recorded in issue-00002 together with the machine and the build profile. _Commit: `test: time the driver hot paths`._
-7. **Docsite sync.** Update `docsite/docs/` where it describes introspection options, decode errors, or cancellation cleanup; check each page and update it only where it now says less than the tree, or something different. Run every changed Rust snippet. Add a CHANGELOG `[Unreleased]` line for P1, P2, P4, and P5. Validation: `just docsite-build`, `rumdl check`. _Commit: `docs: describe the renamed migration table option and the cleanup deadline`._
+7. **Docsite sync.** Update `docsite/docs/` where it describes introspection options, decode errors, or cancellation cleanup; check each page and update it only where it now says less than the tree, or something different. Run every changed Rust snippet. Add a CHANGELOG `[Unreleased]` line for P1, P2, P3, and P5 (P4 moved to plan-00008, so no deadline is documented). Validation: `just docsite-build`, `rumdl check`. _Commit: `docs: describe the renamed migration table option`._
 8. **Agent docs sync, ledger close, handover.** Update `architecture.md` (the K-rows), `rust.md`, and `shape.md` (`just bench`). Close or archive the issue files whose items are all settled, update the index rows, and write the next handover. _Commit: `docs: close plan-00007`._
 9. **Final validation.** Run the matrix below. _Commit: none if green._
 
