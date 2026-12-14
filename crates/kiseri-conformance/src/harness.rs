@@ -36,6 +36,10 @@ pub struct Profile {
     /// and a commit returns `TransactionAborted` (Postgres, where a bare `COMMIT` would pass for a
     /// rollback). Without it the transaction goes on after an ordinary failure (SQLite).
     pub aborts_after_error: bool,
+    /// A statement without rows (an `update` with no `returning`) streams one chunk holding its
+    /// `num_affected_rows` (SQLite). Without it the stream ends without a chunk, so the count is
+    /// lost although the statement ran and committed (Postgres).
+    pub stream_reports_counts: bool,
     /// A scalar subquery in this dialect that never returns, to compare an id against
     /// (`id < <expression>`). The long-query cases drop it and expect the connection back.
     /// Dialect text, not a behavior difference.

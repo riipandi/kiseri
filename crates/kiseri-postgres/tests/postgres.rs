@@ -8,11 +8,9 @@
 
 mod common;
 
-use std::future::poll_fn;
-use std::pin::Pin;
+use std::time::Duration;
 
-use futures_core::Stream;
-use kiseri::driver::{Driver, QueryResult};
+use kiseri::driver::Driver;
 use kiseri::{Error, Kiseri, Value};
 use kiseri_postgres::PostgresDialect;
 use kiseri_postgres::{PostgresDriver, PostgresError};
@@ -269,108 +267,23 @@ async fn a_busy_pool_times_out_with_connection_busy() {
     );
 }
 
-async fn next_chunk(
-    stream: &mut Pin<Box<dyn Stream<Item = kiseri::Result<QueryResult>> + Send + '_>>,
-) -> Option<kiseri::Result<QueryResult>> {
-    poll_fn(|cx| stream.as_mut().poll_next(cx)).await
-}
-
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn a_stream_reads_ten_thousand_rows_in_bounded_chunks() {
-    let fixture = Fixture::new().await;
-    fixture
-        .batch("create table scroll (id int4 primary key, title text); insert into scroll select g, 'Page ' || g from generate_series(1, 10000) g")
-        .await;
-    let query = fixture
-        .db
-        .select_from("scroll")
-        .select_all()
-        .where_("id", ">", 0)
-        .order_by("id")
-        .compile()
+async fn a_connection_block_holds_one_connection_of_the_pool() {
+    let fixture = Fixture::with_pool(2, Duration::from_secs(5)).await;
+    let db = &fixture.db;
+    let checked_out = db
+        .connection(async |conn| {
+            conn.select_from("house").select_all().execute().await?;
+            conn.select_from("spell").select_all().execute().await?;
+            let status = fixture.pool.status();
+            Ok::<_, Error>(status.size - status.available)
+        })
+        .await
         .unwrap();
-
-    let mut connection = fixture.driver.acquire_connection().await.unwrap();
-    {
-        let mut stream = connection.stream_query(&query, 100);
-        let (mut chunks, mut total, mut expected) = (0, 0, 1_i64);
-        while let Some(chunk) = next_chunk(&mut stream).await {
-            let chunk = chunk.unwrap();
-            assert!(chunk.rows.len() <= 100, "a chunk holds at most chunk_size rows");
-            for row in &chunk.rows {
-                assert_eq!(row.get::<i64>("id").unwrap(), expected);
-                expected += 1;
-            }
-            chunks += 1;
-            total += chunk.rows.len();
-        }
-        assert_eq!((chunks, total), (100, 10_000));
-    }
-
-    // A chunk size that does not divide the rows ends with a short chunk.
-    let sizes = {
-        let mut stream = connection.stream_query(&query, 3_000);
-        let mut sizes = Vec::new();
-        while let Some(chunk) = next_chunk(&mut stream).await {
-            sizes.push(chunk.unwrap().rows.len());
-        }
-        sizes
-    };
-    assert_eq!(sizes, [3_000, 3_000, 3_000, 1_000]);
-
-    // Dropping a stream early rolls back its transaction and leaves the connection usable.
-    {
-        let mut stream = connection.stream_query(&query, 10);
-        let first = next_chunk(&mut stream).await.unwrap().unwrap();
-        assert_eq!(first.rows.len(), 10);
-    }
-    let count = connection.execute_query(&query).await.unwrap();
-    assert_eq!(count.rows.len(), 10_000);
-
-    // A query that returns nothing ends the stream without a chunk; an error is the last item.
-    let empty = fixture
-        .db
-        .select_from("scroll")
-        .select_all()
-        .where_("id", "<", 0)
-        .compile()
-        .unwrap();
-    assert!(next_chunk(&mut connection.stream_query(&empty, 10)).await.is_none());
-    let bad = fixture.db.select_from("no_such_table").select_all().compile().unwrap();
-    let mut stream = connection.stream_query(&bad, 10);
-    assert!(matches!(next_chunk(&mut stream).await, Some(Err(Error::Database(_)))));
-    assert!(next_chunk(&mut stream).await.is_none());
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn a_write_with_returning_keeps_its_changes_when_streamed() {
-    let fixture = Fixture::new().await;
-    let query = fixture
-        .db
-        .insert_into("house")
-        .values([("id", Value::from(5)), ("name", Value::from("Durmstrang"))])
-        .returning("id")
-        .compile()
-        .unwrap();
-    let mut connection = fixture.driver.acquire_connection().await.unwrap();
-    let mut stream = connection.stream_query(&query, 10);
-    assert_eq!(next_chunk(&mut stream).await.unwrap().unwrap().rows.len(), 1);
-    assert!(next_chunk(&mut stream).await.is_none());
-    drop(stream);
-    drop(connection);
-    assert_eq!(
-        fixture
-            .db
-            .select_from("house")
-            .select_all()
-            .execute()
-            .await
-            .unwrap()
-            .len(),
-        5
-    );
+    assert_eq!(checked_out, 1);
+    let status = fixture.pool.status();
+    assert_eq!(status.size, status.available, "the connection went back to the pool");
 }
 
 #[cfg(feature = "json")]

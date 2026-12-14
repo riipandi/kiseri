@@ -1,7 +1,7 @@
-//! The pool during a `connection` block, streams, and cancellation against a real Postgres
-//! (`DATABASE_URL`, see `.env.example`). Each test has its own schema; a test that waits for the
-//! server to cancel a query names its `pg_sleep` with a number no other test uses, so it can find
-//! its own backend in `pg_stat_activity`.
+//! What the server sees when a query is cancelled, against a real Postgres (`DATABASE_URL`, see
+//! `.env.example`). Each test has its own schema; a test that waits for the server to cancel a query
+//! names its `pg_sleep` with a number no other test uses, so it can find its own backend in
+//! `pg_stat_activity`. The shared suite covers what a caller sees.
 //!
 //! Ignored by default; `just test-pg` runs them with `--include-ignored`.
 
@@ -16,15 +16,9 @@ use deadpool_postgres::tokio_postgres::{self, NoTls};
 use futures_core::Stream;
 use kiseri::query_builder::SelectQueryBuilder;
 use kiseri::sql::{self, AssertSqlSafe};
-use kiseri::{CancelStrategy, Error, FromRow, Kiseri, QueryCreator, Result};
+use kiseri::{CancelStrategy, Error, Kiseri, QueryCreator, Result};
 
 use common::{Fixture, database_url};
-
-#[derive(Debug, PartialEq, FromRow)]
-struct Wizard {
-    id: i32,
-    first_name: String,
-}
 
 async fn count(db: &Kiseri, table: &str) -> usize {
     db.select_from(table).select("id").execute().await.unwrap().len()
@@ -73,94 +67,6 @@ async fn eventually(what: &str, mut check: impl AsyncFnMut() -> bool) {
         assert!(started.elapsed() < Duration::from_secs(5), "timed out waiting for {what}");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn a_connection_block_holds_one_connection_of_the_pool() {
-    let fixture = Fixture::with_pool(2, Duration::from_secs(5)).await;
-    let db = &fixture.db;
-    let checked_out = db
-        .connection(async |conn| {
-            conn.select_from("house").select_all().execute().await?;
-            conn.select_from("spell").select_all().execute().await?;
-            let status = fixture.pool.status();
-            Ok::<_, Error>(status.size - status.available)
-        })
-        .await
-        .unwrap();
-    assert_eq!(checked_out, 1);
-    let status = fixture.pool.status();
-    assert_eq!(status.size, status.available, "the connection went back to the pool");
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn stream_yields_every_row_one_at_a_time() {
-    let fixture = Fixture::new().await;
-    fixture
-        .batch("insert into wizard (first_name) select 'Student ' || g from generate_series(1, 1000) g")
-        .await;
-    let db = &fixture.db;
-    let mut stream = Box::pin(db.select_from("wizard").select_all().stream(100));
-    let mut seen = 0;
-    while let Some(row) = poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
-        row.unwrap();
-        seen += 1;
-    }
-    assert_eq!(seen, 1005);
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn stream_as_decodes_into_a_struct() {
-    let fixture = Fixture::new().await;
-    let db = &fixture.db;
-    let mut stream = Box::pin(
-        db.select_from("wizard")
-            .select(["id", "first_name"])
-            .order_by("id")
-            .stream_as::<Wizard>(2),
-    );
-    let mut names = Vec::new();
-    while let Some(wizard) = poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
-        names.push(wizard.unwrap().first_name);
-    }
-    assert_eq!(names, ["Harry", "Hermione", "Draco", "Luna", "Cedric"]);
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn a_stream_inside_a_transaction_leaves_the_transaction_open() {
-    let fixture = Fixture::new().await;
-    let db = &fixture.db;
-    let trx = db.start_transaction().execute().await.unwrap();
-    trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
-    {
-        let mut stream = Box::pin(trx.select_from("spell").select("name").stream(2));
-        let mut seen = 0;
-        while let Some(row) = poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
-            row.unwrap();
-            seen += 1;
-        }
-        assert_eq!(seen, 4, "the stream sees the uncommitted row");
-    }
-    // The stream must not have committed the caller's transaction.
-    trx.rollback().await.unwrap();
-    assert_eq!(count(db, "spell").await, 3);
-}
-
-#[tokio::test]
-#[ignore = "needs DATABASE_URL"]
-async fn a_dropped_stream_frees_the_connection() {
-    let fixture = Fixture::with_pool(1, Duration::from_secs(5)).await;
-    let db = &fixture.db;
-    {
-        let mut stream = Box::pin(db.select_from("wizard").select_all().stream(1));
-        let first = poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
-        assert!(matches!(first, Some(Ok(_))));
-    }
-    assert_eq!(count(db, "wizard").await, 5);
 }
 
 /// Runs `query` on a task and waits until the server reports its `pg_sleep(seconds)` as active.
@@ -264,7 +170,7 @@ async fn the_dialect_default_and_a_builder_override_pick_the_strategy() {
 
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
-async fn ignore_query_lets_the_statement_finish() {
+async fn ignore_query_keeps_the_statement_running_and_the_connection_held() {
     let fixture = Fixture::with_pool(1, Duration::from_secs(10)).await;
     let db = &fixture.db;
     let control = control().await;

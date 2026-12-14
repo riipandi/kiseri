@@ -59,6 +59,20 @@ macro_rules! conformance_tests {
                 a_closure_that_swallows_an_error_commits_only_where_the_transaction_survives,
                 the_outer_db_inside_a_transaction_follows_the_connection_model,
                 a_connection_block_pins_one_connection,
+                stream_yields_every_row_one_at_a_time,
+                stream_as_decodes_into_a_struct,
+                ten_thousand_rows_arrive_in_bounded_chunks,
+                an_empty_result_ends_without_a_chunk,
+                a_chunk_size_of_zero_streams_one_row_at_a_time,
+                a_failing_statement_ends_the_stream_with_its_error,
+                a_statement_without_rows_streams_its_counts,
+                a_write_with_returning_keeps_its_changes_when_streamed,
+                a_stream_inside_a_transaction_sees_its_rows_and_leaves_it_open,
+                a_dropped_stream_frees_the_connection,
+                a_dropped_chunk_stream_leaves_its_connection_usable,
+                a_dropped_long_query_is_interrupted,
+                a_dropped_long_stream_is_interrupted,
+                ignore_query_lets_the_statement_finish,
             ]
             // The value types run when the driver crate enables the feature that binds them.
             ["json": [json_round_trips]]

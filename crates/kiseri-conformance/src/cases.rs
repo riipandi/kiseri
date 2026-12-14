@@ -8,8 +8,10 @@ use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Row, Value};
 
 use crate::Fixture;
 
+mod stream;
 mod transaction;
 
+pub use stream::*;
 pub use transaction::*;
 
 fn names(rows: &[Row]) -> Vec<String> {
