@@ -1,0 +1,170 @@
+---
+status: awaiting-approval
+created: 2026-12-15T03:09:38+07:00
+updated: 2026-12-15T03:09:38+07:00
+phases:
+    - id: 1
+      title: Versioned docs with a 0.x switcher
+      status: pending
+      note: —
+    - id: 2
+      title: Release notes move into the docsite
+      status: pending
+      note: —
+    - id: 3
+      title: Docs layout, header, and footer with a width toggle
+      status: pending
+      note: —
+    - id: 4
+      title: Landing page
+      status: pending
+      note: —
+    - id: 5
+      title: Agent docs sync, ledger close, handover
+      status: pending
+      note: —
+    - id: 6
+      title: Final validation
+      status: pending
+      note: —
+---
+
+# Revamp the docsite: versions, release notes, layout, and landing page
+
+## Objective
+
+The owner asked for four docsite changes on 2026-12-15:
+
+- docs per major version (`0.x`, `1.x`, `2.x`, and so on);
+- a tidier docs layout, with a header and a narrower sidebar;
+- a landing page that is easier to follow and turns visitors into users, with content, header, and footer widths that line up;
+- a release notes page shaped as a timeline.
+
+The owner also chose to delete `CHANGELOG.md`. The docsite release notes become the single source of truth.
+
+## Current state (verified in the tree, 2026-12-15)
+
+- **Rspress.**
+  - Version: `@rspress/core` 2.2.0, set up in `docsite/rspress.config.ts`.
+  - Docs root: `docsite/docs/`, holding `index.md`, `guide/` with 15 pages, and `guide/comparison/` with 5.
+  - Theme: `docsite/theme/index.tsx` wraps `Layout` with a custom `HomeLayout` (`Home.tsx`, 246 lines). The styles are `index.css` (431 lines, with the sidebar groups from #33 and the Shiki gutter from #32) and `home.css` (579 lines).
+  - Navigation: `_nav.json` has one "Guide" item.
+- **Multi-version support.** Rspress reads `multiVersion` (`default`, `versions`) from the site data. Its runtime takes the version from the first path segments (`@rspress/core/dist/runtime/initPageData.js:45-53`); the default version is served without a prefix. Phase 1 must verify the folder layout it expects and whether a page can sit outside the version folders.
+- **CHANGELOG.md.**
+  - It has `[Unreleased]` and `[0.0.0] - 2026-12-11`, in Keep a Changelog form.
+  - `release.yml` reads the `## [X.Y.Z]` section as the GitHub Release notes (`.github/workflows/release.yml:5`, `:48-57`) and copies `CHANGELOG.md` into each archive (`:120`).
+  - It is named in `AGENTS.md`, `rules.md`, `shape.md`, `index.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, the `agent-docs`, `ship`, and `triage-issue` skills, `docsite/docs/guide/roadmap.md`, and `docsite/theme/Home.tsx`.
+
+## Decisions (owner picks, 2026-12-15)
+
+- **Q1: versioning.**
+  - The `0.x` version exists now, and the switcher shows it in the header.
+  - The docs move to the version folder Rspress expects for `0.x`. `0.x` is the default version, so its URLs keep no prefix and existing links do not break.
+  - When `1.0` ships, `0.x` is copied to `1.x`, `1.x` becomes the default, and `0.x` keeps its prefix.
+- **Q2: release notes.**
+  - `CHANGELOG.md` is deleted. Its content moves into the docsite release notes, which are the only record of user-visible changes.
+  - `release.yml` reads the release notes for a tag from there.
+  - Every rule, skill, template, and doc that names `CHANGELOG.md` is rewritten to name the release notes page.
+- **Q3: landing page goals.** The page drives all four of these, plus one feature of the executor's choosing ("surprise me"):
+  - "Get started", which links to the introduction and installation;
+  - GitHub stars;
+  - copying the install command;
+  - comparing with SQLx, SeaQuery, Diesel, and hand-written SQL.
+- **Q4: layout.**
+  - A compact or wide toggle in the header, compact by default.
+  - Compact: sidebar about 240px, content about 720px, outline about 200px, all in a container about 1280px wide.
+  - Wide: sidebar about 260px, content about 860px, container about 1440px.
+  - The header and footer share the container, so their edges line up with the content.
+
+## Design (settled here; a change is a stop-and-ask)
+
+- **Release notes format.**
+  - One markdown page, `releases.md`, outside the version folders if Rspress allows it. Otherwise it goes in the default version, and the move to `1.x` keeps it in one place.
+  - Each release is an `##` heading, `## v0.1.0 (2026-12-20)`, with `### Added`, `### Changed`, and `### Fixed` groups under it. The unreleased work sits in `## Unreleased` at the top.
+  - The timeline shape is CSS on that page: a vertical line with one node per `##`, plus the date and a version badge. No parser and no data file, so `release.yml` can keep a small `awk` that extracts one `##` section.
+  - The archives ship `README.md` and the licenses, but no release notes copy. The GitHub Release body carries the notes, and the archive README links to the page.
+- **Width toggle.**
+  - A header button sets `data-layout="compact|wide"` on `<html>` and stores the choice in `localStorage`.
+  - An inline script in `head` applies the stored value before the first paint, so the layout does not flash.
+  - Widths are CSS variables on `[data-layout]`.
+  - The button is keyboard reachable, has an `aria-pressed` state, and is hidden on narrow screens where the toggle changes nothing.
+- **GitHub stars.**
+  - A "Star on GitHub" button that fetches the count from the public GitHub API in the browser, with no token, and caches it in `sessionStorage`.
+  - If the fetch fails, the button shows no number.
+  - No count is baked in at build time, so the build needs no network access.
+- **Install command.** A copy button for `cargo add kiseri kiseri-sqlite`. While the crates are 0.0.0, the line next to it says the crates are unreleased and links to the installation page, as `installation.md` does today. The landing page never claims a working `cargo add`.
+- **No new dependency.** Rspress built-ins, CSS, and small TSX components only. If something seems to need a package, stop and ask.
+- **Skills.**
+  - `impeccable` for the landing page and layout design: run its critique on the result.
+  - `clarity` for the copy.
+  - `agent-docs` for the ledger.
+  - `playwright-cli` for screenshots.
+
+## Execution rules
+
+- One atomic commit per phase, with the message named in its heading, pushed to this plan's draft pull request. Merging waits for the owner.
+- No product code changes. Only `docsite/`, the docs, the skills, `.github/`, and `CHANGELOG.md` (deleted) change.
+- **Validation per phase:**
+  - `just docsite-build` and `rumdl check .`;
+  - light and dark screenshots on desktop (compact and wide from phase 3 on) and at a 390px mobile width, looked at before each commit;
+  - no console error and no hydration warning.
+- Every internal link resolves after the version move. The phase 1 check crawls `doc_build` for broken links with a small script, not a new package.
+- Copy follows `rules.md`: sample data from Harry Potter and Dan Brown, no claim the tree does not back.
+
+## Phases
+
+1. **Versioned docs with a 0.x switcher.**
+   - Move `docsite/docs` content into the `0.x` folder Rspress expects.
+   - Set `multiVersion: { default: '0.x', versions: ['0.x'] }` and show the switcher.
+   - Keep the URLs, then run the link check.
+   - Write a short "Adding a version" section in `CONTRIBUTING.md`.
+   - _Commit: `docs: version the docsite, starting with 0.x`._
+2. **Release notes move into the docsite.**
+   - Write `releases.md` from `CHANGELOG.md` (`Unreleased` and `v0.0.0`), with the timeline CSS.
+   - Add it to the header nav as "Releases".
+   - Delete `CHANGELOG.md`.
+   - Point `release.yml` at the page: the `awk` reads `## vX.Y.Z`, and a missing section still fails the tag run. Drop the archive copy.
+   - Rewrite every mention listed in "Current state".
+   - Check the `awk` on the new file locally for `0.0.0`.
+   - _Commit: `docs: keep the release notes on the docsite and drop CHANGELOG.md`._
+3. **Docs layout, header, and footer with a width toggle.**
+   - Set the container, sidebar, content, and outline widths, and add the toggle and the no-flash script.
+   - Restyle the header: logo, Guide and Releases, version switcher, search, width toggle, theme, GitHub.
+   - Add a docs footer in the same container.
+   - Keep the sidebar groups from #33 and the code gutter from #32.
+   - _Commit: `docs: tighten the docs layout and add a width toggle`._
+4. **Landing page.**
+   - Redesign `Home.tsx` and `home.css`:
+     - a hero that says what kiseri is in one line, with "Get started", "Star on GitHub", and the install copy;
+     - a short query-to-SQL demo for both dialects;
+     - the main features: runtime-agnostic, database-agnostic, safe SQL, migrations and CLI;
+     - a comparison strip linking to the four comparison pages;
+     - a final call to action and the footer.
+   - Add the "surprise me" item, named in the phase note. It stays within no new dependency and no unbacked claim.
+   - Balance the widths with the header and footer.
+   - Run the `impeccable` critique and fix what it finds.
+   - _Commit: `docs: redesign the landing page`._
+5. **Agent docs sync, ledger close, handover.**
+   - Update `shape.md` (docsite layout, versions, release notes), `rules.md` ("Where a fact lives": release notes instead of `CHANGELOG.md`), and `AGENTS.md` (the Audience line).
+   - Update the index rows and write the next handover.
+   - _Commit: `docs: record the docsite revamp and close plan-00010`._
+6. **Final validation.** Run the matrix below. _Commit: none if green._
+
+## Test matrix
+
+| What | How | Green |
+| --- | --- | --- |
+| Build | `just docsite-build`, `rumdl check .` | clean |
+| Links | link crawl over `doc_build` | no broken internal link |
+| Versions | the switcher on every page, URLs unchanged | `/guide/introduction` still resolves |
+| Release notes | the page renders the timeline, and the `awk` from `release.yml` extracts `v0.0.0` | non-empty notes |
+| Layout | compact and wide, light and dark, 390px mobile, reload keeps the choice with no flash | screenshots match the widths |
+| Landing | hero, CTAs, stars (with and without network), install copy, comparison links | every CTA works, no console error |
+| No stale name | `grep -rn CHANGELOG` outside `archive/` and `handover/` | no hit, apart from history entries |
+
+## Explicitly out of scope
+
+- A `1.x` copy (it waits for the 1.0 release).
+- Search changes beyond what the header restyle moves.
+- Analytics or any tracking script.
+- Translations.
