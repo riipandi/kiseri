@@ -16,7 +16,7 @@ categories = ["database"]
 missing_docs = "warn"
 unreachable_pub = "deny"
 private_interfaces = "deny"
-unsafe_code = "deny"
+unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 dbg_macro = "warn"
