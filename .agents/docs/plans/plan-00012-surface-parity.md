@@ -245,14 +245,14 @@ The owner picked these through the questionnaire on 2026-12-15 (Q9 and RI-5 the 
 9. **Transaction settings on the closure form.** RI-1 by Q9: `TransactionBuilder` with `set_isolation_level`, `set_access_mode`, and `execute(callback)`; the closure keeps its rollback-on-`Err` and commit-on-`Ok` behavior. Every call site moves. Tests: the settings reach the database (Postgres `show transaction_isolation` and a write refused in read-only mode; SQLite ignores the settings, as D47 and Kysely's SQLite dialect do, so its conformance profile keeps `transaction_settings` false); the existing transaction conformance cases pass unchanged in behavior. Roadmap RI-1 is marked landed. Commit: `feat(core): transaction settings on the closure form`.
 
 10. **Docsite sync.** This phase updates:
-   - the query builder guide, split into subpages (joins, expressions and functions, set operations and CTEs, inserts and upserts, JSON);
-   - the Plugins page, which drops its "Planned" warning and documents the built-ins;
-   - the Limitations page and the Roadmap page;
-   - the comparison pages that list these features;
-   - `llms.txt`, which is checked to cover the new pages;
-   - the release notes `## Unreleased`.
+    - the query builder guide, split into subpages (joins, expressions and functions, set operations and CTEs, inserts and upserts, JSON);
+    - the Plugins page, which drops its "Planned" warning and documents the built-ins;
+    - the Limitations page and the Roadmap page;
+    - the comparison pages that list these features;
+    - `llms.txt`, which is checked to cover the new pages;
+    - the release notes `## Unreleased`.
 
-   Every changed snippet is run. Validation: `just docsite-build` and `rumdl check .`. Commit: `docs: the full query surface in the guide`.
+    Every changed snippet is run. Validation: `just docsite-build` and `rumdl check .`. Commit: `docs: the full query surface in the guide`.
 
 11. **Agent docs sync and ledger close.** This phase updates:
     - `architecture.md`: the D entry for S1 to S6 and the picks, the K-rows checked, and the line 19 note "plugins not yet" updated;
