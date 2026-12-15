@@ -24,8 +24,8 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
 | RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
 | RI-5 | `Display` for `QueryId` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
-| RI-6 | Rust seeds | planned (plan-00013 phase 3) | `architecture.md` D64 | 2026-12-14 |
-| RI-7 | Windows runner testing | planned (plan-00013 phase 2: a Windows CI job) | `architecture.md` D61 | 2026-12-14 |
+| RI-6 | Rust seeds | planned (plan-00013 phase 2) | `architecture.md` D64 | 2026-12-14 |
+| RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
 
 ## Phase 0: AST and compiler (no I/O)
 
@@ -111,7 +111,7 @@ The CLI ships SQL seeds only and has been run on macOS and Linux only; each entr
 
 ### RI-6: Rust seeds
 
-- status: planned (plan-00013 phase 3, 2026-12-15) · updated 2026-12-15
+- status: planned (plan-00013 phase 2, 2026-12-15) · updated 2026-12-15
 
 `seed:run` reads `.sql` files and fails on an `.rs` file in the seeds folder (`crates/kiseri-cli/src/seed.rs`, `load`). A Rust seed needs what Rust migrations have: a compile-time embed and a user binary that carries it.
 
@@ -119,7 +119,7 @@ The CLI ships SQL seeds only and has been run on macOS and Linux only; each entr
 
 ### RI-7: Windows runner testing
 
-- status: planned (plan-00013 phase 2, 2026-12-15) · updated 2026-12-15
+- status: parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) · updated 2026-12-15
 
 The runner that hands Rust migrations to the user's binary (`crates/kiseri-cli/src/runner.rs`) splits its command line without a shell and starts the program with `std::process::Command`. The tests have run on macOS and Linux only; Windows path and quoting rules are unchecked.
 
