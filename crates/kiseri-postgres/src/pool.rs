@@ -22,11 +22,15 @@ use tokio_postgres::config::{Host, LoadBalanceHosts, TargetSessionAttrs};
 #[cfg(feature = "tls")]
 use tokio_postgres::tls::MakeTlsConnect;
 use tokio_postgres::tls::{NoTls, TlsConnect};
-use tokio_postgres::{CancelToken, Client as PgClient, Config, Error as PgError, SimpleQueryMessage};
+use tokio_postgres::{CancelToken, Client as PgClient, Config, Error as PgError, SimpleQueryMessage, Statement};
 
 use kiseri::driver::BoxFuture;
 
 use crate::runtime::{Runtime, Socket};
+use crate::statement_cache::Cache;
+
+/// How many prepared statements a connection keeps unless the builder says otherwise.
+pub(crate) const DEFAULT_STATEMENT_CACHE_SIZE: usize = 100;
 
 /// A pool of Postgres connections opened through a [`Manager`].
 pub(crate) type Pool = managed::Pool<Manager>;
@@ -210,10 +214,41 @@ enum Address {
     Unix(PathBuf),
 }
 
-/// A pooled connection: the client and where it connected, which a cancel request needs.
+/// A pooled connection: the client, where it connected (which a cancel request needs), and the
+/// statements prepared on it.
 pub(crate) struct PooledClient {
     client: PgClient,
     pub(crate) target: Target,
+    statements: Cache<Statement>,
+}
+
+impl PooledClient {
+    /// The statement for `sql`, prepared on the first call and kept for the next ones, up to the
+    /// cache's size.
+    pub(crate) async fn prepare_cached(&self, sql: &str) -> Result<Statement, PgError> {
+        if let Some(statement) = self.statements.get(sql) {
+            return Ok(statement);
+        }
+        let statement = self.client.prepare(sql).await?;
+        self.statements.insert(sql, statement.clone());
+        Ok(statement)
+    }
+
+    /// The raw client and the cache as two borrows, so a `Transaction` can hold the client while
+    /// a failed bind still evicts its statement.
+    pub(crate) fn split(&mut self) -> (&mut PgClient, &Cache<Statement>) {
+        (&mut self.client, &self.statements)
+    }
+
+    /// Drops the cached statement for `sql`, which the server no longer accepts.
+    pub(crate) fn forget_statement(&self, sql: &str) {
+        self.statements.remove(sql);
+    }
+
+    /// Drops every cached statement, after a change to the schema.
+    pub(crate) fn forget_statements(&self) {
+        self.statements.clear();
+    }
 }
 
 impl fmt::Debug for PooledClient {
@@ -249,6 +284,7 @@ pub(crate) struct Manager {
     tls: Box<dyn Connect>,
     connect_timeout: Option<Duration>,
     wait_timeout: Option<Duration>,
+    statement_cache_size: usize,
     /// How many `create` calls are running, so a waiter's timer does not cut a connection short.
     creating: AtomicUsize,
 }
@@ -260,6 +296,7 @@ impl fmt::Debug for Manager {
             .field("runtime", &self.runtime)
             .field("connect_timeout", &self.connect_timeout)
             .field("wait_timeout", &self.wait_timeout)
+            .field("statement_cache_size", &self.statement_cache_size)
             .finish_non_exhaustive()
     }
 }
@@ -274,6 +311,7 @@ impl Manager {
             tls: Box::new(Plain),
             connect_timeout: None,
             wait_timeout: None,
+            statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
             creating: AtomicUsize::new(0),
         }
     }
@@ -291,6 +329,13 @@ impl Manager {
     #[must_use]
     pub(crate) fn wait_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.wait_timeout = timeout;
+        self
+    }
+
+    /// How many prepared statements each connection keeps; `0` prepares on every run.
+    #[must_use]
+    pub(crate) fn statement_cache_size(mut self, size: usize) -> Self {
+        self.statement_cache_size = size;
         self
     }
 
@@ -373,7 +418,11 @@ impl Manager {
 
     async fn attempt(&self, target: Target) -> Result<PooledClient, ConnectError> {
         match with_timeout(&*self.runtime, self.connect_limit(), self.open_client(target)).await {
-            Some(opened) => opened.map(|(client, target)| PooledClient { client, target }),
+            Some(opened) => opened.map(|(client, target)| PooledClient {
+                client,
+                target,
+                statements: Cache::new(self.statement_cache_size),
+            }),
             None => Err(ConnectError::TimedOut),
         }
     }

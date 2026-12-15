@@ -47,6 +47,8 @@ mod error;
 mod pool;
 #[cfg(feature = "driver")]
 mod runtime;
+#[cfg(feature = "driver")]
+mod statement_cache;
 
 #[cfg(feature = "driver")]
 pub use builder::PostgresDriverBuilder;

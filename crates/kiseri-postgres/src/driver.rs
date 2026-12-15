@@ -328,7 +328,7 @@ impl Drop for PostgresConnection {
 
 impl DatabaseConnection for PostgresConnection {
     fn execute_query<'a>(&'a mut self, query: &'a CompiledQuery) -> BoxFuture<'a, Result<QueryResult>> {
-        Box::pin(async move { run(self.client()?, query).await })
+        Box::pin(async move { run(self.client()?, query, self.in_transaction).await })
     }
 
     fn stream_query<'a>(
@@ -460,11 +460,45 @@ fn counts_as_write(query: &CompiledQuery, statement: &Statement) -> bool {
     }
 }
 
-async fn run(client: &Client, query: &CompiledQuery) -> Result<QueryResult> {
-    let statement = client.prepare(&query.sql).await.map_err(map_error)?;
+/// Whether the server rejected a cached statement because the schema changed under it (a column
+/// type, for one, which fails the bind with "cached plan must not change result type").
+fn is_stale(error: &PgError) -> bool {
+    error.code() == Some(&SqlState::FEATURE_NOT_SUPPORTED)
+}
+
+/// Whether running `query` can change what the cached statements of its connection see: a schema
+/// statement, or raw SQL that returns no columns (which may be one).
+fn changes_schema(query: &CompiledQuery, statement: &Statement) -> bool {
+    match query.query {
+        RootNode::CreateTable(_)
+        | RootNode::AlterTable(_)
+        | RootNode::DropTable(_)
+        | RootNode::CreateIndex(_)
+        | RootNode::DropIndex(_) => true,
+        RootNode::Select(_) | RootNode::Insert(_) | RootNode::Update(_) | RootNode::Delete(_) => false,
+        RootNode::Raw(_) => statement.columns().is_empty(),
+    }
+}
+
+/// Runs `query` on `client`. A stale cached statement fails at the bind, before anything ran, so
+/// outside a transaction it is prepared again and run once more; inside one the transaction is
+/// already aborted by the failure and the error is returned.
+async fn run(client: &Client, query: &CompiledQuery, in_transaction: bool) -> Result<QueryResult> {
+    let mut statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
     let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
+    let stream = match client.query_raw(&statement, &params).await {
+        Ok(stream) => stream,
+        Err(error) if is_stale(&error) => {
+            client.forget_statement(&query.sql);
+            if in_transaction {
+                return Err(map_error(error));
+            }
+            statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
+            client.query_raw(&statement, &params).await.map_err(map_error)?
+        }
+        Err(error) => return Err(map_error(error)),
+    };
     let columns = column_names(&statement);
-    let stream = client.query_raw(&statement, &params).await.map_err(map_error)?;
     let mut stream = pin!(stream);
     let mut rows = Vec::new();
     while let Some(row) = next_row(&mut stream).await {
@@ -475,6 +509,9 @@ async fn run(client: &Client, query: &CompiledQuery) -> Result<QueryResult> {
     } else {
         None
     };
+    if changes_schema(query, &statement) {
+        client.forget_statements();
+    }
     Ok(QueryResult {
         rows,
         num_affected_rows,
@@ -618,9 +655,14 @@ async fn advance(state: State<'_>) -> Step<'_> {
 }
 
 async fn open_rows(client: &Client, query: &CompiledQuery) -> Result<(Pin<Box<RowStream>>, Arc<[String]>, bool)> {
-    let statement = client.prepare(&query.sql).await.map_err(map_error)?;
+    let statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
     let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
-    let stream = client.query_raw(&statement, &params).await.map_err(map_error)?;
+    let stream = client.query_raw(&statement, &params).await.map_err(|error| {
+        if is_stale(&error) {
+            client.forget_statement(&query.sql);
+        }
+        map_error(error)
+    })?;
     Ok((Box::pin(stream), column_names(&statement), counts_as_write(query, &statement)))
 }
 
@@ -684,10 +726,21 @@ async fn open<'a>(
     client: &'a mut Client,
     query: &CompiledQuery,
 ) -> Result<(Transaction<'a>, Portal, Arc<[String]>, bool)> {
-    let transaction = client.transaction().await.map_err(map_error)?;
-    let statement = transaction.prepare(&query.sql).await.map_err(map_error)?;
+    // Prepared before the `BEGIN`: a statement belongs to the session, and the transaction
+    // holds the client until it ends.
+    let statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
     let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
-    let portal = transaction.bind_raw(&statement, &params).await.map_err(map_error)?;
+    let (session, cache) = client.split();
+    let transaction = session.transaction().await.map_err(map_error)?;
+    let portal = match transaction.bind_raw(&statement, &params).await {
+        Ok(portal) => portal,
+        Err(error) => {
+            if is_stale(&error) {
+                cache.remove(&query.sql);
+            }
+            return Err(map_error(error));
+        }
+    };
     let count_write = counts_as_write(query, &statement);
     Ok((transaction, portal, column_names(&statement), count_write))
 }

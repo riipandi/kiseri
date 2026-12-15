@@ -1,11 +1,13 @@
 ---
 status: in-progress
 created: 2026-12-15T12:00:00+07:00
-updated: 2026-12-15T12:00:00+07:00
+updated: 2026-12-15T13:00:00+07:00
 phases:
     - id: 1
       title: A bounded statement cache per connection
-      status: pending
+      status: done
+      note: "2026-12-15T13:00:00+07:00: PooledClient owns a Cache<Statement> (statement_cache.rs, LRU by a use counter, evicted statements dropped outside the lock); PostgresDriverBuilder::statement_cache_size (100, 0 is off); run, open_rows, and open prepare through prepare_cached; a 0A000 at the bind evicts the entry, run retries once outside a transaction (PostgresConnection::in_transaction), inside one and in the two stream paths the error is returned (a retry in open would return a borrow of the client on one path and reuse it on the other, so PooledClient::split lets the failed bind evict while the transaction holds the client); a schema statement or raw SQL with no columns clears the connection's cache; tests: 5 unit tests of the cache order and bound, 7 against Postgres (repeated statement prepared once on tokio and smol, the cache never over its size, size 0 keeps nothing, a stale select * works again outside a transaction, fails a transaction once then works, a schema statement clears the cache); just bench driver 311.7 us before, 147 to 188 us after, 296 to 310 us with the cache off; D68, D46, D67, K73, rust.md, shape.md, issue-00002 numbers; just verify, hack, test-pg x3 (429 each) green"
+
     - id: 2
       title: TCP keepalive and user timeout from the connection string
       status: pending
