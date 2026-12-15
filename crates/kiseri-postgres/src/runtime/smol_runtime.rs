@@ -9,9 +9,10 @@ use std::time::Duration;
 
 use async_io::{Async, Timer};
 use kiseri::driver::BoxFuture;
+use socket2::SockRef;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-use super::{Runtime, Socket, no_address};
+use super::{Runtime, Socket, TcpOptions, apply_tcp_options, no_address};
 
 /// Runs the driver on `async-io`, the reactor behind smol, with no executor of the caller's.
 ///
@@ -20,8 +21,7 @@ use super::{Runtime, Socket, no_address};
 /// executor crate and no setup. A caller who wants tasks on their own executor implements
 /// [`Runtime`] with that executor's `spawn`.
 ///
-/// Name resolution runs on the thread pool of `async-net`. The sockets do not set TCP
-/// keepalive, which the standard library cannot do.
+/// Name resolution runs on the thread pool of `async-net`.
 ///
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, Default)]
@@ -118,13 +118,19 @@ impl Runtime for SmolRuntime {
         })
     }
 
-    fn connect_tcp<'a>(&'a self, host: &'a str, port: u16) -> BoxFuture<'a, io::Result<Socket>> {
+    fn connect_tcp<'a>(
+        &'a self,
+        host: &'a str,
+        port: u16,
+        options: &'a TcpOptions,
+    ) -> BoxFuture<'a, io::Result<Socket>> {
         Box::pin(async move {
             let mut last = None;
             for addr in async_net::resolve((host, port)).await? {
                 match Async::<TcpStream>::connect(addr).await {
                     Ok(stream) => {
                         stream.get_ref().set_nodelay(true)?;
+                        apply_tcp_options(SockRef::from(stream.get_ref()), options)?;
                         return Ok(Socket::new(Adapter(stream)).with_peer_addr(addr));
                     }
                     Err(error) => last = Some(error),

@@ -737,6 +737,7 @@ dependencies = [
  "kiseri",
  "kiseri-conformance",
  "serde_json",
+ "socket2",
  "tokio",
  "tokio-postgres",
  "uuid",

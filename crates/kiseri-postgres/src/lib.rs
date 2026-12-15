@@ -62,4 +62,4 @@ pub use runtime::SmolRuntime;
 #[cfg(feature = "runtime-tokio")]
 pub use runtime::TokioRuntime;
 #[cfg(feature = "driver")]
-pub use runtime::{Runtime, Socket};
+pub use runtime::{Runtime, Socket, TcpOptions};

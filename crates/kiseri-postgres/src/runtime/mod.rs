@@ -11,7 +11,10 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use kiseri::driver::BoxFuture;
+#[cfg(any(feature = "runtime-tokio", feature = "runtime-smol"))]
+use socket2::{SockRef, TcpKeepalive};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio_postgres::Config;
 
 #[cfg(feature = "runtime-smol")]
 mod smol_runtime;
@@ -46,16 +49,165 @@ pub trait Runtime: fmt::Debug + Send + Sync + 'static {
     fn sleep(&self, duration: Duration) -> BoxFuture<'static, ()>;
 
     /// Connects to `host` (a name or an IP address) on `port`, trying each address the name
-    /// resolves to in order. The socket has Nagle's algorithm off.
+    /// resolves to in order. The socket has Nagle's algorithm off, and `options` (keepalive and
+    /// the user timeout, from the connection string) are applied to it; a runtime that cannot
+    /// apply one may skip it.
     ///
     /// Since v0.1.0.
-    fn connect_tcp<'a>(&'a self, host: &'a str, port: u16) -> BoxFuture<'a, io::Result<Socket>>;
+    fn connect_tcp<'a>(
+        &'a self,
+        host: &'a str,
+        port: u16,
+        options: &'a TcpOptions,
+    ) -> BoxFuture<'a, io::Result<Socket>>;
 
     /// Connects to the Unix domain socket at `path` (the socket file itself, not its directory).
     /// Returns [`io::ErrorKind::Unsupported`] where the platform has no Unix sockets.
     ///
     /// Since v0.1.0.
     fn connect_unix<'a>(&'a self, path: &'a Path) -> BoxFuture<'a, io::Result<Socket>>;
+}
+
+/// The TCP settings of a connection, read from its connection string, which a [`Runtime`] applies
+/// to each socket it opens in [`connect_tcp`](Runtime::connect_tcp).
+///
+/// The values are those of `tokio-postgres`'s `Config`: `keepalives` (on unless `0`),
+/// `keepalives_idle` (2 hours), `keepalives_interval`, `keepalives_retries`, and
+/// `tcp_user_timeout`. The interval, the retry count, and the user timeout are `None` when the
+/// string does not set them, which leaves the system's own value.
+///
+/// Since v0.1.0.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct TcpOptions {
+    keepalive: bool,
+    keepalive_idle: Duration,
+    keepalive_interval: Option<Duration>,
+    keepalive_retries: Option<u32>,
+    user_timeout: Option<Duration>,
+}
+
+impl TcpOptions {
+    /// Reads the settings `tokio-postgres` parsed from the connection string.
+    pub(crate) fn from_config(config: &Config) -> Self {
+        Self {
+            keepalive: config.get_keepalives(),
+            keepalive_idle: config.get_keepalives_idle(),
+            keepalive_interval: config.get_keepalives_interval(),
+            keepalive_retries: config.get_keepalives_retries(),
+            user_timeout: config.get_tcp_user_timeout().copied(),
+        }
+    }
+
+    /// Whether TCP keepalive is on: the `keepalives` setting, on unless the string says `0`.
+    ///
+    /// Since v0.1.0.
+    pub fn keepalive(&self) -> bool {
+        self.keepalive
+    }
+
+    /// How long a connection sits idle before the first keepalive probe: `keepalives_idle`, 2
+    /// hours by default.
+    ///
+    /// Since v0.1.0.
+    pub fn keepalive_idle(&self) -> Duration {
+        self.keepalive_idle
+    }
+
+    /// The time between keepalive probes, if `keepalives_interval` set one.
+    ///
+    /// Since v0.1.0.
+    pub fn keepalive_interval(&self) -> Option<Duration> {
+        self.keepalive_interval
+    }
+
+    /// How many unanswered probes close the connection, if `keepalives_retries` set a number.
+    ///
+    /// Since v0.1.0.
+    pub fn keepalive_retries(&self) -> Option<u32> {
+        self.keepalive_retries
+    }
+
+    /// How long sent data may stay unacknowledged before the system closes the connection, if
+    /// `tcp_user_timeout` set one. Linux and Android only.
+    ///
+    /// Since v0.1.0.
+    pub fn user_timeout(&self) -> Option<Duration> {
+        self.user_timeout
+    }
+}
+
+/// Applies `options` to a connected TCP socket. A setting the platform has no option for is
+/// skipped; one the system refuses (a retry count of zero) is the error.
+#[cfg(any(feature = "runtime-tokio", feature = "runtime-smol"))]
+fn apply_tcp_options(socket: SockRef<'_>, options: &TcpOptions) -> io::Result<()> {
+    #[cfg(any(
+        target_os = "android",
+        target_os = "fuchsia",
+        target_os = "linux",
+        target_os = "cygwin"
+    ))]
+    if let Some(timeout) = options.user_timeout {
+        socket.set_tcp_user_timeout(Some(timeout))?;
+    }
+    if options.keepalive {
+        let keepalive = TcpKeepalive::new().with_time(options.keepalive_idle);
+        socket.set_tcp_keepalive(&with_probe_settings(keepalive, options))?;
+    }
+    Ok(())
+}
+
+/// The keepalive probe interval and retry count, on the platforms where `socket2` sets them.
+#[cfg(all(
+    any(feature = "runtime-tokio", feature = "runtime-smol"),
+    any(
+        target_os = "android",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "fuchsia",
+        target_os = "illumos",
+        target_os = "ios",
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "netbsd",
+        target_os = "tvos",
+        target_os = "visionos",
+        target_os = "watchos",
+        target_os = "windows",
+        target_os = "cygwin",
+    )
+))]
+fn with_probe_settings(mut keepalive: TcpKeepalive, options: &TcpOptions) -> TcpKeepalive {
+    if let Some(interval) = options.keepalive_interval {
+        keepalive = keepalive.with_interval(interval);
+    }
+    if let Some(retries) = options.keepalive_retries {
+        keepalive = keepalive.with_retries(retries);
+    }
+    keepalive
+}
+
+#[cfg(all(
+    any(feature = "runtime-tokio", feature = "runtime-smol"),
+    not(any(
+        target_os = "android",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "fuchsia",
+        target_os = "illumos",
+        target_os = "ios",
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "netbsd",
+        target_os = "tvos",
+        target_os = "visionos",
+        target_os = "watchos",
+        target_os = "windows",
+        target_os = "cygwin",
+    ))
+))]
+fn with_probe_settings(keepalive: TcpKeepalive, _: &TcpOptions) -> TcpKeepalive {
+    keepalive
 }
 
 /// The stream of one Postgres connection: a boxed byte stream that speaks tokio's `AsyncRead`
@@ -152,7 +304,9 @@ mod tests {
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    use super::Runtime;
+    use tokio_postgres::Config;
+
+    use super::{Runtime, TcpOptions};
 
     /// Serves one connection: echoes eight bytes back.
     fn echo_once(mut read: impl Read + Write + Send + 'static) {
@@ -163,12 +317,73 @@ mod tests {
         });
     }
 
+    fn options(settings: &str) -> TcpOptions {
+        TcpOptions::from_config(&settings.parse::<Config>().unwrap())
+    }
+
+    #[test]
+    fn tcp_options_come_from_the_connection_string() {
+        let set = options(
+            "host=hogwarts.example.com keepalives_idle=45 keepalives_interval=7 keepalives_retries=4 tcp_user_timeout=2500",
+        );
+        assert!(set.keepalive());
+        assert_eq!(set.keepalive_idle(), Duration::from_secs(45));
+        assert_eq!(set.keepalive_interval(), Some(Duration::from_secs(7)));
+        assert_eq!(set.keepalive_retries(), Some(4));
+        assert_eq!(set.user_timeout(), Some(Duration::from_millis(2500)));
+
+        let off = options("postgres://hermione@hogwarts.example.com/db?keepalives=0");
+        assert!(!off.keepalive());
+
+        let unset = options("host=hogwarts.example.com");
+        assert!(unset.keepalive());
+        assert_eq!(unset.keepalive_idle(), Duration::from_secs(2 * 60 * 60));
+        assert_eq!(unset.keepalive_interval(), None);
+        assert_eq!(unset.keepalive_retries(), None);
+        assert_eq!(unset.user_timeout(), None);
+    }
+
+    /// Applies `settings` to a connected socket and reads the values back through `socket2`.
+    #[test]
+    fn the_options_reach_the_socket() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let stream = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let set = options(
+            "host=hogwarts.example.com keepalives_idle=45 keepalives_interval=7 keepalives_retries=4 tcp_user_timeout=2500",
+        );
+        super::apply_tcp_options(socket2::SockRef::from(&stream), &set).unwrap();
+        let socket = socket2::SockRef::from(&stream);
+        assert!(socket.keepalive().unwrap());
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        assert_eq!(socket.tcp_keepalive_time().unwrap(), Duration::from_secs(45));
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        {
+            assert_eq!(socket.tcp_keepalive_interval().unwrap(), Duration::from_secs(7));
+            assert_eq!(socket.tcp_keepalive_retries().unwrap(), 4);
+        }
+        #[cfg(target_os = "linux")]
+        assert_eq!(socket.tcp_user_timeout().unwrap(), Some(Duration::from_millis(2500)));
+    }
+
+    #[test]
+    fn keepalives_off_leaves_the_socket_alone() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let stream = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        super::apply_tcp_options(
+            socket2::SockRef::from(&stream),
+            &options("host=hogwarts.example.com keepalives=0"),
+        )
+        .unwrap();
+        assert!(!socket2::SockRef::from(&stream).keepalive().unwrap());
+    }
+
     pub(super) async fn exercise(runtime: &dyn Runtime, name: &str) {
         // tcp
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || echo_once(listener.accept().unwrap().0));
-        let mut socket = runtime.connect_tcp("127.0.0.1", port).await.unwrap();
+        let options = TcpOptions::from_config(&Config::new());
+        let mut socket = runtime.connect_tcp("127.0.0.1", port, &options).await.unwrap();
         assert_eq!(socket.peer_addr().map(|peer| peer.port()), Some(port));
         socket.write_all(b"Hogwarts").await.unwrap();
         let mut word = [0; 8];
@@ -180,7 +395,7 @@ mod tests {
         let closed = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let closed_port = closed.local_addr().unwrap().port();
         drop(closed);
-        assert!(runtime.connect_tcp("127.0.0.1", closed_port).await.is_err());
+        assert!(runtime.connect_tcp("127.0.0.1", closed_port, &options).await.is_err());
 
         // unix
         #[cfg(unix)]

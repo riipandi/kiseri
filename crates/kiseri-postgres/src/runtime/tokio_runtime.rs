@@ -5,10 +5,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use kiseri::driver::BoxFuture;
+use socket2::SockRef;
 use tokio::net::{TcpSocket, TcpStream, lookup_host};
 use tokio::runtime::Handle;
 
-use super::{Runtime, Socket, no_address};
+use super::{Runtime, Socket, TcpOptions, apply_tcp_options, no_address};
 
 /// Runs the driver on tokio.
 ///
@@ -48,16 +49,15 @@ impl Default for TokioRuntime {
     }
 }
 
-async fn connect_addr(addr: std::net::SocketAddr) -> io::Result<TcpStream> {
+async fn connect_addr(addr: std::net::SocketAddr, options: &TcpOptions) -> io::Result<TcpStream> {
     let socket = if addr.is_ipv4() {
         TcpSocket::new_v4()?
     } else {
         TcpSocket::new_v6()?
     };
-    // `tokio-postgres` turns keepalive on by default; the idle time stays the system's.
-    socket.set_keepalive(true)?;
     let stream = socket.connect(addr).await?;
     stream.set_nodelay(true)?;
+    apply_tcp_options(SockRef::from(&stream), options)?;
     Ok(stream)
 }
 
@@ -76,11 +76,16 @@ impl Runtime for TokioRuntime {
         Box::pin(async move { tokio::time::sleep(duration).await })
     }
 
-    fn connect_tcp<'a>(&'a self, host: &'a str, port: u16) -> BoxFuture<'a, io::Result<Socket>> {
+    fn connect_tcp<'a>(
+        &'a self,
+        host: &'a str,
+        port: u16,
+        options: &'a TcpOptions,
+    ) -> BoxFuture<'a, io::Result<Socket>> {
         Box::pin(async move {
             let mut last = None;
             for addr in lookup_host((host, port)).await? {
-                match connect_addr(addr).await {
+                match connect_addr(addr, options).await {
                     Ok(stream) => return Ok(Socket::new(stream).with_peer_addr(addr)),
                     Err(error) => last = Some(error),
                 }

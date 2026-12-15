@@ -26,7 +26,7 @@ use tokio_postgres::{CancelToken, Client as PgClient, Config, Error as PgError, 
 
 use kiseri::driver::BoxFuture;
 
-use crate::runtime::{Runtime, Socket};
+use crate::runtime::{Runtime, Socket, TcpOptions};
 use crate::statement_cache::Cache;
 
 /// How many prepared statements a connection keeps unless the builder says otherwise.
@@ -281,6 +281,7 @@ impl DerefMut for PooledClient {
 pub(crate) struct Manager {
     config: Config,
     runtime: Arc<dyn Runtime>,
+    tcp: TcpOptions,
     tls: Box<dyn Connect>,
     connect_timeout: Option<Duration>,
     wait_timeout: Option<Duration>,
@@ -306,6 +307,7 @@ impl Manager {
     /// the wait for a free connection.
     pub(crate) fn new(config: Config, runtime: Arc<dyn Runtime>) -> Self {
         Self {
+            tcp: TcpOptions::from_config(&config),
             config,
             runtime,
             tls: Box::new(Plain),
@@ -361,7 +363,7 @@ impl Manager {
 
     async fn open(&self, target: &Target) -> io::Result<Socket> {
         match &target.address {
-            Address::Tcp(host) => self.runtime.connect_tcp(host, target.port).await,
+            Address::Tcp(host) => self.runtime.connect_tcp(host, target.port, &self.tcp).await,
             #[cfg(unix)]
             Address::Unix(dir) => {
                 let socket = dir.join(format!(".s.PGSQL.{}", target.port));
@@ -603,7 +605,7 @@ mod tests {
                 Box::pin(std::future::pending())
             }
         }
-        fn connect_tcp<'a>(&'a self, _: &'a str, _: u16) -> BoxFuture<'a, io::Result<Socket>> {
+        fn connect_tcp<'a>(&'a self, _: &'a str, _: u16, _: &'a TcpOptions) -> BoxFuture<'a, io::Result<Socket>> {
             Box::pin(std::future::pending())
         }
         fn connect_unix<'a>(&'a self, _: &'a std::path::Path) -> BoxFuture<'a, io::Result<Socket>> {

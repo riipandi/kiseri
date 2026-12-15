@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T12:00:00+07:00
-updated: 2026-12-15T13:00:00+07:00
+updated: 2026-12-15T13:40:00+07:00
 phases:
     - id: 1
       title: A bounded statement cache per connection
@@ -10,7 +10,9 @@ phases:
 
     - id: 2
       title: TCP keepalive and user timeout from the connection string
-      status: pending
+      status: done
+      note: "2026-12-15T13:40:00+07:00: socket2 0.6.7 (feature all, optional behind runtime-tokio and runtime-smol; verified against the locked source: SockRef::from(&impl AsFd) is safe, set_tcp_keepalive and with_interval need no feature, with_retries and set_tcp_user_timeout need all, set_tcp_user_timeout is Linux, Android, Fuchsia, Cygwin only); public TcpOptions (non_exhaustive, five getters, built only by the manager through the crate-private from_config, so there is no public constructor or Default) and the third argument of Runtime::connect_tcp; one private apply_tcp_options(SockRef, &TcpOptions) used by TokioRuntime (after the connect, replacing set_keepalive(true)) and SmolRuntime; platforms without an option skip it; tests: from-config parsing, a std socket read back through socket2 (idle, interval, retries, user timeout on Linux), keepalives=0 leaves the socket alone, the runtime checks pass the default options; just verify, hack, test-pg x3 (432 each) green; rules.md lists socket2, D68, rust.md, shape.md"
+
     - id: 3
       title: A health check for a connection that sat idle
       status: pending
