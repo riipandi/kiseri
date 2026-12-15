@@ -1,5 +1,5 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-15T16:00:00+07:00
 updated: 2026-12-15T17:00:00+07:00
 phases:
@@ -28,12 +28,15 @@ phases:
       title: Merge into (Postgres)
       status: pending
     - id: 9
-      title: Docsite sync
+      title: Transaction settings on the closure form
       status: pending
     - id: 10
-      title: Agent docs sync and ledger close
+      title: Docsite sync
       status: pending
     - id: 11
+      title: Agent docs sync and ledger close
+      status: pending
+    - id: 12
       title: Final validation
       status: pending
 ---
@@ -58,7 +61,7 @@ This plan delivers those items. It also adds the small pieces they depend on, wh
 
 Each code phase follows the same pattern. It adds operation nodes, builder methods, and compiler visits in `kiseri`, plus any dialect overrides in `kiseri-postgres` and `kiseri-sqlite`. It ports Kysely's SQL tests for both dialects and adds a conformance case for every item that runs on both databases.
 
-The Kysely facts behind this plan are in `research/kysely-surface-parity.md`, read at the pinned commit. Phase 5 of the roadmap (the typed layer) stays out.
+The Kysely facts behind this plan are in `research/kysely-surface-parity.md`, read at the pinned commit. Two parked roadmap items join it (owner, 2026-12-15): RI-5 (`Display` for `QueryId`, which plugins and logs show) in phase 7, and RI-1 (transaction settings on the closure form) as phase 9. Phase 5 of the roadmap (the typed layer) stays out.
 
 ## Current state (verified in the tree, 2026-12-15, `main` at `8d0adbd`)
 
@@ -108,7 +111,7 @@ These follow Kysely unless a pick below says otherwise. Every difference gets a 
 
 ## Owner picks (decided 2026-12-15)
 
-The owner picked these through the questionnaire on 2026-12-15. Execution waits for the owner's go-ahead, which names the phases it covers.
+The owner picked these through the questionnaire on 2026-12-15 (Q9 and RI-5 the same day). The owner approved phase 1 on 2026-12-15; each later phase waits for the owner's word.
 
 - **Q1: the join callback form is `inner_join_on(table, |join| join.on_ref(..).on(..))`.** `left_join_on`, `right_join_on`, and `full_join_on` follow the same shape. The three-argument `inner_join` stays as the short form.
   - Rejected: `inner_join_expr`, because the closure builds a join, not an expression.
@@ -147,9 +150,13 @@ The owner picked these through the questionnaire on 2026-12-15. Execution waits 
 - **Q8: one branch (`feat/surface-parity`) and one pull request (this plan's) for every phase, merged at the end.**
   - Rejected: one pull request per phase.
 
+- **Q9 (RI-1): the closure form becomes a builder, as in Kysely.** `kiseri.transaction()` returns a `TransactionBuilder` with `set_isolation_level` and `set_access_mode` (the names `start_transaction()`'s builder already uses, `crates/kiseri/src/transaction.rs:201`, `:209`), and `.execute(|tx| …)` runs the callback. The current `kiseri.transaction(|tx| …)` (`transaction.rs:101`) becomes `kiseri.transaction().execute(|tx| …)` with no shim; every call site (34 in 18 files across crates, examples, and the docsite) moves in the same commit. Rejected: a second method `transaction_with(settings, |tx| …)`.
+
+- **RI-5: `QueryId` implements `Display`** (the number), and the `tracing` event writes it through `Display` (`crates/kiseri/src/query_log.rs:73`). It lands in phase 7, where plugins receive the id.
+
 ## Execution rules
 
-- Every phase is committed and pushed to `feat/surface-parity` and this plan's pull request (Q8), which is merged after phase 11 on the owner's word. Each phase is one atomic commit, with the message its heading names. It includes:
+- Every phase is committed and pushed to `feat/surface-parity` and this plan's pull request (Q8), which is merged after phase 12 on the owner's word. Each phase is one atomic commit, with the message its heading names. It includes:
   - its K-rows in `architecture.md`;
   - its docs (`docsite/docs/0.x/guide/query-builder.md` or a subpage, and the release notes `## Unreleased`);
   - its tests.
@@ -222,7 +229,8 @@ The owner picked these through the questionnaire on 2026-12-15. Execution waits 
 7. **The plugin trait and the built-in plugins.** This phase adds:
    - the Q5 trait and the executor hook;
    - `Kiseri::with_plugin`, `Kiseri::with_schema`, and a way to drop plugins (`without_plugins`);
-   - the Q6 plugins.
+   - the Q6 plugins;
+   - `Display` for `QueryId` (RI-5), used by the `tracing` event.
 
    A nested builder made from a plugin-bearing `Kiseri` is transformed once; this is tested as Kysely does at `camel-case.test.ts:318`. Tests: the WithSchema shapes, camelCase both ways (identifiers and result columns), JSON parsing on SQLite, deduplicated joins, and the registration order. Commit: `feat(core): plugins, with WithSchema, CamelCase, ParseJsonResults, and DeduplicateJoins`.
 
@@ -234,7 +242,9 @@ The owner picked these through the questionnaire on 2026-12-15. Execution waits 
 
    SQLite rejects it at compile time (Q4). Tests: `merge.test.ts:39`, `:226`, `:316`, `:513`, `:989`, `:1165`, and a Postgres execution test. Commit: `feat(core): merge into on Postgres`.
 
-9. **Docsite sync.** This phase updates:
+9. **Transaction settings on the closure form.** RI-1 by Q9: `TransactionBuilder` with `set_isolation_level`, `set_access_mode`, and `execute(callback)`; the closure keeps its rollback-on-`Err` and commit-on-`Ok` behavior. Every call site moves. Tests: the settings reach the database (Postgres `show transaction_isolation` and a write refused in read-only mode; SQLite ignores the settings, as D47 and Kysely's SQLite dialect do, so its conformance profile keeps `transaction_settings` false); the existing transaction conformance cases pass unchanged in behavior. Roadmap RI-1 is marked landed. Commit: `feat(core): transaction settings on the closure form`.
+
+10. **Docsite sync.** This phase updates:
    - the query builder guide, split into subpages (joins, expressions and functions, set operations and CTEs, inserts and upserts, JSON);
    - the Plugins page, which drops its "Planned" warning and documents the built-ins;
    - the Limitations page and the Roadmap page;
@@ -244,16 +254,16 @@ The owner picked these through the questionnaire on 2026-12-15. Execution waits 
 
    Every changed snippet is run. Validation: `just docsite-build` and `rumdl check .`. Commit: `docs: the full query surface in the guide`.
 
-10. **Agent docs sync and ledger close.** This phase updates:
+11. **Agent docs sync and ledger close.** This phase updates:
     - `architecture.md`: the D entry for S1 to S6 and the picks, the K-rows checked, and the line 19 note "plugins not yet" updated;
-    - `roadmap-00001` Phase 4 set to landed;
+    - `roadmap-00001` Phase 4, RI-1, and RI-5 set to landed;
     - `shape.md`, `rust.md`, `crates/AGENTS.md`, and the index;
     - the plan, moved to `archive/`;
     - a handover.
 
     Commit: `docs: record surface parity and close plan-00012`.
 
-11. **Final validation.** Run `just verify`, `just hack`, `just test-sqlite`, `just test-pg` three times, the docsite build, and a live CLI run (`sql` with a CTE and a window function against both databases). Commit: none if green.
+12. **Final validation.** Run `just verify`, `just hack`, `just test-sqlite`, `just test-pg` three times, the docsite build, and a live CLI run (`sql` with a CTE and a window function against both databases). Commit: none if green.
 
 ## Explicitly out of scope
 
