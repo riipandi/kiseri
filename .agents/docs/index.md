@@ -20,6 +20,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
+| `plans/plan-00013-parked-roadmap-items.md` | awaiting approval (2026-12-15): the parked roadmap items RI-2 (a dropped stream emits a `cancelled` event) and RI-6 (Rust seeds through `seeds!` and the runner); picks Q1 to Q4 decided 2026-12-15, RI-7 (Windows) deferred. |
 | `plans/plan-00012-surface-parity.md` | proposed (2026-12-15): roadmap Phase 4, Kysely's everyday surface (aliased expressions, join callbacks, functions and windows, case, set operations, CTEs, on conflict, JSON, plugins, merge) in eleven phases; open picks Q1 to Q8 wait on the owner. |
 | `archive/plan-00007-open-issue-items.md` | done (2026-12-15; phase 4 moved to plan-00008): settled the open items of issues 1, 2, and 4 (unary minus spacing, decode error text, dead SQLite worker cancel threads, `DatabaseMetadataOptions::migration_table`, hot-path timings with `just bench`); final validation green. |
 | `archive/plan-00011-postgres-statement-cache-and-liveness.md` | done (2026-12-15, final validation green): a bounded prepared-statement cache per Postgres connection with a recovery for a statement the schema outgrew, the connection string's keepalive and `tcp_user_timeout` settings applied on both runtimes through `socket2` and a public `TcpOptions`, and a health check of a connection that sat idle (D68, K73); issue-00007 resolved, issue-00002's Postgres half resolved. |
