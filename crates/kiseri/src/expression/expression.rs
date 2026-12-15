@@ -1,5 +1,6 @@
 //! Stands for Kysely's `Expression` and `ExpressionWrapper`.
 
+use super::AliasedExpression;
 use crate::Result;
 use crate::operation_node::ExpressionNode;
 
@@ -16,6 +17,27 @@ pub struct Expression {
 }
 
 impl Expression {
+    /// Gives the expression an alias: `expression as "alias"`. The result goes to `select_expr`
+    /// or, for a subquery or raw SQL, to `select_from` and the join methods.
+    ///
+    /// ```
+    /// use kiseri::{Kiseri, sql};
+    /// use kiseri_sqlite::SqliteDialect;
+    ///
+    /// let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select_expr(|_| [sql::raw("1").as_("one")])
+    ///     .compile()?;
+    /// assert_eq!(query.sql, r#"select 1 as "one" from "wizard""#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn as_(self, alias: &str) -> AliasedExpression {
+        AliasedExpression::new(self.node, alias)
+    }
+
     pub(crate) fn new(node: ExpressionNode) -> Self {
         Self { node: Ok(node) }
     }

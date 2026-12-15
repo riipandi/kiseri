@@ -1,9 +1,7 @@
-//! Kysely's `join.test.ts`, for SQLite and Postgres: `ported 7 / skipped 12 of 19`.
+//! Kysely's `join.test.ts`, for SQLite and Postgres: `ported 9 / skipped 10 of 19`.
 //!
 //! Skipped, with the feature each waits for:
 //!
-//! - a subquery as the joined table (`as` on a builder): "should inner join a subquery", "should
-//!   left join a subquery"
 //! - the join callback (`on`, `on_ref`, `on_expr`, `on_true`): "should inner join a table using a
 //!   complex `on` expression", "should inner join a table using multiple "on" statements",
 //!   "should inner join a table using "exists" statements", "should left join a table using
@@ -180,5 +178,55 @@ fn should_cross_join_a_table() {
             r#"select * from "wizard" cross join "spell" order by "wizard"."first_name""#,
             params![],
         ),
+    );
+}
+
+#[test]
+fn should_inner_join_a_subquery() {
+    let expected_sql = concat!(
+        r#"select * from "wizard" "#,
+        r#"inner join (select "wizard_id" as "wid", "name" from "spell") as "s" "#,
+        r#"on "s"."wid" = "wizard"."id" "#,
+        r#"order by "wizard"."first_name""#,
+    );
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .inner_join(
+                    db.select_from("spell").select(["wizard_id as wid", "name"]).as_("s"),
+                    "s.wid",
+                    "wizard.id",
+                )
+                .select_all()
+                .order_by("wizard.first_name")
+                .compile()
+        },
+        expected(expected_sql, params![]),
+        expected(expected_sql, params![]),
+    );
+}
+
+#[test]
+fn should_left_join_a_subquery() {
+    let expected_sql = concat!(
+        r#"select * from "wizard" "#,
+        r#"left join (select "wizard_id" as "wid", "name" from "spell") as "s" "#,
+        r#"on "s"."wid" = "wizard"."id" "#,
+        r#"order by "wizard"."first_name""#,
+    );
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .left_join(
+                    db.select_from("spell").select(["wizard_id as wid", "name"]).as_("s"),
+                    "s.wid",
+                    "wizard.id",
+                )
+                .select_all()
+                .order_by("wizard.first_name")
+                .compile()
+        },
+        expected(expected_sql, params![]),
+        expected(expected_sql, params![]),
     );
 }

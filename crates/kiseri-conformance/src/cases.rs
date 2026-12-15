@@ -130,6 +130,78 @@ pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {
     assert_eq!(rows[0].get::<i32>("year").unwrap(), 5);
 }
 
+pub async fn aliased_subqueries_work_in_the_select_list_and_as_tables(f: &Fixture) {
+    let rows =
+        f.db.select_from("house as h")
+            .select("h.name")
+            .select_expr(|eb| {
+                [eb.select_from("wizard")
+                    .select_expr(|_| [sql::raw("count(*)").as_("n")])
+                    .and_where_ref("wizard.house_id", "=", "h.id")
+                    .as_("wizards")]
+            })
+            .order_by("h.id")
+            .execute()
+            .await
+            .unwrap();
+    let counts: Vec<(String, i64)> = rows
+        .iter()
+        .map(|row| (row.get::<String>("name").unwrap(), row.get::<i64>("wizards").unwrap()))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("Gryffindor".to_owned(), 3),
+            ("Slytherin".to_owned(), 1),
+            ("Hufflepuff".to_owned(), 1),
+            ("Ravenclaw".to_owned(), 1),
+        ]
+    );
+
+    let rows =
+        f.db.select_from(
+            f.db.select_from("wizard")
+                .select(["first_name", "house_id"])
+                .and_where("year", ">=", 5)
+                .as_("w"),
+        )
+        .inner_join(f.db.select_from("house").select(["id", "name"]).as_("h"), "h.id", "w.house_id")
+        .select(["w.first_name", "h.name as house"])
+        .order_by("w.first_name")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(names(&rows), ["Cedric", "Draco", "Harry", "Hermione"]);
+    assert_eq!(rows[1].get::<String>("house").unwrap(), "Slytherin");
+
+    let row =
+        f.db.select_no_from(|eb| {
+            [eb.select_from("house")
+                .select("name")
+                .order_by("id")
+                .limit(1)
+                .as_("first_house")]
+        })
+        .execute_take_first_or_throw()
+        .await
+        .unwrap();
+    assert_eq!(row.get::<String>("first_house").unwrap(), "Gryffindor");
+}
+
+pub async fn cast_between_and_parentheses_run(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .select_expr(|eb| [eb.cast("year", "text").as_("year_text")])
+            .and_where_expr(|eb| eb.and([eb.between("year", 5, 6), eb.parens(eb.cmp("house_id", "<", 3))]))
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&rows), ["Harry", "Hermione", "Draco"]);
+    assert_eq!(rows[0].get::<String>("year_text").unwrap(), "5");
+}
+
 pub async fn a_null_condition_matches_null_rows(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")

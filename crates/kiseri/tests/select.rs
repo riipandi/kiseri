@@ -1,13 +1,11 @@
-//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 10 / skipped 33 of 43`.
+//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 14 / skipped 29 of 43`.
 //!
 //! Skipped, with the feature each waits for:
 //!
 //! - dynamic modules: "should select all columns using dynamic table"
-//! - aliased expressions in `select` (subqueries, raw SQL, functions, `case`, `cast`):
-//!   "should select one field using a subquery", "should select the count of jennifers using
-//!   count", "... using sum", "should select one field using a raw expression", "should select
-//!   multiple fields", "should use an aggregate function in a select call", "should use a cast in
-//!   a select call"
+//! - aliased expressions in `select` that need functions, `case`, or the `sql` template:
+//!   "should select the count of jennifers using count", "... using sum", "should select one
+//!   field using a raw expression", "should use an aggregate function in a select call"
 //! - a `from` list of tables or expressions: "should select columns from multiple tables in a
 //!   from clause", "should select columns from multiple expressions in a from clause"
 //! - locking clauses: "should select a row for update", "... for update of", "... for update
@@ -19,7 +17,6 @@
 //!   query", "modifyEnd should add arbitrary SQL to the end of the query"
 //! - `limit` and `offset` take integers only: "should create a select query with literal limit
 //!   and offset", "... with limit and offset expressions", "... with limit null"
-//! - `select_no_from`: "should create a select statement without a `from` clause"
 //! - `fetch` (offset-fetch paging): "should create a select query with order by, offset and
 //!   fetch", "... offset and fetch only", "... offset and fetch with ties"
 //! - `top`, which only MSSQL has (no SQLite or Postgres expectation): "should create a select
@@ -30,6 +27,7 @@
 mod common;
 
 use common::{expected, test_sql, test_sql_postgres};
+use kiseri::sql;
 
 #[test]
 fn should_select_all_columns() {
@@ -213,5 +211,120 @@ fn should_create_a_select_query_with_limit_and_offset() {
         },
         expected(r#"select "first_name" from "wizard" limit $1 offset $2"#, params![2, 1]),
         expected(r#"select "first_name" from "wizard" limit ? offset ?"#, params![2, 1]),
+    );
+}
+
+#[test]
+fn should_select_one_field_using_a_subquery() {
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_expr(|eb| {
+                    [eb.select_from("spell")
+                        .and_where_ref("wizard.id", "=", "spell.wizard_id")
+                        .select("name")
+                        .as_("spell_name")]
+                })
+                .and_where("first_name", "=", "Hermione")
+                .compile()
+        },
+        expected(
+            r#"select (select "name" from "spell" where "wizard"."id" = "spell"."wizard_id") as "spell_name" from "wizard" where "first_name" = $1"#,
+            params!["Hermione"],
+        ),
+        expected(
+            r#"select (select "name" from "spell" where "wizard"."id" = "spell"."wizard_id") as "spell_name" from "wizard" where "first_name" = ?"#,
+            params!["Hermione"],
+        ),
+    );
+}
+
+// Kysely mixes strings, raw SQL, and a subquery in one array; here they are one call each, and
+// the selections keep the order of the calls.
+#[test]
+fn should_select_multiple_fields() {
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select([
+                "first_name",
+                "last_name as ln",
+                "wizard.house_id",
+                "wizard.first_name as fn",
+            ])
+            .select_expr(|eb| {
+                [
+                    sql::raw("first_name || ' ' || last_name").as_("full_name"),
+                    eb.select_from("spell")
+                        .and_where_ref("wizard.id", "=", "wizard_id")
+                        .select("name")
+                        .as_("spell_name"),
+                ]
+            })
+            .and_where("first_name", "=", "Hermione")
+            .compile()
+    };
+    test_sql(
+        build,
+        expected(
+            concat!(
+                r#"select "first_name", "last_name" as "ln", "wizard"."house_id", "wizard"."first_name" as "fn", "#,
+                r#"first_name || ' ' || last_name as "full_name", "#,
+                r#"(select "name" from "spell" where "wizard"."id" = "wizard_id") as "spell_name" "#,
+                r#"from "wizard" where "first_name" = $1"#,
+            ),
+            params!["Hermione"],
+        ),
+        expected(
+            concat!(
+                r#"select "first_name", "last_name" as "ln", "wizard"."house_id", "wizard"."first_name" as "fn", "#,
+                r#"first_name || ' ' || last_name as "full_name", "#,
+                r#"(select "name" from "spell" where "wizard"."id" = "wizard_id") as "spell_name" "#,
+                r#"from "wizard" where "first_name" = ?"#,
+            ),
+            params!["Hermione"],
+        ),
+    );
+}
+
+#[test]
+fn should_use_a_cast_in_a_select_call() {
+    test_sql(
+        |db| {
+            db.select_from("artifact")
+                .select_expr(|eb| [eb.cast("price", "double precision").as_("price")])
+                .compile()
+        },
+        expected(
+            r#"select cast("price" as double precision) as "price" from "artifact""#,
+            params![],
+        ),
+        expected(
+            r#"select cast("price" as double precision) as "price" from "artifact""#,
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_create_a_select_statement_without_a_from_clause() {
+    test_sql(
+        |db| {
+            db.select_no_from(|eb| {
+                [eb.select_from("wizard")
+                    .select("first_name")
+                    .order_by("first_name")
+                    .limit(1)
+                    .as_("wizard_first_name")]
+            })
+            .compile()
+        },
+        expected(
+            r#"select (select "first_name" from "wizard" order by "first_name" limit $1) as "wizard_first_name""#,
+            params![1],
+        ),
+        expected(
+            r#"select (select "first_name" from "wizard" order by "first_name" limit ?) as "wizard_first_name""#,
+            params![1],
+        ),
     );
 }

@@ -196,6 +196,10 @@ operators! {
         Arrow => "->",
         /// `->>`.
         ArrowText => "->>",
+        /// `between`; the right operand holds the two bounds joined by `and`.
+        Between => "between",
+        /// `between symmetric`; the right operand holds the two bounds joined by `and`.
+        BetweenSymmetric => "between symmetric",
         /// The unary `not`.
         Not => "not",
         /// The unary `exists`.

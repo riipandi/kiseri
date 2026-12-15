@@ -164,6 +164,98 @@ InvalidOperator { operator: "~~" }
 select from `wizard` has no selection
 ```
 
+## Subqueries and aliased expressions
+
+`as_` gives a subquery, raw SQL, or any other expression an alias. The result goes where a column or a table goes. `select_expr` takes a closure that returns aliased expressions for the select list, and it receives the expression builder, so `eb.select_from` starts a subquery. Selections keep the order of the calls, so `select` and `select_expr` mix freely:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from("wizard as w")
+    .select("w.first_name")
+    .select_expr(|eb| {
+        [eb.select_from("spell as s")
+            .select("s.name")
+            .and_where_ref("s.wizard_id", "=", "w.id")
+            .limit(1)
+            .as_("first_spell")]
+    })
+    .and_where("w.first_name", "=", "Hermione")
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "w"."first_name", (select "s"."name" from "spell" as "s" where "s"."wizard_id" = "w"."id" limit $1) as "first_spell" from "wizard" as "w" where "w"."first_name" = $2
+[I64(1), Text("Hermione")]
+```
+
+An aliased subquery is also a table. `select_from` and every join method take one where they take a table name:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from(
+        db.select_from("spell")
+            .select(["wizard_id", "name"])
+            .and_where("name", "like", "Expe%")
+            .as_("s"),
+    )
+    .inner_join(db.select_from("wizard").select(["id", "first_name"]).as_("w"), "w.id", "s.wizard_id")
+    .select(["w.first_name", "s.name as spell"])
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "w"."first_name", "s"."name" as "spell" from (select "wizard_id", "name" from "spell" where "name" like $1) as "s" inner join (select "id", "first_name" from "wizard") as "w" on "w"."id" = "s"."wizard_id"
+[Text("Expe%")]
+```
+
+The alias is quoted as an identifier, so it cannot carry SQL, and an empty alias is an error that `compile()` returns. A query with no `from` clause starts with `select_no_from`, which takes the same closure as `select_expr`.
+
+## Casts, ranges, and parentheses
+
+The expression builder has `cast`, `between`, `between_symmetric`, and `parens` next to `cmp`, `and`, and `or`. The data type of `cast` is one of the column types of the [schema builders](/guide/schema/tables) as text, checked before it reaches the SQL, or an expression such as `sql::raw("int4range")`. `parens` wraps an expression once, so wrapping a second time changes nothing:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from("artifact")
+    .select("name")
+    .select_expr(|eb| [eb.cast("price", "double precision").as_("price")])
+    .and_where_expr(|eb| {
+        eb.and([
+            eb.between("year", 1980, 1990),
+            eb.parens(eb.or([eb.cmp("location", "=", "Gringotts"), eb.cmp("location", "=", "Louvre")])),
+        ])
+    })
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "name", cast("price" as double precision) as "price" from "artifact" where ("year" between $1 and $2 and ("location" = $3 or "location" = $4))
+[I64(1980), I64(1990), Text("Gringotts"), Text("Louvre")]
+```
+
+SQLite has no `between symmetric`, so its database rejects that form.
+
 ## Raw SQL
 
 Raw SQL stays available behind a name that says it is raw. `sql::raw` puts text into the query as written, so it accepts only a string literal. A `String` does not compile. Text built at runtime needs an explicit `AssertSqlSafe`, which is your promise that it holds no input from a user:

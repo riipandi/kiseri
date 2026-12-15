@@ -243,3 +243,26 @@ fn visitor_and_transformer_reach_the_raw_sql_of_a_custom_operator() {
     };
     assert_eq!(raw.sql_fragments(), ["soundex ", ""]);
 }
+
+fn cast_of_a_reference() -> ExpressionNode {
+    ExpressionNode::Cast(CastNode {
+        node: Box::new(ExpressionNode::Reference(column_of("w", "first_name"))),
+        data_type: Box::new(ExpressionNode::DataType(DataTypeNode::new("varchar(20)").unwrap())),
+    })
+}
+
+#[test]
+fn visitor_and_transformer_reach_both_sides_of_a_cast() {
+    let mut counter = Counter::default();
+    counter.visit_expression(&cast_of_a_reference());
+    assert_eq!(counter.identifiers, ["first_name", "w"]);
+
+    let ExpressionNode::Cast(cast) = Shout.transform_expression(cast_of_a_reference()) else {
+        panic!("a cast stays a cast");
+    };
+    let ExpressionNode::Reference(reference) = *cast.node else {
+        panic!("the cast keeps its expression");
+    };
+    assert_eq!(reference.table.unwrap().table.identifier.name, "W");
+    assert!(matches!(*cast.data_type, ExpressionNode::DataType(_)));
+}

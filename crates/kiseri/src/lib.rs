@@ -50,7 +50,7 @@ mod value;
 
 pub use driver::{AccessMode, CancelStrategy, IsolationLevel};
 pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
-pub use expression::{Expression, ExpressionBuilder};
+pub use expression::{AliasedExpression, Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
 #[cfg(feature = "macros")]
 pub use kiseri_macros::{FromRow, migrations};
@@ -60,6 +60,7 @@ pub use parser::data_type_parser::IntoDataType;
 pub use parser::insert_values_parser::IntoRows;
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
 pub use parser::reference_parser::{IntoNames, IntoReference};
+pub use parser::table_parser::IntoTable;
 pub use parser::value_parser::IntoOperand;
 pub use query_compiler::{CompiledQuery, DefaultQueryCompiler, QueryCompiler};
 pub use query_creator::QueryCreator;

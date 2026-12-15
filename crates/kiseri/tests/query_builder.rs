@@ -546,7 +546,7 @@ mod select {
         let column = r#"wizard"; drop table house; --"#;
         check(
             |db| {
-                db.select_from(&format!("{column} as w"))
+                db.select_from(format!("{column} as w"))
                     .select(column)
                     .and_where(column, "=", column)
                     .order_by(column)
@@ -633,6 +633,241 @@ mod select {
                 Error::EmptySelection { table } => Some(table),
                 _ => None,
             }),
+        );
+    }
+}
+
+mod aliases_and_expressions {
+    use super::*;
+
+    #[test]
+    fn an_alias_is_quoted_as_an_identifier() {
+        let alias = r#"x"; drop table house; --"#;
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select_expr(|eb| [eb.val(1).as_(alias), sql::raw("1").as_("select")])
+                    .compile()
+            },
+            r#"select ? as "x""; drop table house; --", 1 as "select" from "wizard""#,
+            vec![Value::I64(1)],
+        );
+        check(
+            |db| {
+                db.select_from(db.select_from("spell").select("name").as_(alias))
+                    .select_all()
+                    .compile()
+            },
+            r#"select * from (select "name" from "spell") as "x""; drop table house; --""#,
+            vec![],
+        );
+    }
+
+    #[test]
+    fn an_empty_alias_is_an_error() {
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_expr(|_| [sql::raw("1").as_("")])
+                    .compile()
+            },
+            |e| matches!(e, Error::InvalidAlias { alias } if alias.is_empty()),
+        );
+    }
+
+    #[test]
+    fn the_first_error_of_an_aliased_item_is_returned() {
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_expr(|eb| [eb.ref_("a.b.c.d").as_("x"), eb.ref_("e.f.g.h").as_("y")])
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+        check_error(
+            |db| {
+                db.select_from(db.select_from("a.b.c").select_all().as_("s"))
+                    .select_all()
+                    .compile()
+            },
+            reference_error("a.b.c"),
+        );
+    }
+
+    #[test]
+    fn a_subquery_is_a_table_in_select_from_and_every_join() {
+        check(
+            |db| {
+                db.select_from(db.select_from("spell").select(["wizard_id", "name"]).as_("s"))
+                    .inner_join(db.select_from("house").select_all().as_("h"), "h.id", "s.wizard_id")
+                    .left_join(sql::raw("(select 1 as one)").as_("o"), "o.one", "h.id")
+                    .right_join(db.select_from("artifact").select_all().as_("a"), "a.id", "h.id")
+                    .full_join(db.select_from("wizard").select_all().as_("w"), "w.id", "h.id")
+                    .cross_join(db.select_from("spell").select("id").as_("c"))
+                    .select_all()
+                    .compile()
+            },
+            concat!(
+                r#"select * from (select "wizard_id", "name" from "spell") as "s" "#,
+                r#"inner join (select * from "house") as "h" on "h"."id" = "s"."wizard_id" "#,
+                r#"left join (select 1 as one) as "o" on "o"."one" = "h"."id" "#,
+                r#"right join (select * from "artifact") as "a" on "a"."id" = "h"."id" "#,
+                r#"full join (select * from "wizard") as "w" on "w"."id" = "h"."id" "#,
+                r#"cross join (select "id" from "spell") as "c""#,
+            ),
+            vec![],
+        );
+    }
+
+    #[test]
+    fn a_subquery_keeps_its_parameters_in_order() {
+        check(
+            |db| {
+                db.select_from(
+                    db.select_from("spell")
+                        .select("name")
+                        .and_where("name", "like", "Expe%")
+                        .as_("s"),
+                )
+                .select_expr(|eb| {
+                    [eb.select_from("house")
+                        .select("name")
+                        .and_where("id", "=", 1)
+                        .as_("house_name")]
+                })
+                .and_where("name", "=", "Expelliarmus")
+                .compile()
+            },
+            r#"select (select "name" from "house" where "id" = ?) as "house_name" from (select "name" from "spell" where "name" like ?) as "s" where "name" = ?"#,
+            vec![Value::I64(1), text("Expe%"), text("Expelliarmus")],
+        );
+    }
+
+    #[test]
+    fn a_select_with_no_from_and_no_selection_is_an_error() {
+        check_error(
+            |db| db.select_no_from(|_| Vec::new()).compile(),
+            table_error("", |e| match e {
+                Error::EmptySelection { table } => Some(table),
+                _ => None,
+            }),
+        );
+    }
+
+    #[test]
+    fn select_no_from_takes_raw_sql_and_values() {
+        check(
+            |db| {
+                db.select_no_from(|eb| [sql::raw("1").as_("one"), eb.val("Albus").as_("name")])
+                    .compile()
+            },
+            r#"select 1 as "one", ? as "name""#,
+            vec![text("Albus")],
+        );
+    }
+
+    #[test]
+    fn parens_wrap_once() {
+        check(
+            |db| {
+                db.select_from("spell")
+                    .select("name")
+                    .and_where_expr(|eb| {
+                        eb.and([
+                            eb.parens(eb.or([eb.cmp("id", "=", 1), eb.cmp("id", "=", 2)])),
+                            eb.parens(eb.parens(eb.cmp("name", "=", "Lumos"))),
+                            eb.cmp(eb.parens(eb.cmp("power", "+", 1)), ">", 10),
+                        ])
+                    })
+                    .compile()
+            },
+            r#"select "name" from "spell" where (("id" = ? or "id" = ?) and ("name" = ?) and ("power" + ?) > ?)"#,
+            vec![
+                Value::I64(1),
+                Value::I64(2),
+                text("Lumos"),
+                Value::I64(1),
+                Value::I64(10),
+            ],
+        );
+    }
+
+    #[test]
+    fn between_binds_both_bounds() {
+        check(
+            |db| {
+                db.select_from("wizard")
+                    .select("first_name")
+                    .and_where_expr(|eb| {
+                        eb.and([
+                            eb.between("birth_year", 1970, 1980),
+                            eb.between_symmetric("house_id", 4, 2),
+                            eb.between("wizard.last_name", "A", "M"),
+                        ])
+                    })
+                    .compile()
+            },
+            concat!(
+                r#"select "first_name" from "wizard" where ("birth_year" between ? and ? "#,
+                r#"and "house_id" between symmetric ? and ? and "wizard"."last_name" between ? and ?)"#,
+            ),
+            vec![
+                Value::I64(1970),
+                Value::I64(1980),
+                Value::I64(4),
+                Value::I64(2),
+                text("A"),
+                text("M"),
+            ],
+        );
+    }
+
+    #[test]
+    fn between_reports_the_first_error() {
+        check_error(
+            |db| {
+                db.select_from("wizard")
+                    .select_all()
+                    .and_where_expr(|eb| eb.between("a.b.c.d", 1, 2))
+                    .compile()
+            },
+            reference_error("a.b.c.d"),
+        );
+    }
+
+    #[test]
+    fn cast_takes_a_listed_type_or_an_expression() {
+        check(
+            |db| {
+                db.select_from("artifact")
+                    .select_expr(|eb| {
+                        [
+                            eb.cast("price", "integer").as_("a"),
+                            eb.cast("artifact.price", "varchar(255)").as_("b"),
+                            eb.cast(eb.val("2026-12-15"), "date").as_("c"),
+                            eb.cast("period", sql::raw("int4range")).as_("d"),
+                        ]
+                    })
+                    .compile()
+            },
+            concat!(
+                r#"select cast("price" as integer) as "a", cast("artifact"."price" as varchar(255)) as "b", "#,
+                r#"cast(? as date) as "c", cast("period" as int4range) as "d" from "artifact""#,
+            ),
+            vec![text("2026-12-15")],
+        );
+    }
+
+    #[test]
+    fn cast_rejects_a_data_type_outside_the_list() {
+        check_error(
+            |db| {
+                db.select_from("artifact")
+                    .select_expr(|eb| [eb.cast("price", "integer); drop table house; --").as_("price")])
+                    .compile()
+            },
+            |e| matches!(e, Error::InvalidDataType { data_type } if data_type == "integer); drop table house; --"),
         );
     }
 }

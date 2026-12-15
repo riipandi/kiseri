@@ -1,11 +1,15 @@
 //! Mirrors Kysely's `expression/expression-builder.ts`, for comparisons, `and`, `or`, `not`,
 //! `exists`, references, values, and subqueries.
 
-use crate::operation_node::{ExpressionNode, Op, OperatorNode, UnaryOperationNode};
+use crate::operation_node::{
+    AndNode, BinaryOperationNode, CastNode, ExpressionNode, Op, OperatorNode, ParensNode, UnaryOperationNode,
+};
 use crate::parser::binary_operation_parser::{
     Combinator, parse_filter_list, parse_referential_comparison, parse_value_comparison,
 };
+use crate::parser::data_type_parser::IntoDataType;
 use crate::parser::reference_parser::{IntoReference, parse_string_reference};
+use crate::parser::table_parser::IntoTable;
 use crate::parser::value_parser::{IntoOperand, parse_safe_immediate_value};
 use crate::query_builder::{QueryContext, SelectQueryBuilder};
 use crate::{Error, Expression, Result, Value};
@@ -126,10 +130,102 @@ impl ExpressionBuilder {
         Expression::from_result(parse_safe_immediate_value(value.into()))
     }
 
-    /// Starts a subquery on `table`.
+    /// `(expression)`. An expression that already has parentheses is returned as it is.
+    ///
+    /// Kysely's `parens(lhs, op, rhs)` is `parens(eb.cmp(lhs, op, rhs))` here.
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri_sqlite::SqliteDialect;
+    ///
+    /// let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let query = db
+    ///     .select_from("spell")
+    ///     .select("name")
+    ///     .and_where_expr(|eb| eb.cmp(eb.parens(eb.cmp("power", "+", 1)), ">", 10))
+    ///     .compile()?;
+    /// assert_eq!(query.sql, r#"select "name" from "spell" where ("power" + ?) > ?"#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
     ///
     /// Since v0.1.0.
-    pub fn select_from(&self, table: &str) -> SelectQueryBuilder {
+    pub fn parens(&self, expression: Expression) -> Expression {
+        Expression::from_result(expression.into_node().map(|node| match node {
+            node @ ExpressionNode::Parens(_) => node,
+            node => ExpressionNode::Parens(ParensNode { node: Box::new(node) }),
+        }))
+    }
+
+    /// `expression between start and end`, both bounds bound as parameters.
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select("first_name")
+    ///     .and_where_expr(|eb| eb.between("birth_year", 1970, 1980))
+    ///     .compile()?;
+    /// assert_eq!(query.sql, r#"select "first_name" from "wizard" where "birth_year" between $1 and $2"#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn between(
+        &self,
+        expression: impl IntoReference,
+        start: impl IntoOperand,
+        end: impl IntoOperand,
+    ) -> Expression {
+        Expression::from_result(between(Op::Between, expression, start, end))
+    }
+
+    /// `expression between symmetric start and end`, which accepts the bounds in either order.
+    /// SQLite has no `between symmetric`; its database rejects the query.
+    ///
+    /// Since v0.1.0.
+    pub fn between_symmetric(
+        &self,
+        expression: impl IntoReference,
+        start: impl IntoOperand,
+        end: impl IntoOperand,
+    ) -> Expression {
+        Expression::from_result(between(Op::BetweenSymmetric, expression, start, end))
+    }
+
+    /// `cast(expression as data_type)`. `data_type` is one of the types a column may have
+    /// (`"integer"`, `"double precision"`, `"varchar(255)"`, ...), checked as in `add_column`, or
+    /// an [`Expression`] such as `sql::raw("int4range")`.
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .select_from("artifact")
+    ///     .select_expr(|eb| [eb.cast("price", "double precision").as_("price")])
+    ///     .compile()?;
+    /// assert_eq!(query.sql, r#"select cast("price" as double precision) as "price" from "artifact""#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn cast(&self, expression: impl IntoReference, data_type: impl IntoDataType) -> Expression {
+        Expression::from_result(expression.into_reference().and_then(|node| {
+            Ok(ExpressionNode::Cast(CastNode {
+                node: Box::new(node),
+                data_type: Box::new(data_type.into_data_type()?),
+            }))
+        }))
+    }
+
+    /// Starts a subquery on `table`: a name, or a subquery with its alias.
+    ///
+    /// Since v0.1.0.
+    pub fn select_from(&self, table: impl IntoTable) -> SelectQueryBuilder {
         SelectQueryBuilder::new(self.context.clone(), table)
     }
 }
@@ -140,6 +236,22 @@ fn combine(expressions: impl IntoIterator<Item = Expression>, combinator: Combin
         .map(Expression::into_node)
         .collect::<Result<Vec<_>>>()?;
     Ok(parse_filter_list(nodes, combinator))
+}
+
+fn between(
+    operator: Op,
+    expression: impl IntoReference,
+    start: impl IntoOperand,
+    end: impl IntoOperand,
+) -> Result<ExpressionNode> {
+    Ok(ExpressionNode::BinaryOperation(BinaryOperationNode {
+        left_operand: Box::new(expression.into_reference()?),
+        operator: OperatorNode { operator },
+        right_operand: Box::new(ExpressionNode::And(AndNode {
+            left: Box::new(start.into_operand()?),
+            right: Box::new(end.into_operand()?),
+        })),
+    }))
 }
 
 fn unary(operator: Op, operand: impl IntoReference) -> Result<ExpressionNode> {

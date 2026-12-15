@@ -2,7 +2,7 @@
 
 use super::{
     AddColumnNode, AddConstraintNode, AliasNode, AlterColumnNode, AlterTableColumnAlterationNode, AlterTableNode,
-    AndNode, BinaryOperationNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
+    AndNode, BinaryOperationNode, CastNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
     ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode,
     DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode,
     ForeignKeyConstraintNode, FromNode, GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode,
@@ -63,6 +63,7 @@ pub trait OperationNodeTransformer {
             ExpressionNode::Raw(n) => ExpressionNode::Raw(self.transform_raw(n)),
             ExpressionNode::SelectQuery(n) => ExpressionNode::SelectQuery(Box::new(self.transform_select_query(*n))),
             ExpressionNode::DataType(n) => ExpressionNode::DataType(self.transform_data_type(n)),
+            ExpressionNode::Cast(n) => ExpressionNode::Cast(self.transform_cast(n)),
             ExpressionNode::OrderByItem(n) => ExpressionNode::OrderByItem(Box::new(self.transform_order_by_item(*n))),
         }
     }
@@ -261,6 +262,14 @@ pub trait OperationNodeTransformer {
         OrNode {
             left: Box::new(self.transform_expression(*node.left)),
             right: Box::new(self.transform_expression(*node.right)),
+        }
+    }
+
+    /// Rebuilds the `CastNode` from its transformed children.
+    fn transform_cast(&mut self, node: CastNode) -> CastNode {
+        CastNode {
+            node: Box::new(self.transform_expression(*node.node)),
+            data_type: Box::new(self.transform_expression(*node.data_type)),
         }
     }
 

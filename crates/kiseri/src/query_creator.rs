@@ -1,8 +1,10 @@
 //! Mirrors Kysely's `query-creator.ts`: the methods that start a query.
 
+use crate::parser::table_parser::IntoTable;
 use crate::query_builder::{
     DeleteQueryBuilder, InsertQueryBuilder, QueryContext, SelectQueryBuilder, UpdateQueryBuilder,
 };
+use crate::{AliasedExpression, ExpressionBuilder};
 use std::sync::Arc;
 
 use crate::introspection::Introspection;
@@ -24,11 +26,54 @@ impl QueryCreator {
         Self { context }
     }
 
-    /// Starts a `select` query on `table`.
+    /// Starts a `select` query on `table`: a name, or a subquery with its alias.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_sqlite::SqliteDialect;
+    /// # let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let query = db
+    ///     .select_from(db.select_from("spell").select(["wizard_id", "name"]).as_("s"))
+    ///     .select_all()
+    ///     .compile()?;
+    /// assert_eq!(query.sql, r#"select * from (select "wizard_id", "name" from "spell") as "s""#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
     ///
     /// Since v0.1.0.
-    pub fn select_from(&self, table: &str) -> SelectQueryBuilder {
+    pub fn select_from(&self, table: impl IntoTable) -> SelectQueryBuilder {
         SelectQueryBuilder::new(self.context.clone(), table)
+    }
+
+    /// Starts a `select` query with no `from` clause, selecting the aliased expressions the
+    /// closure returns, as [`select_expr`](SelectQueryBuilder::select_expr) does.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_sqlite::SqliteDialect;
+    /// # let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let query = db
+    ///     .select_no_from(|eb| {
+    ///         [eb.select_from("wizard")
+    ///             .select("first_name")
+    ///             .order_by("first_name")
+    ///             .limit(1)
+    ///             .as_("first_wizard")]
+    ///     })
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"select (select "first_name" from "wizard" order by "first_name" limit ?) as "first_wizard""#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn select_no_from<I>(&self, build: impl FnOnce(&ExpressionBuilder) -> I) -> SelectQueryBuilder
+    where
+        I: IntoIterator<Item = AliasedExpression>,
+    {
+        SelectQueryBuilder::new_no_from(self.context.clone()).select_expr(build)
     }
 
     /// Starts an `insert` query into `table`.

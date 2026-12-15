@@ -3,17 +3,17 @@
 use super::{QueryContext, execute_methods, keep, parse_selections, where_methods};
 use crate::operation_node::{
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, JoinNode, JoinType, LimitNode, OffsetNode,
-    OrderByNode, RootNode, SelectModifier, SelectModifierNode, SelectQueryNode,
+    OrderByNode, RootNode, SelectModifier, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
 };
 use crate::parser::binary_operation_parser::{and_condition, parse_referential_comparison, parse_value_comparison};
 use crate::parser::join_parser::{parse_onless_join, parse_single_on_join};
 use crate::parser::order_by_parser::IntoOrderBy;
 use crate::parser::reference_parser::{IntoNames, IntoReference, parse_string_reference};
 use crate::parser::select_parser::{parse_select_all, parse_select_all_from};
-use crate::parser::table_parser::parse_aliased_table;
+use crate::parser::table_parser::IntoTable;
 use crate::parser::value_parser::{IntoOperand, parse_value};
 use crate::query_id::QueryId;
-use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Op, Result};
+use crate::{AliasedExpression, CompiledQuery, Error, Expression, ExpressionBuilder, Op, Result};
 
 /// Builds a `select` query.
 ///
@@ -46,15 +46,24 @@ pub struct SelectQueryBuilder {
 }
 
 impl SelectQueryBuilder {
-    pub(crate) fn new(context: QueryContext, from: &str) -> Self {
-        let (froms, error) = match parse_aliased_table(from) {
+    pub(crate) fn new(context: QueryContext, from: impl IntoTable) -> Self {
+        let (froms, error) = match from.into_table() {
             Ok(table) => (vec![table], None),
             Err(error) => (Vec::new(), Some(error)),
         };
+        Self::with_from(context, Some(FromNode { froms }), error)
+    }
+
+    /// A select with no `from` clause.
+    pub(crate) fn new_no_from(context: QueryContext) -> Self {
+        Self::with_from(context, None, None)
+    }
+
+    fn with_from(context: QueryContext, from: Option<FromNode>, error: Option<Error>) -> Self {
         Self {
             context,
             node: SelectQueryNode {
-                from: Some(FromNode { froms }),
+                from,
                 front_modifiers: Vec::new(),
                 selections: Vec::new(),
                 joins: Vec::new(),
@@ -90,6 +99,50 @@ impl SelectQueryBuilder {
         self
     }
 
+    /// Adds the aliased expressions the closure returns to the selection: a subquery, raw SQL, or
+    /// any [`Expression`], each with [`as_`](Expression::as_). The closure takes an
+    /// [`ExpressionBuilder`] and returns an array, a `Vec`, or any other iterator, so one item is
+    /// `[item]`.
+    ///
+    /// Selections keep the order of the calls, so `select` and `select_expr` mix in any order.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select("first_name")
+    ///     .select_expr(|eb| {
+    ///         [eb.select_from("spell")
+    ///             .and_where_ref("spell.wizard_id", "=", "wizard.id")
+    ///             .select("name")
+    ///             .as_("spell_name")]
+    ///     })
+    ///     .and_where("first_name", "=", "Hermione")
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"select "first_name", (select "name" from "spell" where "spell"."wizard_id" = "wizard"."id") as "spell_name" from "wizard" where "first_name" = $1"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn select_expr<I>(mut self, build: impl FnOnce(&ExpressionBuilder) -> I) -> Self
+    where
+        I: IntoIterator<Item = AliasedExpression>,
+    {
+        for item in build(&ExpressionBuilder::new(self.context.clone())) {
+            if let Some(alias) = keep(&mut self.error, item.into_alias_node()) {
+                self.node.selections.push(SelectionNode {
+                    selection: SelectionNodeChild::Alias(alias),
+                });
+            }
+        }
+        self
+    }
+
     /// Selects every column: `select *`.
     ///
     /// Since v0.1.0.
@@ -119,8 +172,9 @@ impl SelectQueryBuilder {
         self
     }
 
-    /// Adds `inner join table on lhs = rhs`. `table` may carry an alias (`"house as h"`); `lhs`
-    /// and `rhs` are column references.
+    /// Adds `inner join table on lhs = rhs`. `table` may carry an alias (`"house as h"`), or be a
+    /// subquery or raw SQL with its alias (`eb.select_from(..).as_("h")`); `lhs` and `rhs` are
+    /// column references.
     ///
     /// ```
     /// # use kiseri::Kiseri;
@@ -139,35 +193,35 @@ impl SelectQueryBuilder {
     /// ```
     ///
     /// Since v0.1.0.
-    pub fn inner_join(self, table: &str, lhs: &str, rhs: &str) -> Self {
+    pub fn inner_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
         self.join(parse_single_on_join(JoinType::InnerJoin, table, lhs, rhs))
     }
 
     /// Adds `left join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
     ///
     /// Since v0.1.0.
-    pub fn left_join(self, table: &str, lhs: &str, rhs: &str) -> Self {
+    pub fn left_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
         self.join(parse_single_on_join(JoinType::LeftJoin, table, lhs, rhs))
     }
 
     /// Adds `right join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
     ///
     /// Since v0.1.0.
-    pub fn right_join(self, table: &str, lhs: &str, rhs: &str) -> Self {
+    pub fn right_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
         self.join(parse_single_on_join(JoinType::RightJoin, table, lhs, rhs))
     }
 
     /// Adds `full join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
     ///
     /// Since v0.1.0.
-    pub fn full_join(self, table: &str, lhs: &str, rhs: &str) -> Self {
+    pub fn full_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
         self.join(parse_single_on_join(JoinType::FullJoin, table, lhs, rhs))
     }
 
     /// Adds `cross join table`.
     ///
     /// Since v0.1.0.
-    pub fn cross_join(self, table: &str) -> Self {
+    pub fn cross_join(self, table: impl IntoTable) -> Self {
         self.join(parse_onless_join(JoinType::CrossJoin, table))
     }
 
@@ -303,6 +357,26 @@ impl SelectQueryBuilder {
     pub fn compile(&self) -> Result<CompiledQuery> {
         let root = RootNode::Select(Box::new(self.node.clone()));
         self.context.compile(&self.error, root, self.query_id)
+    }
+
+    /// Gives the query an alias, to use it as a column in `select_expr` or as a table in
+    /// `select_from` and the join methods: `(select ...) as "alias"`.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .select_from(db.select_from("spell").select(["wizard_id", "name"]).as_("s"))
+    ///     .select_all()
+    ///     .compile()?;
+    /// assert_eq!(query.sql, r#"select * from (select "wizard_id", "name" from "spell") as "s""#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn as_(self, alias: &str) -> AliasedExpression {
+        AliasedExpression::new(self.into_node(), alias)
     }
 
     /// The query as a subquery node, or the first input error.

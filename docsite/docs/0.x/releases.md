@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (99)</summary>
+<summary>All changes (102)</summary>
 
 **General**
 
@@ -73,6 +73,9 @@ Everything here is in the repository and not published yet. You can build querie
 - Add parameter binding for every value, quoting for every identifier, `1 = 0` for `in ()` with an empty list, and `is null` for `= None`. ([#6](https://github.com/riipandi/kiseri/pull/6))
 - Breaking: rename `where_`, `where_ref`, and `where_expr` to `and_where`, `and_where_ref`, and `and_where_expr` on the select, update, and delete builders, and `where_` and `where_expr` of `create_index` to `and_where` and `and_where_expr`. A second call joins with `and`, so the name says so. There is no `or_where`; write an `or` as `and_where_expr(|eb| eb.or(...))`. The SQL is unchanged. ([#28](https://github.com/riipandi/kiseri/pull/28), [#30](https://github.com/riipandi/kiseri/pull/30))
 - Fix a unary minus over an operand whose text starts with `-`. It compiles to `- -1`, where Kysely writes `--1`, which SQL reads as a comment. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+- Add `as_` on an expression or a subquery, and `select_expr` to put the aliased results in the select list. See [Subqueries and aliased expressions](/guide/query-builder#subqueries-and-aliased-expressions). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add an aliased subquery or aliased raw SQL as a table in `select_from`, `inner_join`, `left_join`, `right_join`, `full_join`, and `cross_join`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `select_no_from`, and `cast`, `between`, `between_symmetric`, and `parens` on the expression builder. See [Casts, ranges, and parentheses](/guide/query-builder#casts-ranges-and-parentheses). ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Schema and migrations**
 

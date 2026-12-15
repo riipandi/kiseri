@@ -1,9 +1,10 @@
-//! Kysely's `where.test.ts`, for SQLite and Postgres: `ported 13 / skipped 14 of 27`.
+//! Kysely's `where.test.ts`, for SQLite and Postgres: `ported 14 / skipped 13 of 27`.
 //!
 //! Skipped, with the feature each waits for:
 //!
 //! - dynamic modules: "a dynamic column name and a primitive value"
-//! - aliased expressions in `select`: "a boolean subquery"
+//! - a subquery that is the whole condition (a builder is not an `Expression`): "a boolean
+//!   subquery"
 //! - tuples (`ref_tuple`, `tuple`, `$asTuple`): "a `where in` query with tuples", "a `where in`
 //!   query with tuples and a subquery"
 //! - functions (`fn.upper`, `fn.any`): "`and where` using the expression builder", "`or where`
@@ -12,7 +13,6 @@
 //!   expression builder and chaining", "`and where` using the expression builder and a filter
 //!   object", "`or where` using the expression builder and chaining"
 //! - `case`: "case expression"
-//! - aliased expressions in `select`, here `lit(1).as(...)`: "subquery exists"
 //! - the `sql` template with bound substitutions: "single raw instance"
 //! - a `from` list of tables: "should compare two columns"
 
@@ -261,5 +261,29 @@ fn subquery_not_exists() {
             ),
             params![],
         ),
+    );
+}
+
+#[test]
+fn subquery_exists() {
+    let sql_text = concat!(
+        r#"select * from "wizard" where exists "#,
+        r#"(select 1 as "exists" from "spell" where "spell"."wizard_id" = "wizard"."id")"#,
+    );
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_all()
+                .and_where_expr(|eb| {
+                    eb.exists(
+                        eb.select_from("spell")
+                            .select_expr(|eb| [eb.lit(1).as_("exists")])
+                            .and_where_ref("spell.wizard_id", "=", "wizard.id"),
+                    )
+                })
+                .compile()
+        },
+        expected(sql_text, params![]),
+        expected(sql_text, params![]),
     );
 }

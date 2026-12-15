@@ -2,7 +2,36 @@
 
 use super::{identifier, split_alias};
 use crate::operation_node::{AliasNode, ExpressionNode, SchemableIdentifierNode, TableNode};
-use crate::{Error, Result};
+use crate::{AliasedExpression, Error, Result};
+
+/// What may stand where a table is expected: `table`, `schema.table`, or either followed by
+/// ` as alias`, or an [`AliasedExpression`] (a subquery or raw SQL with its alias).
+///
+/// A malformed string is an error that `compile()` returns.
+///
+/// Since v0.1.0.
+pub trait IntoTable {
+    /// Parses the table into a node, or returns the error it carries.
+    fn into_table(self) -> Result<ExpressionNode>;
+}
+
+impl IntoTable for &str {
+    fn into_table(self) -> Result<ExpressionNode> {
+        parse_aliased_table(self)
+    }
+}
+
+impl IntoTable for String {
+    fn into_table(self) -> Result<ExpressionNode> {
+        parse_aliased_table(&self)
+    }
+}
+
+impl IntoTable for AliasedExpression {
+    fn into_table(self) -> Result<ExpressionNode> {
+        self.into_alias_node().map(ExpressionNode::Alias)
+    }
+}
 
 /// Parses `table`, `schema.table`, and either followed by ` as alias`.
 ///

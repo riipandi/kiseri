@@ -1,11 +1,12 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-15T17:00:00+07:00
+updated: 2026-12-15T19:00:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds Expression::as_, SelectQueryBuilder::as_, AliasedExpression, IntoTable, select_expr, select_no_from, eb.parens, eb.between, eb.between_symmetric, eb.cast, CastNode, Op::Between and Op::BetweenSymmetric; K74 to K77. Ported 4 select, 2 join, 4 group-by, and 1 where case; 2 conformance cases (89 now). between symmetric on SQLite is written as is (open question to the owner)."
     - id: 2
       title: Join callbacks, lateral joins, update from, delete using
       status: pending
@@ -196,7 +197,7 @@ The owner picked these through the questionnaire on 2026-12-15 (Q9 and RI-5 the 
    - `update_table(..).from(..)` with joins;
    - `delete_from(..).using(..)` with joins.
 
-   The `limitations.md:26` line goes. Tests: `join.test.ts:225`, `:112`, `:753`, and the `update.test.ts` and `delete.test.ts` cases. Commit: `feat(core): join conditions in a callback, lateral joins, update from, and delete using`.
+   The `limitations.md:26` line goes. Tests: `join.test.ts:225`, `:753`, and the `update.test.ts` and `delete.test.ts` cases (the two subquery joins, `:112` and `:465`, landed in phase 1). Commit: `feat(core): join conditions in a callback, lateral joins, update from, and delete using`.
 
 3. **Functions, aggregates, window functions, and case.** This phase adds:
    - the Q2 entry point;

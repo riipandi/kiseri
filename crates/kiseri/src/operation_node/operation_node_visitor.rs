@@ -2,7 +2,7 @@
 
 use super::{
     AddColumnNode, AddConstraintNode, AliasNode, AlterColumnNode, AlterTableColumnAlterationNode, AlterTableNode,
-    AndNode, BinaryOperationNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
+    AndNode, BinaryOperationNode, CastNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
     ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode,
     DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode,
     ForeignKeyConstraintNode, FromNode, GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode,
@@ -59,6 +59,7 @@ pub trait OperationNodeVisitor {
             ExpressionNode::Raw(n) => self.visit_raw(n),
             ExpressionNode::SelectQuery(n) => self.visit_select_query(n),
             ExpressionNode::DataType(n) => self.visit_data_type(n),
+            ExpressionNode::Cast(n) => self.visit_cast(n),
             ExpressionNode::OrderByItem(n) => self.visit_order_by_item(n),
         }
     }
@@ -244,6 +245,12 @@ pub trait OperationNodeVisitor {
     fn visit_or(&mut self, node: &OrNode) {
         self.visit_expression(&node.left);
         self.visit_expression(&node.right);
+    }
+
+    /// Visits the children of the `CastNode`.
+    fn visit_cast(&mut self, node: &CastNode) {
+        self.visit_expression(&node.node);
+        self.visit_expression(&node.data_type);
     }
 
     /// Visits the children of the `ParensNode`.

@@ -251,6 +251,14 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append(n.data_type());
                 Ok(())
             }
+            ExpressionNode::Cast(n) => {
+                self.append("cast(");
+                self.expression(&n.node)?;
+                self.append(" as ");
+                self.expression(&n.data_type)?;
+                self.append(")");
+                Ok(())
+            }
             ExpressionNode::OrderByItem(n) => self.order_by_item(n),
         }
     }

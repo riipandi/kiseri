@@ -221,6 +221,7 @@ mod tests {
             "->",
             "->>",
             "between",
+            "between symmetric",
         ];
         for input in cases {
             assert!(
@@ -239,6 +240,8 @@ mod tests {
             (Op::Minus, "-"),
             (Op::Arrow, "->"),
             (Op::ArrowText, "->>"),
+            (Op::Between, "between"),
+            (Op::BetweenSymmetric, "between symmetric"),
         ];
         for (op, spelling) in cases {
             assert_eq!(op.to_string(), spelling);
