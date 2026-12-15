@@ -17,7 +17,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 1 | Execution | landed (plan-00002, cc04af3) | `archive/plan-00002-query-execution.md` | 2026-12-13 |
 | Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `archive/plan-00003-schema-and-migrations.md` | 2026-12-13 |
 | Phase 3 | CLI | landed (plan-00004, 678eeec) | `archive/plan-00004-cli-commands.md` | 2026-12-14 |
-| Phase 4 | Surface parity | planned (plan-00012; open picks Q1 to Q8) | `plans/plan-00012-surface-parity.md` | 2026-12-15 |
+| Phase 4 | Surface parity | planned (plan-00012; picks decided 2026-12-15, waiting on the go-ahead) | `plans/plan-00012-surface-parity.md` | 2026-12-15 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D47 | 2026-12-12 |
 | RI-2 | A dropped stream emits `cancelled` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
@@ -55,7 +55,7 @@ The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app disco
 
 ## Phase 4: surface parity
 
-- status: planned (plan-00012, waiting on the owner's picks and go-ahead) · updated 2026-12-15
+- status: planned (plan-00012, picks decided 2026-12-15, waiting on the go-ahead) · updated 2026-12-15
 
 The join callback form (`inner_join` and friends taking a closure over a `JoinBuilder` with `on`, `on_ref`, `on_expr`; name to settle with the owner), CTEs, set operations, `on_conflict`, `case`, `fn` and window functions, JSON helpers, the plugins (WithSchema, HandleEmptyInLists, ParseJSONResults, DeduplicateJoins, CamelCase), then `merge_into`.
 

@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: awaiting-approval
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-15T16:00:00+07:00
+updated: 2026-12-15T17:00:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -106,47 +106,50 @@ These follow Kysely unless a pick below says otherwise. Every difference gets a 
   - Postgres-only items get a test in `crates/kiseri-postgres/tests/`.
   - Each phase runs `just test-sqlite` and `just test-pg`.
 
-## Open picks (the owner decides before execution)
+## Owner picks (decided 2026-12-15)
 
-Each pick lists its options. The recommended option is marked.
+The owner picked these through the questionnaire on 2026-12-15. Execution waits for the owner's go-ahead, which names the phases it covers.
 
-- **Q1: the name of the join callback form.** A wrong pick means a public rename later.
-  1. `inner_join_on(table, |join| join.on_ref(..).on(..))`, and likewise `left_join_on`, `right_join_on`, `full_join_on`. It reads as "join, on these conditions." **Recommended:** it keeps the three-argument `inner_join` as the short form and says what the closure builds.
-  2. `inner_join_expr(table, |join| ...)`, to match `and_where_expr`. The closure builds a join, not an expression, so the suffix misleads.
-  3. Replace the three-argument form with a single `inner_join(table, impl IntoJoinCondition)`, where a tuple or a closure is accepted. This means one name, but it breaks every existing call and needs a trait.
-- **Q2: the entry point for functions.**
-  1. `eb.fn_()` returns a function module with `count`, `sum`, `avg`, `min`, `max`, `count_all`, `coalesce`, `agg(name, args)`, and `call(name, args)`. **Recommended:** it is the Kysely shape under rule S1.
-  2. Put the aggregates directly on the builder (`eb.count(..)`, `eb.func(name, args)`). This is shorter, but it puts 9 more methods on `ExpressionBuilder` and adds a name Kysely does not use.
-- **Q3: the CTE entry point.**
-  1. `kiseri.with("name", |db| db.select_from(..))` and `with_recursive(..)` return a `QueryCreator` that carries the `with` clause. The name may hold a column list (`"arnold(id, first_name)"`), as in Kysely. `with_materialized` and `with_not_materialized` replace the name callback. Any `with_recursive` sets `recursive`, which differs from Kysely's trap (K-row). **Recommended.**
-  2. The same, but copy Kysely's trap: `recursive` is set only when it is the first CTE.
-- **Q4: SQL a dialect cannot run.**
-  1. The dialect's compiler returns an error from `compile()` that names the clause and the dialect. Examples are SQLite with `lateral`, `distinct on`, `for update`, `merge`, or `on constraint`, and Postgres with `or ignore`. **Recommended:** errors are collected at compile time (K4), and nothing reaches the database that cannot run there.
-  2. Emit the SQL as Kysely does and let the database fail.
-- **Q5: the plugin hooks.**
-  1. A synchronous `Plugin` trait (`transform_query`, `transform_result`), registered with `Kiseri::with_plugin(impl Plugin)`. `with_schema(schema)` puts a `WithSchema` plugin first. **Recommended:** a result transform rewrites values in memory, and nothing in it needs to await.
-  2. An async `transform_result` (a `BoxFuture`), which costs a boxed future per query for every user.
-- **Q6: which built-in plugins to ship.**
-  1. `WithSchema`, `CamelCase` (identifiers to snake_case, result columns to camelCase), `ParseJsonResults` (behind the `json` feature; it turns text that looks like JSON into `Value::Json`), and `DeduplicateJoins`. HandleEmptyInLists is skipped, because the compiler already writes `1 = 0` and `1 = 1` (K7); a K-row says so. **Recommended.**
-  2. All five, with `HandleEmptyInLists` as a no-op that keeps Kysely's name.
-- **Q7: the small items next to Phase 4.**
-  1. Add the items the phases need, or that cost a few lines next to them:
-     - `eb.parens`, `eb.between`, `eb.cast`, and `select_no_from`;
-     - insert from a select;
-     - `update … from` and `delete … using`;
-     - `distinct_on`;
-     - the row locks (`for_update`, `for_share`, `for_no_key_update`, `for_key_share`, `skip_locked`, `no_wait`).
+- **Q1: the join callback form is `inner_join_on(table, |join| join.on_ref(..).on(..))`.** `left_join_on`, `right_join_on`, and `full_join_on` follow the same shape. The three-argument `inner_join` stays as the short form.
+  - Rejected: `inner_join_expr`, because the closure builds a join, not an expression.
+  - Rejected: one `inner_join` taking `impl IntoJoinCondition`, because it breaks every existing call.
 
-     Leave out `explain`, `modify_front`, `modify_end`, `$if` and `$call` (Rust has `if` and plain functions), `top`, `fetch`, `ImmediateValuePlugin`, and `SafeNullComparisonPlugin`. **Recommended.**
+- **Q2: functions come from `eb.fn_()`.** It returns a function module with `count`, `sum`, `avg`, `min`, `max`, `count_all`, `coalesce`, `agg(name, args)`, and `call(name, args)`, which is Kysely's shape under rule S1.
+  - Rejected: the aggregates directly on `ExpressionBuilder`.
 
-  2. Only the roadmap list. The CTE tests then cannot insert from a select, and the join tests cannot select from a subquery.
-- **Q8: how the work ships.**
-  1. One branch (`feat/surface-parity`) with one pull request per phase, each merged once CI is green, so `main` stays releasable and each review is one feature. **Recommended:** eight code phases on one branch make a pull request too large to review.
-  2. One branch and one pull request for every phase, merged at the end.
+- **Q3: `with` and `with_recursive` return a `QueryCreator` that carries the `with` clause.**
+  - The name may hold a column list (`"arnold(id, first_name)"`).
+  - `with_materialized` and `with_not_materialized` replace Kysely's name callback.
+  - Any `with_recursive` sets `recursive`, which differs from Kysely's trap and gets a K-row.
+  - Rejected: copying the trap.
+
+- **Q4: a clause the dialect cannot run fails `compile()`.** The error names the clause and the dialect. Examples on SQLite: `lateral`, `distinct on`, the row locks, `merge`, `on constraint`, `intersect all`, `except all`, and the `->$` paths. Example on Postgres: the `or` actions.
+  - Rejected: emitting the SQL as Kysely does.
+
+- **Q5: the `Plugin` trait is synchronous** (`transform_query`, `transform_result`).
+  - It is registered with `Kiseri::with_plugin(impl Plugin)`.
+  - `with_schema(schema)` puts a `WithSchema` plugin first.
+  - Rejected: an async `transform_result`.
+
+- **Q6: four built-in plugins ship: `WithSchema`, `CamelCase`, `ParseJsonResults` (behind `json`), and `DeduplicateJoins`.** HandleEmptyInLists is skipped because the compiler already writes `1 = 0` and `1 = 1` (K7). A K-row records that.
+  - Rejected: a no-op `HandleEmptyInLists`.
+
+- **Q7: the small items are in.**
+  - `eb.parens`, `eb.between`, `eb.cast`, and `select_no_from`;
+  - insert from a select;
+  - `update … from` and `delete … using`;
+  - `distinct_on`;
+  - the row locks (`for_update`, `for_share`, `for_no_key_update`, `for_key_share`, `skip_locked`, `no_wait`).
+
+  Left out: `explain`, `modify_front`, `modify_end`, `$if`, `$call`, `top`, `fetch`, `ImmediateValuePlugin`, and `SafeNullComparisonPlugin`.
+  - Rejected: the roadmap list only.
+
+- **Q8: one branch (`feat/surface-parity`) and one pull request (this plan's) for every phase, merged at the end.**
+  - Rejected: one pull request per phase.
 
 ## Execution rules
 
-- Each phase is one atomic commit, with the message its heading names. It includes:
+- Every phase is committed and pushed to `feat/surface-parity` and this plan's pull request (Q8), which is merged after phase 11 on the owner's word. Each phase is one atomic commit, with the message its heading names. It includes:
   - its K-rows in `architecture.md`;
   - its docs (`docsite/docs/0.x/guide/query-builder.md` or a subpage, and the release notes `## Unreleased`);
   - its tests.
