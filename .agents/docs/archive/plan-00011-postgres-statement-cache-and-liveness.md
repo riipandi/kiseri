@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-15T12:00:00+07:00
-updated: 2026-12-15T14:40:00+07:00
+updated: 2026-12-15T15:10:00+07:00
 phases:
     - id: 1
       title: A bounded statement cache per connection
@@ -25,10 +25,12 @@ phases:
 
     - id: 5
       title: Agent docs sync and ledger close
-      status: pending
+      status: done
+      note: "2026-12-15T15:00:00+07:00: D68 (the cache, the 0A000 recovery, the TCP settings, the health check; updates D46 and D67) and the K73 extension landed with the phase that changed each, this phase checked them against the tree; issue-00002 split into a resolved Postgres prepare item with the before and after numbers and a considering SQLite copy item with its trigger (the issue stays open); issue-00007 resolved and moved to archive/; this plan moved to archive/; rust.md, shape.md, rules.md (socket2 approved), crates/AGENTS.md and the index updated"
     - id: 6
       title: Final validation
-      status: pending
+      status: done
+      note: "2026-12-15T15:10:00+07:00: just verify, just hack (no warnings), and just test-sqlite (133 passed) green; just test-pg three times, 436 passed each; just bench Postgres, one repeated select: driver 145 to 150 us with the cache, 315 to 318 us with it off (311.7 us before the plan), a client that prepares once 136 to 138 us; a live CLI run against a scratch database made and dropped by the run (database:create, migration:run, migration:status, sql, database:drop --force)"
 ---
 
 # Postgres statement cache and connection liveness
