@@ -1,17 +1,18 @@
 //! Mirrors Kysely's `operation-node/operation-node-transformer.ts`.
 
 use super::{
-    AddColumnNode, AddConstraintNode, AliasNode, AlterColumnNode, AlterTableColumnAlterationNode, AlterTableNode,
-    AndNode, BinaryOperationNode, CastNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
-    ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode,
-    DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode,
-    ForeignKeyConstraintNode, FromNode, GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode,
-    InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode,
-    ParensNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode,
-    ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode,
-    SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
-    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
-    ValuesNode, WhereNode,
+    AddColumnNode, AddConstraintNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
+    AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
+    CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, ConstraintNode, CreateIndexNode,
+    CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode, DeleteQueryNode, DropColumnNode,
+    DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode,
+    GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode,
+    OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
+    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
+    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
+    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
+    TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode,
+    ValuesItemNode, ValuesNode, WhenNode, WhereNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -64,6 +65,11 @@ pub trait OperationNodeTransformer {
             ExpressionNode::SelectQuery(n) => ExpressionNode::SelectQuery(Box::new(self.transform_select_query(*n))),
             ExpressionNode::DataType(n) => ExpressionNode::DataType(self.transform_data_type(n)),
             ExpressionNode::Cast(n) => ExpressionNode::Cast(self.transform_cast(n)),
+            ExpressionNode::Function(n) => ExpressionNode::Function(self.transform_function(n)),
+            ExpressionNode::AggregateFunction(n) => {
+                ExpressionNode::AggregateFunction(Box::new(self.transform_aggregate_function(*n)))
+            }
+            ExpressionNode::Case(n) => ExpressionNode::Case(Box::new(self.transform_case(*n))),
             ExpressionNode::OrderByItem(n) => ExpressionNode::OrderByItem(Box::new(self.transform_order_by_item(*n))),
         }
     }
@@ -274,6 +280,79 @@ pub trait OperationNodeTransformer {
         CastNode {
             node: Box::new(self.transform_expression(*node.node)),
             data_type: Box::new(self.transform_expression(*node.data_type)),
+        }
+    }
+
+    /// Rebuilds the `FunctionNode` from its transformed children.
+    fn transform_function(&mut self, node: FunctionNode) -> FunctionNode {
+        FunctionNode {
+            func: node.func,
+            arguments: node
+                .arguments
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+        }
+    }
+
+    /// Rebuilds the `AggregateFunctionNode` from its transformed children.
+    fn transform_aggregate_function(&mut self, node: AggregateFunctionNode) -> AggregateFunctionNode {
+        AggregateFunctionNode {
+            func: node.func,
+            aggregated: node
+                .aggregated
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+            distinct: node.distinct,
+            order_by: node.order_by.map(|n| self.transform_order_by(n)),
+            within_group: node.within_group.map(|n| self.transform_order_by(n)),
+            filter: node.filter.map(|n| self.transform_where(n)),
+            over: node.over.map(|n| self.transform_over(n)),
+        }
+    }
+
+    /// Rebuilds the `OverNode` from its transformed children.
+    fn transform_over(&mut self, node: OverNode) -> OverNode {
+        OverNode {
+            partition_by: node.partition_by.map(|n| self.transform_partition_by(n)),
+            order_by: node.order_by.map(|n| self.transform_order_by(n)),
+        }
+    }
+
+    /// Rebuilds the `PartitionByNode` from its transformed children.
+    fn transform_partition_by(&mut self, node: PartitionByNode) -> PartitionByNode {
+        PartitionByNode {
+            items: node
+                .items
+                .into_iter()
+                .map(|n| self.transform_partition_by_item(n))
+                .collect(),
+        }
+    }
+
+    /// Rebuilds the `PartitionByItemNode` from its transformed children.
+    fn transform_partition_by_item(&mut self, node: PartitionByItemNode) -> PartitionByItemNode {
+        PartitionByItemNode {
+            partition_by: self.transform_expression(node.partition_by),
+        }
+    }
+
+    /// Rebuilds the `CaseNode` from its transformed children.
+    fn transform_case(&mut self, node: CaseNode) -> CaseNode {
+        CaseNode {
+            value: node.value.map(|n| Box::new(self.transform_expression(*n))),
+            when: node.when.into_iter().map(|n| self.transform_when(n)).collect(),
+            else_: node.else_.map(|n| Box::new(self.transform_expression(*n))),
+            is_statement: node.is_statement,
+        }
+    }
+
+    /// Rebuilds the `WhenNode` from its transformed children.
+    fn transform_when(&mut self, node: WhenNode) -> WhenNode {
+        WhenNode {
+            condition: Box::new(self.transform_expression(*node.condition)),
+            result: node.result.map(|n| Box::new(self.transform_expression(*n))),
         }
     }
 

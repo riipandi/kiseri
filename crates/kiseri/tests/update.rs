@@ -4,8 +4,7 @@
 //! is `set_expr(column, |eb| ...)`, so the call differs and the SQL is the same. Kysely runs
 //! "should update one row using an expression" on Postgres only; SQLite also has `||`, so both
 //! dialects are checked. Kysely runs "should update using a from clause and a join" on Postgres
-//! only; SQLite also takes a join inside `from`, so both are checked, and the `set` value is a
-//! plain reference where Kysely calls `coalesce`, which is not in the builder yet.
+//! only; SQLite also takes a join inside `from`, so both are checked.
 //!
 //! Skipped, with the feature each waits for:
 //!
@@ -246,21 +245,24 @@ fn should_update_some_rows_and_join_a_table_when_from_is_called() {
 
 #[test]
 fn should_update_using_a_from_clause_and_a_join() {
-    let sql_text = lines(&[
-        r#"update "spell" as "s" set "name" = "wizard"."first_name" from "spell""#,
-        r#"inner join "wizard" on "wizard"."id" = "spell"."wizard_id" where "s"."id" = "spell"."id""#,
-    ]);
+    let sql_text = |placeholder: &str| {
+        lines(&[
+            r#"update "spell" as "s" set "name" = coalesce("wizard"."first_name","#,
+            &format!(r#"{placeholder}) from "spell" inner join "wizard" on "wizard"."id" = "spell"."wizard_id""#),
+            r#"where "s"."id" = "spell"."id""#,
+        ])
+    };
     test_sql(
         |db| {
             db.update_table("spell as s")
                 .from("spell")
                 .and_where_ref("s.id", "=", "spell.id")
                 .inner_join("wizard", "wizard.id", "spell.wizard_id")
-                .set_expr("name", |eb| eb.ref_("wizard.first_name"))
+                .set_expr("name", |eb| eb.fn_().coalesce(("wizard.first_name", eb.val(""))))
                 .compile()
         },
-        expected(&sql_text, params![]),
-        expected(&sql_text, params![]),
+        expected(sql_text("$1"), params![""]),
+        expected(sql_text("?"), params![""]),
     );
 }
 

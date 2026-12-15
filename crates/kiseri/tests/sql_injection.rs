@@ -6,7 +6,8 @@
 //! error and the value goes in as a bound parameter instead.
 //!
 //! The three cases of the file that compare SQL text without `testSql` (hostile table names,
-//! column references, and literals) follow the ported case; they are not part of the count.
+//! column references, and literals) follow the ported case, and so does one more for function
+//! names, which Kysely writes as they are; they are not part of the count.
 //!
 //! Skipped, with the feature each waits for:
 //!
@@ -99,5 +100,27 @@ fn should_not_allow_sql_injection_in_literals() {
             matches!(e, Error::InvalidImmediateValue { value }
                 if *value == format!("{:?}", kiseri::Value::from(injection)))
         },
+    );
+}
+
+#[test]
+fn should_not_allow_sql_injection_in_function_names() {
+    let injection = r#"count(*) from "wizard"; drop table "wizard"; --"#;
+    test_error(
+        |db| {
+            db.select_from("wizard")
+                .select_expr(|eb| [eb.fn_().call(injection, ["first_name"]).as_("n")])
+                .compile()
+        },
+        |e| matches!(e, Error::InvalidFunctionName { name } if name == injection),
+    );
+    test_error(
+        |db| {
+            db.select_from("wizard")
+                .select("first_name")
+                .order_by((db.fn_().agg(injection, ()), "desc"))
+                .compile()
+        },
+        |e| matches!(e, Error::InvalidFunctionName { name } if name == injection),
     );
 }

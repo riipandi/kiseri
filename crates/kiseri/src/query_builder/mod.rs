@@ -3,18 +3,26 @@
 //! Every method takes the builder by value and returns it. A builder parses its input as it is
 //! given and keeps the first error until `compile()` returns it.
 
+mod aggregate_function_builder;
+mod case_builder;
 mod delete_query_builder;
+mod function_module;
 mod insert_query_builder;
 mod join_builder;
+mod over_builder;
 mod results;
 mod select_query_builder;
 mod update_query_builder;
 
 use std::sync::Arc;
 
+pub use aggregate_function_builder::AggregateFunctionBuilder;
+pub use case_builder::{CaseBuilder, CaseEndBuilder, CaseThenBuilder, CaseWhenBuilder, SearchedCase, SimpleCase};
 pub use delete_query_builder::DeleteQueryBuilder;
+pub use function_module::FunctionModule;
 pub use insert_query_builder::InsertQueryBuilder;
 pub use join_builder::JoinBuilder;
+pub use over_builder::OverBuilder;
 pub use results::{DeleteResult, InsertResult, UpdateResult};
 pub use select_query_builder::SelectQueryBuilder;
 pub use update_query_builder::UpdateQueryBuilder;

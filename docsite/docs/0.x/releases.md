@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (105)</summary>
+<summary>All changes (109)</summary>
 
 **General**
 
@@ -79,6 +79,10 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `inner_join_on`, `left_join_on`, `right_join_on`, and `full_join_on`, which take a closure with `on`, `on_ref`, `on_expr`, and `on_true`, so a join can have several conditions. See [Joins](/guide/query-builder#joins). ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `inner_join_lateral`, `left_join_lateral`, and `cross_join_lateral`, `update_table(..).from(..)`, and `delete_from(..).using(..)`, with the join methods on the update and delete builders. See [Lateral joins](/guide/query-builder#lateral-joins). ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `Error::UnsupportedClause`, which `compile()` returns for a clause the database cannot run, and `Error::InvalidJoin`, for a join with no condition or a join in an update or delete with no `from` or `using`. SQLite refuses lateral joins, `between symmetric`, and `delete ... using`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `eb.fn_()` and `db.fn_()`, with `count`, `sum`, `avg`, `min`, `max`, `count_all`, `count_all_from`, `coalesce`, `call` for any function, and `agg` for any aggregate. Arguments are references: a string is a column, and a value goes through `eb.val`. See [Functions, aggregates, and case](/guide/query-builder#functions-aggregates-and-case). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `AggregateFunctionBuilder`, with `distinct`, `order_by`, `within_group_order_by`, `filter_where`, `filter_where_ref`, `filter_where_expr`, `over`, and `as_`. It also works as a `having` or `order_by` key and as the left side of a comparison. SQLite refuses `within_group_order_by` and `count_all_from` with `Error::UnsupportedClause`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `eb.case()` and `eb.case_value(column)`, with `when`, `when_ref`, `when_expr`, `then`, `then_ref`, `then_expr`, `else_`, `else_ref`, `else_expr`, `end`, and `end_case`. A number, a boolean, and null in `then` and `else_` are written into the SQL; text is bound. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::InvalidFunctionName`: a function name is written as it is, so `compile()` accepts only `name` or `schema.name` made of letters, digits, and underscores. Add `Error::InvalidCase` for a hand-built case with no `when` or a `when` with no `then`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Schema and migrations**
 

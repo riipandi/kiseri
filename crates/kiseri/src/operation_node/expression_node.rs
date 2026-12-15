@@ -1,9 +1,9 @@
 //! Stands for the places where Kysely's nodes hold a plain `OperationNode`.
 
 use super::{
-    AliasNode, AndNode, BinaryOperationNode, CastNode, ColumnNode, DataTypeNode, DefaultInsertValueNode,
-    IdentifierNode, OrNode, OrderByItemNode, ParensNode, PrimitiveValueListNode, RawNode, ReferenceNode, SelectAllNode,
-    SelectQueryNode, TableNode, UnaryOperationNode, ValueListNode, ValueNode,
+    AggregateFunctionNode, AliasNode, AndNode, BinaryOperationNode, CaseNode, CastNode, ColumnNode, DataTypeNode,
+    DefaultInsertValueNode, FunctionNode, IdentifierNode, OrNode, OrderByItemNode, ParensNode, PrimitiveValueListNode,
+    RawNode, ReferenceNode, SelectAllNode, SelectQueryNode, TableNode, UnaryOperationNode, ValueListNode, ValueNode,
 };
 
 /// Any node that can stand where Kysely accepts an operation node inside a query: a condition, operand, table, or value.
@@ -49,6 +49,12 @@ pub enum ExpressionNode {
     DataType(DataTypeNode),
     /// A `cast(expression as data_type)`.
     Cast(CastNode),
+    /// A function call.
+    Function(FunctionNode),
+    /// An aggregate function call with its modifiers.
+    AggregateFunction(Box<AggregateFunctionNode>),
+    /// A `case` expression.
+    Case(Box<CaseNode>),
     /// A sort key with its direction, as in an index column.
     OrderByItem(Box<OrderByItemNode>),
 }

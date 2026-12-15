@@ -1,4 +1,4 @@
-//! Kysely's `order-by.test.ts`, for SQLite and Postgres: `ported 5 / skipped 6 of 11`.
+//! Kysely's `order-by.test.ts`, for SQLite and Postgres: `ported 6 / skipped 5 of 11`.
 //!
 //! Two forms Kysely accepts are replaced by a direction argument, so the call differs and the
 //! SQL is the same: the array of sort keys (`orderBy(['a', 'b desc'])`) is one `order_by` call
@@ -6,8 +6,8 @@
 //!
 //! Skipped, with the feature each waits for:
 //!
-//! - sort keys that are raw SQL or function calls (`sql`, `fn.coalesce`): "should order by
-//!   expressions", "order by raw expression and a direction"
+//! - sort keys written with the `sql` template and its substitutions: "should order by
+//!   expressions"
 //! - null ordering: "order by nulls first", "order by nulls last"
 //! - `collate`: "order by collate"
 //! - a raw SQL direction: "order by raw expression in direction"
@@ -15,7 +15,7 @@
 #[macro_use]
 mod common;
 
-use kiseri::OrderByDirection;
+use kiseri::{OrderByDirection, sql};
 
 use common::{expected, lines, test_sql};
 
@@ -115,6 +115,26 @@ fn order_by_a_direction_via_builder() {
         ),
         expected(
             r#"select * from "wizard" order by "last_name" desc, "first_name" asc"#,
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn order_by_a_function_call_and_a_direction() {
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_all()
+                .order_by((db.fn_().coalesce(("first_name", sql::raw("'Harry'"))), "asc"))
+                .compile()
+        },
+        expected(
+            r#"select * from "wizard" order by coalesce("first_name", 'Harry') asc"#,
+            params![],
+        ),
+        expected(
+            r#"select * from "wizard" order by coalesce("first_name", 'Harry') asc"#,
             params![],
         ),
     );

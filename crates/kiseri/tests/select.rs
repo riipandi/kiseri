@@ -1,11 +1,10 @@
-//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 14 / skipped 29 of 43`.
+//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 17 / skipped 26 of 43`.
 //!
 //! Skipped, with the feature each waits for:
 //!
 //! - dynamic modules: "should select all columns using dynamic table"
-//! - aliased expressions in `select` that need functions, `case`, or the `sql` template:
-//!   "should select the count of jennifers using count", "... using sum", "should select one
-//!   field using a raw expression", "should use an aggregate function in a select call"
+//! - aliased expressions in `select` that need the `sql` template: "should select one field
+//!   using a raw expression"
 //! - a `from` list of tables or expressions: "should select columns from multiple tables in a
 //!   from clause", "should select columns from multiple expressions in a from clause"
 //! - locking clauses: "should select a row for update", "... for update of", "... for update
@@ -326,5 +325,70 @@ fn should_create_a_select_statement_without_a_from_clause() {
             r#"select (select "first_name" from "wizard" order by "first_name" limit ?) as "wizard_first_name""#,
             params![1],
         ),
+    );
+}
+
+#[test]
+fn should_select_the_count_of_hermiones_using_count() {
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_expr(|eb| {
+                    [eb.fn_()
+                        .count(eb.case().when("first_name", "=", "Hermione").then(1).end())
+                        .as_("num_hermiones")]
+                })
+                .compile()
+        },
+        expected(
+            r#"select count(case when "first_name" = $1 then 1 end) as "num_hermiones" from "wizard""#,
+            params!["Hermione"],
+        ),
+        expected(
+            r#"select count(case when "first_name" = ? then 1 end) as "num_hermiones" from "wizard""#,
+            params!["Hermione"],
+        ),
+    );
+}
+
+#[test]
+fn should_select_the_count_of_hermiones_using_sum() {
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_expr(|eb| {
+                    [eb.fn_()
+                        .sum(eb.case().when("first_name", "=", "Hermione").then(1).else_(0).end())
+                        .as_("num_hermiones")]
+                })
+                .compile()
+        },
+        expected(
+            r#"select sum(case when "first_name" = $1 then 1 else 0 end) as "num_hermiones" from "wizard""#,
+            params!["Hermione"],
+        ),
+        expected(
+            r#"select sum(case when "first_name" = ? then 1 else 0 end) as "num_hermiones" from "wizard""#,
+            params!["Hermione"],
+        ),
+    );
+}
+
+#[test]
+fn should_use_an_aggregate_function_in_a_select_call() {
+    let text = r#"select max("wizard"."first_name") as "max_first_name", min("wizard"."first_name") as "min_first_name" from "wizard""#;
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_expr(|_| {
+                    [
+                        db.fn_().max("wizard.first_name").as_("max_first_name"),
+                        db.fn_().min("wizard.first_name").as_("min_first_name"),
+                    ]
+                })
+                .compile()
+        },
+        expected(text, params![]),
+        expected(text, params![]),
     );
 }

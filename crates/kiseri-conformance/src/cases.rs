@@ -265,6 +265,172 @@ pub async fn update_from_reads_another_table(f: &Fixture) {
     assert_eq!(row.get::<i32>("year").unwrap(), 3);
 }
 
+pub async fn aggregates_group_filter_and_count_rows(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("house_id")
+            .select_expr(|eb| {
+                [
+                    eb.fn_().count("id").as_("wizards"),
+                    eb.fn_().sum("year").as_("years"),
+                    eb.fn_().count_all().filter_where("year", ">", 4).as_("seniors"),
+                    eb.fn_().max("last_name").distinct().as_("last"),
+                ]
+            })
+            .group_by("house_id")
+            .having_expr(|eb| eb.cmp(eb.fn_().count("id"), ">=", 1))
+            .order_by(("house_id", "asc"))
+            .execute()
+            .await
+            .unwrap();
+    let table: Vec<(i64, i64, i64, i64, String)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.get("house_id").unwrap(),
+                row.get("wizards").unwrap(),
+                row.get("years").unwrap(),
+                row.get("seniors").unwrap(),
+                row.get("last").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        table,
+        [
+            (1, 3, 10, 2, "Potter".to_owned()),
+            (2, 1, 5, 1, "Malfoy".to_owned()),
+            (3, 1, 6, 1, "Diggory".to_owned()),
+            (4, 1, 4, 0, "Lovegood".to_owned()),
+        ]
+    );
+
+    let total =
+        f.db.select_from("wizard")
+            .select_expr(|eb| {
+                [
+                    eb.fn_().count_all().as_("all"),
+                    eb.cast(eb.fn_().avg("year"), "double precision").as_("average"),
+                ]
+            })
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(total.get::<i64>("all").unwrap(), 6);
+    assert_eq!(total.get::<f64>("average").unwrap(), 5.0);
+}
+
+pub async fn window_functions_number_rows_per_partition(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .select_expr(|eb| {
+                [
+                    eb.fn_()
+                        .agg("row_number", ())
+                        .over(|over| over.partition_by("house_id").order_by("id"))
+                        .as_("place"),
+                    eb.fn_()
+                        .agg("rank", ())
+                        .over(|over| over.order_by("house_id"))
+                        .as_("standing"),
+                    eb.fn_()
+                        .sum("id")
+                        .over(|over| over.partition_by("house_id"))
+                        .as_("house_ids"),
+                ]
+            })
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    let table: Vec<(String, i64, i64, i64)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.get("first_name").unwrap(),
+                row.get("place").unwrap(),
+                row.get("standing").unwrap(),
+                row.get("house_ids").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        table,
+        [
+            ("Harry".to_owned(), 1, 1, 9),
+            ("Hermione".to_owned(), 2, 1, 9),
+            ("Draco".to_owned(), 1, 4, 3),
+            ("Luna".to_owned(), 1, 6, 4),
+            ("Cedric".to_owned(), 1, 5, 5),
+            ("Albus".to_owned(), 3, 1, 9),
+        ]
+    );
+}
+
+pub async fn case_expressions_choose_a_value_per_row(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .select_expr(|eb| {
+                [
+                    eb.case()
+                        .when("year", ">=", 5)
+                        .then("senior")
+                        .when("year", ">=", 4)
+                        .then("junior")
+                        .else_("unknown")
+                        .end()
+                        .as_("level"),
+                    eb.case_value("house_id")
+                        .when(1)
+                        .then(10)
+                        .when(2)
+                        .then(20)
+                        .else_(0)
+                        .end()
+                        .as_("points"),
+                ]
+            })
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    let table: Vec<(String, String, i64)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.get("first_name").unwrap(),
+                row.get("level").unwrap(),
+                row.get("points").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        table,
+        [
+            ("Harry".to_owned(), "senior".to_owned(), 10),
+            ("Hermione".to_owned(), "senior".to_owned(), 10),
+            ("Draco".to_owned(), "senior".to_owned(), 20),
+            ("Luna".to_owned(), "junior".to_owned(), 0),
+            ("Cedric".to_owned(), "senior".to_owned(), 0),
+            ("Albus".to_owned(), "unknown".to_owned(), 10),
+        ]
+    );
+
+    let count =
+        f.db.select_from("wizard")
+            .select_expr(|eb| {
+                [eb.fn_()
+                    .count(eb.case().when("house_id", "=", 1).then(1).end())
+                    .as_("gryffindors")]
+            })
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(count.get::<i64>("gryffindors").unwrap(), 3);
+}
+
 pub async fn a_null_condition_matches_null_rows(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")

@@ -23,9 +23,9 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 ## Query builder
 
 - **No compile-time checks.** Tables and columns are strings. A typo is an error from the database when the query runs, not from the Rust compiler. A typed layer generated from your schema is planned.
-- **A clause SQLite cannot run is an error.** Lateral joins, `between symmetric`, and `delete ... using` have no SQLite syntax, so `compile()` returns `Error::UnsupportedClause` instead of sending SQL that the database would reject. The query builder has them for Postgres only. See [Joins](/guide/query-builder#joins).
+- **A clause SQLite cannot run is an error.** Lateral joins, `between symmetric`, `delete ... using`, `within group`, and a table wildcard argument (`count("wizard".*)`) have no SQLite syntax, so `compile()` returns `Error::UnsupportedClause` instead of sending SQL that the database would reject. The query builder has them for Postgres only. See [Joins](/guide/query-builder#joins) and [Functions, aggregates, and case](/guide/query-builder#functions-aggregates-and-case).
 - **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder#raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli/sql), or send it through `rusqlite` or `tokio-postgres` directly.
-- **Not built yet:** common table expressions (`with`), `on_conflict` (upsert), set operations (`union`), `case`, window functions, JSON helpers, and [plugins](/guide/plugins).
+- **Not built yet:** common table expressions (`with`), `on_conflict` (upsert), set operations (`union`), JSON helpers, and [plugins](/guide/plugins).
 
 ## Postgres driver
 

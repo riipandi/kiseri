@@ -607,3 +607,33 @@ async fn lateral_joins_read_the_row_on_their_left() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].get::<String>("first_name").unwrap(), "Albus");
 }
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn aggregates_take_within_group_and_a_table_wildcard() {
+    let fixture = Fixture::with_seed(2, Duration::from_secs(1), kiseri_conformance::seed::POSTGRES).await;
+    let db = &fixture.db;
+
+    let row = db
+        .select_from("wizard")
+        .select_expr(|eb| {
+            [
+                eb.fn_()
+                    .agg("percentile_cont", [kiseri::sql::raw("0.5")])
+                    .within_group_order_by(eb.cast("year", "double precision"))
+                    .as_("median"),
+                eb.fn_().count_all_from("wizard").as_("wizards"),
+                eb.fn_()
+                    .agg("string_agg", ("first_name", kiseri::sql::raw("','")))
+                    .order_by(("first_name", "desc"))
+                    .filter_where("house_id", "=", 1)
+                    .as_("names"),
+            ]
+        })
+        .execute_take_first_or_throw()
+        .await
+        .unwrap();
+    assert_eq!(row.get::<f64>("median").unwrap(), 5.0);
+    assert_eq!(row.get::<i64>("wizards").unwrap(), 6);
+    assert_eq!(row.get::<String>("names").unwrap(), "Hermione,Harry,Albus");
+}

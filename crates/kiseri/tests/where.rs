@@ -1,4 +1,4 @@
-//! Kysely's `where.test.ts`, for SQLite and Postgres: `ported 14 / skipped 13 of 27`.
+//! Kysely's `where.test.ts`, for SQLite and Postgres: `ported 17 / skipped 10 of 27`.
 //!
 //! Skipped, with the feature each waits for:
 //!
@@ -7,12 +7,10 @@
 //!   subquery"
 //! - tuples (`ref_tuple`, `tuple`, `$asTuple`): "a `where in` query with tuples", "a `where in`
 //!   query with tuples and a subquery"
-//! - functions (`fn.upper`, `fn.any`): "`and where` using the expression builder", "`or where`
-//!   using the expression builder", "subquery inside `any` operator"
+//! - `fn.any`, which the function module does not have: "subquery inside `any` operator"
 //! - chaining `and` and `or` on an expression, and filter objects: "`and where` using the
 //!   expression builder and chaining", "`and where` using the expression builder and a filter
 //!   object", "`or where` using the expression builder and chaining"
-//! - `case`: "case expression"
 //! - the `sql` template with bound substitutions: "single raw instance"
 //! - a `from` list of tables: "should compare two columns"
 
@@ -285,5 +283,81 @@ fn subquery_exists() {
         },
         expected(sql_text, params![]),
         expected(sql_text, params![]),
+    );
+}
+
+#[test]
+fn and_where_using_the_expression_builder_and_a_function() {
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_all()
+                .and_where_expr(|eb| {
+                    eb.and([
+                        eb.cmp("first_name", "=", "Hermione"),
+                        eb.cmp(eb.fn_().call("upper", ["last_name"]), "=", "GRANGER"),
+                    ])
+                })
+                .compile()
+        },
+        expected(
+            r#"select * from "wizard" where ("first_name" = $1 and upper("last_name") = $2)"#,
+            params!["Hermione", "GRANGER"],
+        ),
+        expected(
+            r#"select * from "wizard" where ("first_name" = ? and upper("last_name") = ?)"#,
+            params!["Hermione", "GRANGER"],
+        ),
+    );
+}
+
+#[test]
+fn or_where_using_the_expression_builder_and_a_function() {
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_all()
+                .and_where_expr(|eb| {
+                    eb.or([
+                        eb.cmp("first_name", "=", "Hermione"),
+                        eb.cmp(eb.fn_().call("upper", ["last_name"]), "=", "GRANGER"),
+                    ])
+                })
+                .compile()
+        },
+        expected(
+            r#"select * from "wizard" where ("first_name" = $1 or upper("last_name") = $2)"#,
+            params!["Hermione", "GRANGER"],
+        ),
+        expected(
+            r#"select * from "wizard" where ("first_name" = ? or upper("last_name") = ?)"#,
+            params!["Hermione", "GRANGER"],
+        ),
+    );
+}
+
+#[test]
+fn case_expression() {
+    test_sql(
+        |db| {
+            db.select_from("wizard")
+                .select_all()
+                .and_where_expr(|eb| {
+                    eb.case()
+                        .when("first_name", "=", "Hermione")
+                        .then(true)
+                        .else_(false)
+                        .end()
+                })
+                .compile()
+        },
+        expected(
+            r#"select * from "wizard" where case when "first_name" = $1 then true else false end"#,
+            params!["Hermione"],
+        ),
+        expected(
+            r#"select * from "wizard" where case when "first_name" = ? then true else false end"#,
+            params!["Hermione"],
+        ),
     );
 }

@@ -4,7 +4,8 @@ use kiseri::Result;
 use kiseri::query_compiler::{Clause, DefaultQueryCompiler};
 
 /// Compiles to SQLite SQL: `?` placeholders and `"` identifiers. It refuses what SQLite has no
-/// syntax for: lateral joins, `between symmetric`, and `using` in a `delete`.
+/// syntax for: lateral joins, `between symmetric`, `using` in a `delete`, `within group`, and a
+/// table wildcard as a function argument (`count("wizard".*)`).
 ///
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, Default)]
@@ -25,9 +26,11 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
 
     fn check_clause(&self, clause: Clause) -> Result<()> {
         match clause {
-            Clause::LateralJoin | Clause::BetweenSymmetric | Clause::DeleteUsing => {
-                Err(clause.unsupported_by("SQLite"))
-            }
+            Clause::LateralJoin
+            | Clause::BetweenSymmetric
+            | Clause::DeleteUsing
+            | Clause::WithinGroup
+            | Clause::TableWildcardArgument => Err(clause.unsupported_by("SQLite")),
             _ => Ok(()),
         }
     }

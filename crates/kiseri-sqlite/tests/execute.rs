@@ -40,3 +40,35 @@ fn error_messages_are_sqlites_own() {
         database.message()
     );
 }
+
+#[test]
+fn an_aggregate_orders_and_filters_its_arguments() {
+    let (_driver, db) = seeded();
+
+    let row = block_on(
+        db.select_from("wizard")
+            .select_expr(|eb| {
+                [eb.fn_()
+                    .agg("group_concat", ("first_name", kiseri::sql::raw("','")))
+                    .order_by(("first_name", "desc"))
+                    .filter_where("house_id", "=", 1)
+                    .as_("names")]
+            })
+            .execute_take_first_or_throw(),
+    )
+    .unwrap();
+    assert_eq!(row.get::<String>("names").unwrap(), "Hermione,Harry,Albus");
+}
+
+#[test]
+fn within_group_and_a_table_wildcard_are_refused_before_the_database_sees_them() {
+    let (_driver, db) = seeded();
+
+    let error = block_on(
+        db.select_from("wizard")
+            .select_expr(|eb| [eb.fn_().count_all_from("wizard").as_("n")])
+            .execute(),
+    )
+    .unwrap_err();
+    assert!(matches!(error, Error::UnsupportedClause { dialect: "SQLite", .. }), "{error:?}");
+}

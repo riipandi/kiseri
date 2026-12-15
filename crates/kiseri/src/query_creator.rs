@@ -2,7 +2,7 @@
 
 use crate::parser::table_parser::IntoTable;
 use crate::query_builder::{
-    DeleteQueryBuilder, InsertQueryBuilder, QueryContext, SelectQueryBuilder, UpdateQueryBuilder,
+    DeleteQueryBuilder, FunctionModule, InsertQueryBuilder, QueryContext, SelectQueryBuilder, UpdateQueryBuilder,
 };
 use crate::{AliasedExpression, ExpressionBuilder};
 use std::sync::Arc;
@@ -74,6 +74,32 @@ impl QueryCreator {
         I: IntoIterator<Item = AliasedExpression>,
     {
         SelectQueryBuilder::new_no_from(self.context.clone()).select_expr(build)
+    }
+
+    /// Starts a function call outside an expression closure, as Kysely's `db.fn`: a sort key such
+    /// as `order_by((db.fn_().count_all(), "desc"))`. The same module is
+    /// [`ExpressionBuilder::fn_`](ExpressionBuilder::fn_).
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_sqlite::SqliteDialect;
+    /// # let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select("house_id")
+    ///     .group_by("house_id")
+    ///     .order_by((db.fn_().count_all(), "desc"))
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"select "house_id" from "wizard" group by "house_id" order by count(*) desc"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn fn_(&self) -> FunctionModule {
+        FunctionModule::new(self.context.clone())
     }
 
     /// Starts an `insert` query into `table`.

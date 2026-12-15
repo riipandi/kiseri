@@ -26,6 +26,17 @@ pub(crate) fn lines(parts: &[&str]) -> String {
     parts.join(" ")
 }
 
+/// The template as each dialect writes it: `@1` is `$1` or `?`.
+pub(crate) fn dialects(template: &str) -> (String, String) {
+    let mut postgres = template.to_owned();
+    let mut sqlite = template.to_owned();
+    for n in 1..=9 {
+        postgres = postgres.replace(&format!("@{n}"), &format!("${n}"));
+        sqlite = sqlite.replace(&format!("@{n}"), "?");
+    }
+    (postgres, sqlite)
+}
+
 /// A parameter list: `params!["Harry", 1]`.
 #[allow(unused_macros)]
 macro_rules! params {
@@ -48,6 +59,17 @@ pub(crate) fn test_sql_postgres(build: impl Fn(&Kiseri) -> Result<CompiledQuery>
 /// For a case Kysely runs on SQLite only.
 pub(crate) fn test_sql_sqlite(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, sqlite: Expected) {
     check("sqlite", build(&Kiseri::new(SqliteDialect::compile_only())), sqlite);
+}
+
+/// For a case that SQLite refuses and Kysely runs on Postgres only.
+pub(crate) fn test_sql_sqlite_error(
+    build: impl Fn(&Kiseri) -> Result<CompiledQuery>,
+    expected: impl Fn(&kiseri::Error) -> bool,
+) {
+    match build(&Kiseri::new(SqliteDialect::compile_only())) {
+        Ok(query) => panic!("sqlite: expected an error, compiled {:?}", query.sql),
+        Err(actual) => assert!(expected(&actual), "sqlite: unexpected error {actual:?}"),
+    }
 }
 
 /// Both dialects fail with an error that `expected` accepts.

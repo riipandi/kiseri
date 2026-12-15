@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-15T21:00:00+07:00
+updated: 2026-12-15T23:30:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -13,7 +13,8 @@ phases:
       note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds JoinBuilder (on, on_ref, on_expr, on_true), inner_join_on, left_join_on, right_join_on, full_join_on, inner_join_lateral, left_join_lateral, cross_join_lateral, UpdateQueryBuilder::from, DeleteQueryBuilder::using, the join methods on the update and delete builders, UsingNode, three lateral JoinType variants, Clause with DefaultQueryCompiler::check_clause (the Q4 hook), Error::InvalidJoin and Error::UnsupportedClause; K78 to K81. SQLite refuses lateral joins, between symmetric (resolves the phase 1 question), and delete using (SQLite has no using in a delete, checked with sqlite3). Ported 8 join, 2 update, and 6 delete cases; 2 conformance cases (91 now) and 2 Postgres-only tests."
     - id: 3
       title: Functions, aggregates, window functions, and case
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds ExpressionBuilder::fn_ and QueryCreator::fn_ (FunctionModule: call, agg, count, sum, avg, min, max, count_all, count_all_from, coalesce), AggregateFunctionBuilder (distinct, order_by, within_group_order_by, filter_where, filter_where_ref, filter_where_expr, over, as_), OverBuilder, IntoArguments, eb.case and eb.case_value with typed states (CaseBuilder, CaseThenBuilder, CaseWhenBuilder, CaseEndBuilder, SearchedCase, SimpleCase), the FunctionNode, AggregateFunctionNode, OverNode, PartitionByNode, PartitionByItemNode, CaseNode, and WhenNode nodes, Error::InvalidFunctionName and Error::InvalidCase, and Clause::WithinGroup and Clause::TableWildcardArgument (SQLite refuses both); K82 to K86. The function name is checked in the compiler. Ported 19 aggregate-function, 9 case, 3 coalesce, 2 having, 3 select, 3 where, and 1 order-by case; 3 conformance cases (94 now), 1 Postgres-only and 2 SQLite-only tests. QueryCreator::fn_ is an addition the plan did not name (Kysely's db.fn); open question to the owner."
     - id: 4
       title: Set operations, CTEs, and insert from a select
       status: pending

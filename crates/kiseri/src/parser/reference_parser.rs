@@ -109,6 +109,58 @@ impl IntoReference for SelectQueryBuilder {
     }
 }
 
+/// The arguments of a function call: an array or a `Vec` of one kind of reference, a tuple of
+/// mixed kinds, or `()` for none.
+///
+/// Each item is read as a reference, as in Kysely: a string is a column, so a value goes through
+/// `eb.val` and a literal through `eb.lit`. `["first_name"]` and `("first_name", eb.val(""))` are
+/// arguments; `eb.val("")` alone is not, so a single argument is `[x]` or `(x,)`.
+///
+/// Since v0.1.0.
+pub trait IntoArguments {
+    /// Parses the arguments into nodes, or returns the first error they carry.
+    fn into_arguments(self) -> Result<Vec<ExpressionNode>>;
+}
+
+impl IntoArguments for () {
+    fn into_arguments(self) -> Result<Vec<ExpressionNode>> {
+        Ok(Vec::new())
+    }
+}
+
+impl<R: IntoReference, const N: usize> IntoArguments for [R; N] {
+    fn into_arguments(self) -> Result<Vec<ExpressionNode>> {
+        self.into_iter().map(IntoReference::into_reference).collect()
+    }
+}
+
+impl<R: IntoReference> IntoArguments for Vec<R> {
+    fn into_arguments(self) -> Result<Vec<ExpressionNode>> {
+        self.into_iter().map(IntoReference::into_reference).collect()
+    }
+}
+
+macro_rules! tuple_arguments {
+    ($(($($name:ident),+))+) => {$(
+        impl<$($name: IntoReference),+> IntoArguments for ($($name,)+) {
+            #[allow(non_snake_case)]
+            fn into_arguments(self) -> Result<Vec<ExpressionNode>> {
+                let ($($name,)+) = self;
+                Ok(vec![$($name.into_reference()?),+])
+            }
+        }
+    )+};
+}
+
+tuple_arguments! {
+    (A)
+    (A, B)
+    (A, B, C)
+    (A, B, C, D)
+    (A, B, C, D, E)
+    (A, B, C, D, E, F)
+}
+
 /// One name or a list of names: `"first_name"`, `["first_name", "last_name"]`, or a `Vec` of them.
 ///
 /// Used where Kysely takes one selection or an array of them (`select`, `group_by`, `returning`,

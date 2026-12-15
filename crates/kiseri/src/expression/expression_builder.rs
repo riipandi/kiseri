@@ -11,7 +11,7 @@ use crate::parser::data_type_parser::IntoDataType;
 use crate::parser::reference_parser::{IntoReference, parse_string_reference};
 use crate::parser::table_parser::IntoTable;
 use crate::parser::value_parser::{IntoOperand, parse_safe_immediate_value};
-use crate::query_builder::{QueryContext, SelectQueryBuilder};
+use crate::query_builder::{CaseBuilder, FunctionModule, QueryContext, SearchedCase, SelectQueryBuilder, SimpleCase};
 use crate::{Error, Expression, Result, Value};
 
 /// Builds conditions and values for the closures of `and_where_expr`, `having_expr`, and friends.
@@ -221,6 +221,45 @@ impl ExpressionBuilder {
                 data_type: Box::new(data_type.into_data_type()?),
             }))
         }))
+    }
+
+    /// Starts a function call: `eb.fn_().count("id")`, `eb.fn_().call("upper", ["name"])`. The
+    /// trailing underscore is because `fn` is a keyword.
+    ///
+    /// Since v0.1.0.
+    pub fn fn_(&self) -> FunctionModule {
+        FunctionModule::new(self.context.clone())
+    }
+
+    /// Starts a `case when condition then result .. end` expression.
+    ///
+    /// Since v0.1.0.
+    pub fn case(&self) -> CaseBuilder<SearchedCase> {
+        CaseBuilder::new(self.context.clone(), None)
+    }
+
+    /// Starts a `case value when other then result .. end` expression: Kysely's `eb.case(value)`.
+    /// `value` is a column or an [`Expression`], and each `when` takes a value to compare with.
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri_sqlite::SqliteDialect;
+    ///
+    /// let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select_expr(|eb| [eb.case_value("house_id").when(1).then("lion").else_("other").end().as_("mascot")])
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"select case "house_id" when ? then ? else ? end as "mascot" from "wizard""#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn case_value(&self, value: impl IntoReference) -> CaseBuilder<SimpleCase> {
+        CaseBuilder::new(self.context.clone(), Some(value.into_reference()))
     }
 
     /// Starts a subquery on `table`: a name, or a subquery with its alias.

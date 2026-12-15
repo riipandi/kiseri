@@ -89,6 +89,19 @@ pub enum Error {
         /// What is wrong.
         message: String,
     },
+    /// A function name is not `name` or `schema.name` made of letters, digits, and underscores. A
+    /// function name is written into the SQL as it is, so anything else is refused.
+    #[error("invalid function name `{name}`")]
+    InvalidFunctionName {
+        /// The name as given.
+        name: String,
+    },
+    /// A `case` expression is incomplete: it has no `when`, or a `when` has no `then`.
+    #[error("invalid case: {message}")]
+    InvalidCase {
+        /// What is wrong.
+        message: String,
+    },
     /// The dialect's database cannot run a clause the query uses, such as a lateral join on SQLite.
     #[error("{dialect} cannot run {clause}")]
     UnsupportedClause {

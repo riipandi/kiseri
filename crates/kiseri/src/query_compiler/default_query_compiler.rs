@@ -26,6 +26,10 @@ pub enum Clause {
     BetweenSymmetric,
     /// `using` in a `delete`.
     DeleteUsing,
+    /// `within group (order by ..)` after an aggregate function.
+    WithinGroup,
+    /// A table wildcard as a function argument, as in `count("wizard".*)`.
+    TableWildcardArgument,
 }
 
 impl Clause {
@@ -37,6 +41,8 @@ impl Clause {
             Self::LateralJoin => "a lateral join",
             Self::BetweenSymmetric => "`between symmetric`",
             Self::DeleteUsing => "`using` in a delete",
+            Self::WithinGroup => "`within group`",
+            Self::TableWildcardArgument => "a table wildcard (`table.*`) as a function argument",
         }
     }
 
@@ -306,8 +312,112 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append(")");
                 Ok(())
             }
+            ExpressionNode::Function(n) => {
+                self.function_name(&n.func)?;
+                self.append("(");
+                self.list(&n.arguments, ", ", |s, a| s.expression(a))?;
+                self.append(")");
+                Ok(())
+            }
+            ExpressionNode::AggregateFunction(n) => self.aggregate_function(n),
+            ExpressionNode::Case(n) => self.case(n),
             ExpressionNode::OrderByItem(n) => self.order_by_item(n),
         }
+    }
+
+    /// Writes a function name as it is, unquoted, after checking that it cannot carry SQL.
+    fn function_name(&mut self, name: &str) -> Result<()> {
+        if !is_function_name(name) {
+            return Err(Error::InvalidFunctionName { name: name.to_owned() });
+        }
+        self.append(name);
+        Ok(())
+    }
+
+    fn aggregate_function(&mut self, node: &AggregateFunctionNode) -> Result<()> {
+        self.function_name(&node.func)?;
+        self.append("(");
+        if node.distinct {
+            self.append("distinct ");
+        }
+        for argument in &node.aggregated {
+            if matches!(
+                argument,
+                ExpressionNode::Reference(ReferenceNode {
+                    column: ReferenceColumn::SelectAll(_),
+                    table: Some(_),
+                })
+            ) {
+                self.hooks.check_clause(Clause::TableWildcardArgument)?;
+            }
+        }
+        self.list(&node.aggregated, ", ", |s, a| s.expression(a))?;
+        if let Some(n) = &node.order_by {
+            self.append(" order by ");
+            self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
+        }
+        self.append(")");
+        if let Some(n) = &node.within_group {
+            self.hooks.check_clause(Clause::WithinGroup)?;
+            self.append(" within group (order by ");
+            self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
+            self.append(")");
+        }
+        if let Some(n) = &node.filter {
+            self.append(" filter(");
+            self.where_(n)?;
+            self.append(")");
+        }
+        if let Some(n) = &node.over {
+            self.append(" over(");
+            if let Some(partition_by) = &n.partition_by {
+                self.append("partition by ");
+                self.list(&partition_by.items, ", ", |s, item| s.expression(&item.partition_by))?;
+                if n.order_by.is_some() {
+                    self.append(" ");
+                }
+            }
+            if let Some(order_by) = &n.order_by {
+                self.append("order by ");
+                self.list(&order_by.items, ", ", |s, item| s.order_by_item(item))?;
+            }
+            self.append(")");
+        }
+        Ok(())
+    }
+
+    fn case(&mut self, node: &CaseNode) -> Result<()> {
+        if node.when.is_empty() {
+            return Err(Error::InvalidCase {
+                message: "a case needs at least one `when`".to_owned(),
+            });
+        }
+        self.append("case");
+        if let Some(value) = &node.value {
+            self.append(" ");
+            self.expression(value)?;
+        }
+        self.append(" ");
+        self.list(&node.when, " ", |s, when| {
+            let Some(result) = &when.result else {
+                return Err(Error::InvalidCase {
+                    message: "a `when` needs a `then`".to_owned(),
+                });
+            };
+            s.append("when ");
+            s.expression(&when.condition)?;
+            s.append(" then ");
+            s.expression(result)
+        })?;
+        if let Some(else_) = &node.else_ {
+            self.append(" else ");
+            self.expression(else_)?;
+        }
+        self.append(" end");
+        if node.is_statement {
+            self.append(" case");
+        }
+        Ok(())
     }
 
     fn select_query(&mut self, node: &SelectQueryNode, parent: Parent) -> Result<()> {
@@ -1082,5 +1192,18 @@ fn table_name(node: &ExpressionNode) -> String {
         ExpressionNode::Table(t) => schemable_name(&t.table),
         ExpressionNode::Alias(a) => table_name(&a.node),
         _ => String::new(),
+    }
+}
+
+/// `name` or `schema.name`, each part letters, digits, and underscores, not starting with a digit.
+fn is_function_name(name: &str) -> bool {
+    let part = |part: &str| {
+        let mut chars = part.chars();
+        chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    match name.split_once('.') {
+        Some((schema, function)) => part(schema) && part(function),
+        None => part(name),
     }
 }

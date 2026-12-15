@@ -266,3 +266,91 @@ fn visitor_and_transformer_reach_both_sides_of_a_cast() {
     assert_eq!(reference.table.unwrap().table.identifier.name, "W");
     assert!(matches!(*cast.data_type, ExpressionNode::DataType(_)));
 }
+
+/// ```sql
+/// count(distinct "w"."id" order by "w"."last_name") filter(where "w"."id" > 1)
+///   over(partition by "w"."house_id" order by "w"."year")
+/// ```
+fn windowed_count() -> ExpressionNode {
+    let ordered = |name: &str| OrderByNode {
+        items: vec![OrderByItemNode {
+            order_by: ExpressionNode::Reference(column_of("w", name)),
+            direction: None,
+        }],
+    };
+    ExpressionNode::AggregateFunction(Box::new(AggregateFunctionNode {
+        func: "count".into(),
+        aggregated: vec![ExpressionNode::Reference(column_of("w", "id"))],
+        distinct: true,
+        order_by: Some(ordered("last_name")),
+        within_group: None,
+        filter: Some(WhereNode {
+            where_: compare(column_of("w", "id"), Op::Gt, value(1)),
+        }),
+        over: Some(OverNode {
+            partition_by: Some(PartitionByNode {
+                items: vec![PartitionByItemNode {
+                    partition_by: ExpressionNode::Reference(column_of("w", "house_id")),
+                }],
+            }),
+            order_by: Some(ordered("year")),
+        }),
+    }))
+}
+
+fn case_over_a_function() -> ExpressionNode {
+    ExpressionNode::Case(Box::new(CaseNode {
+        value: Some(Box::new(ExpressionNode::Reference(column_of("w", "house_id")))),
+        when: vec![WhenNode {
+            condition: Box::new(value(1)),
+            result: Some(Box::new(ExpressionNode::Function(FunctionNode {
+                func: "upper".into(),
+                arguments: vec![ExpressionNode::Reference(column_of("w", "first_name"))],
+            }))),
+        }],
+        else_: Some(Box::new(value("Muggle"))),
+        is_statement: false,
+    }))
+}
+
+#[test]
+fn visitor_and_transformer_reach_every_part_of_an_aggregate_function() {
+    let mut counter = Counter::default();
+    counter.visit_expression(&windowed_count());
+    // The arguments, the inner order by, the filter, then the window.
+    assert_eq!(
+        counter.identifiers,
+        ["id", "w", "last_name", "w", "id", "w", "house_id", "w", "year", "w"]
+    );
+    assert_eq!(counter.values, [Value::I64(1)]);
+
+    let ExpressionNode::AggregateFunction(node) = Shout.transform_expression(windowed_count()) else {
+        panic!("an aggregate function stays one");
+    };
+    assert_eq!(node.func, "count");
+    assert!(node.distinct);
+    let over = node.over.expect("the window is kept");
+    let ExpressionNode::Reference(partition) = &over.partition_by.expect("partition by is kept").items[0].partition_by
+    else {
+        panic!("a partition key stays a reference");
+    };
+    assert_eq!(partition.table.as_ref().unwrap().table.identifier.name, "W");
+    assert!(over.order_by.is_some() && node.order_by.is_some() && node.filter.is_some());
+}
+
+#[test]
+fn visitor_and_transformer_reach_a_case_and_the_function_in_it() {
+    let mut counter = Counter::default();
+    counter.visit_expression(&case_over_a_function());
+    assert_eq!(counter.identifiers, ["house_id", "w", "first_name", "w"]);
+    assert_eq!(counter.values, [Value::I64(1), Value::Text("Muggle".into())]);
+
+    let ExpressionNode::Case(node) = Shout.transform_expression(case_over_a_function()) else {
+        panic!("a case stays one");
+    };
+    let ExpressionNode::Function(function) = node.when[0].result.as_deref().expect("the result is kept") else {
+        panic!("a function stays one");
+    };
+    assert_eq!(function.func, "upper");
+    assert!(node.else_.is_some());
+}

@@ -1,17 +1,18 @@
 //! Mirrors Kysely's `operation-node/operation-node-visitor.ts`.
 
 use super::{
-    AddColumnNode, AddConstraintNode, AliasNode, AlterColumnNode, AlterTableColumnAlterationNode, AlterTableNode,
-    AndNode, BinaryOperationNode, CastNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
-    ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode,
-    DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode,
-    ForeignKeyConstraintNode, FromNode, GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode,
-    InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode,
-    ParensNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode,
-    ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode,
-    SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
-    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
-    ValuesNode, WhereNode,
+    AddColumnNode, AddConstraintNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
+    AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
+    CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, ConstraintNode, CreateIndexNode,
+    CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode, DeleteQueryNode, DropColumnNode,
+    DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode,
+    GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode,
+    OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
+    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
+    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
+    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
+    TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode,
+    ValuesItemNode, ValuesNode, WhenNode, WhereNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -60,6 +61,9 @@ pub trait OperationNodeVisitor {
             ExpressionNode::SelectQuery(n) => self.visit_select_query(n),
             ExpressionNode::DataType(n) => self.visit_data_type(n),
             ExpressionNode::Cast(n) => self.visit_cast(n),
+            ExpressionNode::Function(n) => self.visit_function(n),
+            ExpressionNode::AggregateFunction(n) => self.visit_aggregate_function(n),
+            ExpressionNode::Case(n) => self.visit_case(n),
             ExpressionNode::OrderByItem(n) => self.visit_order_by_item(n),
         }
     }
@@ -263,6 +267,75 @@ pub trait OperationNodeVisitor {
     fn visit_cast(&mut self, node: &CastNode) {
         self.visit_expression(&node.node);
         self.visit_expression(&node.data_type);
+    }
+
+    /// Visits the children of the `FunctionNode`.
+    fn visit_function(&mut self, node: &FunctionNode) {
+        for n in &node.arguments {
+            self.visit_expression(n);
+        }
+    }
+
+    /// Visits the children of the `AggregateFunctionNode`.
+    fn visit_aggregate_function(&mut self, node: &AggregateFunctionNode) {
+        for n in &node.aggregated {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.order_by {
+            self.visit_order_by(n);
+        }
+        if let Some(n) = &node.within_group {
+            self.visit_order_by(n);
+        }
+        if let Some(n) = &node.filter {
+            self.visit_where(n);
+        }
+        if let Some(n) = &node.over {
+            self.visit_over(n);
+        }
+    }
+
+    /// Visits the children of the `OverNode`.
+    fn visit_over(&mut self, node: &OverNode) {
+        if let Some(n) = &node.partition_by {
+            self.visit_partition_by(n);
+        }
+        if let Some(n) = &node.order_by {
+            self.visit_order_by(n);
+        }
+    }
+
+    /// Visits the children of the `PartitionByNode`.
+    fn visit_partition_by(&mut self, node: &PartitionByNode) {
+        for n in &node.items {
+            self.visit_partition_by_item(n);
+        }
+    }
+
+    /// Visits the children of the `PartitionByItemNode`.
+    fn visit_partition_by_item(&mut self, node: &PartitionByItemNode) {
+        self.visit_expression(&node.partition_by);
+    }
+
+    /// Visits the children of the `CaseNode`.
+    fn visit_case(&mut self, node: &CaseNode) {
+        if let Some(n) = &node.value {
+            self.visit_expression(n);
+        }
+        for n in &node.when {
+            self.visit_when(n);
+        }
+        if let Some(n) = &node.else_ {
+            self.visit_expression(n);
+        }
+    }
+
+    /// Visits the children of the `WhenNode`.
+    fn visit_when(&mut self, node: &WhenNode) {
+        self.visit_expression(&node.condition);
+        if let Some(n) = &node.result {
+            self.visit_expression(n);
+        }
     }
 
     /// Visits the children of the `ParensNode`.
