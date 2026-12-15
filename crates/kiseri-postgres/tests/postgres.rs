@@ -489,3 +489,121 @@ async fn the_connector_is_asked_for_the_host_name_not_the_address_dialed() {
     assert!(rows.len() >= 2);
     assert_eq!(*asked.lock().unwrap(), ["hogwarts.example.com"]);
 }
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn delete_using_removes_rows_that_match_another_table() {
+    let fixture = Fixture::with_seed(2, Duration::from_secs(1), kiseri_conformance::seed::POSTGRES).await;
+    let db = &fixture.db;
+
+    let deleted = db
+        .delete_from("wizard")
+        .using("house")
+        .and_where_ref("house.id", "=", "wizard.house_id")
+        .and_where("house.name", "=", "Slytherin")
+        .returning("first_name")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(deleted.len(), 1);
+    assert_eq!(deleted[0].get::<String>("first_name").unwrap(), "Draco");
+
+    // A join after `using`, with the second condition in the callback.
+    let deleted = db
+        .delete_from("wizard")
+        .using("spell")
+        .inner_join_on("house", |join| {
+            join.on_ref("house.id", "=", "spell.id")
+                .on("house.name", "=", "Gryffindor")
+        })
+        .and_where_ref("wizard.house_id", "=", "house.id")
+        .returning("wizard.first_name")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(deleted.len(), 3);
+
+    let left = db
+        .select_from("wizard")
+        .select("first_name")
+        .order_by("id")
+        .execute()
+        .await
+        .unwrap();
+    let left: Vec<String> = left.iter().map(|row| row.get("first_name").unwrap()).collect();
+    assert_eq!(left, ["Luna", "Cedric"]);
+}
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn lateral_joins_read_the_row_on_their_left() {
+    let fixture = Fixture::with_seed(2, Duration::from_secs(1), kiseri_conformance::seed::POSTGRES).await;
+    let db = &fixture.db;
+
+    // The first wizard of each house, which a plain join cannot express.
+    let rows = db
+        .select_from("house")
+        .inner_join_lateral(
+            db.select_from("wizard")
+                .select("first_name")
+                .and_where_ref("wizard.house_id", "=", "house.id")
+                .order_by("wizard.id")
+                .limit(1)
+                .as_("w"),
+            |join| join.on_true(),
+        )
+        .select(["house.name as house", "w.first_name"])
+        .order_by("house.id")
+        .execute()
+        .await
+        .unwrap();
+    let pairs: Vec<(String, String)> = rows
+        .iter()
+        .map(|row| (row.get("house").unwrap(), row.get("first_name").unwrap()))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            ("Gryffindor".to_owned(), "Harry".to_owned()),
+            ("Slytherin".to_owned(), "Draco".to_owned()),
+            ("Hufflepuff".to_owned(), "Cedric".to_owned()),
+            ("Ravenclaw".to_owned(), "Luna".to_owned()),
+        ]
+    );
+
+    // A left lateral join keeps a spell with no match, with a null in its place.
+    let rows = db
+        .select_from("spell")
+        .left_join_lateral(
+            db.select_from("wizard")
+                .select("first_name")
+                .and_where_ref("wizard.id", "=", "spell.id")
+                .and_where("wizard.house_id", "=", 1)
+                .as_("w"),
+            |join| join.on_true(),
+        )
+        .select(["spell.name", "w.first_name"])
+        .order_by("spell.id")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+    let wizards: Vec<Option<String>> = rows.iter().map(|row| row.get("first_name").unwrap()).collect();
+    assert_eq!(wizards, [Some("Harry".to_owned()), Some("Hermione".to_owned()), None]);
+
+    let rows = db
+        .select_from("house")
+        .cross_join_lateral(
+            db.select_from("wizard")
+                .select("first_name")
+                .and_where_ref("wizard.house_id", "=", "house.id")
+                .and_where("wizard.year", "=", None::<i32>)
+                .as_("w"),
+        )
+        .select(["house.name", "w.first_name"])
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<String>("first_name").unwrap(), "Albus");
+}

@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (102)</summary>
+<summary>All changes (105)</summary>
 
 **General**
 
@@ -76,6 +76,9 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `as_` on an expression or a subquery, and `select_expr` to put the aliased results in the select list. See [Subqueries and aliased expressions](/guide/query-builder#subqueries-and-aliased-expressions). ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add an aliased subquery or aliased raw SQL as a table in `select_from`, `inner_join`, `left_join`, `right_join`, `full_join`, and `cross_join`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `select_no_from`, and `cast`, `between`, `between_symmetric`, and `parens` on the expression builder. See [Casts, ranges, and parentheses](/guide/query-builder#casts-ranges-and-parentheses). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `inner_join_on`, `left_join_on`, `right_join_on`, and `full_join_on`, which take a closure with `on`, `on_ref`, `on_expr`, and `on_true`, so a join can have several conditions. See [Joins](/guide/query-builder#joins). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `inner_join_lateral`, `left_join_lateral`, and `cross_join_lateral`, `update_table(..).from(..)`, and `delete_from(..).using(..)`, with the join methods on the update and delete builders. See [Lateral joins](/guide/query-builder#lateral-joins). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::UnsupportedClause`, which `compile()` returns for a clause the database cannot run, and `Error::InvalidJoin`, for a join with no condition or a join in an update or delete with no `from` or `using`. SQLite refuses lateral joins, `between symmetric`, and `delete ... using`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Schema and migrations**
 

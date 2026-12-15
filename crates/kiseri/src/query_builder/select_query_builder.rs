@@ -1,12 +1,12 @@
 //! Mirrors Kysely's `query-builder/select-query-builder.ts`.
 
-use super::{QueryContext, execute_methods, keep, parse_selections, where_methods};
+use super::{JoinBuilder, QueryContext, execute_methods, join_methods, keep, parse_selections, where_methods};
 use crate::operation_node::{
-    ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, JoinNode, JoinType, LimitNode, OffsetNode,
-    OrderByNode, RootNode, SelectModifier, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
+    ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, JoinType, LimitNode, OffsetNode, OrderByNode,
+    RootNode, SelectModifier, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
 };
 use crate::parser::binary_operation_parser::{and_condition, parse_referential_comparison, parse_value_comparison};
-use crate::parser::join_parser::{parse_onless_join, parse_single_on_join};
+use crate::parser::join_parser::parse_onless_join;
 use crate::parser::order_by_parser::IntoOrderBy;
 use crate::parser::reference_parser::{IntoNames, IntoReference, parse_string_reference};
 use crate::parser::select_parser::{parse_select_all, parse_select_all_from};
@@ -172,64 +172,61 @@ impl SelectQueryBuilder {
         self
     }
 
-    /// Adds `inner join table on lhs = rhs`. `table` may carry an alias (`"house as h"`), or be a
-    /// subquery or raw SQL with its alias (`eb.select_from(..).as_("h")`); `lhs` and `rhs` are
-    /// column references.
+    /// Adds `cross join table`.
+    ///
+    /// Since v0.1.0.
+    pub fn cross_join(self, table: impl IntoTable) -> Self {
+        self.push_join(parse_onless_join(JoinType::CrossJoin, table))
+    }
+
+    /// Adds `inner join lateral table on ..` with the conditions the closure adds, which can
+    /// refer to the tables before it. A lateral join with nothing to match on takes
+    /// `|join| join.on_true()`. SQLite has no lateral join, so `compile()` fails there with
+    /// [`Error::UnsupportedClause`].
     ///
     /// ```
     /// # use kiseri::Kiseri;
     /// # use kiseri_postgres::PostgresDialect;
     /// # let db = Kiseri::new(PostgresDialect::compile_only());
     /// let query = db
-    ///     .select_from("wizard as w")
-    ///     .inner_join("house as h", "h.id", "w.house_id")
-    ///     .select(["w.first_name", "h.name as house"])
+    ///     .select_from("wizard")
+    ///     .inner_join_lateral(
+    ///         db.select_from("spell")
+    ///             .select("name")
+    ///             .and_where_ref("spell.wizard_id", "=", "wizard.id")
+    ///             .as_("s"),
+    ///         |join| join.on_true(),
+    ///     )
+    ///     .select(["wizard.first_name", "s.name"])
     ///     .compile()?;
     /// assert_eq!(
     ///     query.sql,
-    ///     r#"select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "house" as "h" on "h"."id" = "w"."house_id""#
+    ///     concat!(
+    ///         r#"select "wizard"."first_name", "s"."name" from "wizard" inner join lateral "#,
+    ///         r#"(select "name" from "spell" where "spell"."wizard_id" = "wizard"."id") as "s" on true"#,
+    ///     )
     /// );
     /// # Ok::<(), kiseri::Error>(())
     /// ```
     ///
     /// Since v0.1.0.
-    pub fn inner_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
-        self.join(parse_single_on_join(JoinType::InnerJoin, table, lhs, rhs))
+    pub fn inner_join_lateral(self, table: impl IntoTable, build: impl FnOnce(JoinBuilder) -> JoinBuilder) -> Self {
+        self.push_join_with(JoinType::LateralInnerJoin, table, build)
     }
 
-    /// Adds `left join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
+    /// Adds `left join lateral table on ..`, like [`inner_join_lateral`](Self::inner_join_lateral).
     ///
     /// Since v0.1.0.
-    pub fn left_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
-        self.join(parse_single_on_join(JoinType::LeftJoin, table, lhs, rhs))
+    pub fn left_join_lateral(self, table: impl IntoTable, build: impl FnOnce(JoinBuilder) -> JoinBuilder) -> Self {
+        self.push_join_with(JoinType::LateralLeftJoin, table, build)
     }
 
-    /// Adds `right join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
+    /// Adds `cross join lateral table`, like [`inner_join_lateral`](Self::inner_join_lateral)
+    /// without a condition.
     ///
     /// Since v0.1.0.
-    pub fn right_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
-        self.join(parse_single_on_join(JoinType::RightJoin, table, lhs, rhs))
-    }
-
-    /// Adds `full join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
-    ///
-    /// Since v0.1.0.
-    pub fn full_join(self, table: impl IntoTable, lhs: &str, rhs: &str) -> Self {
-        self.join(parse_single_on_join(JoinType::FullJoin, table, lhs, rhs))
-    }
-
-    /// Adds `cross join table`.
-    ///
-    /// Since v0.1.0.
-    pub fn cross_join(self, table: impl IntoTable) -> Self {
-        self.join(parse_onless_join(JoinType::CrossJoin, table))
-    }
-
-    fn join(mut self, join: Result<JoinNode>) -> Self {
-        if let Some(join) = keep(&mut self.error, join) {
-            self.node.joins.push(join);
-        }
-        self
+    pub fn cross_join_lateral(self, table: impl IntoTable) -> Self {
+        self.push_join(parse_onless_join(JoinType::LateralCrossJoin, table))
     }
 
     /// Adds a condition `lhs op rhs` to the `having` clause, joined to the earlier ones with `and`.
@@ -389,5 +386,6 @@ impl SelectQueryBuilder {
 }
 
 where_methods!(SelectQueryBuilder);
+join_methods!(SelectQueryBuilder);
 
 execute_methods!(SelectQueryBuilder);

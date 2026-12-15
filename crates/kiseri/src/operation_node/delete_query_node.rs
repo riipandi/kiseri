@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `operation-node/delete-query-node.ts`.
 
-use super::{FromNode, ReturningNode, WhereNode};
+use super::{FromNode, JoinNode, ReturningNode, UsingNode, WhereNode};
 
 /// A `delete` query.
 ///
@@ -9,6 +9,10 @@ use super::{FromNode, ReturningNode, WhereNode};
 pub struct DeleteQueryNode {
     /// The `from` clause naming the table deleted from.
     pub from: FromNode,
+    /// The `using` clause.
+    pub using: Option<UsingNode>,
+    /// The joins that follow `using`; empty unless `using` is set.
+    pub joins: Vec<JoinNode>,
     /// The `where` clause.
     pub where_: Option<WhereNode>,
     /// The `returning` clause.

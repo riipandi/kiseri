@@ -25,6 +25,8 @@ The builder methods never fail. A mistake in the input is kept and returned by `
 | `EmptyInsert { table }` | An `insert` has neither rows nor `default values` |
 | `EmptyUpdate { table }` | An `update` assigns no column |
 | `InvalidImmediateValue { value }` | A value cannot be written into SQL text: bytes, a float that is not finite, or text given to a helper that takes numbers, booleans, and `null` only |
+| `InvalidJoin { message }` | A join callback that adds no condition, or a join in an `update` with no `from` or in a `delete` with no `using` |
+| `UnsupportedClause { clause, dialect }` | The database cannot run a clause the query uses, such as a lateral join on SQLite |
 
 A query that compiles can still fail to run or to decode:
 

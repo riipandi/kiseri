@@ -1,8 +1,8 @@
 //! Mirrors Kysely's `query-builder/delete-query-builder.ts`.
 
-use super::{DeleteResult, QueryContext, execute_methods, returning_methods, where_methods};
-use crate::operation_node::{DeleteQueryNode, FromNode, RootNode};
-use crate::parser::table_parser::parse_aliased_table;
+use super::{DeleteResult, QueryContext, execute_methods, join_methods, keep, returning_methods, where_methods};
+use crate::operation_node::{DeleteQueryNode, FromNode, RootNode, UsingNode};
+use crate::parser::table_parser::{IntoTable, parse_aliased_table};
 use crate::query_id::QueryId;
 use crate::{CompiledQuery, Error, Result};
 
@@ -41,12 +41,49 @@ impl DeleteQueryBuilder {
             context,
             node: DeleteQueryNode {
                 from: FromNode { froms },
+                using: None,
+                joins: Vec::new(),
                 where_: None,
                 returning: None,
             },
             error,
             query_id: QueryId::new(),
         }
+    }
+
+    /// Adds a table to the `using` clause, whose columns the `where` can read:
+    /// `delete from "wizard" using "house"`. A call after the first adds another table. The join
+    /// methods need a `using` first, or `compile()` returns [`Error::InvalidJoin`]. SQLite has no
+    /// `using`, so `compile()` fails there with [`Error::UnsupportedClause`].
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .delete_from("wizard")
+    ///     .using("house")
+    ///     .and_where_ref("house.id", "=", "wizard.house_id")
+    ///     .and_where("house.name", "=", "Slytherin")
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"delete from "wizard" using "house" where "house"."id" = "wizard"."house_id" and "house"."name" = $1"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn using(mut self, table: impl IntoTable) -> Self {
+        if let Some(table) = keep(&mut self.error, table.into_table()) {
+            self.node
+                .using
+                .get_or_insert_with(|| UsingNode { tables: Vec::new() })
+                .tables
+                .push(table);
+        }
+        self
     }
 
     /// Compiles the query to SQL text and parameters, or returns the first input error.
@@ -59,6 +96,7 @@ impl DeleteQueryBuilder {
 }
 
 where_methods!(DeleteQueryBuilder);
+join_methods!(DeleteQueryBuilder);
 returning_methods!(DeleteQueryBuilder);
 
 impl DeleteQueryBuilder {

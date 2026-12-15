@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-15T19:00:00+07:00
+updated: 2026-12-15T21:00:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -9,7 +9,8 @@ phases:
       note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds Expression::as_, SelectQueryBuilder::as_, AliasedExpression, IntoTable, select_expr, select_no_from, eb.parens, eb.between, eb.between_symmetric, eb.cast, CastNode, Op::Between and Op::BetweenSymmetric; K74 to K77. Ported 4 select, 2 join, 4 group-by, and 1 where case; 2 conformance cases (89 now). between symmetric on SQLite is written as is (open question to the owner)."
     - id: 2
       title: Join callbacks, lateral joins, update from, delete using
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds JoinBuilder (on, on_ref, on_expr, on_true), inner_join_on, left_join_on, right_join_on, full_join_on, inner_join_lateral, left_join_lateral, cross_join_lateral, UpdateQueryBuilder::from, DeleteQueryBuilder::using, the join methods on the update and delete builders, UsingNode, three lateral JoinType variants, Clause with DefaultQueryCompiler::check_clause (the Q4 hook), Error::InvalidJoin and Error::UnsupportedClause; K78 to K81. SQLite refuses lateral joins, between symmetric (resolves the phase 1 question), and delete using (SQLite has no using in a delete, checked with sqlite3). Ported 8 join, 2 update, and 6 delete cases; 2 conformance cases (91 now) and 2 Postgres-only tests."
     - id: 3
       title: Functions, aggregates, window functions, and case
       status: pending

@@ -62,7 +62,7 @@ pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
 pub use parser::reference_parser::{IntoNames, IntoReference};
 pub use parser::table_parser::IntoTable;
 pub use parser::value_parser::IntoOperand;
-pub use query_compiler::{CompiledQuery, DefaultQueryCompiler, QueryCompiler};
+pub use query_compiler::{Clause, CompiledQuery, DefaultQueryCompiler, QueryCompiler};
 pub use query_creator::QueryCreator;
 pub use query_id::QueryId;
 pub use raw_builder::sql;

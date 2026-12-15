@@ -202,6 +202,69 @@ pub async fn cast_between_and_parentheses_run(f: &Fixture) {
     assert_eq!(rows[0].get::<String>("year_text").unwrap(), "5");
 }
 
+pub async fn an_outer_join_takes_two_conditions(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard as w")
+            .left_join_on("house as h", |join| {
+                join.on_ref("h.id", "=", "w.house_id").on("h.name", "=", "Gryffindor")
+            })
+            .select(["w.first_name", "h.name as house"])
+            .order_by("w.id")
+            .execute()
+            .await
+            .unwrap();
+    let houses: Vec<Option<String>> = rows.iter().map(|row| row.get("house").unwrap()).collect();
+    assert_eq!(
+        houses,
+        [
+            Some("Gryffindor".to_owned()),
+            Some("Gryffindor".to_owned()),
+            None,
+            None,
+            None,
+            Some("Gryffindor".to_owned()),
+        ]
+    );
+    assert_eq!(names(&rows), ["Harry", "Hermione", "Draco", "Luna", "Cedric", "Albus"]);
+}
+
+pub async fn update_from_reads_another_table(f: &Fixture) {
+    f.db.update_table("wizard")
+        .from("house")
+        .set_expr("last_name", |eb| eb.ref_("house.founder"))
+        .and_where_ref("house.id", "=", "wizard.house_id")
+        .and_where("wizard.first_name", "=", "Draco")
+        .execute()
+        .await
+        .unwrap();
+    let row =
+        f.db.select_from("wizard")
+            .select("last_name")
+            .and_where("first_name", "=", "Draco")
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<String>("last_name").unwrap(), "Salazar Slytherin");
+
+    f.db.update_table("wizard")
+        .from("house")
+        .inner_join("spell", "spell.id", "house.id")
+        .set_expr("year", |eb| eb.ref_("spell.id"))
+        .and_where_ref("house.id", "=", "wizard.house_id")
+        .and_where("wizard.first_name", "=", "Cedric")
+        .execute()
+        .await
+        .unwrap();
+    let row =
+        f.db.select_from("wizard")
+            .select("year")
+            .and_where("first_name", "=", "Cedric")
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<i32>("year").unwrap(), 3);
+}
+
 pub async fn a_null_condition_matches_null_rows(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")

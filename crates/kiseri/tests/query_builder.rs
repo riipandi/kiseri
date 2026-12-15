@@ -802,25 +802,37 @@ mod aliases_and_expressions {
                     .and_where_expr(|eb| {
                         eb.and([
                             eb.between("birth_year", 1970, 1980),
-                            eb.between_symmetric("house_id", 4, 2),
                             eb.between("wizard.last_name", "A", "M"),
                         ])
                     })
                     .compile()
             },
-            concat!(
-                r#"select "first_name" from "wizard" where ("birth_year" between ? and ? "#,
-                r#"and "house_id" between symmetric ? and ? and "wizard"."last_name" between ? and ?)"#,
-            ),
-            vec![
-                Value::I64(1970),
-                Value::I64(1980),
-                Value::I64(4),
-                Value::I64(2),
-                text("A"),
-                text("M"),
-            ],
+            r#"select "first_name" from "wizard" where ("birth_year" between ? and ? and "wizard"."last_name" between ? and ?)"#,
+            vec![Value::I64(1970), Value::I64(1980), text("A"), text("M")],
         );
+    }
+
+    #[test]
+    fn between_symmetric_runs_on_postgres_and_is_refused_on_sqlite() {
+        let build = |db: &Kiseri| {
+            db.select_from("wizard")
+                .select("first_name")
+                .and_where_expr(|eb| eb.between_symmetric("house_id", 4, 2))
+                .compile()
+        };
+        let query = build(&postgres()).unwrap();
+        assert_eq!(
+            query.sql,
+            r#"select "first_name" from "wizard" where "house_id" between symmetric $1 and $2"#
+        );
+        assert_eq!(query.parameters, vec![Value::I64(4), Value::I64(2)]);
+        assert!(matches!(
+            build(&sqlite()),
+            Err(Error::UnsupportedClause {
+                clause: "`between symmetric`",
+                dialect: "SQLite"
+            })
+        ));
     }
 
     #[test]

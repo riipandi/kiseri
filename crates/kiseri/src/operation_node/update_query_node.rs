@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `operation-node/update-query-node.ts`.
 
-use super::{ColumnUpdateNode, ExpressionNode, ReturningNode, WhereNode};
+use super::{ColumnUpdateNode, ExpressionNode, FromNode, JoinNode, ReturningNode, WhereNode};
 
 /// An `update` query.
 ///
@@ -9,6 +9,10 @@ use super::{ColumnUpdateNode, ExpressionNode, ReturningNode, WhereNode};
 pub struct UpdateQueryNode {
     /// The table updated, possibly aliased.
     pub table: Option<ExpressionNode>,
+    /// The `from` clause, after `set`.
+    pub from: Option<FromNode>,
+    /// The joins that follow `from`; empty unless `from` is set.
+    pub joins: Vec<JoinNode>,
     /// The `where` clause.
     pub where_: Option<WhereNode>,
     /// The `set` assignments; empty until the builder adds one.

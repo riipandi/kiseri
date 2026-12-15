@@ -13,6 +13,45 @@ use crate::operation_node::*;
 use crate::query_id::QueryId;
 use crate::value::Value;
 
+/// A clause some database cannot run. A dialect names the ones its database rejects in
+/// [`DefaultQueryCompiler::check_clause`].
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Clause {
+    /// `inner join lateral`, `left join lateral`, and `cross join lateral`.
+    LateralJoin,
+    /// `between symmetric`.
+    BetweenSymmetric,
+    /// `using` in a `delete`.
+    DeleteUsing,
+}
+
+impl Clause {
+    /// How an [`Error::UnsupportedClause`] names the clause.
+    ///
+    /// Since v0.1.0.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::LateralJoin => "a lateral join",
+            Self::BetweenSymmetric => "`between symmetric`",
+            Self::DeleteUsing => "`using` in a delete",
+        }
+    }
+
+    /// The error for a database that cannot run this clause: `dialect` is the database's name,
+    /// as in `Clause::LateralJoin.unsupported_by("SQLite")`.
+    ///
+    /// Since v0.1.0.
+    pub fn unsupported_by(self, dialect: &'static str) -> Error {
+        Error::UnsupportedClause {
+            clause: self.name(),
+            dialect,
+        }
+    }
+}
+
 /// The SQL every dialect shares, with the hooks a dialect overrides.
 ///
 /// Implement this for a unit struct and override a hook, as a Kysely dialect extends
@@ -98,6 +137,14 @@ pub trait DefaultQueryCompiler {
                 });
             }
         }
+        Ok(())
+    }
+
+    /// Returns an error for a clause the database cannot run; `compile` returns it instead of SQL
+    /// the database would reject. Every clause is accepted by default; a dialect matches the ones
+    /// it refuses and answers [`Clause::unsupported_by`] with its name, and accepts the rest
+    /// (`Clause` can grow, so keep a `_` arm).
+    fn check_clause(&self, _clause: Clause) -> Result<()> {
         Ok(())
     }
 
@@ -395,6 +442,18 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             s.append(" = ");
             s.expression(&n.value)
         })?;
+        if let Some(n) = &node.from {
+            self.append(" ");
+            self.from(n)?;
+        } else if !node.joins.is_empty() {
+            return Err(Error::InvalidJoin {
+                message: "a join in an update needs `from` first".to_owned(),
+            });
+        }
+        if !node.joins.is_empty() {
+            self.append(" ");
+            self.list(&node.joins, " ", |s, n| s.join(n))?;
+        }
         if let Some(n) = &node.where_ {
             self.append(" ");
             self.where_(n)?;
@@ -416,6 +475,19 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         self.append("delete ");
         self.from(&node.from)?;
+        if let Some(n) = &node.using {
+            self.hooks.check_clause(Clause::DeleteUsing)?;
+            self.append(" using ");
+            self.list(&n.tables, ", ", |s, t| s.expression(t))?;
+        } else if !node.joins.is_empty() {
+            return Err(Error::InvalidJoin {
+                message: "a join in a delete needs `using` first".to_owned(),
+            });
+        }
+        if !node.joins.is_empty() {
+            self.append(" ");
+            self.list(&node.joins, " ", |s, n| s.join(n))?;
+        }
         if let Some(n) = &node.where_ {
             self.append(" ");
             self.where_(n)?;
@@ -814,12 +886,21 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn join(&mut self, node: &JoinNode) -> Result<()> {
+        if matches!(
+            node.join_type,
+            JoinType::LateralInnerJoin | JoinType::LateralLeftJoin | JoinType::LateralCrossJoin
+        ) {
+            self.hooks.check_clause(Clause::LateralJoin)?;
+        }
         self.append(match node.join_type {
             JoinType::InnerJoin => "inner join",
             JoinType::LeftJoin => "left join",
             JoinType::RightJoin => "right join",
             JoinType::FullJoin => "full join",
             JoinType::CrossJoin => "cross join",
+            JoinType::LateralInnerJoin => "inner join lateral",
+            JoinType::LateralLeftJoin => "left join lateral",
+            JoinType::LateralCrossJoin => "cross join lateral",
         });
         self.append(" ");
         self.expression(&node.table)?;
@@ -924,6 +1005,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         match &node.operator {
             Op::Custom(raw) => self.raw(raw),
             op => {
+                if *op == Op::BetweenSymmetric {
+                    self.hooks.check_clause(Clause::BetweenSymmetric)?;
+                }
                 self.append(op.as_str().unwrap_or_default());
                 Ok(())
             }

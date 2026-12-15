@@ -1,8 +1,10 @@
 //! Mirrors Kysely's `sqlite-query-compiler.ts`.
 
-use kiseri::query_compiler::DefaultQueryCompiler;
+use kiseri::Result;
+use kiseri::query_compiler::{Clause, DefaultQueryCompiler};
 
-/// Compiles to SQLite SQL: `?` placeholders and `"` identifiers.
+/// Compiles to SQLite SQL: `?` placeholders and `"` identifiers. It refuses what SQLite has no
+/// syntax for: lateral joins, `between symmetric`, and `using` in a `delete`.
 ///
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, Default)]
@@ -19,6 +21,15 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
 
     fn get_auto_increment(&self) -> &'static str {
         "autoincrement"
+    }
+
+    fn check_clause(&self, clause: Clause) -> Result<()> {
+        match clause {
+            Clause::LateralJoin | Clause::BetweenSymmetric | Clause::DeleteUsing => {
+                Err(clause.unsupported_by("SQLite"))
+            }
+            _ => Ok(()),
+        }
     }
 
     // SQLite has no `default` keyword in an insert row.

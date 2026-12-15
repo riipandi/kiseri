@@ -10,8 +10,8 @@ use super::{
     ParensNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode,
     ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode,
     SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
-    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode,
-    WhereNode,
+    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
+    ValuesNode, WhereNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -119,6 +119,12 @@ pub trait OperationNodeVisitor {
         if let Some(n) = &node.table {
             self.visit_expression(n);
         }
+        if let Some(n) = &node.from {
+            self.visit_from(n);
+        }
+        for n in &node.joins {
+            self.visit_join(n);
+        }
         if let Some(n) = &node.where_ {
             self.visit_where(n);
         }
@@ -133,6 +139,12 @@ pub trait OperationNodeVisitor {
     /// Visits the children of the `DeleteQueryNode`.
     fn visit_delete_query(&mut self, node: &DeleteQueryNode) {
         self.visit_from(&node.from);
+        if let Some(n) = &node.using {
+            self.visit_using(n);
+        }
+        for n in &node.joins {
+            self.visit_join(n);
+        }
         if let Some(n) = &node.where_ {
             self.visit_where(n);
         }
@@ -261,6 +273,13 @@ pub trait OperationNodeVisitor {
     /// Visits the children of the `FromNode`.
     fn visit_from(&mut self, node: &FromNode) {
         for n in &node.froms {
+            self.visit_expression(n);
+        }
+    }
+
+    /// Visits the children of the `UsingNode`.
+    fn visit_using(&mut self, node: &UsingNode) {
+        for n in &node.tables {
             self.visit_expression(n);
         }
     }

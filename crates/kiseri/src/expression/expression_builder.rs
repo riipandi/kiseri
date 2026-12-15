@@ -183,7 +183,8 @@ impl ExpressionBuilder {
     }
 
     /// `expression between symmetric start and end`, which accepts the bounds in either order.
-    /// SQLite has no `between symmetric`; its database rejects the query.
+    /// SQLite has no `between symmetric`, so `compile()` fails there with
+    /// [`Error::UnsupportedClause`].
     ///
     /// Since v0.1.0.
     pub fn between_symmetric(

@@ -6,7 +6,7 @@ mod compiled_query;
 mod default_query_compiler;
 
 pub use compiled_query::CompiledQuery;
-pub use default_query_compiler::DefaultQueryCompiler;
+pub use default_query_compiler::{Clause, DefaultQueryCompiler};
 
 use crate::Result;
 use crate::operation_node::RootNode;

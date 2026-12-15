@@ -10,8 +10,8 @@ use super::{
     ParensNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode,
     ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode,
     SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
-    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode,
-    WhereNode,
+    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
+    ValuesNode, WhereNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -107,6 +107,8 @@ pub trait OperationNodeTransformer {
     fn transform_update_query(&mut self, node: UpdateQueryNode) -> UpdateQueryNode {
         UpdateQueryNode {
             table: node.table.map(|n| self.transform_expression(n)),
+            from: node.from.map(|n| self.transform_from(n)),
+            joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
             where_: node.where_.map(|n| self.transform_where(n)),
             updates: node
                 .updates
@@ -121,6 +123,8 @@ pub trait OperationNodeTransformer {
     fn transform_delete_query(&mut self, node: DeleteQueryNode) -> DeleteQueryNode {
         DeleteQueryNode {
             from: self.transform_from(node.from),
+            using: node.using.map(|n| self.transform_using(n)),
+            joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
             where_: node.where_.map(|n| self.transform_where(n)),
             returning: node.returning.map(|n| self.transform_returning(n)),
         }
@@ -284,6 +288,13 @@ pub trait OperationNodeTransformer {
     fn transform_from(&mut self, node: FromNode) -> FromNode {
         FromNode {
             froms: node.froms.into_iter().map(|n| self.transform_expression(n)).collect(),
+        }
+    }
+
+    /// Rebuilds the `UsingNode` from its transformed children.
+    fn transform_using(&mut self, node: UsingNode) -> UsingNode {
+        UsingNode {
+            tables: node.tables.into_iter().map(|n| self.transform_expression(n)).collect(),
         }
     }
 

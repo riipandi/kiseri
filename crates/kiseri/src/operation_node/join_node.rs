@@ -30,4 +30,10 @@ pub enum JoinType {
     FullJoin,
     /// `cross join`.
     CrossJoin,
+    /// `inner join lateral`.
+    LateralInnerJoin,
+    /// `left join lateral`.
+    LateralLeftJoin,
+    /// `cross join lateral`.
+    LateralCrossJoin,
 }

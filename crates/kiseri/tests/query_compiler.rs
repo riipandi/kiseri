@@ -3,7 +3,7 @@
 use kiseri::dialect::DialectAdapter;
 use kiseri::operation_node::*;
 use kiseri::sql::AssertSqlSafe;
-use kiseri::{CompiledQuery, DefaultQueryCompiler, Error, QueryCompiler, QueryId, Value};
+use kiseri::{Clause, CompiledQuery, DefaultQueryCompiler, Error, QueryCompiler, QueryId, Value};
 use kiseri_postgres::{PostgresAdapter, PostgresQueryCompiler};
 use kiseri_sqlite::{SqliteAdapter, SqliteQueryCompiler};
 
@@ -334,6 +334,8 @@ fn hostile_alias_and_column_update_names_are_escaped() {
     let hostile = r#"a" or "1"="1"#;
     let node = UpdateQueryNode {
         table: Some(aliased("wizard", hostile)),
+        from: None,
+        joins: vec![],
         where_: None,
         updates: vec![ColumnUpdateNode {
             column: col(hostile),
@@ -629,6 +631,8 @@ fn insert_default_values() {
 fn update_with_where_and_returning() {
     let node = UpdateQueryNode {
         table: Some(table_expr("wizard")),
+        from: None,
+        joins: vec![],
         where_: where_(op(col("id"), Op::Eq, val(7))),
         updates: vec![
             ColumnUpdateNode {
@@ -656,6 +660,8 @@ fn delete_with_where_and_returning() {
         from: FromNode {
             froms: vec![table_expr("spell")],
         },
+        using: None,
+        joins: vec![],
         where_: where_(op(col("wizard_id"), Op::Eq, val(3))),
         returning: Some(ReturningNode {
             selections: vec![SelectionNode {
@@ -788,6 +794,8 @@ fn insert_without_values_or_default_values_is_an_error() {
 fn update_without_column_updates_is_an_error() {
     let node = UpdateQueryNode {
         table: Some(table_expr("wizard")),
+        from: None,
+        joins: vec![],
         where_: None,
         updates: vec![],
         returning: None,
@@ -835,6 +843,41 @@ fn hooks_are_overridable() {
     let root = select_where(op(col("a`b"), Op::Eq, val(1)));
     let compiled = compile_with(&Backticks, &root).expect("compiles");
     assert_eq!(compiled.sql, "select `id` from `wizard` where `a``b` = $1");
+}
+
+#[test]
+fn a_dialect_refuses_a_clause_through_the_check_hook() {
+    struct NoDeleteUsing;
+    impl DefaultQueryCompiler for NoDeleteUsing {
+        fn check_clause(&self, clause: Clause) -> kiseri::Result<()> {
+            match clause {
+                Clause::DeleteUsing => Err(clause.unsupported_by("Owl DB")),
+                _ => Ok(()),
+            }
+        }
+    }
+    let delete = |using: Option<UsingNode>| {
+        RootNode::Delete(Box::new(DeleteQueryNode {
+            from: FromNode {
+                froms: vec![table_expr("wizard")],
+            },
+            using,
+            joins: vec![],
+            where_: None,
+            returning: None,
+        }))
+    };
+    let using = || {
+        Some(UsingNode {
+            tables: vec![table_expr("house")],
+        })
+    };
+    let compiled = compile_with(&PostgresQueryCompiler, &delete(using())).expect("the default accepts it");
+    assert_eq!(compiled.sql, r#"delete from "wizard" using "house""#);
+    assert!(compile_with(&NoDeleteUsing, &delete(None)).is_ok());
+    let error = compile_with(&NoDeleteUsing, &delete(using())).unwrap_err();
+    assert!(matches!(error, Error::UnsupportedClause { dialect: "Owl DB", .. }), "{error:?}");
+    assert_eq!(error.to_string(), "Owl DB cannot run `using` in a delete");
 }
 
 #[test]

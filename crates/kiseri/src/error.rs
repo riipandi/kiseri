@@ -82,6 +82,21 @@ pub enum Error {
         /// What is wrong.
         message: String,
     },
+    /// A join is incomplete: a join callback that adds no condition, a join in an `update` with no
+    /// `from`, or a join in a `delete` with no `using`.
+    #[error("invalid join: {message}")]
+    InvalidJoin {
+        /// What is wrong.
+        message: String,
+    },
+    /// The dialect's database cannot run a clause the query uses, such as a lateral join on SQLite.
+    #[error("{dialect} cannot run {clause}")]
+    UnsupportedClause {
+        /// The clause, as [`Clause`](crate::query_compiler::Clause) names it.
+        clause: &'static str,
+        /// The database, as its dialect names it.
+        dialect: &'static str,
+    },
     /// A migration could not be read or validated, or failed to run.
     #[error("migration error: {0}")]
     Migration(#[source] Arc<crate::migration::MigrationError>),

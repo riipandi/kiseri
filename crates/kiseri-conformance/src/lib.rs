@@ -26,6 +26,8 @@ macro_rules! conformance_tests {
                 select_orders_descending_and_pages,
                 aliased_subqueries_work_in_the_select_list_and_as_tables,
                 cast_between_and_parentheses_run,
+                an_outer_join_takes_two_conditions,
+                update_from_reads_another_table,
                 select_groups_having_distinct_and_in_lists,
                 a_null_condition_matches_null_rows,
                 take_first_variants,
