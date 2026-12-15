@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T12:00:00+07:00
-updated: 2026-12-15T14:10:00+07:00
+updated: 2026-12-15T14:40:00+07:00
 phases:
     - id: 1
       title: A bounded statement cache per connection
@@ -20,7 +20,9 @@ phases:
 
     - id: 4
       title: Docsite sync
-      status: pending
+      status: done
+      note: "2026-12-15T14:40:00+07:00: the Postgres driver page (the two builder rows, a Prepared statements section with the cache, the 0A000 recovery and the numbers, an Idle and dead connections section with the connection string's TCP settings and the health check, and the Runtime::connect_tcp sketch with TcpOptions), limitations.md (the two Postgres gaps replaced by what remains: one failed query inside a transaction after a schema change, a dead idle link costs one timeout), four Postgres entries in Unreleased (All changes 95 to 99, checked by counting); the builder snippet and the custom Runtime snippet compiled and ran against the real database in a scratch crate under /tmp (deleted); rumdl check . and just docsite-build green"
+
     - id: 5
       title: Agent docs sync and ledger close
       status: pending
