@@ -11,7 +11,7 @@ use std::time::Duration;
 use kiseri::Kiseri;
 #[cfg(feature = "runtime-tokio")]
 use kiseri_postgres::TokioRuntime;
-use kiseri_postgres::{PostgresDialect, PostgresDriver, Runtime};
+use kiseri_postgres::{PostgresDialect, PostgresDriver, PostgresDriverBuilder, Runtime};
 use tokio_postgres::NoTls;
 use tokio_postgres::config::Host;
 
@@ -118,6 +118,17 @@ impl Fixture {
 
     /// Like `with_seed`, with the driver on `runtime`.
     pub(crate) async fn with_seed_on(runtime: impl Runtime, max_size: usize, wait: Duration, seed: &[&str]) -> Self {
+        Self::with_builder(runtime, max_size, wait, seed, |builder| builder).await
+    }
+
+    /// Like `with_seed_on`, with `configure` applied to the driver's builder before it is built.
+    pub(crate) async fn with_builder(
+        runtime: impl Runtime,
+        max_size: usize,
+        wait: Duration,
+        seed: &[&str],
+        configure: impl FnOnce(PostgresDriverBuilder) -> PostgresDriverBuilder,
+    ) -> Self {
         let url = database_url();
         let schema = format!("kiseri_pg_{}_{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst));
         let client = raw_client(&url).await;
@@ -134,12 +145,14 @@ impl Fixture {
             "{url}{}options=-c%20search_path%3D{schema}&application_name={schema}",
             if url.contains('?') { '&' } else { '?' }
         );
-        let driver = PostgresDriver::builder(&url)
-            .runtime(runtime)
-            .max_size(max_size)
-            .wait_timeout(wait)
-            .build()
-            .unwrap();
+        let driver = configure(
+            PostgresDriver::builder(&url)
+                .runtime(runtime)
+                .max_size(max_size)
+                .wait_timeout(wait),
+        )
+        .build()
+        .unwrap();
         let db = Kiseri::new(PostgresDialect::new(driver.clone()));
         Self { schema, db, driver }
     }

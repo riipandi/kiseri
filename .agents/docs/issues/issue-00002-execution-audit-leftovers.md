@@ -1,9 +1,9 @@
 ---
 status: considering
 created: 2026-12-12T23:25:29+07:00
-updated: 2026-12-15T02:15:23+07:00
-summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782, three more are resolved (a dead SQLite worker and integers in decode errors, plan-00007; the Postgres cleanup deadline, plan-00008 phase 4), and one stays considering with a trigger: the hot-path copies (measured by plan-00007 phase 6)."
-count: 7
+updated: 2026-12-15T15:00:00+07:00
+summary: "The final audit of crates/ for plan-00002 (rust-verify-harden and security-review) found no medium or higher defect; three low findings were fixed in b3f3782, four more are resolved (a dead SQLite worker and integers in decode errors, plan-00007; the Postgres cleanup deadline, plan-00008 phase 4; the Postgres prepare round trip, plan-00011 phase 1), and one stays considering with a trigger: the SQLite copy of large values."
+count: 8
 ---
 
 # Leftovers of the query execution audit
@@ -50,12 +50,20 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
   resolution: the worker thread sets `Inner::worker_gone` through a drop guard when it ends, a panic included, and the cancel loop stops on it (`crates/kiseri-sqlite/src/driver.rs:481`). Test: `a_cancel_thread_ends_when_the_worker_is_gone` (`crates/kiseri-sqlite/src/driver.rs:559`) kills the worker, aborts a query that never finished while a driver handle is alive, and waits for the cancel thread to free the gate; it fails (5 s timeout) with the new condition removed. `just verify` and `just test-sqlite` green.
   trigger: None, closed.
 
-## Hot-path copies and a prepare round trip
+## The Postgres driver prepared every statement
 
-- status: considering (trigger: a benchmark that shows the cost)
-  area: kiseri-sqlite, kiseri-postgres
-  summary: SQLite clones the SQL and every text or blob parameter to hand them to the worker thread (`crates/kiseri-sqlite/src/driver.rs:377`, `driver.rs:405`, `crates/kiseri-sqlite/src/worker.rs:29`), because the command is `'static` and the trait lends `&CompiledQuery`. Postgres prepares every statement before running it, a round trip per query (`crates/kiseri-postgres/src/driver.rs:410`, `driver.rs:557`, `driver.rs:614`), by the choice recorded in D46 (a bounded cache is a later change). No measurement was taken; these are opportunities, not claims of a speedup.
-  plan: plan-00007 phase 6 measured both with `just bench` (`crates/kiseri-sqlite/tests/bench.rs`, `crates/kiseri-postgres/tests/bench.rs`); nothing was changed on the hot path.
+- status: resolved (2026-12-15, plan-00011 phase 1)
+  area: kiseri-postgres
+  summary: Postgres prepared every statement before running it, a round trip per query, by the choice recorded in D46. plan-00007 phase 6 measured it at about 140 us of 290 us per query on localhost.
+  resolution: each pooled connection keeps a bounded cache of prepared statements (`statement_cache_size`, 100 by default, `0` is off; D68), and a statement the schema outgrew is prepared again. The driver took 311.7 us per run of the repeated select before and 147 to 188 us after, against 131 to 137 us for a client that prepares once (the numbers are below).
+  trigger: None, closed.
+
+## SQLite copies large values
+
+- status: considering (trigger: a workload that binds values of 1 MiB or more at a high rate)
+  area: kiseri-sqlite
+  summary: SQLite clones the SQL and every text or blob parameter to hand them to the worker thread (`crates/kiseri-sqlite/src/driver.rs:377`, `driver.rs:405`, `crates/kiseri-sqlite/src/worker.rs:29`), because the command is `'static` and the trait lends `&CompiledQuery`. No change was made; the copy only matters from 1 MiB up (see the measurements).
+  plan: plan-00007 phase 6 measured both halves with `just bench` (`crates/kiseri-sqlite/tests/bench.rs`, `crates/kiseri-postgres/tests/bench.rs`); plan-00011 changed the Postgres half, and nothing was changed for the SQLite copy.
   measured: Apple M2 Pro (`arm64`), release profile (`cargo test --release`, no LTO), SQLite in memory, Postgres 18.7 in the `kiseri-pgsql-1` container on localhost; microseconds per run, three runs, typical value.
 
   | Case | Through the driver | Directly (`rusqlite`, or the client) | One clone of the parameter |
@@ -66,7 +74,8 @@ Found by the final validation of plan-00002 (phase 11). Scope: `crates/kiseri`, 
   | Postgres, one statement repeated | 285 to 296 | 116 to 126 (prepared once), 259 to 281 (prepared each run) | |
 
   reading: for a small value the driver costs 3.2 us over `rusqlite` and the clone is 0.02 us of that, so the copy is not the cost: the thread hop and the reply channel are. A 1 MiB text or blob adds about 33 us over `rusqlite`, and one clone of it takes 17 us, so about half of the driver's extra time on a large value is the copy. On Postgres the prepare round trip is about 140 us of 290 us per query on localhost, close to half, and the driver adds about 20 us (compile, pool) over the client that prepares each run; a cache that skips the prepare would roughly halve the latency of a repeated statement here and save one round trip anywhere.
-  trigger: a workload that binds values of 1 MiB or more at a high rate (the SQLite copy is half of its overhead), or any workload of many short statements on Postgres, where the prepare is about half the per-query time (the bounded statement cache of D46). Re-run `just bench` on the target machine first.
+  after: plan-00011 phase 1 added the bounded statement cache (D68) and re-ran `just bench` (same machine and container; the cache-off column is new): the driver took 311.7 us before and 147 to 188 us after, 296 to 310 us with `statement_cache_size(0)`, against 131 to 137 us for a client that prepares once and 292 to 320 us for one that prepares each run, so a repeated statement now costs about what a prepared client does.
+  trigger: a workload that binds values of 1 MiB or more at a high rate (the SQLite copy is half of its overhead). Re-run `just bench` on the target machine first.
 
 ## Decode errors echo an integer
 

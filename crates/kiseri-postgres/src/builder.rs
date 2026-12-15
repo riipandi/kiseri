@@ -10,7 +10,7 @@ use tokio_postgres::Config;
 
 use crate::driver::PostgresDriver;
 use crate::error::map_error;
-use crate::pool::{Connect, Manager, Pool};
+use crate::pool::{Connect, DEFAULT_HEALTH_CHECK_AFTER, DEFAULT_STATEMENT_CACHE_SIZE, Manager, Pool};
 use crate::runtime::Runtime;
 
 /// How long a query waits for a free connection and a new connection takes to open, unless the
@@ -23,7 +23,8 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 /// A [`Runtime`] is required, unless the `runtime-tokio` feature is on and you call
 /// [`PostgresDriver::connect`] instead. Everything else has a default: the pool size `deadpool`
 /// picks (four connections per CPU), five seconds for a query to wait for a free connection, five
-/// seconds for a connection to open, and no TLS.
+/// seconds for a connection to open, a cache of 100 prepared statements per connection, a health
+/// check of a connection that sat idle for 30 seconds, and no TLS.
 ///
 /// Since v0.1.0.
 #[must_use]
@@ -32,6 +33,8 @@ pub struct PostgresDriverBuilder {
     max_size: Option<usize>,
     wait_timeout: Duration,
     connect_timeout: Duration,
+    statement_cache_size: usize,
+    health_check_after: Option<Duration>,
     tls: Option<Box<dyn Connect>>,
     runtime: Option<Arc<dyn Runtime>>,
 }
@@ -43,6 +46,8 @@ impl fmt::Debug for PostgresDriverBuilder {
             .field("max_size", &self.max_size)
             .field("wait_timeout", &self.wait_timeout)
             .field("connect_timeout", &self.connect_timeout)
+            .field("statement_cache_size", &self.statement_cache_size)
+            .field("health_check_after", &self.health_check_after)
             .field("tls", &self.tls.is_some())
             .field("runtime", &self.runtime)
             .finish_non_exhaustive()
@@ -56,6 +61,8 @@ impl PostgresDriverBuilder {
             max_size: None,
             wait_timeout: DEFAULT_TIMEOUT,
             connect_timeout: DEFAULT_TIMEOUT,
+            statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
+            health_check_after: Some(DEFAULT_HEALTH_CHECK_AFTER),
             tls: None,
             runtime: None,
         }
@@ -91,6 +98,42 @@ impl PostgresDriverBuilder {
     /// Since v0.1.0.
     pub fn connect_timeout(mut self, timeout: Duration) -> Self {
         self.connect_timeout = timeout;
+        self
+    }
+
+    /// How many prepared statements each connection keeps, by SQL text. A statement that runs
+    /// again skips the prepare round trip; when the cache is full, the least recently used
+    /// statement is closed on the server. The default is 100. `0` turns the cache off, so every
+    /// run prepares its statement first, which a proxy that does not keep statements across
+    /// queries (PgBouncer in transaction mode) needs.
+    ///
+    /// A statement the server rejects because the schema changed under it (SQLSTATE `0A000`) is
+    /// dropped from the cache. A query outside a transaction is then prepared again and run once
+    /// more; a stream, or a query inside a transaction (which that error aborts, as any failed
+    /// statement does), returns the error, and the next run prepares afresh. A schema statement
+    /// or raw SQL that returns no columns clears the cache of the connection that ran it.
+    ///
+    /// Since v0.1.0.
+    pub fn statement_cache_size(mut self, size: usize) -> Self {
+        self.statement_cache_size = size;
+        self
+    }
+
+    /// How long a pooled connection may sit idle before the next checkout checks it: an empty
+    /// query that must be answered within the [connect timeout](Self::connect_timeout). A
+    /// connection that fails the check is closed and the pool opens a new one, so a link that died
+    /// without a reset (a firewall that dropped the mapping, a server host that vanished) costs one
+    /// timeout, not the system's minutes of retransmission. The default is 30 s; `None` never
+    /// checks, and a connection is only tested for being open. TCP keepalive from the connection
+    /// string (`keepalives_idle`, `keepalives_interval`, `keepalives_retries`) does the same job
+    /// for a connection that is in use, and this check also covers a Unix socket.
+    ///
+    /// The idle time is counted from the connection's last checkout, so a connection that was
+    /// used for a while may be checked once more than needed. A check is one round trip.
+    ///
+    /// Since v0.1.0.
+    pub fn health_check_after(mut self, after: Option<Duration>) -> Self {
+        self.health_check_after = after;
         self
     }
 
@@ -147,7 +190,9 @@ impl PostgresDriverBuilder {
         }
         let manager = Manager::new(config, runtime)
             .connect_timeout(Some(self.connect_timeout))
-            .wait_timeout(Some(self.wait_timeout));
+            .wait_timeout(Some(self.wait_timeout))
+            .statement_cache_size(self.statement_cache_size)
+            .health_check_after(self.health_check_after);
         #[cfg(feature = "tls")]
         let manager = match self.tls {
             Some(tls) => manager.connector(tls),

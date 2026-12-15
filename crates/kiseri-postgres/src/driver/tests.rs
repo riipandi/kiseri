@@ -11,6 +11,7 @@ use kiseri::driver::{Driver, TransactionSettings};
 use tokio_postgres::config::Host;
 
 use super::{CLEANUP_DEADLINE, Manager, Pool};
+use crate::pool::with_timeout;
 use crate::runtime::Runtime;
 
 /// A TCP proxy to the real server that can go silent: after `stall`, the connections open at that
@@ -139,4 +140,113 @@ async fn a_stalled_cleanup_is_discarded_on_tokio() {
 #[ignore = "needs DATABASE_URL"]
 fn a_stalled_cleanup_is_discarded_on_smol() {
     async_io::block_on(stalled_cleanup_discards_the_client(Arc::new(crate::SmolRuntime::new())));
+}
+
+/// A pool of one behind a stalling proxy, whose manager checks a connection idle for 100 ms and
+/// gives a check one second.
+struct Checked {
+    proxy: Proxy,
+    pool: Pool,
+}
+
+fn checked_pool(runtime: &Arc<dyn Runtime>, health_check_after: Option<Duration>) -> Checked {
+    let real: tokio_postgres::Config = std::env::var("DATABASE_URL")
+        .expect("DATABASE_URL must point at the test database (see .env.example)")
+        .parse()
+        .unwrap();
+    let Some(Host::Tcp(host)) = real.get_hosts().first() else {
+        panic!("DATABASE_URL must name a TCP host");
+    };
+    let proxy = Proxy::start((host.clone(), real.get_ports().first().copied().unwrap_or(5432)));
+    let mut config = tokio_postgres::Config::new();
+    config.host("127.0.0.1").port(proxy.port);
+    config.user(real.get_user().unwrap());
+    if let Some(password) = real.get_password() {
+        config.password(password);
+    }
+    if let Some(database) = real.get_dbname() {
+        config.dbname(database);
+    }
+    let manager = Manager::new(config, Arc::clone(runtime))
+        .connect_timeout(Some(Duration::from_secs(1)))
+        .wait_timeout(Some(Duration::from_secs(5)))
+        .health_check_after(health_check_after);
+    Checked {
+        proxy,
+        pool: Pool::builder(manager).max_size(1).build().unwrap(),
+    }
+}
+
+async fn ask(client: &super::Client) -> String {
+    client
+        .query_one("select 'Hogwarts'", &[])
+        .await
+        .unwrap()
+        .get::<_, String>(0)
+}
+
+async fn an_idle_dead_link_is_replaced_before_it_is_handed_out(runtime: Arc<dyn Runtime>) {
+    let Checked { proxy, pool } = checked_pool(&runtime, Some(Duration::from_millis(100)));
+    assert_eq!(ask(&Manager::checkout(&pool).await.unwrap()).await, "Hogwarts");
+
+    // The link goes silent with no reset while the connection sits idle in the pool.
+    proxy.stall();
+    runtime.sleep(Duration::from_millis(250)).await;
+
+    let started = Instant::now();
+    let fresh = Manager::checkout(&pool).await.unwrap();
+    assert_eq!(ask(&fresh).await, "Hogwarts");
+    let took = started.elapsed();
+    assert!(
+        took >= Duration::from_millis(900),
+        "the check ran out of time too early: {took:?}"
+    );
+    assert!(took < Duration::from_secs(4), "a fresh connection took {took:?}");
+}
+
+async fn without_a_health_check_a_dead_link_is_handed_out(runtime: Arc<dyn Runtime>) {
+    let Checked { proxy, pool } = checked_pool(&runtime, None);
+    assert_eq!(ask(&Manager::checkout(&pool).await.unwrap()).await, "Hogwarts");
+
+    proxy.stall();
+    runtime.sleep(Duration::from_millis(250)).await;
+
+    // The stalled connection is handed out at once, and its first query waits for ever.
+    let started = Instant::now();
+    let stale = Manager::checkout(&pool).await.unwrap();
+    assert!(started.elapsed() < Duration::from_millis(500));
+    let answer = with_timeout(&*runtime, Some(Duration::from_secs(1)), ask(&stale)).await;
+    assert!(answer.is_none(), "a stalled connection answered");
+}
+
+#[cfg(feature = "runtime-tokio")]
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn an_idle_dead_link_is_replaced_on_tokio() {
+    an_idle_dead_link_is_replaced_before_it_is_handed_out(Arc::new(crate::TokioRuntime::new())).await;
+}
+
+#[cfg(feature = "runtime-smol")]
+#[test]
+#[ignore = "needs DATABASE_URL"]
+fn an_idle_dead_link_is_replaced_on_smol() {
+    async_io::block_on(an_idle_dead_link_is_replaced_before_it_is_handed_out(Arc::new(
+        crate::SmolRuntime::new(),
+    )));
+}
+
+#[cfg(feature = "runtime-tokio")]
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn no_health_check_hands_out_a_dead_link_on_tokio() {
+    without_a_health_check_a_dead_link_is_handed_out(Arc::new(crate::TokioRuntime::new())).await;
+}
+
+#[cfg(feature = "runtime-smol")]
+#[test]
+#[ignore = "needs DATABASE_URL"]
+fn no_health_check_hands_out_a_dead_link_on_smol() {
+    async_io::block_on(without_a_health_check_a_dead_link_is_handed_out(Arc::new(
+        crate::SmolRuntime::new(),
+    )));
 }

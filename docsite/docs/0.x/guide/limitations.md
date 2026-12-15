@@ -29,8 +29,8 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 
 ## Postgres driver
 
-- **Every statement is prepared before it runs.** That costs one extra round trip per query. There is no statement cache yet.
-- **A connection that dies while idle is not detected.** The pool hands it out, and the first query on it waits until the operating system gives up. `SmolRuntime` turns on no TCP keepalive.
+- **A schema change can fail one query inside a transaction.** Each connection caches its prepared statements. Outside a transaction a statement the schema outgrew (a `select *` after `add column`) is prepared again and run once more; inside one the server aborts the transaction, and the next run prepares afresh. See [Prepared statements](/guide/drivers/official/postgres#prepared-statements).
+- **A connection that dies while idle costs one timeout.** A connection idle for 30 seconds is tested with an empty query before the pool hands it out, and a dead one is replaced after the connect timeout. A connection that dies between two queries of a busy pool is found by the query, or by the TCP keepalive of the connection string. See [Idle and dead connections](/guide/drivers/official/postgres#idle-and-dead-connections).
 - **`SmolRuntime` runs each background task on its own thread.** The number of threads is bounded by the pool size, which is fine for an application, not for thousands of connections.
 - **TLS needs `sslmode=require` to be strict.** The default `prefer` falls back to plain text when the server does not offer TLS. See [Postgres driver](/guide/drivers/official/postgres#tls).
 

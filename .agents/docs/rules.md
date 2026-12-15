@@ -43,6 +43,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 - Approved so far (owner, 2026-12-11), each landing with the first code that uses it:
   - Drivers: `tokio-postgres` and `deadpool` (core, no runtime; `kiseri-postgres`), `rusqlite` (`kiseri-sqlite`), `turso` (`kiseri-turso`), `libsql` (`kiseri-libsql`); `tokio` for `kiseri-postgres` and `kiseri-cli`, and as a dev-dependency of `kiseri-sqlite` for the README doc test (owner, 2026-12-12).
   - Runtimes for `kiseri-postgres` (owner, 2026-12-14): `async-io` and `async-net`, optional behind `runtime-smol`; `deadpool` (core) replaced `deadpool-postgres`, which is removed.
+  - `socket2` for `kiseri-postgres` (owner, 2026-12-15): optional behind `runtime-tokio` and `runtime-smol`, at the version `tokio` already locks, with its `all` feature; both runtimes use it to apply the keepalive and user timeout settings of the connection string.
   - Core: `thiserror`, `futures-core`; feature-gated `jiff`, `uuid`, `serde_json`, `tracing`; `sha2` for migration checksums.
   - Macros: `syn` 3, `quote`, `proc-macro2` (`kiseri-macros`).
   - CLI: `clap` (derive), `clap_complete`, `toml`, `serde`, and `serde_json` (writes the JSON of `kiseri sql`; owner, 2026-12-14). `kiseri-cli` turns on the `json`, `uuid`, and `jiff` features of `kiseri` and `kiseri-postgres` so Postgres columns of those types print. `.env` files are read by kiseri's own parser, not `dotenvy`.

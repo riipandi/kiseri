@@ -22,11 +22,19 @@ use tokio_postgres::config::{Host, LoadBalanceHosts, TargetSessionAttrs};
 #[cfg(feature = "tls")]
 use tokio_postgres::tls::MakeTlsConnect;
 use tokio_postgres::tls::{NoTls, TlsConnect};
-use tokio_postgres::{CancelToken, Client as PgClient, Config, Error as PgError, SimpleQueryMessage};
+use tokio_postgres::{CancelToken, Client as PgClient, Config, Error as PgError, SimpleQueryMessage, Statement};
 
 use kiseri::driver::BoxFuture;
 
-use crate::runtime::{Runtime, Socket};
+use crate::runtime::{Runtime, Socket, TcpOptions};
+use crate::statement_cache::Cache;
+
+/// How long a connection sits idle before the next checkout checks it, unless the builder says
+/// otherwise.
+pub(crate) const DEFAULT_HEALTH_CHECK_AFTER: Duration = Duration::from_secs(30);
+
+/// How many prepared statements a connection keeps unless the builder says otherwise.
+pub(crate) const DEFAULT_STATEMENT_CACHE_SIZE: usize = 100;
 
 /// A pool of Postgres connections opened through a [`Manager`].
 pub(crate) type Pool = managed::Pool<Manager>;
@@ -210,10 +218,41 @@ enum Address {
     Unix(PathBuf),
 }
 
-/// A pooled connection: the client and where it connected, which a cancel request needs.
+/// A pooled connection: the client, where it connected (which a cancel request needs), and the
+/// statements prepared on it.
 pub(crate) struct PooledClient {
     client: PgClient,
     pub(crate) target: Target,
+    statements: Cache<Statement>,
+}
+
+impl PooledClient {
+    /// The statement for `sql`, prepared on the first call and kept for the next ones, up to the
+    /// cache's size.
+    pub(crate) async fn prepare_cached(&self, sql: &str) -> Result<Statement, PgError> {
+        if let Some(statement) = self.statements.get(sql) {
+            return Ok(statement);
+        }
+        let statement = self.client.prepare(sql).await?;
+        self.statements.insert(sql, statement.clone());
+        Ok(statement)
+    }
+
+    /// The raw client and the cache as two borrows, so a `Transaction` can hold the client while
+    /// a failed bind still evicts its statement.
+    pub(crate) fn split(&mut self) -> (&mut PgClient, &Cache<Statement>) {
+        (&mut self.client, &self.statements)
+    }
+
+    /// Drops the cached statement for `sql`, which the server no longer accepts.
+    pub(crate) fn forget_statement(&self, sql: &str) {
+        self.statements.remove(sql);
+    }
+
+    /// Drops every cached statement, after a change to the schema.
+    pub(crate) fn forget_statements(&self) {
+        self.statements.clear();
+    }
 }
 
 impl fmt::Debug for PooledClient {
@@ -241,15 +280,20 @@ impl DerefMut for PooledClient {
 
 /// Opens, checks, and closes the pool's connections.
 ///
-/// A connection that is not closed is "recycled" by checking that it is still open: no query is
-/// sent, so a link that died without a reset is only found by the next query.
+/// A connection that is not closed is "recycled" before it is handed out: when it has sat idle for
+/// `health_check_after`, an empty query proves the link still answers; a younger one is only
+/// checked for being open.
 pub(crate) struct Manager {
     config: Config,
     runtime: Arc<dyn Runtime>,
+    tcp: TcpOptions,
     tls: Box<dyn Connect>,
     connect_timeout: Option<Duration>,
     wait_timeout: Option<Duration>,
-    /// How many `create` calls are running, so a waiter's timer does not cut a connection short.
+    statement_cache_size: usize,
+    health_check_after: Option<Duration>,
+    /// How many `create` calls and health checks are running, so a waiter's timer does not cut a
+    /// connection short.
     creating: AtomicUsize,
 }
 
@@ -260,6 +304,8 @@ impl fmt::Debug for Manager {
             .field("runtime", &self.runtime)
             .field("connect_timeout", &self.connect_timeout)
             .field("wait_timeout", &self.wait_timeout)
+            .field("statement_cache_size", &self.statement_cache_size)
+            .field("health_check_after", &self.health_check_after)
             .finish_non_exhaustive()
     }
 }
@@ -269,11 +315,14 @@ impl Manager {
     /// the wait for a free connection.
     pub(crate) fn new(config: Config, runtime: Arc<dyn Runtime>) -> Self {
         Self {
+            tcp: TcpOptions::from_config(&config),
             config,
             runtime,
             tls: Box::new(Plain),
             connect_timeout: None,
             wait_timeout: None,
+            statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
+            health_check_after: None,
             creating: AtomicUsize::new(0),
         }
     }
@@ -291,6 +340,21 @@ impl Manager {
     #[must_use]
     pub(crate) fn wait_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.wait_timeout = timeout;
+        self
+    }
+
+    /// How long a connection sits idle before the next checkout sends it a query to prove the link
+    /// still answers; `None` never checks.
+    #[must_use]
+    pub(crate) fn health_check_after(mut self, after: Option<Duration>) -> Self {
+        self.health_check_after = after;
+        self
+    }
+
+    /// How many prepared statements each connection keeps; `0` prepares on every run.
+    #[must_use]
+    pub(crate) fn statement_cache_size(mut self, size: usize) -> Self {
+        self.statement_cache_size = size;
         self
     }
 
@@ -316,7 +380,7 @@ impl Manager {
 
     async fn open(&self, target: &Target) -> io::Result<Socket> {
         match &target.address {
-            Address::Tcp(host) => self.runtime.connect_tcp(host, target.port).await,
+            Address::Tcp(host) => self.runtime.connect_tcp(host, target.port, &self.tcp).await,
             #[cfg(unix)]
             Address::Unix(dir) => {
                 let socket = dir.join(format!(".s.PGSQL.{}", target.port));
@@ -373,7 +437,11 @@ impl Manager {
 
     async fn attempt(&self, target: Target) -> Result<PooledClient, ConnectError> {
         match with_timeout(&*self.runtime, self.connect_limit(), self.open_client(target)).await {
-            Some(opened) => opened.map(|(client, target)| PooledClient { client, target }),
+            Some(opened) => opened.map(|(client, target)| PooledClient {
+                client,
+                target,
+                statements: Cache::new(self.statement_cache_size),
+            }),
             None => Err(ConnectError::TimedOut),
         }
     }
@@ -485,11 +553,26 @@ impl managed::Manager for Manager {
         Err(last.unwrap_or(ConnectError::Config("no server to connect to".to_owned())))
     }
 
-    async fn recycle(&self, client: &mut PooledClient, _: &Metrics) -> RecycleResult<ConnectError> {
+    async fn recycle(&self, client: &mut PooledClient, metrics: &Metrics) -> RecycleResult<ConnectError> {
         if client.is_closed() {
             return Err(RecycleError::message("connection closed"));
         }
-        Ok(())
+        // `last_used` counts from the last checkout, so it can only overstate the idle time: a
+        // connection used for a while is checked once more than needed, never once too few.
+        if !self
+            .health_check_after
+            .is_some_and(|after| metrics.last_used() >= after)
+        {
+            return Ok(());
+        }
+        // Counted with `create`: the wait for a free connection must not give up on a check that
+        // the connect timeout already bounds.
+        let _checking = Creating::new(&self.creating);
+        match with_timeout(&*self.runtime, self.connect_limit(), client.simple_query("")).await {
+            Some(Ok(_)) => Ok(()),
+            Some(Err(error)) => Err(RecycleError::Backend(ConnectError::Postgres(error))),
+            None => Err(RecycleError::message("the health check timed out")),
+        }
     }
 }
 
@@ -554,7 +637,7 @@ mod tests {
                 Box::pin(std::future::pending())
             }
         }
-        fn connect_tcp<'a>(&'a self, _: &'a str, _: u16) -> BoxFuture<'a, io::Result<Socket>> {
+        fn connect_tcp<'a>(&'a self, _: &'a str, _: u16, _: &'a TcpOptions) -> BoxFuture<'a, io::Result<Socket>> {
             Box::pin(std::future::pending())
         }
         fn connect_unix<'a>(&'a self, _: &'a std::path::Path) -> BoxFuture<'a, io::Result<Socket>> {

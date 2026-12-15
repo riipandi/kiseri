@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (95)</summary>
+<summary>All changes (99)</summary>
 
 **General**
 
@@ -136,6 +136,10 @@ Everything here is in the repository and not published yet. You can build querie
 - Add the `tls` feature (off by default). It takes a connector from `postgres-native-tls` or `tokio-postgres-rustls`, secures the cancel request as well, and leaves `sslmode` in the connection string in charge of how strict TLS is. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
 - Add an advisory lock for migrations, polled with `pg_try_advisory_lock` so a waiting migrator cannot deadlock one that runs `create index concurrently`. A wait of an hour ends in `MigrationError::LockTimeout`. ([#12](https://github.com/riipandi/kiseri/pull/12), [#15](https://github.com/riipandi/kiseri/pull/15))
 - Breaking: replace `PostgresDriver::from_pool(pool)` with `PostgresDriver::builder(url)`. The pool is Kiseri's own, on `deadpool`'s core and the `Runtime` trait, so no third-party pool type is part of the API and `deadpool-postgres` is gone. ([#25](https://github.com/riipandi/kiseri/pull/25), [#31](https://github.com/riipandi/kiseri/pull/31))
+- Add `PostgresDriverBuilder::statement_cache_size`, a bounded cache of prepared statements for each connection (100 by default, `0` turns it off), so a repeated statement skips the prepare round trip. A statement the schema outgrew is prepared again. See [Postgres driver](/guide/drivers/official/postgres#prepared-statements). ([#39](https://github.com/riipandi/kiseri/pull/39))
+- Add `PostgresDriverBuilder::health_check_after`, which sends an empty query to a pooled connection that sat idle for 30 seconds (the default) before handing it out, so a dead link costs one timeout and a new connection instead of a hung query. See [Postgres driver](/guide/drivers/official/postgres#idle-and-dead-connections). ([#39](https://github.com/riipandi/kiseri/pull/39))
+- Change the connection string's `keepalives`, `keepalives_idle`, `keepalives_interval`, `keepalives_retries`, and `tcp_user_timeout` to take effect on both runtimes. They were parsed and ignored, and `SmolRuntime` set no keepalive. ([#39](https://github.com/riipandi/kiseri/pull/39))
+- Breaking: add a third argument to `Runtime::connect_tcp`, a `TcpOptions` with the keepalive and user timeout settings of the connection string. A custom `Runtime` takes it and applies what it can. ([#39](https://github.com/riipandi/kiseri/pull/39))
 - Change the background cleanup task (a rollback, a cancel) to have a 30 second deadline. A stalled connection is closed and never goes back to the pool. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
 
 **Turso/libSQL**

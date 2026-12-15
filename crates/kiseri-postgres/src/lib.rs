@@ -47,6 +47,8 @@ mod error;
 mod pool;
 #[cfg(feature = "driver")]
 mod runtime;
+#[cfg(feature = "driver")]
+mod statement_cache;
 
 #[cfg(feature = "driver")]
 pub use builder::PostgresDriverBuilder;
@@ -60,4 +62,4 @@ pub use runtime::SmolRuntime;
 #[cfg(feature = "runtime-tokio")]
 pub use runtime::TokioRuntime;
 #[cfg(feature = "driver")]
-pub use runtime::{Runtime, Socket};
+pub use runtime::{Runtime, Socket, TcpOptions};

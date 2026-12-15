@@ -18,6 +18,8 @@ tokio-postgres = { workspace = true, optional = true }
 deadpool = { workspace = true, optional = true }
 # The `AsyncRead` and `AsyncWrite` traits of `Socket`; the runtime itself is behind `runtime-tokio`.
 tokio = { workspace = true, optional = true }
+# The TCP keepalive and user timeout of a connection (`TcpOptions`), applied to a socket by either runtime.
+socket2 = { workspace = true, optional = true }
 async-io = { workspace = true, optional = true }
 async-net = { workspace = true, optional = true }
 
@@ -38,9 +40,9 @@ default = ["driver", "runtime-tokio"]
 # pulls in no database client.
 driver = ["dep:tokio-postgres", "dep:deadpool", "dep:tokio", "dep:futures-core"]
 # `TokioRuntime`, the tokio services behind the `Runtime` trait. On by default.
-runtime-tokio = ["driver", "tokio/rt", "tokio/net", "tokio/time"]
+runtime-tokio = ["driver", "dep:socket2", "tokio/rt", "tokio/net", "tokio/time"]
 # `SmolRuntime`, the same services on `async-io` and `async-net`. Additive with `runtime-tokio`.
-runtime-smol = ["driver", "dep:async-io", "dep:async-net"]
+runtime-smol = ["driver", "dep:socket2", "dep:async-io", "dep:async-net"]
 # `PostgresDriverBuilder::tls`, which takes a connector from a crate such as `postgres-native-tls` or
 # `tokio-postgres-rustls`. The `MakeTlsConnect` trait is behind `tokio-postgres`'s `runtime` feature,
 # which compiles tokio's `net` and `time` (a tokio runtime is not started). Off by default.

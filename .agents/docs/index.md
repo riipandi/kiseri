@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-15T04:10:00+07:00
+updated: 2026-12-15T15:00:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,13 +14,15 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K73), decision records (D1 to D67) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K73), decision records (D1 to D68) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
 | Path | What it holds |
 | --- | --- |
 | `archive/plan-00007-open-issue-items.md` | done (2026-12-15; phase 4 moved to plan-00008): settled the open items of issues 1, 2, and 4 (unary minus spacing, decode error text, dead SQLite worker cancel threads, `DatabaseMetadataOptions::migration_table`, hot-path timings with `just bench`); final validation green. |
+| `archive/plan-00011-postgres-statement-cache-and-liveness.md` | done (2026-12-15, final validation green): a bounded prepared-statement cache per Postgres connection with a recovery for a statement the schema outgrew, the connection string's keepalive and `tcp_user_timeout` settings applied on both runtimes through `socket2` and a public `TcpOptions`, and a health check of a connection that sat idle (D68, K73); issue-00007 resolved, issue-00002's Postgres half resolved. |
+| `archive/issue-00007-postgres-connection-liveness.md` | resolved: an idle pooled connection whose link died silently was handed out and its first query hung; keepalive settings from the connection string on both runtimes plus a health check before handing it out (plan-00011 phases 2 and 3). |
 | `archive/plan-00008-runtime-agnostic-postgres.md` | done (2026-12-15, final validation green): `kiseri-postgres` runs on any async runtime through a public `Runtime` trait (tokio default, smol built in), `deadpool`'s core with kiseri's own manager in place of `deadpool-postgres`, a builder in place of `from_pool`, a `tls` feature, bounded timeouts, the cleanup deadline moved from plan-00007, and the conformance suite on both runtimes (D67, K73). |
 | `archive/plan-00010-docsite-revamp.md` | done (2026-12-15, final validation green): docs versioned from `0.x` with a switcher, release notes on the docsite in place of `CHANGELOG.md` (deleted), a tighter docs layout with a compact/wide toggle, a redesigned landing page, and a Limitations page; owner picks decided 2026-12-15. |
 | `archive/plan-00009-and-where-and-kebab-markers.md` | done (2026-12-15, final validation green): `where_`, `where_ref`, `where_expr` become `and_where`, `and_where_ref`, `and_where_expr` (no `or_where`, no alias), and SQL migration markers become `-- +kiseri-up`, `-down`, `-no-transaction`, `-statement-begin`, `-statement-end`, with old markers a parse error naming the new one; emitted SQL unchanged; owner decided 2026-12-14. |
@@ -35,8 +37,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 3 landed (Phase 3, the CLI, by plan-00004); RI-6 and RI-7 are parked from Phase 3. |
-| `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), one item open with a trigger (the hot-path copies, measured by `just bench`, numbers in the file). Open. |
-| `issues/issue-00007-postgres-connection-liveness.md` | considering: `SmolRuntime` sets no TCP keepalive, `tcp_user_timeout` and `keepalives_idle` are applied on neither runtime, and `recycle` only checks `is_closed`, so a silently dead idle connection is handed out and the first query hangs (found by plan-00008 phase 3; the behavior predates it). |
+| `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), the Postgres prepare round trip resolved (plan-00011 phase 1, D68), one item open with a trigger (the SQLite copy of values of 1 MiB and up, measured by `just bench`, numbers in the file). Open. |
 | `handover/handover-00010-docsite-revamp.md` | done: what plan-00010 landed per commit (versioned docs, release notes in place of `CHANGELOG.md`, the width toggle, the landing page, a Limitations page, the README revamp), the ledger moves, and the traps (the default version's switcher entry drops a path segment; Rspress lists h3 and h4 in the outline; `theme/` is not type-checked). |
 | `archive/handover-00009-runtime-agnostic-postgres.md` | partial, superseded by handover-00010 (plan-00008 is archived and done; issue-00002 and issue-00007 stay open): what plan-00008 phases 5 to 7 landed per commit (the conformance suite on smol, the docsite and READMEs, D67, K73), the ledger moves (RI-3 and RI-4 landed, handover-00008 archived), open threads (phase 8, the final validation; issue-00002 and issue-00007; the untested live TLS handshake), and the traps (a raw client on the smol thread needs the background runtime; a runtime-gated test breaks `just hack`). |
 | `archive/handover-00008-and-where-and-kebab-markers.md` | partial, superseded by handover-00009 (plan-00009 is archived and done): what plan-00009 landed per commit (phases 1 to 4: `and_where` and the kebab-case markers, K72, D8, D37), the ledger moves, and the traps (the stale-name grep matches the new names; `grep` skips hidden directories; markers are lowercase). |
