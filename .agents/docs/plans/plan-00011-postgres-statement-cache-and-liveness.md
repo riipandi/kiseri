@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T12:00:00+07:00
-updated: 2026-12-15T13:40:00+07:00
+updated: 2026-12-15T14:10:00+07:00
 phases:
     - id: 1
       title: A bounded statement cache per connection
@@ -15,7 +15,9 @@ phases:
 
     - id: 3
       title: A health check for a connection that sat idle
-      status: pending
+      status: done
+      note: "2026-12-15T14:10:00+07:00: Manager::recycle drops a closed client and sends simple_query(\"\") to one idle for at least health_check_after (30 s by default, PostgresDriverBuilder::health_check_after(Option<Duration>), None is off), raced against connect_limit() (builder connect_timeout, 5 s) through Runtime::sleep; idle time is deadpool 0.13.1 Metrics::last_used, which counts from the last checkout (verified in pool.rs try_recycle), so it only overstates idle time; the check is counted in Manager::creating so the wait timeout does not return ConnectionBusy during it; tests with the stalling proxy of driver/tests.rs on tokio and smol: a checkout after the idle time gets a fresh connection within the connect timeout, with None the dead connection is handed out and its query does not answer; rust-verify-harden pass (no guard across await, cache bounded, no new unwrap outside tests, no SQL or boundary change); just verify, hack, test-sqlite, test-pg x3 (436 each) green; D68, D67, K73, rust.md"
+
     - id: 4
       title: Docsite sync
       status: pending

@@ -29,6 +29,10 @@ use kiseri::driver::BoxFuture;
 use crate::runtime::{Runtime, Socket, TcpOptions};
 use crate::statement_cache::Cache;
 
+/// How long a connection sits idle before the next checkout checks it, unless the builder says
+/// otherwise.
+pub(crate) const DEFAULT_HEALTH_CHECK_AFTER: Duration = Duration::from_secs(30);
+
 /// How many prepared statements a connection keeps unless the builder says otherwise.
 pub(crate) const DEFAULT_STATEMENT_CACHE_SIZE: usize = 100;
 
@@ -276,8 +280,9 @@ impl DerefMut for PooledClient {
 
 /// Opens, checks, and closes the pool's connections.
 ///
-/// A connection that is not closed is "recycled" by checking that it is still open: no query is
-/// sent, so a link that died without a reset is only found by the next query.
+/// A connection that is not closed is "recycled" before it is handed out: when it has sat idle for
+/// `health_check_after`, an empty query proves the link still answers; a younger one is only
+/// checked for being open.
 pub(crate) struct Manager {
     config: Config,
     runtime: Arc<dyn Runtime>,
@@ -286,7 +291,9 @@ pub(crate) struct Manager {
     connect_timeout: Option<Duration>,
     wait_timeout: Option<Duration>,
     statement_cache_size: usize,
-    /// How many `create` calls are running, so a waiter's timer does not cut a connection short.
+    health_check_after: Option<Duration>,
+    /// How many `create` calls and health checks are running, so a waiter's timer does not cut a
+    /// connection short.
     creating: AtomicUsize,
 }
 
@@ -298,6 +305,7 @@ impl fmt::Debug for Manager {
             .field("connect_timeout", &self.connect_timeout)
             .field("wait_timeout", &self.wait_timeout)
             .field("statement_cache_size", &self.statement_cache_size)
+            .field("health_check_after", &self.health_check_after)
             .finish_non_exhaustive()
     }
 }
@@ -314,6 +322,7 @@ impl Manager {
             connect_timeout: None,
             wait_timeout: None,
             statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
+            health_check_after: None,
             creating: AtomicUsize::new(0),
         }
     }
@@ -331,6 +340,14 @@ impl Manager {
     #[must_use]
     pub(crate) fn wait_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.wait_timeout = timeout;
+        self
+    }
+
+    /// How long a connection sits idle before the next checkout sends it a query to prove the link
+    /// still answers; `None` never checks.
+    #[must_use]
+    pub(crate) fn health_check_after(mut self, after: Option<Duration>) -> Self {
+        self.health_check_after = after;
         self
     }
 
@@ -536,11 +553,26 @@ impl managed::Manager for Manager {
         Err(last.unwrap_or(ConnectError::Config("no server to connect to".to_owned())))
     }
 
-    async fn recycle(&self, client: &mut PooledClient, _: &Metrics) -> RecycleResult<ConnectError> {
+    async fn recycle(&self, client: &mut PooledClient, metrics: &Metrics) -> RecycleResult<ConnectError> {
         if client.is_closed() {
             return Err(RecycleError::message("connection closed"));
         }
-        Ok(())
+        // `last_used` counts from the last checkout, so it can only overstate the idle time: a
+        // connection used for a while is checked once more than needed, never once too few.
+        if !self
+            .health_check_after
+            .is_some_and(|after| metrics.last_used() >= after)
+        {
+            return Ok(());
+        }
+        // Counted with `create`: the wait for a free connection must not give up on a check that
+        // the connect timeout already bounds.
+        let _checking = Creating::new(&self.creating);
+        match with_timeout(&*self.runtime, self.connect_limit(), client.simple_query("")).await {
+            Some(Ok(_)) => Ok(()),
+            Some(Err(error)) => Err(RecycleError::Backend(ConnectError::Postgres(error))),
+            None => Err(RecycleError::message("the health check timed out")),
+        }
     }
 }
 
