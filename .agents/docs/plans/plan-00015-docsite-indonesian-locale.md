@@ -9,12 +9,12 @@ phases:
       note: b87c775
     - id: 2
       title: Localized theme and the Indonesian landing page
-      status: in_progress
-      note: —
+      status: committed
+      note: 5071f2f
     - id: 3
       title: Indonesian guide pages
-      status: pending
-      note: —
+      status: committed
+      note: this commit
     - id: 4
       title: Locale parity check in CI
       status: pending

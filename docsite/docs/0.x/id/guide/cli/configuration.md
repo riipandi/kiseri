@@ -1,0 +1,104 @@
+---
+title: Konfigurasi
+description: Tulis kiseri.toml dengan init, setiap key beserta defaultnya, cara file config, file .env, dan URL database ditemukan, serta URL mana yang didukung.
+---
+
+# Konfigurasi
+
+:::warning Belum dirilis
+Perintah di halaman ini sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
+:::
+
+## init {#init}
+
+Menulis `kiseri.toml` ke working directory (atau direktori `--dir`) dan membuat `migrations/` kalau belum ada. Setiap key di file itu dikomentari dan menampilkan defaultnya. `init` tidak pernah menimpa: kalau `kiseri.toml` sudah ada, ia gagal dan tidak menyentuh apa pun. Ia tidak membaca konfigurasi apa pun, jadi `kiseri.toml` yang rusak di atas tree tidak bisa menghalanginya.
+
+## Konfigurasi
+
+`kiseri.toml` bersifat opsional, begitu juga setiap key di dalamnya. Blok di bawah mendaftar setiap key dengan nilai defaultnya. `kiseri init` menulis baris yang sama dengan `#` di depan masing-masing, jadi file itu awalnya tidak melakukan apa-apa.
+
+```toml title="kiseri.toml"
+database_url = "${DATABASE_URL}"
+
+[migrations]
+dir = "migrations"
+table = "kiseri_migration"
+naming = "sequential"
+allow_unordered = false
+runner = "cargo run --bin migrate --"
+
+[seeds]
+dir = "seeds"
+
+[schema]
+output = "src/schema.rs"
+```
+
+| Key | Default | Artinya |
+| --- | --- | --- |
+| `database_url` | tidak ada | Database yang dihubungi. Lihat [URL database](#the-database-url) |
+| `[migrations] dir` | `migrations` | Folder file migration |
+| `[migrations] table` | `kiseri_migration` | Tabel yang mencatat migration yang sudah diterapkan. `schema.table` diperbolehkan |
+| `[migrations] naming` | `sequential` | Cara `migration:create` memberi versi pada file: `sequential` atau `timestamp` |
+| `[migrations] allow_unordered` | `false` | Terima migration tertunda yang urutannya sebelum yang sudah diterapkan, seperti `--allow-unordered` |
+| `[migrations] runner` | tidak ada | Perintah yang menjalankan [migration Rust](/guide/cli/migrations#rust-migrations) |
+| `[seeds] dir` | `seeds` | Folder file seed |
+| `[schema] output` | `src/schema.rs` | File yang ditulis [`schema:generate`](/guide/cli/schema) |
+
+Key yang tidak dikenal adalah error, jadi salah ketik seperti `databse_url` tidak pernah diam-diam jatuh ke default. Error parse menyebut baris dan jenis masalahnya (`line 2: unknown field`), dan tidak pernah mencetak baris atau nilai apa pun darinya, yang bisa saja berupa URL koneksi.
+
+### Menemukan file
+
+`kiseri` memakai `kiseri.toml` terdekat di working directory atau di atasnya, seperti rustfmt, dan `-c <file>` menyebutkan file lain sebagai gantinya. Sebuah Cargo workspace bisa berisi beberapa app, masing-masing dengan `kiseri.toml` sendiri, dan `-D <dir>` (`--dir`) memulai di salah satunya dari root. Setiap path relatif di config, dan file `.env`, dihitung dari folder yang berisi `kiseri.toml`, bukan dari working directory. Tanpa file config, working directory yang menggantikannya.
+
+### `${VAR}`
+
+Setiap nilai string boleh membaca environment dengan `${NAME}`. `kiseri` mencari di environment process dulu, lalu di `.env` di sebelah config; dengan `--env-file`, di file itu dulu, lalu di environment process. Variabel yang tidak di-set di keduanya adalah error yang menyebut namanya. `$` yang tidak diikuti `{` dibiarkan apa adanya, karena password mengandungnya. Tidak ada sintaks nilai default. `database_url` hanya di-expand ketika sebuah perintah terhubung, jadi variabel yang belum di-set di sana tidak menghalangi `migration:create`.
+
+```toml
+database_url = "sqlite:${DB_FILE}"
+```
+
+### File `.env`
+
+`kiseri` membaca satu `.env`, yang di sebelah config, dengan parser kecilnya sendiri. Environment process menang atasnya. Aturannya:
+
+- Satu `KEY=VALUE` per baris. Awalan `export` diperbolehkan.
+- `#` memulai komentar hanya di awal baris. Di nilai tanpa kutip, ia tetap menjadi bagian nilai, dan nilai berjalan sampai akhir baris.
+- Nilai dengan kutip tunggal bersifat literal. Nilai dengan kutip ganda memahami `\n`, `\"`, dan `\\`.
+- Tidak ada interpolasi dan tidak ada nilai multi-baris. Assignment terakhir untuk sebuah nama menang.
+- Baris yang rusak adalah error yang menyebut nomor barisnya dan tidak pernah menampilkan nilainya.
+
+### Menyebut file env {#naming-an-env-file}
+
+`--env-file <FILE>` memuat file itu, bukan `.env` di sebelah config, dan flag ini menang: variabel di file mengalahkan variabel yang sama di environment process, jadi satu shell bisa menjalankan app yang sama terhadap beberapa database (`kiseri --env-file staging.env migration:run`). File memakai format yang sama dengan `.env`. Path relatif dihitung dari working directory, setelah `-D`, seperti `-c`. Berbeda dengan `.env` default yang boleh tidak ada, file yang kamu sebut harus ada dan bisa dibaca; kalau tidak, error menyebut path-nya. Nama yang tidak ada di file tetap berasal dari environment process. `--database-url` dan `database_url` di `kiseri.toml` tetap lebih dulu untuk URL, `init` dan `completions` mengabaikan flag ini, dan [runner migration Rust](/guide/cli/migrations#rust-migrations) menerima file itu lewat path absolutnya.
+
+## URL database {#the-database-url}
+
+Perintah yang terhubung mengambil URL dari yang pertama di antara ini:
+
+1. `--database-url <URL>`
+2. `database_url` di `kiseri.toml`, setelah expansion `${VAR}`
+3. `DATABASE_URL` di environment process
+4. `DATABASE_URL` di `.env` di sebelah config
+
+Dengan `--env-file`, file itu menggantikan `.env` dan pindah ke depan environment process: nomor 3 adalah file, nomor 4 adalah environment process.
+
+Tanpa satu pun dari itu, perintah yang butuh database gagal dan mendaftar keempat tempat ini.
+
+Skema memilih driver:
+
+| URL | Database |
+| --- | --- |
+| `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres |
+| `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | File SQLite. Path relatif dihitung dari direktori config |
+| `sqlite:///var/lib/hogwarts.db` | File SQLite di path absolut |
+| `sqlite::memory:` | Database SQLite in-memory |
+
+Skema lain adalah error yang mendaftar yang didukung:
+
+```text
+error: unsupported database URL `mysql://harry:***@db.example.com/hogwarts`; supported: postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:
+```
+
+Error menampilkan URL dengan password diganti `***`.

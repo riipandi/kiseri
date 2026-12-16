@@ -1,0 +1,10 @@
+[
+  { "type": "file", "name": "configuration", "label": "Konfigurasi" },
+  { "type": "file", "name": "migrations", "label": "Perintah migration" },
+  { "type": "file", "name": "seeds", "label": "Seed" },
+  { "type": "file", "name": "database", "label": "Perintah database" },
+  { "type": "file", "name": "schema", "label": "Perintah schema" },
+  { "type": "file", "name": "sql", "label": "Perintah sql" },
+  { "type": "file", "name": "completions", "label": "Completion dan exit code" },
+  { "type": "file", "name": "embedding", "label": "Embedding dan feature" }
+]

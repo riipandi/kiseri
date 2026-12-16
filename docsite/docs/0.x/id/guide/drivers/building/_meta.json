@@ -1,0 +1,5 @@
+[
+  { "type": "file", "name": "driver", "label": "Kontrak driver" },
+  { "type": "file", "name": "dialect", "label": "Dialect" },
+  { "type": "file", "name": "testing", "label": "Menguji driver" }
+]

@@ -1,0 +1,5 @@
+[
+  { "type": "file", "name": "sqlite", "label": "SQLite" },
+  { "type": "file", "name": "postgres", "label": "Postgres" },
+  { "type": "file", "name": "turso", "label": "Turso dan libSQL" }
+]

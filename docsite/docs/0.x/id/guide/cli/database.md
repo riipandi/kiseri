@@ -1,0 +1,54 @@
+---
+title: Perintah database
+description: "Buat, drop, dan reset database dengan database:create, database:drop, dan database:reset, serta konfirmasi yang menjaga server jarak jauh."
+---
+
+# Perintah database
+
+:::warning Belum dirilis
+Perintah database sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
+:::
+
+## database:create {#databasecreate}
+
+`kiseri database:create` membuat database yang disebut URL.
+
+Di Postgres ia terhubung ke database `postgres` di server yang sama dan menjalankan `create database`, dengan nama dikutip sebagai identifier. Ia gagal dengan pesan server kalau database sudah ada. Di SQLite ia membuat file beserta folder yang belum ada, dan gagal kalau filenya sudah ada:
+
+```text
+created database /home/harry/hogwarts/hogwarts.db
+```
+
+## database:drop {#databasedrop}
+
+`kiseri database:drop [--force]` men-drop database. Di Postgres ia memeriksa `pg_database` lewat database `postgres`, lalu menjalankan `drop database if exists`, jadi database yang sudah hilang bukan error: ia mencetak `nothing to drop: database <name> does not exist`. Server menolak selama sesi lain masih terhubung ke database itu. Ia menolak men-drop `postgres` itu sendiri. Di SQLite ia menghapus file beserta file `-wal`, `-shm`, dan `-journal`-nya, dan mencetak `nothing to drop: <path> does not exist` kalau tidak ada satu pun. Ia memeriksa file lebih dulu: file yang tidak diawali header SQLite (file kosong, yang ditulis `database:create`, tidak masalah) adalah error dan tidak ada yang dihapus, jadi path yang salah tidak pernah menghapus file milik orang lain. Ia meminta [konfirmasi](#the-confirmation-on-destructive-commands) ketika database bukan lokal.
+
+```text
+dropped database /home/harry/hogwarts/hogwarts.db
+```
+
+`database:create` dan `database:drop` sama-sama menolak `sqlite::memory:`, yang hanya hidup di dalam satu process yang berjalan.
+
+## database:reset {#databasereset}
+
+`kiseri database:reset [--force]` adalah `database:drop`, `database:create`, dan `migration:run` dalam satu perintah, dengan konfirmasi yang sama seperti `database:drop`.
+
+## Konfirmasi pada perintah destruktif {#the-confirmation-on-destructive-commands}
+
+`migration:reset`, `migration:fresh`, `database:drop`, dan `database:reset` berhenti dan bertanya sebelum berjalan terhadap server Postgres jarak jauh. Database dianggap lokal, dan tidak butuh konfirmasi, kalau ia file SQLite atau `sqlite::memory:`, atau URL Postgres yang hanya bisa menjangkau mesin ini: setiap host (di URL dan di parameter `host=` apa pun) adalah `localhost`, alamat di `127.0.0.0/8`, `::1`, direktori Unix socket, atau tidak ada, dan setiap `hostaddr=` adalah alamat loopback. `kiseri` membaca URL seperti driver membacanya, dan URL yang tidak bisa ia baca dengan cara yang sama (`@` setelah kredensial, host yang cacat) dianggap jarak jauh.
+
+Terhadap host lain, perintah mencetak host dan database lalu menunggumu mengetik nama database. Nama yang tidak cocok tidak mengubah apa pun:
+
+```text
+About to drop the database `hogwarts` on db.example.com.
+Type the database name to continue: azkaban
+error: the name did not match; nothing was changed
+```
+
+`--force` melewati pertanyaan itu. Tanpa terminal di stdin, seperti di skrip atau CI, perintah tidak bisa bertanya, jadi ia gagal sebelum terhubung kecuali kamu memberi `--force`:
+
+```text
+error: refusing to drop the database on db.example.com without --force: the database is not local and there is no terminal to confirm on
+```
+
+Pemeriksaan membaca URL dan tidak pernah passwordnya. `migration:rollback`, `migration:run`, `seed:run`, dan `sql` tidak dijaga.

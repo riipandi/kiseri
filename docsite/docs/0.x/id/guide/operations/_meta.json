@@ -1,0 +1,5 @@
+[
+  { "type": "file", "name": "errors", "label": "Error" },
+  { "type": "file", "name": "cancellation", "label": "Pembatalan" },
+  { "type": "file", "name": "logging", "label": "Logging" }
+]

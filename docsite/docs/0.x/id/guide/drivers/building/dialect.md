@@ -1,0 +1,190 @@
+---
+title: Dialect
+description: Hook Dialect, QueryCompiler dan DefaultQueryCompiler, DialectAdapter, dan DatabaseIntrospector yang kamu implementasikan untuk mengajarkan SQL sebuah database kepada Kiseri.
+---
+
+# Dialect
+
+:::warning Belum dirilis
+Trait ini sudah ada di repositori dan bisa berubah sebelum v0.1.0. Lihat [Membuat driver sendiri](/guide/drivers/building).
+:::
+
+Dialect adalah satu-satunya nilai yang diberikan pengguna ke `Kiseri::new`. Ia membangun empat bagian yang dipakai bersama sebuah instance: compiler, adapter, introspector, dan driver. Kebanyakan kecil saja.
+
+## `Dialect`
+
+`Dialect` bersifat object-safe dan punya lima method. Empat yang pertama wajib:
+
+| Method | Mengembalikan |
+| --- | --- |
+| `create_query_compiler()` | `Arc<dyn QueryCompiler>` yang menulis SQL |
+| `create_adapter()` | `Arc<dyn DialectAdapter>` yang menyatakan apa yang didukung database |
+| `create_introspector()` | `Arc<dyn DatabaseIntrospector>` yang membaca tabel dan kolom |
+| `create_driver()` | `Arc<dyn Driver>`, tempat setiap query instance dijalankan |
+| `default_cancel_strategy()` | `CancelStrategy` untuk query yang di-drop kecuali builder menyebut lain. Defaultnya `CancelQuery` |
+
+Ikuti dialect resmi untuk constructor-nya: `new(driver)` menerima driver, `compile_only()` adalah `new(NoDriver)` agar SQL bisa dikompilasi tanpa database, dan `cancel_strategy(strategy)` adalah setter berantai untuk strategi default.
+
+## Query compiler
+
+`QueryCompiler` punya satu method, `compile_query(&self, node, query_id)`, yang mengubah query tree menjadi `CompiledQuery`. Hampir tidak pernah kamu mengimplementasikannya. Implementasikan `DefaultQueryCompiler` pada unit struct, lalu override hook di tempat databasemu berbeda; blanket implementation membuat tipe itu menjadi `QueryCompiler`. Compiler tidak menyimpan state per query, jadi satu compiler melayani setiap thread.
+
+Setiap hook punya default, dan default-nya menulis SQL gaya Postgres:
+
+| Hook | Menulis | Default |
+| --- | --- | --- |
+| `get_left_identifier_wrapper`, `get_right_identifier_wrapper` | Karakter di sekeliling identifier | `"` dan `"` |
+| `get_current_parameter_placeholder(n)` | Placeholder untuk parameter `n`, dihitung dari 1 | `$1`, `$2`, ... |
+| `sanitize_identifier(identifier)` | Identifier dengan setiap karakter pembungkus digandakan | Menggandakan karakter pembungkus |
+| `sanitize_string_literal(value)` | Teks untuk literal bertanda kutip tunggal | Menggandakan setiap `'` |
+| `sanitize_json_path_member(value)` | Nama member untuk path `'$."name"'` milik `ArrowPath` dan `ArrowTextPath` | Menggandakan `'`, dan menaruh backslash sebelum `"` dan `\` |
+| `append_string_literal(sql, value)` | Literal berkutip, lewat `sanitize_string_literal` | `'...'` |
+| `get_auto_increment()` | Keyword kolom auto-increment | `auto_increment` |
+| `append_immediate_value(sql, value)` | Nilai yang ditulis ke teks SQL, bukan di-bind, seperti pada default kolom | Null, boolean, integer, float terbatas, dan teks. Selain itu adalah `Error::InvalidImmediateValue` |
+| `visit_default_insert_value(sql)` | Keyword `default` pada row insert | `default` |
+| `check_clause(clause)` | Apakah database bisa menjalankan sebuah `Clause` (lateral join, `between symmetric`, `using` pada delete, `within group`, argumen wildcard tabel, `intersect all`, `except all`, operand set operation dalam kurung) | Menerima setiap clause |
+
+Dua hook melindungi dari SQL injection, dan override harus menjaga kontraknya. `sanitize_identifier` harus mengembalikan teks yang berupa satu identifier di antara pembungkus apa pun isi input-nya. `sanitize_string_literal` harus mengembalikan teks yang tidak bisa mengakhiri literal lebih awal pada pengaturan server mana pun. Postgres menulis literal teks sebagai `E'...'` dengan `\` dan `'` digandakan, sehingga terbaca sama apa pun nilai `standard_conforming_strings`. Compiler SQLite meng-override placeholder (`?`), keyword auto-increment (`autoincrement`), dan nilai insert default (SQLite tidak punya `default` di situ, jadi ia menulis `null`):
+
+```rust
+use kiseri::query_compiler::DefaultQueryCompiler;
+
+#[derive(Clone, Copy)]
+struct OwlQueryCompiler;
+
+impl DefaultQueryCompiler for OwlQueryCompiler {
+    fn get_current_parameter_placeholder(&self, _parameter_number: usize) -> String {
+        "?".to_owned()
+    }
+}
+```
+
+Database yang tidak punya suatu clause menyatakannya di `check_clause`, sehingga `compile()` mengembalikan error, bukan SQL yang akan ditolak database. Cocokkan clause yang ditolaknya, kembalikan `clause.unsupported_by("Owl DB")` untuk clause itu, dan terima sisanya. `Clause` bisa mendapat varian baru, jadi pertahankan arm `_`. Compiler SQLite menolak `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, `RowLock`, dan `MergeInto`. Compiler Postgres menolak `InsertOrAction`, `ReplaceInto`, dan `JsonPath`:
+
+```rust
+use kiseri::Result;
+use kiseri::query_compiler::{Clause, DefaultQueryCompiler};
+
+#[derive(Clone, Copy)]
+struct OwlQueryCompiler;
+
+impl DefaultQueryCompiler for OwlQueryCompiler {
+    fn check_clause(&self, clause: Clause) -> Result<()> {
+        match clause {
+            Clause::LateralJoin => Err(clause.unsupported_by("Owl DB")),
+            _ => Ok(()),
+        }
+    }
+}
+```
+
+Uji compiler dengan cara yang sama seperti compiler resmi diuji: bangun query di `compile_only()` dan bandingkan `sql` dan `parameters` dengan teks yang kamu harapkan, untuk setiap jenis statement.
+
+## Adapter
+
+`DialectAdapter` menyatakan apa yang bisa dilakukan database, untuk kode yang harus menyiasati sebuah kekurangan. Semua method-nya punya default, jadi adapter hanya meng-override apa yang benar:
+
+| Method | Default | Override ketika |
+| --- | --- | --- |
+| `supports_returning()` | `false` | Database menerima `returning` pada insert, update, dan delete |
+| `supports_transactional_ddl()` | `false` | DDL berjalan di dalam transaksi dan di-rollback bersamanya |
+| `acquire_migration_lock(db)` | Tanpa lock | Dua migrator bisa berjalan di satu database sekaligus, seperti pada pool. Ambil lock pada koneksi yang dipegang migrator |
+| `release_migration_lock(db)` | Tanpa lock | Kamu mengambil lock |
+
+Adapter SQLite meng-override dua yang pertama dan membiarkan lock, karena migrator sudah memegang satu-satunya koneksi SQLite. Adapter Postgres juga mengambil advisory lock tingkat sesi untuk migrator.
+
+```rust
+use kiseri::dialect::DialectAdapter;
+
+struct OwlAdapter;
+
+impl DialectAdapter for OwlAdapter {
+    fn supports_returning(&self) -> bool {
+        true
+    }
+}
+```
+
+## Introspector
+
+`DatabaseIntrospector` membaca katalog database sendiri. Ia punya dua method, dan masing-masing menerima `QueryCreator` untuk menjalankan query katalog, sehingga introspeksi juga bekerja di dalam transaksi:
+
+| Method | Mengembalikan |
+| --- | --- |
+| `get_schemas(db)` | `Vec<SchemaMetadata>`. Database tanpa schema, seperti SQLite, mengembalikan daftar kosong |
+| `get_tables(db, options)` | `Vec<TableMetadata>`: setiap tabel dan view beserta `ColumnMetadata`-nya (nama, tipe data sebagaimana database menamainya, apakah auto-increment, nullable, atau punya default) |
+
+`DatabaseMetadataOptions` menyatakan apakah tabel migrator disertakan: lewati kecuali `with_internal_tables` diatur, dan hormati `migration_table` ketika ia menyebut tabel selain `kiseri_migration`. Fungsi `kiseri::introspection::query` menjalankan query katalog lewat creator. Ia menerima SQL sebagai `AssertSqlSafe<&'static str>`, sehingga teksnya dikompilasi ke crate-mu dan tidak memuat input, dan parameternya di-bind dengan placeholder dialect-mu.
+
+```rust
+use kiseri::driver::BoxFuture;
+use kiseri::introspection::{DatabaseIntrospector, DatabaseMetadataOptions, SchemaMetadata, TableMetadata};
+use kiseri::{QueryCreator, Result};
+
+struct OwlIntrospector;
+
+impl DatabaseIntrospector for OwlIntrospector {
+    fn get_schemas<'a>(&'a self, _db: &'a QueryCreator) -> BoxFuture<'a, Result<Vec<SchemaMetadata>>> {
+        Box::pin(async move { Ok(Vec::new()) })
+    }
+
+    fn get_tables<'a>(
+        &'a self,
+        _db: &'a QueryCreator,
+        _options: DatabaseMetadataOptions,
+    ) -> BoxFuture<'a, Result<Vec<TableMetadata>>> {
+        Box::pin(async move { Ok(Vec::new()) })
+    }
+}
+```
+
+## Menyatukan semuanya
+
+```rust
+use std::sync::Arc;
+
+use kiseri::dialect::{Dialect, DialectAdapter};
+use kiseri::driver::{CancelStrategy, Driver, NoDriver};
+use kiseri::introspection::DatabaseIntrospector;
+use kiseri::query_compiler::QueryCompiler;
+
+#[derive(Clone)]
+pub struct OwlDialect {
+    driver: Arc<dyn Driver>,
+    cancel_strategy: CancelStrategy,
+}
+
+impl OwlDialect {
+    pub fn new(driver: impl Driver + 'static) -> Self {
+        Self { driver: Arc::new(driver), cancel_strategy: CancelStrategy::default() }
+    }
+
+    pub fn compile_only() -> Self {
+        Self::new(NoDriver)
+    }
+}
+
+impl Dialect for OwlDialect {
+    fn create_query_compiler(&self) -> Arc<dyn QueryCompiler> {
+        Arc::new(OwlQueryCompiler)
+    }
+
+    fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
+        Arc::new(OwlAdapter)
+    }
+
+    fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
+        Arc::new(OwlIntrospector)
+    }
+
+    fn create_driver(&self) -> Arc<dyn Driver> {
+        Arc::clone(&self.driver)
+    }
+
+    fn default_cancel_strategy(&self) -> CancelStrategy {
+        self.cancel_strategy
+    }
+}
+```
+
+Dengan itu, `Kiseri::new(OwlDialect::new(driver))` menjalankan query, dan `Kiseri::new(OwlDialect::compile_only())` mengompilasinya. Langkah berikutnya adalah [menguji driver](/guide/drivers/building/testing).
