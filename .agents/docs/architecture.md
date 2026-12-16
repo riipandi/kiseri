@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-16T14:30:00+07:00
+updated: 2026-12-16T18:30:00+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 

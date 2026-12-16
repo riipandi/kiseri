@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-15T20:00:00+07:00
-updated: 2026-12-16T16:00:00+07:00
+updated: 2026-12-16T18:30:00+07:00
 phases:
     - id: 1
       title: A dropped stream emits a cancelled event
@@ -14,10 +14,11 @@ phases:
       status: done
     - id: 4
       title: Agent docs sync and ledger close
-      status: pending
+      status: done
     - id: 5
       title: Final validation
-      status: pending
+      status: done
+      note: "Gates green on the final tree (just verify, hack, test-sqlite, test-pg), live runs of seed:run on SQLite and Postgres through the runner, security review of main..HEAD with no finding; CI results are in the pull request (#46)."
 ---
 
 # The parked roadmap items RI-2 and RI-6
