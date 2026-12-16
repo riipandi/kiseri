@@ -101,6 +101,10 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+// The derive that writes a table's handles and implements `Table` and `FromRow`.
+#[cfg(feature = "macros")]
+pub use kiseri_macros::Table;
+
 use crate::operation_node::{
     ColumnNode, ExpressionNode, ReferenceColumn, ReferenceNode, SchemableIdentifierNode, TableNode,
 };
@@ -479,3 +483,150 @@ column_type!(jiff::civil::Time => [jiff::civil::Time]);
 column_type!(jiff::civil::DateTime => [jiff::civil::DateTime]);
 #[cfg(feature = "jiff")]
 column_type!(jiff::Timestamp => [jiff::Timestamp]);
+
+/// Doc tests for `#[derive(Table)]`. A `compile_fail` block passes on any compile error, so the
+/// first block is the same shape that compiles, and the failing ones name the error they expect
+/// where rustc has a code for it.
+#[cfg(all(doctest, feature = "macros"))]
+mod derive_doctests {
+    //! ```
+    //! use kiseri::table::Table;
+    //! use kiseri::Kiseri;
+    //! use kiseri_sqlite::SqliteDialect;
+    //!
+    //! #[derive(Table)]
+    //! #[kiseri(table = "wizard", schema = "hogwarts")]
+    //! struct Wizard {
+    //!     id: i64,
+    //!     first_name: String,
+    //! }
+    //!
+    //! let db = Kiseri::new(SqliteDialect::compile_only());
+    //! let query = db
+    //!     .select_from(Wizard::TABLE)
+    //!     .select(Wizard::FIRST_NAME)
+    //!     .and_where(Wizard::ID, "=", 7)
+    //!     .compile()?;
+    //! assert_eq!(
+    //!     query.sql,
+    //!     r#"select "hogwarts"."wizard"."first_name" from "hogwarts"."wizard" where "hogwarts"."wizard"."id" = ?"#
+    //! );
+    //! # Ok::<(), kiseri::Error>(())
+    //! ```
+    //!
+    //! A value of the wrong type for a derived handle:
+    //!
+    //! ```compile_fail,E0277
+    //! use kiseri::table::Table;
+    //! use kiseri::Kiseri;
+    //! use kiseri_sqlite::SqliteDialect;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     id: i64,
+    //!     first_name: String,
+    //! }
+    //!
+    //! let db = Kiseri::new(SqliteDialect::compile_only());
+    //! let _ = db.select_from(Wizard::TABLE).and_where(Wizard::FIRST_NAME, "=", 7);
+    //! ```
+    //!
+    //! `Table` implements `FromRow`, so a second `FromRow` derive conflicts with it:
+    //!
+    //! ```compile_fail,E0119
+    //! use kiseri::FromRow;
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table, FromRow)]
+    //! struct Wizard {
+    //!     id: i64,
+    //! }
+    //! ```
+    //!
+    //! `FromRow` refuses the table attributes, and says where they belong:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! #[kiseri(table = "wizard")]
+    //! struct Wizard {
+    //!     id: i64,
+    //! }
+    //! ```
+    //!
+    //! An unknown container attribute:
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! #[kiseri(name = "wizard")]
+    //! struct Wizard {
+    //!     id: i64,
+    //! }
+    //! ```
+    //!
+    //! An empty table name:
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! #[kiseri(table = "")]
+    //! struct Wizard {
+    //!     id: i64,
+    //! }
+    //! ```
+    //!
+    //! A generic struct, an enum, and a tuple struct are not tables:
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard<T> {
+    //!     id: T,
+    //! }
+    //! ```
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! enum House {
+    //!     Gryffindor,
+    //! }
+    //! ```
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard(i64);
+    //! ```
+    //!
+    //! Two fields for one column:
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     id: i64,
+    //!     #[kiseri(rename = "id")]
+    //!     wizard_id: i64,
+    //! }
+    //! ```
+    //!
+    //! A field named `table` would be the handle of the table:
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     table: String,
+    //! }
+    //! ```
+}

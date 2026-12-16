@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-16T21:00:00+07:00
-updated: 2026-12-16T23:00:00+07:00
+updated: 2026-12-17T00:30:00+07:00
 phases:
     - id: 1
       title: Typed column handles and the typed where
@@ -9,8 +9,8 @@ phases:
       note: kiseri::table, IntoReference::Operand, the typed signatures; K105 to K108 and D72; coherence forced a per-type OperandFor table (see D72)
     - id: 2
       title: The Table derive
-      status: pending
-      note: —
+      status: done
+      note: derive Table with the handles, the Table impl, and FromRow; T9 to T11 recorded; K108 settled
     - id: 3
       title: Typed inserts and updates
       status: pending
@@ -84,6 +84,9 @@ The boundary: the typed layer produces the same operation nodes as the string bu
 | T6 | Handle names | Associated consts: `Wizard::TABLE`, `Wizard::NAME` |
 | T7 | `Table` and `FromRow` | One derive. `#[derive(Table)]` also implements `FromRow`. |
 | T8 | The patch method on update | `set_from(patch)` |
+| T9 | Mixing a handle with a string or an expression in `and_where_ref` and the joins (2026-12-16, after Phase 1) | Allowed. One new public trait carries it; it lands at the start of Phase 3. |
+| T10 | The table argument of a write statement (2026-12-16, after Phase 1) | `insert_into`, `update_table`, `delete_from`, and `merge_into` take a new bound that accepts `&str` and `TableRef` only, so no alias goes into a write. It lands at the start of Phase 3. |
+| T11 | The closed per-type operand table and the two hidden bare methods (2026-12-16, after Phase 1) | Stay as they are (K106, K107). |
 
 ## Decisions
 
@@ -181,14 +184,16 @@ The boundary: the typed layer produces the same operation nodes as the string bu
      - Compile-fail doc tests for a wrong value type and for a join over two different column types.
    - _Commit: `feat(core): typed column handles and a typed where`._
 2. **The Table derive.**
-   - **Lands.** `#[derive(Table)]` in `kiseri-macros`, re-exported under `macros`. It generates the handles, the `Table` impl, and the `FromRow` impl (P4), and errors on an extra `FromRow` derive.
+   - **Lands.** `#[derive(Table)]` in `kiseri-macros`, re-exported under `macros` as `kiseri::table::Table`, beside the trait. It generates the handles, the `Table` impl, and the `FromRow` impl (P4), and errors on an extra `FromRow` derive. A derive cannot see the other derives of its struct, so the error is rustc's E0119 on the second impl, and `FromRow` refuses the `table` and `schema` attributes with a pointer to `Table`. The attributes of this phase are the container `table`, `schema`, and `rename_all`, and the `FromRow` field attributes; `generated`, `skip`, and the `New` and `Patch` attributes wait for Phase 3.
    - **Validation.**
      - Derive tests in `crates/kiseri/tests/`.
      - Compile-fail doc tests.
      - A conformance case: select through handles, then `execute_as` on SQLite and Postgres.
    - _Commit: `feat(macros): derive Table`._
 3. **Typed inserts and updates.**
-   - **Lands.** `New<Name>` and `<Name>Patch`, `IntoRows` for them, `UpdateQueryBuilder::set_from`, and the `generated`, `default`, and `updatable` attributes.
+   - **Lands.**
+     - First, T9 and T10: the trait that lets a handle and a string or expression meet in `and_where_ref` and the joins (K108), and the table bound of the four write entry points. The mix must also accept an `Option<V>` handle against a `V` handle, because a nullable foreign key joins its primary key.
+     - Then `New<Name>` and `<Name>Patch`, `IntoRows` for them, `UpdateQueryBuilder::set_from`, and the `generated`, `default`, and `updatable` attributes. `default` already means "`Default::default()` when the column is missing" for `FromRow` (Phase 2 keeps that meaning on `Table`), so the attribute that makes a `New` field optional needs another name; ask before choosing.
    - **Validation.**
      - SQL snapshots per dialect: a `default` for a `None` default field, and a patch writing only `Some` fields.
      - A patch with no `Some` field is an error that `compile()` returns. A new variant is ask-first; reuse the existing error for an update with no assignment if there is one.

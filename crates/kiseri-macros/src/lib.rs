@@ -1,4 +1,4 @@
-//! Procedural macros for `kiseri`: `#[derive(FromRow)]`, `migrations!`, and `seeds!`. Use them through `kiseri`'s
+//! Procedural macros for `kiseri`: `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`. Use them through `kiseri`'s
 //! `macros` feature rather than depending on this crate directly.
 //!
 //! The generated code names the core crate as `::kiseri`.
@@ -6,6 +6,7 @@
 mod from_row;
 mod migrations;
 mod seeds;
+mod table;
 
 use proc_macro::TokenStream;
 
@@ -40,6 +41,47 @@ use proc_macro::TokenStream;
 #[proc_macro_derive(FromRow, attributes(kiseri))]
 pub fn derive_from_row(input: TokenStream) -> TokenStream {
     match syn::parse::<syn::DeriveInput>(input).and_then(|input| from_row::expand(&input)) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.into_compile_error().into(),
+    }
+}
+
+/// Derives `kiseri::table::Table` for a struct with named fields, and the handles that builders take
+/// in place of a table and column name: `Wizard::TABLE` and one constant per field (`Wizard::FIRST_NAME`
+/// for `first_name`), each a `kiseri::table::Column` that knows the Rust type of its values. It also
+/// derives `kiseri::FromRow`, so `execute_as::<Wizard>()` works; do not derive `FromRow` as well.
+///
+/// ```ignore
+/// use kiseri::table::Table;
+///
+/// #[derive(Table)]
+/// #[kiseri(table = "wizard", schema = "hogwarts")]
+/// struct Wizard {
+///     id: i64,
+///     first_name: String,
+///     #[kiseri(rename = "house")]
+///     house_id: Option<i64>,
+/// }
+///
+/// // select "hogwarts"."wizard"."first_name" from "hogwarts"."wizard" where "hogwarts"."wizard"."id" = $1
+/// db.select_from(Wizard::TABLE)
+///     .select(Wizard::FIRST_NAME)
+///     .and_where(Wizard::ID, "=", 7);
+/// ```
+///
+/// Container attributes: `table = "name"` (the default is the struct name in snake case, not
+/// pluralized: `WizardHouse` is `wizard_house`), `schema = "name"`, and `rename_all` as for `FromRow`.
+/// Field attributes are those of `FromRow`: `rename`, `default`, `flatten`, `try_from`, and `json`. A
+/// `flatten` field reads another struct's columns and gets no handle; a `try_from = "Type"` field's
+/// handle holds `Type`, the type the column is read as. The constants have the visibility of the
+/// struct. The struct cannot be generic and two fields cannot name one column. A field named `table` is an
+/// error, because `TABLE` is the handle of the table: name the field otherwise and keep the column
+/// with `#[kiseri(rename = "table")]`.
+///
+/// Since v0.1.0.
+#[proc_macro_derive(Table, attributes(kiseri))]
+pub fn derive_table(input: TokenStream) -> TokenStream {
+    match syn::parse::<syn::DeriveInput>(input).and_then(|input| table::expand(&input)) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.into_compile_error().into(),
     }

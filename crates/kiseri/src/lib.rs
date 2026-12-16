@@ -19,7 +19,7 @@
 //!
 //! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
 //! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
-//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]`, `migrations!`, and `seeds!` from `kiseri-macros`; the
+//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]`, `#[derive(Table)]` (as `kiseri::table::Table`), `migrations!`, and `seeds!` from `kiseri-macros`; the
 //! derive's `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
 //! `serde::Deserialize`. `tracing` emits one `tracing` event per executed query, on the
 //! `kiseri::query` target: `DEBUG` when it succeeds and `ERROR` when it fails, with the SQL, the
