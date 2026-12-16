@@ -64,8 +64,8 @@ kiseri migration:create create_wizard_table
 ```
 
 ```text
-created /home/harry/hogwarts/migrations/000001_create_house_table.sql
-created /home/harry/hogwarts/migrations/000002_create_wizard_table.sql
+created /home/harry/hogwarts/migrations/00000001_create_house_table.sql
+created /home/harry/hogwarts/migrations/00000002_create_wizard_table.sql
 ```
 
 Each file is a template made from its name. Fill in both sections of each file:
@@ -102,11 +102,11 @@ kiseri migration:status
 ```
 
 ```text
-migrated  000001_create_house_table  (0 ms)
-migrated  000002_create_wizard_table  (0 ms)
+migrated  00000001_create_house_table  (0 ms)
+migrated  00000002_create_wizard_table  (0 ms)
 name                        state    batch  applied at
-000001_create_house_table   applied  1      2026-12-14 06:16:37
-000002_create_wizard_table  applied  1      2026-12-14 06:16:37
+00000001_create_house_table   applied  1      2026-12-14 06:16:37
+00000002_create_wizard_table  applied  1      2026-12-14 06:16:37
 ```
 
 Add a seed, run it, and query the result:

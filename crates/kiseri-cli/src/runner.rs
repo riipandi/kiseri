@@ -319,11 +319,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kiseri-cli-runner-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
+        fs::write(dir.join("00000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
         let none = dir.join("no-seeds");
         let status = Cmd::Migration(MigrationCommand::Status);
         assert!(needed(&status, &dir, &none).is_none());
-        fs::write(dir.join("000002_add_owl.rs"), "").unwrap();
+        fs::write(dir.join("00000002_add_owl.rs"), "").unwrap();
         assert_eq!(needed(&status, &dir, &none).unwrap().kind, "migrations");
         assert!(
             needed(
@@ -361,7 +361,7 @@ mod tests {
         let (migrations, seeds) = (dir.join("migrations"), dir.join("seeds"));
         fs::create_dir_all(&migrations).unwrap();
         fs::create_dir_all(&seeds).unwrap();
-        fs::write(migrations.join("000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
+        fs::write(migrations.join("00000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
         fs::write(seeds.join("a_houses.sql"), "select 1;\n").unwrap();
         let run_seeds = Cmd::Seed(SeedCommand::Run { only: None });
         let migrate = |seed| {

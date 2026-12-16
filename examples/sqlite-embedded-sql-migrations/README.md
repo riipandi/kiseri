@@ -11,9 +11,9 @@ Output:
 ```text
 3 applied, batch 1
 status:
-  000001_create_house_table Applied
-  000002_create_wizard_table Applied
-  000003_add_wand_column Applied
+  00000001_create_house_table Applied
+  00000002_create_wizard_table Applied
+  00000003_add_wand_column Applied
 wizards:
   Harry Potter: Holly and phoenix feather
   Hermione Granger: Vine and dragon heartstring
@@ -21,9 +21,9 @@ wizards:
   Luna Lovegood: no wand yet
 3 rolled back
 status:
-  000001_create_house_table Pending
-  000002_create_wizard_table Pending
-  000003_add_wand_column Pending
+  00000001_create_house_table Pending
+  00000002_create_wizard_table Pending
+  00000003_add_wand_column Pending
 ```
 
 ## Why there is a `build.rs`

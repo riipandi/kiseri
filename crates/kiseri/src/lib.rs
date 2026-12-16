@@ -83,12 +83,12 @@ pub mod __private {
 }
 
 /// Doc tests of `migrations!` over the folders in `tests/fixtures`: one that compiles, and the
-/// three mistakes the macro reports at compile time.
+/// four mistakes the macro reports at compile time.
 #[cfg(all(doctest, feature = "macros"))]
 mod migrations_doctests {
     /// ```
     /// let migrations = kiseri::migrations!("tests/fixtures/migrations_ok");
-    /// assert_eq!(migrations[0].name(), "000001_create_wizard");
+    /// assert_eq!(migrations[0].name(), "00000001_create_wizard");
     /// assert!(migrations[0].has_down());
     /// ```
     ///
@@ -108,6 +108,12 @@ mod migrations_doctests {
     ///
     /// ```compile_fail
     /// let _ = kiseri::migrations!("tests/fixtures/migrations_no_up");
+    /// ```
+    ///
+    /// A sequence number and a timestamp in one folder:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("tests/fixtures/migrations_mixed");
     /// ```
     fn fixtures() {}
 }

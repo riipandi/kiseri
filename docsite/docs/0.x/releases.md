@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (133)</summary>
+<summary>All changes (135)</summary>
 
 **General**
 
@@ -132,6 +132,8 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `kiseri.toml` discovery: the nearest one at or above the working directory (`-c` names one, `-D, --dir` changes directory). Values may read `${VAR}`, and an unknown key is an error. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add URL schemes that pick the driver: `postgres://`, `postgresql://`, `sqlite:<path>`, and `sqlite::memory:`. Each driver is a Cargo feature of `kiseri-cli`, both on by default. Postgres connections have no TLS. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add `migration:create` (a template from the name, `--timestamp`, `--rust`), `migration:run` (`--seed`, `--allow-unordered`, `--ignore-checksum`), `migration:rollback` (the last batch, `--step N`, `--to <name>`), `migration:reset`, `migration:fresh`, `migration:status`, and `migration:fix`. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Change the sequential migration prefix to eight digits: `migration:create` writes `00000001_create_house_table.sql` and `migration:fix` renumbers timestamp files the same way. A version still reads any number of digits, so a file named `000001_…` keeps working beside the new ones.
+- Add a check that one set of migrations uses sequence numbers or timestamps, never both: `migration:run` and the other commands that run migrations, `read_sql_dir`, and `kiseri::migrations!` (at compile time) refuse a mix and name a file of each kind, and `migration:create` refuses to write the other kind into a folder. `migration:fix` still reads a mixed folder and renumbers it into the sequence.
 - Add a confirmation to `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset`: they ask for the database name unless it is local or `--force` is given, and without a terminal they fail before connecting. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add `seed:create` and `seed:run` (`--only <name>`), which run SQL files in name order, each in its own transaction. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add `database:create`, `database:drop`, and `database:reset` for Postgres (through the `postgres` database) and SQLite files. ([#14](https://github.com/riipandi/kiseri/pull/14))

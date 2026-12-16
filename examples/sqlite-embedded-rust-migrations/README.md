@@ -10,9 +10,9 @@ Output:
 
 ```text
 migrate to latest:
-  ran 000001_create_house_table (Up)
-  ran 000002_seed_houses (Up)
-  ran 000003_create_wizard_table (Up)
+  ran 00000001_create_house_table (Up)
+  ran 00000002_seed_houses (Up)
+  ran 00000003_create_wizard_table (Up)
 3 applied, batch 1
 houses:
   Gryffindor
@@ -21,9 +21,9 @@ houses:
   Ravenclaw
 wizards: 3
 rollback batch:
-  ran 000003_create_wizard_table (Down)
-  ran 000002_seed_houses (Down)
-  ran 000001_create_house_table (Down)
+  ran 00000003_create_wizard_table (Down)
+  ran 00000002_seed_houses (Down)
+  ran 00000001_create_house_table (Down)
 3 rolled back
 tables left: 0
 ```

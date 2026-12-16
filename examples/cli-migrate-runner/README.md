@@ -15,4 +15,4 @@ Or point the project at the built binary:
 runner = "cargo run --quiet -p example-cli-migrate-runner --"
 ```
 
-The CLI tests (`crates/kiseri-cli/tests/rust_migrations.rs`) use this binary as their runner. That is why one migration fails on purpose: with `KISERI_EXAMPLE_FAIL` set, `000003_escape_azkaban.rs` drops a table that was never created, so the tests can check a failing Rust migration, and with `KISERI_EXAMPLE_FAIL_SEED` set it adds a Rust seed that fails after an insert, so they can check the seed's rollback.
+The CLI tests (`crates/kiseri-cli/tests/rust_migrations.rs`) use this binary as their runner. That is why one migration fails on purpose: with `KISERI_EXAMPLE_FAIL` set, `00000003_escape_azkaban.rs` drops a table that was never created, so the tests can check a failing Rust migration, and with `KISERI_EXAMPLE_FAIL_SEED` set it adds a Rust seed that fails after an insert, so they can check the seed's rollback.

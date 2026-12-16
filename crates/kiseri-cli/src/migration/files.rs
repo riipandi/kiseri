@@ -85,7 +85,7 @@ mod tests {
     fn file(version: u64, rest: &str) -> MigrationFile {
         MigrationFile {
             version,
-            file: format!("{version:06}_{rest}"),
+            file: format!("{version:08}_{rest}"),
             rest: rest.to_owned(),
         }
     }
@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn a_name_loses_its_extension() {
-        assert_eq!(file(2, "add_owl.rs").name(), "000002_add_owl");
-        assert_eq!(file(2, "add_owl.sql").name(), "000002_add_owl");
+        assert_eq!(file(2, "add_owl.rs").name(), "00000002_add_owl");
+        assert_eq!(file(2, "add_owl.sql").name(), "00000002_add_owl");
     }
 }

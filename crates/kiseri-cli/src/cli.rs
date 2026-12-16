@@ -291,7 +291,7 @@ mod tests {
             &["migration:create", "create_wizard_table", "--timestamp", "--rust"],
             &["migration:run", "--seed", "--allow-unordered", "--ignore-checksum"],
             &["migration:rollback", "--step", "2", "--ignore-checksum"],
-            &["migration:rollback", "--to", "000001_create_wizard_table"],
+            &["migration:rollback", "--to", "00000001_create_wizard_table"],
             &["migration:reset", "--force", "--ignore-checksum"],
             &["migration:fresh", "--seed", "--force"],
             &["migration:status"],

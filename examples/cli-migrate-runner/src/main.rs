@@ -66,11 +66,11 @@ fn sort_wizards(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
 
 fn main() -> ExitCode {
     let mut migrations = vec![
-        Migration::rust("000001_create_wizard_table.rs", "wizard", create_wizard).down(drop_wizard),
-        Migration::rust("000002_create_house_table.rs", "house", create_house).down(drop_house),
+        Migration::rust("00000001_create_wizard_table.rs", "wizard", create_wizard).down(drop_wizard),
+        Migration::rust("00000002_create_house_table.rs", "house", create_house).down(drop_house),
     ];
     if std::env::var_os("KISERI_EXAMPLE_FAIL").is_some() {
-        migrations.push(Migration::rust("000003_escape_azkaban.rs", "azkaban", drop_azkaban));
+        migrations.push(Migration::rust("00000003_escape_azkaban.rs", "azkaban", drop_azkaban));
     }
     let mut seeds = vec![
         Seed::sql("a_harry.sql", "insert into wizard (first_name) values ('Harry');\n"),
