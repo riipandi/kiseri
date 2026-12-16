@@ -17,7 +17,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 1 | Execution | landed (plan-00002, cc04af3) | `archive/plan-00002-query-execution.md` | 2026-12-13 |
 | Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `archive/plan-00003-schema-and-migrations.md` | 2026-12-13 |
 | Phase 3 | CLI | landed (plan-00004, 678eeec) | `archive/plan-00004-cli-commands.md` | 2026-12-14 |
-| Phase 4 | Surface parity | landed (plan-00012, PR #41) | `plans/plan-00012-surface-parity.md` | 2026-12-16 |
+| Phase 4 | Surface parity | landed (plan-00012, PR #41) | `archive/plan-00012-surface-parity.md` | 2026-12-16 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
 | RI-2 | A dropped stream emits `cancelled` | planned (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-12 |

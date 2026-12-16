@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-16T14:04:59+07:00
+updated: 2026-12-16T14:06:38+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -54,7 +54,9 @@ phases:
 
     - id: 12
       title: Final validation
-      status: pending
+      status: committed
+      note: "Green on the tree of ddf964c (phases 10 and 11 changed docs only). `just verify`: 1017 nextest tests passed, doc tests, rustdoc, and `cargo deny` clean. `just hack`: every feature of every crate, 6342 tests passed. `just test-sqlite`: 19 unit, 103 conformance, 35 SQLite-only tests. `just test-pg` against the Postgres 18 container: 478 tests passed, among them 206 conformance runs (tokio and smol) and 57 Postgres-only tests. `rust-verify-harden` found no unwrap, expect, unsafe, or spawn in non-test code of the diff. `security-review` over main..HEAD found nothing above INFO: the function name is checked (`is_function_name`), a JSON path member goes through `sanitize_json_path_member` and an array step through `sanitize_string_literal`, every merge, on-conflict, CTE, and schema name is an identifier node, the SQLite JSON helpers bind their keys and quote their columns, and the plugins rewrite identifiers only. No dependency changed. The docsite build and rumdl are clean. PR #41 is marked ready for review; merging waits for the owner. The plan moved to archive/ and handover-00011 was written."
+
 ---
 
 # Surface parity with Kysely (roadmap Phase 4)
