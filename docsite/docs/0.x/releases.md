@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (135)</summary>
+<summary>All changes (132)</summary>
 
 **General**
 
@@ -51,7 +51,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `CancelStrategy` (`IgnoreQuery`, `CancelQuery`, `KillSession`), set on the dialect (default `CancelQuery`) and per query with `.cancel_strategy(..)`. Dropping an execute future or a stream mid-flight applies it. See [Cancellation](/guide/operations/cancellation). ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Error::Cancelled` for a query the database cancelled, whoever asked. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `begin_transaction`, `commit_transaction`, `rollback_transaction`, `before_query`, `abort_query`, and `transaction_ended` to `DatabaseConnection`, for a custom driver. ([#8](https://github.com/riipandi/kiseri/pull/8))
-- Add the `tracing` feature (off by default): one event per executed query on the `kiseri::query` target, at `DEBUG` when it succeeds and `ERROR` when it fails. A stream emits one event when it ends. See [Logging queries](/guide/operations/logging). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add the `tracing` feature (off by default): one event per executed query on the `kiseri::query` target, at `DEBUG` when it succeeds and `ERROR` when it fails. A stream emits one event when it ends or fails, and one with `outcome` `cancelled` when you drop it first. See [Logging queries](/guide/operations/logging). ([#8](https://github.com/riipandi/kiseri/pull/8), [#46](https://github.com/riipandi/kiseri/pull/46))
 - Add the SQL, `duration_ms`, `rows`, `affected_rows`, `query_id`, and an `outcome` (`ok`, or the error kind) to each logged event. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Kiseri::log_parameters(true)` to include parameters in the events. Error messages never carry them, since a database can echo parameter values. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add the `driver` feature (on by default) to `kiseri-sqlite` and `kiseri-postgres`. Without it, `kiseri-sqlite` is the dialect alone and builds no `rusqlite`, and `kiseri-postgres` builds no `tokio-postgres`, `deadpool`, or `tokio`. The `json`, `uuid`, and `jiff` features work either way. ([#19](https://github.com/riipandi/kiseri/pull/19), [#20](https://github.com/riipandi/kiseri/pull/20))
@@ -123,6 +123,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add batches: a run applies migrations in batches, each in its own transaction with its row in the `kiseri_migration` table. ([#12](https://github.com/riipandi/kiseri/pull/12))
 - Add a SHA-256 checksum check of every applied file. A run fails before it changes anything when a file changed, is missing, is out of order, or has no `down` for a rollback, as `Error::Migration(MigrationError)`. ([#12](https://github.com/riipandi/kiseri/pull/12))
 - Add `migration::split_statements(text)`, which splits a SQL script with the parser that reads a migration's up section, so `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` keep a function body whole. The `-- +kiseri-up`, `-- +kiseri-down`, and `-- +kiseri-no-transaction` markers are an error in a script. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `migration::Seed` (`Seed::sql`, `Seed::rust`, `validate`, `run`) and `kiseri::seeds!` (feature `macros`), which embeds a folder of `.sql` and `.rs` seeds in file name order. A Rust seed defines `pub async fn seed(db: &QueryCreator) -> Result<()>`, and each seed runs in a transaction of its own. See [Seeds](/guide/cli/seeds#rust-seeds). ([#46](https://github.com/riipandi/kiseri/pull/46))
 
 **CLI**
 
@@ -135,7 +136,8 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `seed:create` and `seed:run` (`--only <name>`), which run SQL files in name order, each in its own transaction. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add `database:create`, `database:drop`, and `database:reset` for Postgres (through the `postgres` database) and SQLite files. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add `kiseri sql "<query>"`, which prints a text table, or one JSON array of row objects with `--json`. ([#14](https://github.com/riipandi/kiseri/pull/14))
-- Add a hand-off of Rust migrations to the command in `[migrations] runner`: a binary of yours that calls `kiseri_cli::run(kiseri::migrations!("migrations"))`. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add a hand-off of Rust migrations to the command in `[migrations] runner`: a binary of yours that calls `kiseri_cli::run(kiseri::migrations!("migrations"), kiseri::seeds!("seeds"))`. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add Rust seeds: `seed:run` and the `--seed` flags of `migration:run` and `migration:fresh` go to `[migrations] runner` when the seeds folder holds an `.rs` file, and `kiseri_cli::run(migrations, seeds)` takes the embedded seeds beside the migrations (pass `Vec::new()` for none). See [Seeds](/guide/cli/seeds#rust-seeds). ([#46](https://github.com/riipandi/kiseri/pull/46))
 - Add `kiseri-cli` as a library (`Cli`, `Command`, `MigrationCommand`, `SeedCommand`, `DatabaseCommand`, `GlobalArgs`, `Context`, `execute`, `run`, `CliError`), so your own clap CLI can `#[command(flatten)]` its commands. ([#14](https://github.com/riipandi/kiseri/pull/14))
 
 **SQLite**

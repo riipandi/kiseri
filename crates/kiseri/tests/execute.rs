@@ -81,15 +81,21 @@ impl DatabaseConnection for TestConnection {
         _query: &'a CompiledQuery,
         chunk_size: usize,
     ) -> BoxStream<'a, Result<QueryResult>> {
-        let chunks = self
-            .result
-            .rows
-            .chunks(chunk_size)
-            .map(|rows| QueryResult {
-                rows: rows.to_vec(),
-                ..QueryResult::default()
-            })
-            .collect::<Vec<_>>();
+        // A driver that fails the query fails the stream with its first item.
+        let chunks = match &self.query_error {
+            Some(error) => vec![Err(error.clone())],
+            None => self
+                .result
+                .rows
+                .chunks(chunk_size)
+                .map(|rows| {
+                    Ok(QueryResult {
+                        rows: rows.to_vec(),
+                        ..QueryResult::default()
+                    })
+                })
+                .collect(),
+        };
         Box::pin(Chunks(chunks.into_iter()))
     }
 
@@ -113,13 +119,13 @@ impl TestConnection {
     }
 }
 
-struct Chunks(std::vec::IntoIter<QueryResult>);
+struct Chunks(std::vec::IntoIter<Result<QueryResult>>);
 
 impl Stream for Chunks {
     type Item = Result<QueryResult>;
 
     fn poll_next(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        Poll::Ready(self.0.next().map(Ok))
+        Poll::Ready(self.0.next())
     }
 }
 
@@ -877,5 +883,67 @@ mod logging {
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].1["rows"], "3");
         assert_eq!(events[0].1["outcome"], "ok");
+    }
+
+    /// Reads the first row of `stream`, then drops it with the rest unread.
+    fn read_one_row_and_drop(db: &Kiseri, chunk_size: usize) {
+        let mut stream = Box::pin(db.select_from("wizard").select_all().stream(chunk_size));
+        assert!(block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).unwrap().is_ok());
+    }
+
+    #[test]
+    fn a_stream_dropped_before_its_end_logs_one_cancelled_event_with_the_rows_read() {
+        let db = sqlite(with_rows(wizards()));
+        let events = capture(|| read_one_row_and_drop(&db, 2));
+        assert_eq!(events.len(), 1);
+        let (level, fields) = &events[0];
+        assert_eq!(*level, Level::DEBUG);
+        assert_eq!(fields["outcome"], "cancelled");
+        assert_eq!(fields["rows"], "2", "the chunk the driver gave up before the drop");
+        assert_eq!(fields["sql"], r#"select * from "wizard""#);
+        assert!(fields["duration_ms"].parse::<f64>().unwrap() >= 0.0);
+    }
+
+    #[test]
+    fn a_stream_dropped_before_its_first_poll_logs_nothing() {
+        let db = sqlite(with_rows(wizards()));
+        let events = capture(|| drop(db.select_from("wizard").select_all().stream(2)));
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn a_stream_that_ends_logs_one_event_even_when_dropped_afterwards() {
+        let db = sqlite(with_rows(wizards()));
+        let events = capture(|| {
+            let mut stream = Box::pin(db.select_from("wizard").select_all().stream(2));
+            while block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).is_some() {}
+            drop(stream);
+        });
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].1["outcome"], "ok");
+    }
+
+    #[test]
+    fn a_failing_stream_logs_one_error_event_whether_or_not_the_error_is_read() {
+        let (mut failing, _) = test_driver(QueryResult::default());
+        failing.query_error = Some(Error::Database(Arc::new(Violation)));
+        let db = Kiseri::new(SqliteDialect::new(failing));
+        let events = capture(|| {
+            let mut stream = Box::pin(db.select_from("wizard").select_all().stream(2));
+            assert!(block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).unwrap().is_err());
+            assert!(block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).is_none());
+        });
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].0, Level::ERROR);
+        assert_eq!(events[0].1["outcome"], "unique_violation");
+
+        // The consumer takes the error and drops the stream at once.
+        let events = capture(|| {
+            let mut stream = Box::pin(db.select_from("wizard").select_all().stream(2));
+            assert!(block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).unwrap().is_err());
+            drop(stream);
+        });
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].1["outcome"], "unique_violation");
     }
 }

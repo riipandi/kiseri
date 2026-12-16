@@ -613,7 +613,7 @@ async fn run_body(creator: &QueryCreator, step: &Step<'_>) -> Result<()> {
 
 /// Runs each statement of a SQL migration as a statement of its own, since Postgres prepares one
 /// at a time.
-async fn run_sql(creator: &QueryCreator, statements: &[String]) -> Result<()> {
+pub(super) async fn run_sql(creator: &QueryCreator, statements: &[String]) -> Result<()> {
     for statement in statements {
         // The text is the developer's own migration file, never user input, so it goes in as
         // written; a statement cannot be bound as a parameter.

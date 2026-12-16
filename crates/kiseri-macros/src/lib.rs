@@ -1,10 +1,11 @@
-//! Procedural macros for `kiseri`: `#[derive(FromRow)]` and `migrations!`. Use them through `kiseri`'s
+//! Procedural macros for `kiseri`: `#[derive(FromRow)]`, `migrations!`, and `seeds!`. Use them through `kiseri`'s
 //! `macros` feature rather than depending on this crate directly.
 //!
 //! The generated code names the core crate as `::kiseri`.
 
 mod from_row;
 mod migrations;
+mod seeds;
 
 use proc_macro::TokenStream;
 
@@ -65,6 +66,30 @@ pub fn derive_from_row(input: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn migrations(input: TokenStream) -> TokenStream {
     match syn::parse::<syn::LitStr>(input).and_then(|dir| migrations::expand(&dir)) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.into_compile_error().into(),
+    }
+}
+
+/// Embeds the seeds of a folder at compile time, as a `Vec<kiseri::migration::Seed>` in file name
+/// order: `kiseri_cli::run(kiseri::migrations!("migrations"), kiseri::seeds!("seeds"))`.
+///
+/// The path is relative to the manifest of the crate that calls the macro (`CARGO_MANIFEST_DIR`).
+/// Each `<name>.sql` file becomes a SQL seed with its text embedded. Each `<name>.rs` file is
+/// mounted as a module and must define
+/// `pub async fn seed(db: &kiseri::QueryCreator) -> kiseri::Result<()>`. Other files and names
+/// that start with `.` are ignored. An unreadable folder or file, a Rust file without that
+/// function, and a `.sql` and an `.rs` file of one name are compile errors that name the file.
+///
+/// The text of a SQL file is embedded, so an edit rebuilds the crate; a file added to the folder
+/// is not seen until the crate rebuilds for another reason, because tracking a folder from a
+/// macro is unstable on Rust 1.100. Add `println!("cargo:rerun-if-changed=seeds");` to the
+/// crate's `build.rs`.
+///
+/// Since v0.1.0.
+#[proc_macro]
+pub fn seeds(input: TokenStream) -> TokenStream {
+    match syn::parse::<syn::LitStr>(input).and_then(|dir| seeds::expand(&dir)) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.into_compile_error().into(),
     }

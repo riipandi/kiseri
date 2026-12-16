@@ -447,9 +447,10 @@ async fn hand_over(slot: &Handoff, item: Result<QueryResult>) {
 /// lease's connection, so the two live in one future, and `Chunks` polls the future and takes the
 /// items it hands over.
 ///
-/// With `tracing` the event is emitted when the driver's stream ends or fails. Its duration
-/// includes the time the consumer takes between chunks, and a stream dropped before its end emits
-/// none.
+/// With `tracing` one event is emitted when the driver's stream ends or fails, or, with outcome
+/// `cancelled`, when the future is dropped before that (a stream dropped before its first poll
+/// leased no connection and emits none). Its duration includes the time the consumer takes
+/// between chunks.
 async fn drive(context: QueryContext, query: Result<CompiledQuery>, chunk_size: usize, slot: Handoff) {
     let query = match query {
         Ok(query) => query,
@@ -460,9 +461,7 @@ async fn drive(context: QueryContext, query: Result<CompiledQuery>, chunk_size: 
         Err(error) => return hand_over(&slot, Err(error)).await,
     };
     #[cfg(feature = "tracing")]
-    let started = std::time::Instant::now();
-    #[cfg(feature = "tracing")]
-    let mut tally = crate::query_log::Tally::default();
+    let mut log = crate::query_log::StreamLog::new(&query, context.log_parameters);
     let failed = {
         let Some(connection) = lease.connection.as_mut() else {
             return;
@@ -472,8 +471,8 @@ async fn drive(context: QueryContext, query: Result<CompiledQuery>, chunk_size: 
             lease.in_flight = false;
             #[cfg(feature = "tracing")]
             {
-                tally.fail(&error);
-                crate::query_log::emit(&query, context.log_parameters, started, &tally);
+                log.fail(&error);
+                log.finish();
             }
             return hand_over(&slot, Err(error)).await;
         }
@@ -482,7 +481,7 @@ async fn drive(context: QueryContext, query: Result<CompiledQuery>, chunk_size: 
         while let Some(item) = poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
             failed = item.is_err();
             #[cfg(feature = "tracing")]
-            tally.add(&item);
+            log.add(&item);
             let item = item.map(|chunk| context.transform_result(query.query_id, chunk));
             hand_over(&slot, item).await;
             if failed {
@@ -493,7 +492,7 @@ async fn drive(context: QueryContext, query: Result<CompiledQuery>, chunk_size: 
     };
     lease.in_flight = false;
     #[cfg(feature = "tracing")]
-    crate::query_log::emit(&query, context.log_parameters, started, &tally);
+    log.finish();
     lease.note(failed);
     let _ = lease.finish().await;
 }

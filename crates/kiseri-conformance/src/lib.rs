@@ -86,6 +86,9 @@ macro_rules! conformance_tests {
                 a_dropped_chunk_stream_leaves_its_connection_usable,
                 a_dropped_long_query_is_interrupted,
                 a_dropped_long_stream_is_interrupted,
+                a_dropped_stream_logs_one_cancelled_event_with_the_rows_read,
+                a_stream_read_to_its_end_logs_one_ok_event,
+                a_failing_stream_logs_one_error_event,
                 ignore_query_lets_the_statement_finish,
                 create_table_runs_with_columns_defaults_and_constraints,
                 a_text_default_with_a_quote_and_a_backslash_round_trips,
@@ -122,6 +125,8 @@ macro_rules! conformance_tests {
                 the_migration_table_name_is_configurable,
                 migrations_read_from_a_folder_run,
                 two_migrators_at_once_apply_each_migration_once,
+                sql_and_rust_seeds_commit_their_rows,
+                a_failing_seed_rolls_back_all_of_its_changes,
             ]
             // The value types run when the driver crate enables the feature that binds them.
             ["json": [json_round_trips]]

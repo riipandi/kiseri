@@ -119,13 +119,13 @@ error: /home/harry/hogwarts/migrations holds Rust migrations, which the `kiseri`
 
 The runner is split into words the way a shell splits them, but no shell runs it: quotes group words, a backslash outside quotes takes the next character, and nothing is expanded except `${VAR}`, which is read inside each word after the split, so a value with spaces stays one word. An unclosed quote is an error when the config loads. Before it starts the runner, `kiseri` prints the command to stderr (`running cargo run --bin migrate -- -c /home/harry/hogwarts/kiseri.toml migration:run`), with the password of any database URL hidden. It starts in the config directory with your command line, minus `-c` and `-C`, and the config file it found as `-c <absolute path>`. A runner that starts `kiseri` again fails instead of looping.
 
-The binary the runner starts calls `kiseri_cli::run` with the migrations. This `src/bin/migrate.rs` embeds a folder with `migrations!` (see [Migrations](/guide/migrations/rust#embed-a-folder-with-migrations)), which needs the `macros` feature of `kiseri` and the `build.rs` that page describes:
+The binary the runner starts calls `kiseri_cli::run` with the migrations and the seeds (an empty `Vec` when it has none; [Rust seeds](/guide/cli/seeds#rust-seeds) reach it the same way). This `src/bin/migrate.rs` embeds a folder with `migrations!` (see [Migrations](/guide/migrations/rust#embed-a-folder-with-migrations)), which needs the `macros` feature of `kiseri` and the `build.rs` that page describes:
 
 ```rust
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    kiseri_cli::run(kiseri::migrations!("migrations"))
+    kiseri_cli::run(kiseri::migrations!("migrations"), Vec::new())
 }
 ```
 
