@@ -1,0 +1,55 @@
+---
+title: FAQ
+description: "Pertanyaan umum tentang Kiseri: nama method, type tanggal dan waktu, versi database, runtime, dan apa yang direncanakan."
+---
+
+# FAQ
+
+## Kenapa `and_where`, bukan `where`? {#why-and_where-and-not-where}
+
+`where` adalah keyword di Rust, jadi method tidak bisa memakai nama dari Kysely. `and_where` juga menjelaskan apa yang terjadi di pemanggilan kedua: setiap panggilan menyambung filter sebelumnya dengan `and`. Ada tiga bentuk:
+
+- `and_where(column, op, value)` membandingkan kolom dengan nilai yang di-bind.
+- `and_where_ref(column, op, other_column)` membandingkan dua kolom.
+- `and_where_expr(|eb| …)` menerima expression apa pun, dan begitulah cara menulis `or` (`eb.or(…)`).
+
+Tidak ada `or_where`. SQL yang dihasilkan sama dengan Kysely. Lihat [filter](/guide/query-builder).
+
+## Kenapa `jiff` untuk tanggal dan waktu? {#why-jiff-for-dates-and-times}
+
+`jiff` menjaga perbedaan yang dibuat SQL: `civil::Date`, `civil::Time`, dan `civil::DateTime` untuk nilai tanpa zona waktu (`date`, `time`, `timestamp`), dan `Timestamp` untuk satu titik waktu (`timestamptz` di Postgres). Setiap type di-bind ke type kolomnya sendiri, jadi jam dinding tidak pernah berubah menjadi titik waktu tanpa sengaja.
+
+Type ini ada di balik feature `jiff`, yang mati secara default. `chrono` dan `time` belum didukung; buka issue kalau kamu membutuhkannya.
+
+## Versi database apa yang didukung? {#what-database-versions-are-supported}
+
+| Database | Minimum | Diuji |
+| --- | --- | --- |
+| PostgreSQL | 17 | 17, 18, dan 19 |
+| SQLite | Tidak ada: driver membawa SQLite 3.55.0 | 3.55.0 |
+
+`rusqlite` membangun SQLite ke dalam binary-mu, jadi SQLite di sistem tidak berpengaruh. [Batasan](/guide/limitations#supported-database-versions) memuat detail untuk tiap database.
+
+## Apakah Kiseri sebuah ORM? {#is-kiseri-an-orm}
+
+Bukan. Kiseri menyusun SQL dari method chain lalu menjalankannya. Tidak ada relasi, change tracking, atau lazy loading, dan tidak ada query yang berjalan tanpa kamu tulis. Lihat [pengenalan](/guide/introduction).
+
+## Bisakah saya melihat SQL yang dihasilkan query? {#can-i-see-the-sql-a-query-produces}
+
+Bisa. Setiap builder punya `compile()`, yang mengembalikan teks SQL dan parameter yang di-bind tanpa menyentuh database.
+
+## Apakah Kiseri memeriksa SQL saat compile, seperti SQLx? {#does-kiseri-check-my-sql-at-compile-time-like-sqlx}
+
+Tidak untuk SQL yang ditulis tangan. [Lapisan bertype](/guide/typed-queries) yang opsional memeriksa type nilai filter dan join lewat `#[derive(Table)]`, dan `kiseri schema:generate` menulis struct-nya dari databasemu.
+
+## Async runtime apa yang saya butuhkan? {#which-async-runtime-do-i-need}
+
+SQLite tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor apa pun bisa dipakai. Postgres berjalan di tokio secara default, atau smol, atau runtime apa pun yang mengimplementasikan trait `Runtime`. Lihat [driver resmi](/guide/drivers/official).
+
+## Kapan MySQL, MariaDB, dan database lain tersedia? {#when-do-mysql-mariadb-and-other-databases-arrive}
+
+Turso dan libSQL direncanakan untuk v0.2.0, MySQL dan MariaDB untuk v0.3.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+
+## Apakah Kiseri sudah dirilis? {#is-kiseri-released}
+
+Belum. v0.1.0 adalah rilis pertama; sampai saat itu, pakai checkout lokal dari repositori ([instalasi](/guide/installation)).
