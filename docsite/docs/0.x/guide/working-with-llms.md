@@ -48,7 +48,7 @@ build SQL text from input.
 
 - **Ask for `compile()` before `execute()`.** The SQL and the parameters are plain data, so you can check them without a database, and a `SqliteDialect::compile_only()` instance needs no driver at all. See [How a query runs](/guide/how-a-query-runs).
 - **Expect Kysely's names.** Agents know [Kysely](https://kysely.dev) well and may carry its camel case names over. Kiseri's builders are `snake_case`, and a filter is `and_where`, not `where`.
-- **Keep input out of raw SQL.** `sql::raw` takes a string literal on purpose, and a value belongs in `and_where` as a bound parameter: see [Raw SQL](/guide/query-builder#raw-sql).
+- **Keep input out of raw SQL.** `sql::raw` takes a string literal on purpose, and a value belongs in `and_where` as a bound parameter: see [Raw SQL](/guide/query-builder/raw-sql).
 - **Point it at an example.** The [examples](/guide/examples) are small programs that run, so an agent can copy a shape that works.
 
 ## For contributors

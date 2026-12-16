@@ -55,7 +55,7 @@ const features = [
   {
     title: 'Safe SQL',
     text: 'Values are always bound as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.',
-    links: [['Query builder', '/guide/query-builder'], ['Raw SQL', '/guide/query-builder#raw-sql']],
+    links: [['Query builder', '/guide/query-builder'], ['Raw SQL', '/guide/query-builder/raw-sql']],
   },
   {
     title: 'Migrations and a CLI',
