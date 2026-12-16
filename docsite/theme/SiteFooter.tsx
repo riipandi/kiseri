@@ -68,7 +68,7 @@ export function SiteFooter() {
       </div>
       <div className="k-sitefooter__legal">
         <p>
-          Licensed under <a href={`${repo}/blob/main/LICENSE-MIT`}>MIT</a> or{' '}
+          Copyright &copy; 2026 Aris Ripandi &amp; Kiseri contributors. Licensed under <a href={`${repo}/blob/main/LICENSE-MIT`}>MIT</a> or{' '}
           <a href={`${repo}/blob/main/LICENSE-APACHE`}>Apache-2.0</a>, at your option.
         </p>
         <p>Docs 0.x</p>

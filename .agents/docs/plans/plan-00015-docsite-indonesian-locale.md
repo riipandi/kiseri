@@ -83,6 +83,7 @@ The docsite (`docsite/`, Rspress 2.2.0) is English only. After this plan, the la
   - **Not translated:**
     - Code blocks. Each Indonesian code block is byte-identical to the English one, comments included, so a snippet is run once. A parity script checks this (P6).
     - Identifiers, commands, crate names, config keys, and error text the program prints.
+    - The footer's copyright and license line (`theme/SiteFooter.tsx`), which stays the same legal text in both languages.
     - The Contributing page: `id/guide/contributing.mdx` renders the same English `CONTRIBUTING.md`, with one Indonesian sentence above it saying the guide is in English.
   - **Release notes.** Open pick O2 below. Recommended: `id/releases.md` is a short Indonesian page that links to the English release notes, which stay the single source `release.yml` reads.
   - **Wording.** Indonesian follows the `clarity` skill's `references/indonesian.md`. Terms a Rust developer reads as code stay English: query builder, driver, dialect, migration, seed, plugin, stream, row, placeholder, runtime. "Kiseri" keeps its capital K.
