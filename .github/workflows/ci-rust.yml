@@ -85,12 +85,17 @@ jobs:
         run: cargo deny check
 
   postgres:
-    name: Postgres integration
+    name: Postgres integration (${{ matrix.postgres }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The supported window: Postgres 17 and newer, the current major and at most three back.
+        postgres: ["17", "18"]
     services:
       postgres:
-        image: postgres:18
+        image: postgres:${{ matrix.postgres }}
         # Throwaway credentials for the service container only.
         env:
           POSTGRES_USER: kiseri

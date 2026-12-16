@@ -11,6 +11,10 @@ The Postgres driver works in the repository. Nothing is released yet, and names 
 
 `PostgresDriver` runs on `tokio-postgres`, with a connection pool of its own. It takes every async runtime service from a `Runtime` value that you choose: spawning a task, sleeping, and opening a socket. Tokio and smol come with the crate, behind features, and any other runtime can implement the trait. The Postgres driver does not need a tokio runtime in the process unless you pick tokio.
 
+## Supported versions
+
+Kiseri supports Postgres 17 and newer, and CI runs its Postgres suite on 17 and 18. The window is the current stable major and at most three majors back, and never below 17, so it moves up when a new major comes out. An older server may work for plain queries, but it is not tested, and `merge_into` with `returning` fails on it.
+
 ## Connect
 
 `PostgresDriver::connect(url)` builds a pool on tokio from a connection URL, or from the key-value form that `tokio-postgres` accepts. It needs the `runtime-tokio` feature, which is on by default, and a tokio runtime to run on:

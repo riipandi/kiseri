@@ -138,7 +138,7 @@ replace into "house" ("id", "name") values (?, ?)
 
 `then_delete` and `then_do_nothing` take no argument. `then_update_set` and `then_insert_values` take a closure that adds `set(column, value)` or `set_expr(column, |eb| ..)`. A column here is a plain name, because Postgres refuses `"owl"."name"` on the left of `set`. Each `when_*` method has `_and`, `_and_ref`, and `_and_expr` forms that add a condition, as `and_where` does. `returning` and `returning_expr` read the rows the merge changed, and `execute_result` returns a `MergeResult` with `num_changed_rows`.
 
-Only Postgres has `merge`, so the SQLite compiler returns `UnsupportedClause`. Postgres 15 added `merge` and `then_do_nothing`; Postgres 17 added `when_not_matched_by_source`, `returning`, and the function `merge_action()`. The builder writes the SQL for any version, and an older server refuses what it does not know when the query runs:
+Only Postgres has `merge`, so the SQLite compiler returns `UnsupportedClause`. Kiseri supports Postgres 17 and newer, and every `merge_into` feature works on all of them. A server below 17 is unsupported: the builder writes the same SQL, and the older server refuses what it does not know (`when_not_matched_by_source`, `returning`, `merge_action()`) when the query runs:
 
 ```rust
 use kiseri::Kiseri;
