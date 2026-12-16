@@ -7,7 +7,7 @@ description: How Kiseri compares with Diesel, a schema-typed ORM and query build
 
 Diesel is a released ORM and query builder with a typed DSL over a generated schema, and it includes its own drivers, migrations, and CLI. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri is unreleased, so its column describes the repository on 2026-12-16, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
+Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
 
 Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
@@ -50,4 +50,4 @@ Checked on 2026-12-12:
 
 - Diesel 2.4.1: [crates.io](https://crates.io/crates/diesel), the [README](https://github.com/diesel-rs/diesel), the [docs](https://docs.rs/diesel/2.4.1/diesel/) (including [`MultiConnection`](https://docs.rs/diesel/2.4.1/diesel/derive.MultiConnection.html)), [`diesel_migrations` 2.4.0](https://docs.rs/diesel_migrations/2.4.0/diesel_migrations/), and the [`diesel_cli` README](https://github.com/diesel-rs/diesel/blob/main/diesel_cli/README.md).
 
-The Kiseri column comes from the repository on 2026-12-16 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

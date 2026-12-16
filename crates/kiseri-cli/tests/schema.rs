@@ -218,9 +218,38 @@ fn a_file_it_did_not_write_is_left_alone() {
 #[test]
 fn the_migration_table_is_not_a_struct() {
     let project = Project::sqlite("schema_migration_table");
-    project.write("migrations/000001_create_owl_table.sql", "-- +kiseri-up\ncreate table owl (id integer primary key, name text not null);\n\n-- +kiseri-down\ndrop table owl;\n");
+    project.write("migrations/00000001_create_owl_table.sql", "-- +kiseri-up\ncreate table owl (id integer primary key, name text not null);\n\n-- +kiseri-down\ndrop table owl;\n");
     project.kiseri(&["migration:run"]).ok();
     let run = project.kiseri(&["schema:generate", "--stdout"]).ok();
     assert!(run.stdout.contains("pub struct Owl {"), "{}", run.stdout);
     assert!(!run.stdout.contains("KiseriMigration"), "{}", run.stdout);
+}
+
+#[test]
+fn it_honors_the_dir_and_env_file_flags() {
+    let project = Project::with_url("schema_flags", "${HOGWARTS_DB}");
+    let database = project.dir.join("hogwarts.db");
+    project.write("alt.env", &format!("HOGWARTS_DB=sqlite:{}\n", database.display()));
+    project
+        .kiseri(&[
+            "--env-file",
+            "alt.env",
+            "sql",
+            "create table house (id integer primary key, name text)",
+        ])
+        .ok();
+    // From another directory: -D finds the config, --env-file (relative to -D) supplies the URL.
+    let run = common::run(
+        &std::env::temp_dir(),
+        &[
+            "-D",
+            project.dir.to_str().unwrap(),
+            "--env-file",
+            "alt.env",
+            "schema:generate",
+            "--stdout",
+        ],
+    )
+    .ok();
+    assert!(run.stdout.contains("pub struct House {"), "{}", run.stdout);
 }

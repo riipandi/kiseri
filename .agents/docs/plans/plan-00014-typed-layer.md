@@ -18,7 +18,7 @@ phases:
     - id: 4
       title: schema:generate
       status: done
-      note: kiseri-cli schema/ (types, names, render), the [schema] output key, --output, --stdout; K110 and the P5 record in D72; golden files for SQLite and Postgres, compiled and used; a file it did not write is never overwritten
+      note: kiseri-cli schema/ (types, names, render), the [schema] output key, --output, --stdout; K111 and the P5 record in D72; golden files for SQLite and Postgres, compiled and used; a file it did not write is never overwritten
     - id: 5
       title: Example crate and docsite sync
       status: done
@@ -90,6 +90,7 @@ The boundary: the typed layer produces the same operation nodes as the string bu
 | T12 | The insert attribute that makes a `New` field optional (2026-12-16, after Phase 2) | `#[kiseri(db_default)]`. `default` keeps its `FromRow` meaning (`Default::default()` when the column is missing). |
 | T13 | The Phase 3 mixing trait and nullable keys (2026-12-16, after Phase 2) | `Option<V>` meets `V` in handle joins and `and_where_ref`, so a nullable foreign key joins its primary key. |
 | T14 | Where the derive is exported (2026-12-16, after Phase 2) | `kiseri::table::Table` only, beside the trait; no root `kiseri::Table`. |
+| T15 | The generated file and the lints of a user crate (2026-12-16, after Phase 5) | The generated schema file stays plain. The docs tell users to put `#[allow(dead_code, unreachable_pub)]` on `mod schema;`; the generator changes nothing. |
 
 ## Decisions
 

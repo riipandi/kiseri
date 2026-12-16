@@ -30,7 +30,7 @@ output = "src/schema.rs"
 
 | Flag | Effect |
 | --- | --- |
-| `--output <FILE>` | Write the file here instead. A relative path is relative to the working directory (`-C` moves it), like a path you type |
+| `--output <FILE>` | Write the file here instead. A relative path is relative to the working directory (`-D, --dir` moves it), like a path you type |
 | `--stdout` | Print the file and write nothing. It cannot be combined with `--output` |
 
 A folder that does not exist yet is created. Declare the file as a module (`mod schema;`) and use the structs from it.
