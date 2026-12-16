@@ -33,6 +33,34 @@ impl IntoTable for AliasedExpression {
     }
 }
 
+/// What may stand where a write statement names its table (`insert_into`, `update_table`,
+/// `delete_from`, `merge_into`): a `table` or `schema.table` string, or a
+/// [`TableRef`](crate::table::TableRef) handle. An [`AliasedExpression`] does not fit: a write
+/// targets a table, not a subquery.
+///
+/// A malformed string is an error that `compile()` returns.
+///
+/// Since v0.1.0.
+pub trait IntoWriteTable {
+    /// Parses the table, with the ` as alias` a string may carry (`update`, `delete`, and `merge`
+    /// take one), or returns the error it carries.
+    fn into_aliased_table(self) -> Result<ExpressionNode>;
+
+    /// Parses the table where an alias is not read (`insert into`): the string is one table name,
+    /// or `schema.table`.
+    fn into_plain_table(self) -> Result<TableNode>;
+}
+
+impl IntoWriteTable for &str {
+    fn into_aliased_table(self) -> Result<ExpressionNode> {
+        parse_aliased_table(self)
+    }
+
+    fn into_plain_table(self) -> Result<TableNode> {
+        parse_table(self)
+    }
+}
+
 /// Parses `table`, `schema.table`, and either followed by ` as alias`.
 ///
 /// Kysely keeps the first two dot parts and drops the rest, and treats `AS` as part of the name;

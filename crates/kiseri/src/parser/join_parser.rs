@@ -6,14 +6,18 @@ use super::reference_parser::IntoReference;
 use super::table_parser::IntoTable;
 use crate::Result;
 use crate::operation_node::{ExpressionNode, JoinNode, JoinType, OnNode, Op};
+use crate::table::ComparableWith;
 
-/// `join table on lhs = rhs`; both columns are references of one value type.
-pub(crate) fn parse_single_on_join<L: IntoReference>(
+/// `join table on lhs = rhs`; both columns are references whose value types are comparable.
+pub(crate) fn parse_single_on_join<L: IntoReference, R: IntoReference>(
     join_type: JoinType,
     table: impl IntoTable,
     lhs: L,
-    rhs: impl IntoReference<Operand = L::Operand>,
-) -> Result<JoinNode> {
+    rhs: R,
+) -> Result<JoinNode>
+where
+    R::Operand: ComparableWith<L::Operand>,
+{
     let table = table.into_table()?;
     let on = parse_referential_binary_operation(lhs.into_reference()?, Op::Eq, rhs.into_reference()?);
     Ok(JoinNode {

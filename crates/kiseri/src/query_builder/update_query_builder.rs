@@ -1,10 +1,11 @@
 //! Mirrors Kysely's `query-builder/update-query-builder.ts`.
 
 use super::{QueryContext, UpdateResult, execute_methods, join_methods, keep, returning_methods, where_methods};
+use crate::IntoWriteTable;
 use crate::operation_node::{FromNode, RootNode, UpdateQueryNode, WithNode};
 use crate::parser::reference_parser::IntoReference;
-use crate::parser::table_parser::{IntoTable, parse_aliased_table};
-use crate::parser::update_set_parser::{parse_expression_update, parse_update};
+use crate::parser::table_parser::IntoTable;
+use crate::parser::update_set_parser::{IntoAssignments, parse_expression_update, parse_named_update, parse_update};
 use crate::query_id::QueryId;
 use crate::table::OperandFor;
 use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Result};
@@ -35,8 +36,8 @@ pub struct UpdateQueryBuilder {
 }
 
 impl UpdateQueryBuilder {
-    pub(crate) fn new(context: QueryContext, table: &str) -> Self {
-        let (table, error) = match parse_aliased_table(table) {
+    pub(crate) fn new(context: QueryContext, table: impl IntoWriteTable) -> Self {
+        let (table, error) = match table.into_aliased_table() {
             Ok(table) => (Some(table), None),
             Err(error) => (None, Some(error)),
         };
@@ -73,6 +74,19 @@ impl UpdateQueryBuilder {
     pub fn set<C: IntoReference>(mut self, column: C, value: impl OperandFor<C::Operand>) -> Self {
         if let Some(update) = keep(&mut self.error, parse_update(column, value)) {
             self.node.updates.push(update);
+        }
+        self
+    }
+
+    /// Adds one assignment for each column the patch sets, as `set` does: the `<Name>Patch` struct
+    /// of `#[derive(Table)]` sets the columns whose field is `Some`. A patch with no `Some` field
+    /// adds nothing, so an update with no other `set` fails with
+    /// [`Error::EmptyUpdate`](crate::Error::EmptyUpdate) at `compile()`.
+    ///
+    /// Since v0.1.0.
+    pub fn set_from(mut self, patch: impl IntoAssignments) -> Self {
+        for (column, value) in patch.into_assignments() {
+            self.node.updates.push(parse_named_update(&column, value));
         }
         self
     }

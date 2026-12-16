@@ -7,7 +7,7 @@ use super::value_parser::IntoOperand;
 use crate::operation_node::{
     AndNode, BinaryOperationNode, ExpressionNode, Op, OperatorNode, OrNode, ParensNode, ValueNode,
 };
-use crate::table::OperandFor;
+use crate::table::{ComparableWith, OperandFor};
 use crate::{Error, Result, Value};
 
 /// An operator argument: an [`Op`] or its SQL spelling. An unknown spelling is an
@@ -52,12 +52,15 @@ pub(crate) fn parse_referential_comparison(
     )))
 }
 
-/// [`parse_referential_comparison`] with both sides of one value type.
-pub(crate) fn parse_typed_referential_comparison<L: IntoReference>(
+/// [`parse_referential_comparison`] with value types that can meet.
+pub(crate) fn parse_typed_referential_comparison<L: IntoReference, R: IntoReference>(
     left: L,
     operator: impl TryInto<Op, Error: Into<Error>>,
-    right: impl IntoReference<Operand = L::Operand>,
-) -> Result<ExpressionNode> {
+    right: R,
+) -> Result<ExpressionNode>
+where
+    R::Operand: ComparableWith<L::Operand>,
+{
     parse_referential_comparison(left, operator, right)
 }
 

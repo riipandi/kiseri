@@ -6,7 +6,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Error, Fields, LitStr, Result};
 
-use crate::from_row::{Read, container_attrs, field_spec, impl_from_row};
+use crate::from_row::{FieldSpec, Read, container_attrs, field_spec, impl_from_row};
 
 /// `WizardHouse` is `wizard_house` and `HTTPServer` is `http_server`; the name is not pluralized.
 fn snake_case(name: &str) -> String {
@@ -115,6 +115,8 @@ pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
         columns.push(column.clone());
     }
 
+    let (new_struct, patch_struct) = insert_and_update_structs(input, &specs);
+
     let schema_fn = schema.map(|schema| {
         quote! {
             fn schema_name() -> ::core::option::Option<&'static str> {
@@ -145,7 +147,116 @@ pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
         }
 
         #from_row
+
+        #new_struct
+
+        #patch_struct
     })
+}
+
+/// `NewWizard`, the row of an insert, and `WizardPatch`, the assignments of an update, with their
+/// `IntoRows`, `IntoRow`, and `IntoAssignments` impls.
+///
+/// A field holds the type its column holds: the source type of a `try_from` field, and a
+/// `serde_json::Value` for a `json` field, which the caller serializes because a conversion that can
+/// fail does not fit `IntoRows`. A flattened field reads another struct's columns and has none.
+fn insert_and_update_structs(input: &DeriveInput, specs: &[FieldSpec<'_>]) -> (TokenStream, TokenStream) {
+    let vis = &input.vis;
+    let name = input.ident.to_string();
+    let name = name.trim_start_matches("r#");
+    let new_name = syn::Ident::new(&format!("New{name}"), input.ident.span());
+    let patch_name = syn::Ident::new(&format!("{name}Patch"), input.ident.span());
+
+    let (mut new_fields, mut new_pushes) = (Vec::new(), Vec::new());
+    let (mut patch_fields, mut patch_pushes) = (Vec::new(), Vec::new());
+    for spec in specs.iter().filter(|spec| !matches!(spec.read, Read::Flatten)) {
+        let ident = &spec.ident;
+        let column = &spec.column;
+        let (column_type, into_value) = match &spec.read {
+            Read::TryFrom(source) => (quote! { #source }, quote! { ::kiseri::Value::from(value) }),
+            Read::Json => (
+                quote! { ::kiseri::__private::serde_json::Value },
+                quote! { ::kiseri::Value::Json(value) },
+            ),
+            _ => {
+                let ty = spec.ty;
+                (quote! { #ty }, quote! { ::kiseri::Value::from(value) })
+            }
+        };
+        if !spec.generated {
+            let doc = format!("The value of the column `{column}`.");
+            if spec.db_default {
+                let doc = format!("{doc} `None` leaves it to the column's default.");
+                new_fields.push(quote! { #[doc = #doc] #vis #ident: ::core::option::Option<#column_type> });
+                new_pushes.push(quote! {
+                    if let ::core::option::Option::Some(value) = self.#ident {
+                        row.push((::std::string::String::from(#column), #into_value));
+                    }
+                });
+            } else {
+                new_fields.push(quote! { #[doc = #doc] #vis #ident: #column_type });
+                new_pushes.push(quote! {
+                    {
+                        let value = self.#ident;
+                        row.push((::std::string::String::from(#column), #into_value));
+                    }
+                });
+            }
+        }
+        if !spec.generated || spec.updatable {
+            let doc = format!("The new value of the column `{column}`; `None` leaves it as it is.");
+            patch_fields.push(quote! { #[doc = #doc] #vis #ident: ::core::option::Option<#column_type> });
+            patch_pushes.push(quote! {
+                if let ::core::option::Option::Some(value) = self.#ident {
+                    assignments.push((::std::string::String::from(#column), #into_value));
+                }
+            });
+        }
+    }
+
+    let new_doc = format!("A row to insert into `{name}`'s table: pass one, or a `Vec` of them, to `values`.");
+    let patch_doc = format!("The columns to change in `{name}`'s table: pass it to `set_from`.");
+    let new_struct = quote! {
+        #[doc = #new_doc]
+        #[allow(dead_code)]
+        #[derive(::core::fmt::Debug, ::core::clone::Clone, ::core::cmp::PartialEq)]
+        #vis struct #new_name {
+            #(#new_fields,)*
+        }
+
+        impl ::kiseri::IntoRow for #new_name {
+            #[allow(unused_mut)]
+            fn into_row(self) -> ::std::vec::Vec<(::std::string::String, ::kiseri::Value)> {
+                let mut row = ::std::vec::Vec::new();
+                #(#new_pushes)*
+                row
+            }
+        }
+
+        impl ::kiseri::IntoRows for #new_name {
+            fn into_rows(self) -> ::std::vec::Vec<::std::vec::Vec<(::std::string::String, ::kiseri::Value)>> {
+                ::std::vec![::kiseri::IntoRow::into_row(self)]
+            }
+        }
+    };
+    let patch_struct = quote! {
+        #[doc = #patch_doc]
+        #[allow(dead_code)]
+        #[derive(::core::fmt::Debug, ::core::clone::Clone, ::core::cmp::PartialEq, ::core::default::Default)]
+        #vis struct #patch_name {
+            #(#patch_fields,)*
+        }
+
+        impl ::kiseri::IntoAssignments for #patch_name {
+            #[allow(unused_mut)]
+            fn into_assignments(self) -> ::std::vec::Vec<(::std::string::String, ::kiseri::Value)> {
+                let mut assignments = ::std::vec::Vec::new();
+                #(#patch_pushes)*
+                assignments
+            }
+        }
+    };
+    (new_struct, patch_struct)
 }
 
 #[cfg(test)]

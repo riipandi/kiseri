@@ -117,6 +117,10 @@ pub(crate) struct FieldSpec<'a> {
     pub(crate) column: String,
     default: bool,
     pub(crate) read: Read,
+    /// `generated`, `db_default`, and `updatable` belong to `Table`, which writes the insert and update structs.
+    pub(crate) generated: bool,
+    pub(crate) db_default: bool,
+    pub(crate) updatable: bool,
 }
 
 pub(crate) fn field_spec<'a>(field: &'a Field, rename_all: Option<RenameAll>, derive: &str) -> Result<FieldSpec<'a>> {
@@ -126,6 +130,8 @@ pub(crate) fn field_spec<'a>(field: &'a Field, rename_all: Option<RenameAll>, de
         .ok_or_else(|| Error::new_spanned(field, format!("{derive} needs named fields")))?;
     let ty = &field.ty;
     let (mut rename, mut default, mut read) = (None, false, Read::Plain);
+    let for_table = derive == "Table";
+    let (mut generated, mut db_default, mut updatable) = (false, false, false);
     for attr in field.attrs.iter().filter(|attr| attr.path().is_ident("kiseri")) {
         attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("rename") {
@@ -133,6 +139,12 @@ pub(crate) fn field_spec<'a>(field: &'a Field, rename_all: Option<RenameAll>, de
                 rename = Some(lit.value());
             } else if meta.path.is_ident("default") {
                 default = true;
+            } else if for_table && meta.path.is_ident("generated") {
+                generated = true;
+            } else if for_table && meta.path.is_ident("db_default") {
+                db_default = true;
+            } else if for_table && meta.path.is_ident("updatable") {
+                updatable = true;
             } else if meta.path.is_ident("flatten") || meta.path.is_ident("json") || meta.path.is_ident("try_from") {
                 if !matches!(read, Read::Plain) {
                     return Err(meta.error("`flatten`, `json` and `try_from` exclude each other"));
@@ -145,9 +157,12 @@ pub(crate) fn field_spec<'a>(field: &'a Field, rename_all: Option<RenameAll>, de
                     Read::TryFrom(Box::new(meta.value()?.parse::<LitStr>()?.parse()?))
                 };
             } else {
-                return Err(meta.error(
-                    "unknown `kiseri` field attribute; expected `rename`, `default`, `flatten`, `try_from` or `json`",
-                ));
+                return Err(meta.error(if for_table {
+                    "unknown `kiseri` field attribute; expected `rename`, `default`, `flatten`, `try_from`, `json`, \
+                     `generated`, `db_default` or `updatable`"
+                } else {
+                    "unknown `kiseri` field attribute; expected `rename`, `default`, `flatten`, `try_from` or `json`"
+                }));
             }
             Ok(())
         })?;
@@ -156,6 +171,25 @@ pub(crate) fn field_spec<'a>(field: &'a Field, rename_all: Option<RenameAll>, de
         return Err(Error::new_spanned(
             field,
             "`flatten` reads no column, so `rename` has no effect",
+        ));
+    }
+
+    if generated && db_default {
+        return Err(Error::new_spanned(
+            field,
+            "`generated` and `db_default` exclude each other: a generated column is never written on insert",
+        ));
+    }
+    if updatable && !generated {
+        return Err(Error::new_spanned(
+            field,
+            "`updatable` applies to a `generated` field, which a patch leaves out unless it is `updatable`",
+        ));
+    }
+    if matches!(read, Read::Flatten) && (generated || db_default || updatable) {
+        return Err(Error::new_spanned(
+            field,
+            "`flatten` reads no column, so `generated`, `db_default` and `updatable` have no effect",
         ));
     }
 
@@ -168,6 +202,9 @@ pub(crate) fn field_spec<'a>(field: &'a Field, rename_all: Option<RenameAll>, de
         column,
         default,
         read,
+        generated,
+        db_default,
+        updatable,
     })
 }
 
@@ -179,6 +216,7 @@ fn field_read(spec: &FieldSpec<'_>) -> TokenStream {
         column,
         default,
         read,
+        ..
     } = spec;
     let decode_error = quote! {
         |message: ::std::string::String| ::kiseri::Error::Decode { column: #column.to_owned(), message }

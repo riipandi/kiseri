@@ -28,6 +28,28 @@ pub trait IntoRows {
     fn into_rows(self) -> Vec<Vec<(String, Value)>>;
 }
 
+/// One row of an insert, for a type that is a row by itself: the `New<Name>` struct that
+/// `#[derive(Table)]` writes. A `Vec` or an array of such rows is [`IntoRows`], and so is one row
+/// of the type, which the type implements itself.
+///
+/// Since v0.1.0.
+pub trait IntoRow {
+    /// The row as `(column, value)` pairs; a column the row leaves out is `default`.
+    fn into_row(self) -> Vec<(String, Value)>;
+}
+
+impl<R: IntoRow> IntoRows for Vec<R> {
+    fn into_rows(self) -> Vec<Row> {
+        self.into_iter().map(IntoRow::into_row).collect()
+    }
+}
+
+impl<R: IntoRow, const N: usize> IntoRows for [R; N] {
+    fn into_rows(self) -> Vec<Row> {
+        self.into_iter().map(IntoRow::into_row).collect()
+    }
+}
+
 fn row<C: AsRef<str>>(pairs: impl IntoIterator<Item = (C, Value)>) -> Row {
     pairs
         .into_iter()

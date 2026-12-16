@@ -110,7 +110,7 @@ use crate::operation_node::{
 };
 use crate::parser::identifier;
 use crate::parser::reference_parser::{IntoNames, IntoReference};
-use crate::parser::table_parser::IntoTable;
+use crate::parser::table_parser::{IntoTable, IntoWriteTable};
 use crate::parser::value_parser::IntoOperand;
 use crate::query_builder::{AggregateFunctionBuilder, JsonPathBuilder, SelectQueryBuilder};
 use crate::{Expression, Result, Value};
@@ -198,7 +198,8 @@ impl<T: Table> fmt::Debug for TableRef<T> {
 ///   `String` for a `String` column, any smaller integer for an `i64` column), a list of those for
 ///   `in`, an [`Expression`], a subquery, or another handle of the same `V`. An `Option<V>` column
 ///   also takes `Option` values and `None`.
-/// - `and_where_ref` and the joins take two handles of one `V`, or two strings.
+/// - `and_where_ref` and the joins take another handle of the same `V` (or `Option<V>`), a string, or an
+///   expression; see [`ComparableWith`].
 ///
 /// Where SQL accepts only a bare column name (the target of a `set`, a conflict target, the
 /// columns of an insert or an index), the handle writes `"column"` without its table.
@@ -258,6 +259,16 @@ fn table_node<T: Table>() -> TableNode {
             schema: T::schema_name().map(identifier),
             identifier: identifier(T::table_name()),
         },
+    }
+}
+
+impl<T: Table> IntoWriteTable for TableRef<T> {
+    fn into_aliased_table(self) -> Result<ExpressionNode> {
+        Ok(ExpressionNode::Table(table_node::<T>()))
+    }
+
+    fn into_plain_table(self) -> Result<TableNode> {
+        Ok(table_node::<T>())
     }
 }
 
@@ -359,6 +370,22 @@ impl<O: IntoOperand> OperandFor<Untyped> for O {
     }
 }
 
+/// Which value types may meet in a comparison of two references ([`IntoReference::Operand`]): the
+/// type of the right side is `ComparableWith` the type of the left.
+///
+/// - [`Untyped`] meets every type, and every type meets [`Untyped`]: a string or an expression
+///   beside a handle is unchecked.
+/// - A type meets itself, and `Option<V>` meets `V` in both directions, so a nullable foreign key
+///   joins its primary key.
+///
+/// Two handles of different types, as `i64` and `String`, do not meet. The impls for the types of
+/// [`OperandFor`] are in the same table.
+///
+/// Since v0.1.0.
+pub trait ComparableWith<L: ?Sized> {}
+
+impl<V: ?Sized> ComparableWith<V> for V {}
+
 // What a column of type `$c` takes: the scalar types `$x` alone and in lists, and the types that
 // stand for an expression. A blanket `X: Into<V>` would overlap with the `Untyped` impl and with
 // these, so the table is spelled out per value type.
@@ -435,6 +462,13 @@ macro_rules! column_type {
                 }
             }
         )+
+
+        impl ComparableWith<Untyped> for $v {}
+        impl ComparableWith<$v> for Untyped {}
+        impl ComparableWith<Untyped> for Option<$v> {}
+        impl ComparableWith<Option<$v>> for Untyped {}
+        impl ComparableWith<Option<$v>> for $v {}
+        impl ComparableWith<$v> for Option<$v> {}
 
         impl<T: Table> OperandFor<$v> for Column<T, $v> {
             fn into_operand_for(self) -> Result<ExpressionNode> {
@@ -628,5 +662,140 @@ mod derive_doctests {
     //! struct Wizard {
     //!     table: String,
     //! }
+    //! ```
+    //!
+    //! The structs for writes: `NewWizard` has every field but the generated ones, `WizardPatch` makes
+    //! each one an `Option`:
+    //!
+    //! ```
+    //! use kiseri::table::Table;
+    //! use kiseri::Kiseri;
+    //! use kiseri_postgres::PostgresDialect;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     #[kiseri(generated)]
+    //!     id: i64,
+    //!     first_name: String,
+    //!     #[kiseri(db_default)]
+    //!     year: i32,
+    //! }
+    //!
+    //! let db = Kiseri::new(PostgresDialect::compile_only());
+    //! let insert = db
+    //!     .insert_into(Wizard::TABLE)
+    //!     .values(NewWizard { first_name: "Hermione".into(), year: None })
+    //!     .compile()?;
+    //! assert_eq!(insert.sql, r#"insert into "wizard" ("first_name") values ($1)"#);
+    //! let update = db
+    //!     .update_table(Wizard::TABLE)
+    //!     .set_from(WizardPatch { year: Some(5), ..Default::default() })
+    //!     .and_where(Wizard::ID, "=", 2)
+    //!     .compile()?;
+    //! assert_eq!(update.sql, r#"update "wizard" set "year" = $1 where "wizard"."id" = $2"#);
+    //! # Ok::<(), kiseri::Error>(())
+    //! ```
+    //!
+    //! A required field cannot be left out of a new row:
+    //!
+    //! ```compile_fail,E0063
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     first_name: String,
+    //!     house_id: i64,
+    //! }
+    //!
+    //! let _ = NewWizard { first_name: "Hermione".into() };
+    //! ```
+    //!
+    //! A generated field is not part of a new row, or of a patch unless it is `updatable`:
+    //!
+    //! ```compile_fail,E0560
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     #[kiseri(generated)]
+    //!     id: i64,
+    //!     first_name: String,
+    //! }
+    //!
+    //! let _ = NewWizard { id: 1, first_name: "Hermione".into() };
+    //! ```
+    //!
+    //! ```compile_fail,E0560
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     #[kiseri(generated)]
+    //!     id: i64,
+    //!     first_name: String,
+    //! }
+    //!
+    //! let _ = WizardPatch { id: Some(1), ..Default::default() };
+    //! ```
+    //!
+    //! `generated` and `db_default` exclude each other, and `updatable` needs `generated`:
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     #[kiseri(generated, db_default)]
+    //!     id: i64,
+    //! }
+    //! ```
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     #[kiseri(updatable)]
+    //!     id: i64,
+    //! }
+    //! ```
+    //!
+    //! `FromRow` has no `generated`, `db_default`, or `updatable`:
+    //!
+    //! ```compile_fail
+    //! use kiseri::FromRow;
+    //!
+    //! #[derive(FromRow)]
+    //! struct Wizard {
+    //!     #[kiseri(generated)]
+    //!     id: i64,
+    //! }
+    //! ```
+    //!
+    //! A write statement takes a table, not an aliased subquery:
+    //!
+    //! ```compile_fail,E0277
+    //! use kiseri::Kiseri;
+    //! use kiseri_sqlite::SqliteDialect;
+    //!
+    //! let db = Kiseri::new(SqliteDialect::compile_only());
+    //! let _ = db.insert_into(db.select_from("wizard").select_all().as_("w"));
+    //! ```
+    //!
+    //! A handle of a text column does not meet one of an integer column:
+    //!
+    //! ```compile_fail
+    //! use kiseri::table::Table;
+    //! use kiseri::Kiseri;
+    //! use kiseri_sqlite::SqliteDialect;
+    //!
+    //! #[derive(Table)]
+    //! struct Wizard {
+    //!     id: i64,
+    //!     first_name: String,
+    //! }
+    //!
+    //! let db = Kiseri::new(SqliteDialect::compile_only());
+    //! let _ = db.select_from(Wizard::TABLE).and_where_ref(Wizard::ID, "=", Wizard::FIRST_NAME);
     //! ```
 }

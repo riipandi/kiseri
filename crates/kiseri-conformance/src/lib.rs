@@ -48,6 +48,7 @@ macro_rules! conformance_tests {
                 text_with_quotes_and_unicode_is_bound,
                 execute_as_decodes_into_a_derived_struct,
                 typed_handles_select_filter_and_decode,
+                typed_inserts_and_updates_through_the_structs,
                 decode_errors_name_the_column,
                 a_syntax_error_is_a_database_error,
                 a_missing_table_is_a_database_error,

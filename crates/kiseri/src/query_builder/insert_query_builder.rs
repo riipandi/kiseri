@@ -1,10 +1,10 @@
 //! Mirrors Kysely's `query-builder/insert-query-builder.ts`.
 
 use super::{InsertResult, OnConflictBuilder, QueryContext, execute_methods, keep, returning_methods};
+use crate::IntoWriteTable;
 use crate::operation_node::{InsertQueryNode, OrAction, OrActionNode, RootNode, WithNode};
 use crate::parser::insert_values_parser::{IntoRows, parse_insert_expression};
 use crate::parser::reference_parser::{IntoNames, parse_column_name};
-use crate::parser::table_parser::parse_table;
 use crate::query_id::QueryId;
 use crate::{CompiledQuery, Error, Expression, Result};
 
@@ -38,8 +38,8 @@ pub struct InsertQueryBuilder {
 }
 
 impl InsertQueryBuilder {
-    pub(crate) fn new(context: QueryContext, table: &str) -> Self {
-        let (into, error) = match parse_table(table) {
+    pub(crate) fn new(context: QueryContext, table: impl IntoWriteTable) -> Self {
+        let (into, error) = match table.into_plain_table() {
             Ok(table) => (Some(table), None),
             Err(error) => (None, Some(error)),
         };

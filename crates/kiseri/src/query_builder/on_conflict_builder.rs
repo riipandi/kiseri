@@ -8,7 +8,7 @@ use crate::parser::binary_operation_parser::{
 use crate::parser::identifier;
 use crate::parser::reference_parser::{IntoNames, IntoReference, parse_column_name};
 use crate::parser::update_set_parser::{parse_expression_update, parse_update};
-use crate::table::OperandFor;
+use crate::table::{ComparableWith, OperandFor};
 use crate::{Error, Expression, ExpressionBuilder, Op, Result};
 
 /// Builds the `on conflict` clause of an insert, in the closure that
@@ -126,12 +126,15 @@ impl OnConflictBuilder {
     /// [`and_where`](Self::and_where).
     ///
     /// Since v0.1.0.
-    pub fn and_where_ref<L: IntoReference>(
+    pub fn and_where_ref<L: IntoReference, R: IntoReference>(
         self,
         lhs: L,
         op: impl TryInto<Op, Error: Into<Error>>,
-        rhs: impl IntoReference<Operand = L::Operand>,
-    ) -> Self {
+        rhs: R,
+    ) -> Self
+    where
+        R::Operand: ComparableWith<L::Operand>,
+    {
         let condition = parse_typed_referential_comparison(lhs, op, rhs);
         self.push_where(condition)
     }

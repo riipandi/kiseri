@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-16T21:00:00+07:00
-updated: 2026-12-17T01:00:00+07:00
+updated: 2026-12-17T03:00:00+07:00
 phases:
     - id: 1
       title: Typed column handles and the typed where
@@ -13,8 +13,8 @@ phases:
       note: derive Table with the handles, the Table impl, and FromRow; T9 to T11 recorded; K108 settled
     - id: 3
       title: Typed inserts and updates
-      status: pending
-      note: —
+      status: done
+      note: ComparableWith, IntoWriteTable, New and Patch with IntoRow, IntoAssignments, and set_from; K109; an empty patch is the existing EmptyUpdate
     - id: 4
       title: schema:generate
       status: pending

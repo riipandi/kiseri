@@ -1,6 +1,7 @@
 //! Mirrors Kysely's `query-builder/merge-query-builder.ts`.
 
 use super::{MergeResult, QueryContext, execute_methods, keep, returning_methods};
+use crate::IntoWriteTable;
 use crate::operation_node::{
     ColumnUpdateNode, ExpressionNode, JoinNode, JoinType, MergeAction, MergeMatch, MergeQueryNode, MergeWhenNode,
     RootNode, WithNode,
@@ -8,7 +9,7 @@ use crate::operation_node::{
 use crate::parser::binary_operation_parser::{parse_referential_comparison, parse_value_comparison};
 use crate::parser::join_parser::parse_single_on_join;
 use crate::parser::reference_parser::{IntoReference, parse_column_name};
-use crate::parser::table_parser::{IntoTable, parse_aliased_table};
+use crate::parser::table_parser::IntoTable;
 use crate::parser::value_parser::IntoOperand;
 use crate::query_builder::JoinBuilder;
 use crate::query_id::QueryId;
@@ -47,8 +48,8 @@ pub struct MergeQueryBuilder {
 }
 
 impl MergeQueryBuilder {
-    pub(crate) fn new(context: QueryContext, table: &str) -> Self {
-        let (into, error) = match parse_aliased_table(table) {
+    pub(crate) fn new(context: QueryContext, table: impl IntoWriteTable) -> Self {
+        let (into, error) = match table.into_aliased_table() {
             Ok(table) => (Some(table), None),
             Err(error) => (None, Some(error)),
         };

@@ -69,9 +69,26 @@ pub fn derive_from_row(input: TokenStream) -> TokenStream {
 ///     .and_where(Wizard::ID, "=", 7);
 /// ```
 ///
+/// It also writes the structs for writes. `NewWizard` is a row to insert, `WizardPatch` the columns of
+/// an update to change; each field holds the type its column holds (the `try_from` source type, and a
+/// `serde_json::Value` for a `json` field, which the caller serializes). `NewWizard` and a `Vec` of
+/// them are `IntoRows` (`insert_into(Wizard::TABLE).values(rows)`); every `WizardPatch` field is an
+/// `Option`, only the `Some` ones are set (`update_table(..).set_from(patch)`), and a patch with none
+/// fails `compile()` with `EmptyUpdate`. Both structs, and their fields, have the visibility of the
+/// struct, and derive `Debug`, `Clone`, and `PartialEq` (the patch also `Default`), so the field types
+/// need them too.
+///
+/// - `#[kiseri(generated)]` marks a column the database writes (an identity or a computed column): it
+///   is left out of `NewWizard`, and out of `WizardPatch` unless it is also `#[kiseri(updatable)]`.
+/// - `#[kiseri(db_default)]` marks a column that has a default: its `NewWizard` field is an `Option`,
+///   and `None` leaves the column out of a one-row insert, or writes `default` in a row of several that
+///   differ (SQLite writes that `default` as `null`, as Kysely does, so a `not null` column with a default
+///   needs the same value in every row there). On a nullable
+///   column the field is an `Option<Option<_>>`: `Some(None)` writes `null`.
+///
 /// Container attributes: `table = "name"` (the default is the struct name in snake case, not
 /// pluralized: `WizardHouse` is `wizard_house`), `schema = "name"`, and `rename_all` as for `FromRow`.
-/// Field attributes are those of `FromRow`: `rename`, `default`, `flatten`, `try_from`, and `json`. A
+/// Field attributes are those of `FromRow`: `rename`, `default`, `flatten`, `try_from`, and `json`, and `generated`, `db_default`, and `updatable`. A
 /// `flatten` field reads another struct's columns and gets no handle; a `try_from = "Type"` field's
 /// handle holds `Type`, the type the column is read as. The constants have the visibility of the
 /// struct. The struct cannot be generic and two fields cannot name one column. A field named `table` is an

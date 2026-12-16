@@ -127,15 +127,19 @@ macro_rules! where_methods {
 
             /// Adds a condition `lhs op rhs` where `rhs` is a column, as in
             /// `and_where_ref("h.id", "=", "w.house_id")`. Two typed [`Column`](crate::table::Column)
-            /// handles must hold one value type, and a handle and a string do not mix.
+            /// handles must hold one value type (an `Option<V>` handle meets a `V` handle); a handle and a string,
+            /// or an expression, mix freely. See [`ComparableWith`](crate::table::ComparableWith).
             ///
             /// Since v0.1.0.
-            pub fn and_where_ref<L: $crate::IntoReference>(
+            pub fn and_where_ref<L: $crate::IntoReference, R: $crate::IntoReference>(
                 self,
                 lhs: L,
                 op: impl TryInto<$crate::Op, Error: Into<$crate::Error>>,
-                rhs: impl $crate::IntoReference<Operand = L::Operand>,
-            ) -> Self {
+                rhs: R,
+            ) -> Self
+            where
+                R::Operand: $crate::table::ComparableWith<L::Operand>,
+            {
                 let condition =
                     $crate::parser::binary_operation_parser::parse_typed_referential_comparison(lhs, op, rhs);
                 self.push_where(condition)
@@ -169,17 +173,20 @@ macro_rules! join_methods {
         impl $builder {
             /// Adds `inner join table on lhs = rhs`. `table` may carry an alias (`"house as h"`), or
             /// be a subquery or raw SQL with its alias (`eb.select_from(..).as_("h")`); `lhs` and
-            /// `rhs` are column references, two strings or two typed [`Column`](crate::table::Column)
-            /// handles of one value type. For more than one condition, use
+            /// `rhs` are column references: strings, or typed [`Column`](crate::table::Column)
+            /// handles of one value type (an `Option<V>` handle meets a `V` handle), mixed freely with strings. For more than one condition, use
             /// [`inner_join_on`](Self::inner_join_on).
             ///
             /// Since v0.1.0.
-            pub fn inner_join<L: $crate::IntoReference>(
+            pub fn inner_join<L: $crate::IntoReference, R: $crate::IntoReference>(
                 self,
                 table: impl $crate::IntoTable,
                 lhs: L,
-                rhs: impl $crate::IntoReference<Operand = L::Operand>,
-            ) -> Self {
+                rhs: R,
+            ) -> Self
+            where
+                R::Operand: $crate::table::ComparableWith<L::Operand>,
+            {
                 self.push_join($crate::parser::join_parser::parse_single_on_join(
                     $crate::operation_node::JoinType::InnerJoin,
                     table,
@@ -191,12 +198,15 @@ macro_rules! join_methods {
             /// Adds `left join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
             ///
             /// Since v0.1.0.
-            pub fn left_join<L: $crate::IntoReference>(
+            pub fn left_join<L: $crate::IntoReference, R: $crate::IntoReference>(
                 self,
                 table: impl $crate::IntoTable,
                 lhs: L,
-                rhs: impl $crate::IntoReference<Operand = L::Operand>,
-            ) -> Self {
+                rhs: R,
+            ) -> Self
+            where
+                R::Operand: $crate::table::ComparableWith<L::Operand>,
+            {
                 self.push_join($crate::parser::join_parser::parse_single_on_join(
                     $crate::operation_node::JoinType::LeftJoin,
                     table,
@@ -208,12 +218,15 @@ macro_rules! join_methods {
             /// Adds `right join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
             ///
             /// Since v0.1.0.
-            pub fn right_join<L: $crate::IntoReference>(
+            pub fn right_join<L: $crate::IntoReference, R: $crate::IntoReference>(
                 self,
                 table: impl $crate::IntoTable,
                 lhs: L,
-                rhs: impl $crate::IntoReference<Operand = L::Operand>,
-            ) -> Self {
+                rhs: R,
+            ) -> Self
+            where
+                R::Operand: $crate::table::ComparableWith<L::Operand>,
+            {
                 self.push_join($crate::parser::join_parser::parse_single_on_join(
                     $crate::operation_node::JoinType::RightJoin,
                     table,
@@ -225,12 +238,15 @@ macro_rules! join_methods {
             /// Adds `full join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
             ///
             /// Since v0.1.0.
-            pub fn full_join<L: $crate::IntoReference>(
+            pub fn full_join<L: $crate::IntoReference, R: $crate::IntoReference>(
                 self,
                 table: impl $crate::IntoTable,
                 lhs: L,
-                rhs: impl $crate::IntoReference<Operand = L::Operand>,
-            ) -> Self {
+                rhs: R,
+            ) -> Self
+            where
+                R::Operand: $crate::table::ComparableWith<L::Operand>,
+            {
                 self.push_join($crate::parser::join_parser::parse_single_on_join(
                     $crate::operation_node::JoinType::FullJoin,
                     table,
