@@ -231,27 +231,29 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
 }
 
 pub async fn ddl_runs_inside_a_transaction_and_rolls_back_with_it(f: &Fixture) {
-    f.db.transaction(async |trx| {
-        trx.schema()
-            .create_table("scroll")
-            .add_column("title", "text")
-            .execute()
-            .await
-    })
-    .await
-    .unwrap();
+    f.db.transaction()
+        .execute(async |trx| {
+            trx.schema()
+                .create_table("scroll")
+                .add_column("title", "text")
+                .execute()
+                .await
+        })
+        .await
+        .unwrap();
     assert!(table_names(f).await.contains(&"scroll".to_owned()));
 
     let outcome =
-        f.db.transaction(async |trx| {
-            trx.schema()
-                .create_table("broom")
-                .add_column("id", "integer")
-                .execute()
-                .await?;
-            Err::<(), _>(Error::NoResult)
-        })
-        .await;
+        f.db.transaction()
+            .execute(async |trx| {
+                trx.schema()
+                    .create_table("broom")
+                    .add_column("id", "integer")
+                    .execute()
+                    .await?;
+                Err::<(), _>(Error::NoResult)
+            })
+            .await;
     assert!(outcome.is_err());
     assert!(!table_names(f).await.contains(&"broom".to_owned()));
 }

@@ -28,24 +28,26 @@ async fn main() -> kiseri::Result<()> {
 
     // `Ok` commits. Use `trx`, not `db`: on SQLite there is one connection, and the transaction
     // holds it, so `db` inside the closure would wait and then fail with `ConnectionBusy`.
-    db.transaction(async |trx| {
-        trx.insert_into("deposit")
-            .values([("owner", "Harry Potter".into())])
-            .execute_result()
-            .await?;
-        trx.insert_into("deposit")
-            .values([("owner", "Hermione Granger".into())])
-            .execute_result()
-            .await?;
-        // The closure's error type cannot be inferred from `Ok`, so name it.
-        Ok::<_, Error>(())
-    })
-    .await?;
+    db.transaction()
+        .execute(async |trx| {
+            trx.insert_into("deposit")
+                .values([("owner", "Harry Potter".into())])
+                .execute_result()
+                .await?;
+            trx.insert_into("deposit")
+                .values([("owner", "Hermione Granger".into())])
+                .execute_result()
+                .await?;
+            // The closure's error type cannot be inferred from `Ok`, so name it.
+            Ok::<_, Error>(())
+        })
+        .await?;
     println!("after commit: {:?}", vault(&db).await?);
 
     // The second insert breaks the unique constraint. The error rolls back the first one too.
     let result = db
-        .transaction(async |trx| {
+        .transaction()
+        .execute(async |trx| {
             trx.insert_into("deposit")
                 .values([("owner", "Draco Malfoy".into())])
                 .execute_result()

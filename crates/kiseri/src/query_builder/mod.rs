@@ -3,17 +3,36 @@
 //! Every method takes the builder by value and returns it. A builder parses its input as it is
 //! given and keeps the first error until `compile()` returns it.
 
+mod aggregate_function_builder;
+mod case_builder;
 mod delete_query_builder;
+mod function_module;
 mod insert_query_builder;
+mod join_builder;
+mod json_path_builder;
+mod merge_query_builder;
+mod on_conflict_builder;
+mod over_builder;
 mod results;
 mod select_query_builder;
 mod update_query_builder;
 
 use std::sync::Arc;
 
+pub use aggregate_function_builder::AggregateFunctionBuilder;
+pub use case_builder::{CaseBuilder, CaseEndBuilder, CaseThenBuilder, CaseWhenBuilder, SearchedCase, SimpleCase};
 pub use delete_query_builder::DeleteQueryBuilder;
+pub use function_module::FunctionModule;
 pub use insert_query_builder::InsertQueryBuilder;
-pub use results::{DeleteResult, InsertResult, UpdateResult};
+pub use join_builder::JoinBuilder;
+pub use json_path_builder::{JsonOp, JsonPathBuilder};
+pub use merge_query_builder::{
+    MatchedThenableMergeQueryBuilder, MergeQueryBuilder, MergeSetBuilder, NotMatchedThenableMergeQueryBuilder,
+    WheneableMergeQueryBuilder,
+};
+pub use on_conflict_builder::OnConflictBuilder;
+pub use over_builder::OverBuilder;
+pub use results::{DeleteResult, InsertResult, MergeResult, UpdateResult};
 pub use select_query_builder::SelectQueryBuilder;
 pub use update_query_builder::UpdateQueryBuilder;
 
@@ -24,6 +43,7 @@ use crate::introspection::DatabaseIntrospector;
 use crate::operation_node::{RootNode, SelectionNode};
 use crate::parser::reference_parser::IntoNames;
 use crate::parser::select_parser::parse_select_expression;
+use crate::plugin::Plugins;
 use crate::query_compiler::{CompiledQuery, QueryCompiler};
 use crate::query_id::QueryId;
 use crate::{Error, Result};
@@ -37,6 +57,8 @@ pub(crate) struct QueryContext {
     pub(crate) driver: Arc<dyn Driver>,
     pub(crate) introspector: Arc<dyn DatabaseIntrospector>,
     pub(crate) cancel_strategy: CancelStrategy,
+    /// The plugins of the instance, in registration order.
+    pub(crate) plugins: Plugins,
     /// The connection a transaction or a `connection` block holds; builders of the outer `Kiseri`
     /// have none and take one from the driver per query.
     pub(crate) pinned: Option<Arc<Pinned>>,
@@ -45,11 +67,13 @@ pub(crate) struct QueryContext {
 }
 
 impl QueryContext {
-    /// Returns the stored input error, or compiles `root`.
+    /// Returns the stored input error, or compiles `root` after the plugins have rewritten it.
     pub(crate) fn compile(&self, error: &Option<Error>, root: RootNode, query_id: QueryId) -> Result<CompiledQuery> {
         match error {
             Some(error) => Err(error.clone()),
-            None => self.compiler.compile_query(&root, query_id),
+            None => self
+                .compiler
+                .compile_query(&self.transform_query(root, query_id), query_id),
         }
     }
 }
@@ -132,7 +156,129 @@ macro_rules! where_methods {
     };
 }
 
-/// Adds `returning` and `returning_all` to a builder with `node.returning` and `error` fields.
+/// Adds the `inner`, `left`, `right`, and `full` joins, each as `x_join(table, lhs, rhs)` and as
+/// `x_join_on(table, |join| ..)`, to a builder with `node.joins`, `context`, and `error` fields.
+macro_rules! join_methods {
+    ($builder:ident) => {
+        impl $builder {
+            /// Adds `inner join table on lhs = rhs`. `table` may carry an alias (`"house as h"`), or
+            /// be a subquery or raw SQL with its alias (`eb.select_from(..).as_("h")`); `lhs` and
+            /// `rhs` are column references. For more than one condition, use
+            /// [`inner_join_on`](Self::inner_join_on).
+            ///
+            /// Since v0.1.0.
+            pub fn inner_join(self, table: impl $crate::IntoTable, lhs: &str, rhs: &str) -> Self {
+                self.push_join($crate::parser::join_parser::parse_single_on_join(
+                    $crate::operation_node::JoinType::InnerJoin,
+                    table,
+                    lhs,
+                    rhs,
+                ))
+            }
+
+            /// Adds `left join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
+            ///
+            /// Since v0.1.0.
+            pub fn left_join(self, table: impl $crate::IntoTable, lhs: &str, rhs: &str) -> Self {
+                self.push_join($crate::parser::join_parser::parse_single_on_join(
+                    $crate::operation_node::JoinType::LeftJoin,
+                    table,
+                    lhs,
+                    rhs,
+                ))
+            }
+
+            /// Adds `right join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
+            ///
+            /// Since v0.1.0.
+            pub fn right_join(self, table: impl $crate::IntoTable, lhs: &str, rhs: &str) -> Self {
+                self.push_join($crate::parser::join_parser::parse_single_on_join(
+                    $crate::operation_node::JoinType::RightJoin,
+                    table,
+                    lhs,
+                    rhs,
+                ))
+            }
+
+            /// Adds `full join table on lhs = rhs`, like [`inner_join`](Self::inner_join).
+            ///
+            /// Since v0.1.0.
+            pub fn full_join(self, table: impl $crate::IntoTable, lhs: &str, rhs: &str) -> Self {
+                self.push_join($crate::parser::join_parser::parse_single_on_join(
+                    $crate::operation_node::JoinType::FullJoin,
+                    table,
+                    lhs,
+                    rhs,
+                ))
+            }
+
+            /// Adds `inner join table on ..` with the conditions the closure adds to its
+            /// [`JoinBuilder`](crate::query_builder::JoinBuilder), joined with `and`. A closure that
+            /// adds none makes `compile()` return [`Error::InvalidJoin`](crate::Error::InvalidJoin).
+            ///
+            /// Since v0.1.0.
+            pub fn inner_join_on(
+                self,
+                table: impl $crate::IntoTable,
+                build: impl FnOnce($crate::query_builder::JoinBuilder) -> $crate::query_builder::JoinBuilder,
+            ) -> Self {
+                self.push_join_with($crate::operation_node::JoinType::InnerJoin, table, build)
+            }
+
+            /// Adds `left join table on ..`, like [`inner_join_on`](Self::inner_join_on).
+            ///
+            /// Since v0.1.0.
+            pub fn left_join_on(
+                self,
+                table: impl $crate::IntoTable,
+                build: impl FnOnce($crate::query_builder::JoinBuilder) -> $crate::query_builder::JoinBuilder,
+            ) -> Self {
+                self.push_join_with($crate::operation_node::JoinType::LeftJoin, table, build)
+            }
+
+            /// Adds `right join table on ..`, like [`inner_join_on`](Self::inner_join_on).
+            ///
+            /// Since v0.1.0.
+            pub fn right_join_on(
+                self,
+                table: impl $crate::IntoTable,
+                build: impl FnOnce($crate::query_builder::JoinBuilder) -> $crate::query_builder::JoinBuilder,
+            ) -> Self {
+                self.push_join_with($crate::operation_node::JoinType::RightJoin, table, build)
+            }
+
+            /// Adds `full join table on ..`, like [`inner_join_on`](Self::inner_join_on).
+            ///
+            /// Since v0.1.0.
+            pub fn full_join_on(
+                self,
+                table: impl $crate::IntoTable,
+                build: impl FnOnce($crate::query_builder::JoinBuilder) -> $crate::query_builder::JoinBuilder,
+            ) -> Self {
+                self.push_join_with($crate::operation_node::JoinType::FullJoin, table, build)
+            }
+
+            fn push_join_with(
+                self,
+                join_type: $crate::operation_node::JoinType,
+                table: impl $crate::IntoTable,
+                build: impl FnOnce($crate::query_builder::JoinBuilder) -> $crate::query_builder::JoinBuilder,
+            ) -> Self {
+                let join = $crate::query_builder::JoinBuilder::build(&self.context, join_type, table, build);
+                self.push_join(join)
+            }
+
+            fn push_join(mut self, join: $crate::Result<$crate::operation_node::JoinNode>) -> Self {
+                if let Some(join) = $crate::query_builder::keep(&mut self.error, join) {
+                    self.node.joins.push(join);
+                }
+                self
+            }
+        }
+    };
+}
+
+/// Adds `returning`, `returning_all`, and `returning_expr` to a builder with `node.returning` and `error` fields.
 macro_rules! returning_methods {
     ($builder:ident) => {
         impl $builder {
@@ -157,6 +303,25 @@ macro_rules! returning_methods {
                 self
             }
 
+            /// Adds the aliased expressions the closure returns to the `returning` clause, as
+            /// [`select_expr`](crate::query_builder::SelectQueryBuilder::select_expr) does for a
+            /// `select`. Calls to `returning` and `returning_expr` mix in any order.
+            ///
+            /// Since v0.1.0.
+            pub fn returning_expr<I>(mut self, build: impl FnOnce(&$crate::ExpressionBuilder) -> I) -> Self
+            where
+                I: IntoIterator<Item = $crate::AliasedExpression>,
+            {
+                for item in build(&$crate::ExpressionBuilder::new(self.context.clone())) {
+                    if let Some(alias) = $crate::query_builder::keep(&mut self.error, item.into_alias_node()) {
+                        self.add_returning(vec![$crate::operation_node::SelectionNode {
+                            selection: $crate::operation_node::SelectionNodeChild::Alias(alias),
+                        }]);
+                    }
+                }
+                self
+            }
+
             fn add_returning(&mut self, selections: Vec<$crate::operation_node::SelectionNode>) {
                 match &mut self.node.returning {
                     Some(returning) => returning.selections.extend(selections),
@@ -173,7 +338,7 @@ macro_rules! execute_methods {
         impl $builder {
             async fn run(&self) -> $crate::Result<$crate::driver::QueryResult> {
                 let query = self.compile()?;
-                self.context.execute(&query).await
+                self.context.run(&query).await
             }
 
             /// Compiles and runs the query, and returns its rows: those of a `select`, or of a
@@ -273,5 +438,6 @@ macro_rules! execute_methods {
 }
 
 pub(crate) use execute_methods;
+pub(crate) use join_methods;
 pub(crate) use returning_methods;
 pub(crate) use where_methods;

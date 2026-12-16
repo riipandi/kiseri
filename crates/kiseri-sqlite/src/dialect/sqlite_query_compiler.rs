@@ -1,8 +1,13 @@
 //! Mirrors Kysely's `sqlite-query-compiler.ts`.
 
-use kiseri::query_compiler::DefaultQueryCompiler;
+use kiseri::Result;
+use kiseri::query_compiler::{Clause, DefaultQueryCompiler};
 
-/// Compiles to SQLite SQL: `?` placeholders and `"` identifiers.
+/// Compiles to SQLite SQL: `?` placeholders and `"` identifiers. It refuses what SQLite has no
+/// syntax for: lateral joins, `between symmetric`, `using` in a `delete`, `within group`, a
+/// table wildcard as a function argument (`count("wizard".*)`), `intersect all`, `except all`,
+/// a parenthesized operand of a set operation, `on conflict on constraint`, `distinct on`, and the
+/// row locks (`for update`, `skip locked`, ...).
 ///
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, Default)]
@@ -19,6 +24,24 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
 
     fn get_auto_increment(&self) -> &'static str {
         "autoincrement"
+    }
+
+    fn check_clause(&self, clause: Clause) -> Result<()> {
+        match clause {
+            Clause::LateralJoin
+            | Clause::BetweenSymmetric
+            | Clause::DeleteUsing
+            | Clause::WithinGroup
+            | Clause::TableWildcardArgument
+            | Clause::IntersectAll
+            | Clause::ExceptAll
+            | Clause::ParenthesizedSetOperand
+            | Clause::OnConstraint
+            | Clause::DistinctOn
+            | Clause::MergeInto
+            | Clause::RowLock => Err(clause.unsupported_by("SQLite")),
+            _ => Ok(()),
+        }
     }
 
     // SQLite has no `default` keyword in an insert row.

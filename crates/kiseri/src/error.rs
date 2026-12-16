@@ -82,6 +82,47 @@ pub enum Error {
         /// What is wrong.
         message: String,
     },
+    /// A join is incomplete: a join callback that adds no condition, a join in an `update` with no
+    /// `from`, or a join in a `delete` with no `using`.
+    #[error("invalid join: {message}")]
+    InvalidJoin {
+        /// What is wrong.
+        message: String,
+    },
+    /// A function name is not `name` or `schema.name` made of letters, digits, and underscores. A
+    /// function name is written into the SQL as it is, so anything else is refused.
+    #[error("invalid function name `{name}`")]
+    InvalidFunctionName {
+        /// The name as given.
+        name: String,
+    },
+    /// A `case` expression is incomplete: it has no `when`, or a `when` has no `then`.
+    #[error("invalid case: {message}")]
+    InvalidCase {
+        /// What is wrong.
+        message: String,
+    },
+    /// An `on conflict` clause is incomplete or ambiguous: it has no action, both actions, an
+    /// update with no assignment, or more than one kind of target.
+    #[error("invalid on conflict: {message}")]
+    InvalidOnConflict {
+        /// What is wrong.
+        message: String,
+    },
+    /// A `merge` query is incomplete: it has no `when`, or a `when` sets or inserts nothing.
+    #[error("invalid merge: {message}")]
+    InvalidMerge {
+        /// What is wrong.
+        message: String,
+    },
+    /// The dialect's database cannot run a clause the query uses, such as a lateral join on SQLite.
+    #[error("{dialect} cannot run {clause}")]
+    UnsupportedClause {
+        /// The clause, as [`Clause`](crate::query_compiler::Clause) names it.
+        clause: &'static str,
+        /// The database, as its dialect names it.
+        dialect: &'static str,
+    },
     /// A migration could not be read or validated, or failed to run.
     #[error("migration error: {0}")]
     Migration(#[source] Arc<crate::migration::MigrationError>),

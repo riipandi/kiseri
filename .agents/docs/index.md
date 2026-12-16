@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-15T15:00:00+07:00
+updated: 2026-12-16T15:05:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,14 +14,14 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K73), decision records (D1 to D68) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K103), decision records (D1 to D69) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
 | Path | What it holds |
 | --- | --- |
 | `plans/plan-00013-parked-roadmap-items.md` | awaiting approval (2026-12-15): the parked roadmap items RI-2 (a dropped stream emits a `cancelled` event) and RI-6 (Rust seeds through `seeds!` and the runner); picks Q1 to Q4 decided 2026-12-15, RI-7 (Windows) deferred. |
-| `plans/plan-00012-surface-parity.md` | proposed (2026-12-15): roadmap Phase 4, Kysely's everyday surface (aliased expressions, join callbacks, functions and windows, case, set operations, CTEs, on conflict, JSON, plugins, merge) in eleven phases; open picks Q1 to Q8 wait on the owner. |
+| `archive/plan-00012-surface-parity.md` | done (2026-12-16, final validation green): roadmap Phase 4, Kysely's everyday surface (aliased expressions, join callbacks, functions and windows, case, set operations, CTEs, on conflict, JSON, plugins, merge, transaction settings) in twelve phases on one pull request (#41); owner picks Q1 to Q9 decided 2026-12-15, RI-1 and RI-5 folded in; recorded as K74 to K103 and D69. |
 | `archive/plan-00007-open-issue-items.md` | done (2026-12-15; phase 4 moved to plan-00008): settled the open items of issues 1, 2, and 4 (unary minus spacing, decode error text, dead SQLite worker cancel threads, `DatabaseMetadataOptions::migration_table`, hot-path timings with `just bench`); final validation green. |
 | `archive/plan-00011-postgres-statement-cache-and-liveness.md` | done (2026-12-15, final validation green): a bounded prepared-statement cache per Postgres connection with a recovery for a statement the schema outgrew, the connection string's keepalive and `tcp_user_timeout` settings applied on both runtimes through `socket2` and a public `TcpOptions`, and a health check of a connection that sat idle (D68, K73); issue-00007 resolved, issue-00002's Postgres half resolved. |
 | `archive/issue-00007-postgres-connection-liveness.md` | resolved: an idle pooled connection whose link died silently was handed out and its first query hung; keepalive settings from the connection string on both runtimes plus a health check before handing it out (plan-00011 phases 2 and 3). |
@@ -39,9 +39,10 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 3 landed (Phase 3, the CLI, by plan-00004); RI-6 and RI-7 are parked from Phase 3. |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 4 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012); RI-1, RI-3, RI-4, and RI-5 landed; RI-2 and RI-6 are planned (plan-00013); RI-7 is parked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), the Postgres prepare round trip resolved (plan-00011 phase 1, D68), one item open with a trigger (the SQLite copy of values of 1 MiB and up, measured by `just bench`, numbers in the file). Open. |
-| `handover/handover-00010-docsite-revamp.md` | done: what plan-00010 landed per commit (versioned docs, release notes in place of `CHANGELOG.md`, the width toggle, the landing page, a Limitations page, the README revamp), the ledger moves, and the traps (the default version's switcher entry drops a path segment; Rspress lists h3 and h4 in the outline; `theme/` is not type-checked). |
+| `handover/handover-00011-surface-parity.md` | done: what plan-00012 phases 10 to 12 landed (the docsite check, D69 and the accepted gaps, the final validation and the security review), the ledger moves, and the traps (the guide is still one page; merge needs Postgres 17 for three features; `just test-pg` needs `DATABASE_URL` exported). |
+| `archive/handover-00010-docsite-revamp.md` | done, superseded by handover-00011: what plan-00010 landed per commit (versioned docs, release notes in place of `CHANGELOG.md`, the width toggle, the landing page, a Limitations page, the README revamp), the ledger moves, and the traps (the default version's switcher entry drops a path segment; Rspress lists h3 and h4 in the outline; `theme/` is not type-checked). |
 | `archive/handover-00009-runtime-agnostic-postgres.md` | partial, superseded by handover-00010 (plan-00008 is archived and done; issue-00002 and issue-00007 stay open): what plan-00008 phases 5 to 7 landed per commit (the conformance suite on smol, the docsite and READMEs, D67, K73), the ledger moves (RI-3 and RI-4 landed, handover-00008 archived), open threads (phase 8, the final validation; issue-00002 and issue-00007; the untested live TLS handshake), and the traps (a raw client on the smol thread needs the background runtime; a runtime-gated test breaks `just hack`). |
 | `archive/handover-00008-and-where-and-kebab-markers.md` | partial, superseded by handover-00009 (plan-00009 is archived and done): what plan-00009 landed per commit (phases 1 to 4: `and_where` and the kebab-case markers, K72, D8, D37), the ledger moves, and the traps (the stale-name grep matches the new names; `grep` skips hidden directories; markers are lowercase). |
 | `archive/handover-00007-open-issue-items.md` | partial, superseded by handover-00008 (its open threads are settled): what plan-00007 landed per commit (phases 1 to 3 and 5 to 8; phase 4 moved to plan-00008), K70 and K71, the ledger moves, and the traps (`grep` skips hidden directories; a new public field breaks struct literals in the docs). |

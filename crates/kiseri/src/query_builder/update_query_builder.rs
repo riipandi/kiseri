@@ -1,9 +1,9 @@
 //! Mirrors Kysely's `query-builder/update-query-builder.ts`.
 
-use super::{QueryContext, UpdateResult, execute_methods, keep, returning_methods, where_methods};
-use crate::operation_node::{RootNode, UpdateQueryNode};
+use super::{QueryContext, UpdateResult, execute_methods, join_methods, keep, returning_methods, where_methods};
+use crate::operation_node::{FromNode, RootNode, UpdateQueryNode, WithNode};
 use crate::parser::reference_parser::IntoReference;
-use crate::parser::table_parser::parse_aliased_table;
+use crate::parser::table_parser::{IntoTable, parse_aliased_table};
 use crate::parser::update_set_parser::parse_update;
 use crate::parser::value_parser::IntoOperand;
 use crate::query_id::QueryId;
@@ -43,7 +43,10 @@ impl UpdateQueryBuilder {
         Self {
             context,
             node: UpdateQueryNode {
+                with: None,
                 table,
+                from: None,
+                joins: Vec::new(),
                 where_: None,
                 updates: Vec::new(),
                 returning: None,
@@ -51,6 +54,14 @@ impl UpdateQueryBuilder {
             error,
             query_id: QueryId::new(),
         }
+    }
+
+    /// Starts the query with the `with` clause its creator carries.
+    pub(crate) fn with_clause(mut self, with: Option<WithNode>, error: Option<Error>) -> Self {
+        self.node.with = with;
+        // The clause comes first in the SQL, so its error comes first too.
+        self.error = error.or(self.error);
+        self
     }
 
     /// Adds the assignment `column = value`. `value` is a value, an optional value, an
@@ -73,6 +84,41 @@ impl UpdateQueryBuilder {
         self.set(column, value)
     }
 
+    /// Adds a table to the `from` clause, which follows `set`, so the assignments and the `where`
+    /// can read its columns: `update "wizard" set .. from "house"`. A call after the first adds
+    /// another table. The join methods need a `from` first, or `compile()` returns
+    /// [`Error::InvalidJoin`].
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .update_table("wizard")
+    ///     .from("house")
+    ///     .set_expr("last_name", |eb| eb.ref_("house.founder"))
+    ///     .and_where_ref("house.id", "=", "wizard.house_id")
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"update "wizard" set "last_name" = "house"."founder" from "house" where "house"."id" = "wizard"."house_id""#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn from(mut self, table: impl IntoTable) -> Self {
+        if let Some(table) = keep(&mut self.error, table.into_table()) {
+            self.node
+                .from
+                .get_or_insert_with(|| FromNode { froms: Vec::new() })
+                .froms
+                .push(table);
+        }
+        self
+    }
+
     /// Compiles the query to SQL text and parameters, or returns the first input error.
     ///
     /// Since v0.1.0.
@@ -83,6 +129,7 @@ impl UpdateQueryBuilder {
 }
 
 where_methods!(UpdateQueryBuilder);
+join_methods!(UpdateQueryBuilder);
 returning_methods!(UpdateQueryBuilder);
 
 impl UpdateQueryBuilder {

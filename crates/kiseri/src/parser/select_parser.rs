@@ -22,10 +22,15 @@ pub(crate) fn parse_select_all() -> SelectionNode {
 /// `table.*`, the table as `table` or `schema.table`.
 pub(crate) fn parse_select_all_from(table: &str) -> Result<SelectionNode> {
     Ok(SelectionNode {
-        selection: SelectionNodeChild::Reference(ReferenceNode {
-            column: ReferenceColumn::SelectAll(SelectAllNode),
-            table: Some(parse_table(table)?),
-        }),
+        selection: SelectionNodeChild::Reference(parse_table_wildcard(table)?),
+    })
+}
+
+/// The reference `table.*`, the table as `table` or `schema.table`.
+pub(crate) fn parse_table_wildcard(table: &str) -> Result<ReferenceNode> {
+    Ok(ReferenceNode {
+        column: ReferenceColumn::SelectAll(SelectAllNode),
+        table: Some(parse_table(table)?),
     })
 }
 

@@ -1,18 +1,17 @@
-//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 7 / skipped 18 of 25`.
+//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 9 / skipped 16 of 25`.
 //!
 //! `set({ a, b })` with several columns is one `set` call per column here, and `set((eb) => ...)`
 //! is `set_expr(column, |eb| ...)`, so the call differs and the SQL is the same. Kysely runs
 //! "should update one row using an expression" on Postgres only; SQLite also has `||`, so both
-//! dialects are checked.
+//! dialects are checked. Kysely runs "should update using a from clause and a join" on Postgres
+//! only; SQLite also takes a join inside `from`, so both are checked.
 //!
 //! Skipped, with the feature each waits for:
 //!
 //! - `undefined` values, which a Rust call cannot hold: "should update one row while ignoring
 //!   undefined values" (the same call as "should update one row")
-//! - `from` and joins in an update: "should update one row with table alias in from clause",
-//!   "should update some rows and join a table when `from` is called", "should update some rows
-//!   and return joined rows when `returningAll` is used", "should update using a from clause and a
-//!   join" (Postgres), "should update using a from clause and a join" (MSSQL)
+//! - `returning_all` for one table: "should update some rows and return joined rows when
+//!   `returningAll` is used"
 //! - `order_by` and `limit` on an update: "should order and limit the amount of updated rows and
 //!   return", "should order and limit the amount of updated rows"
 //! - a list of tables in `update_table`, and many-column `set(object)` on a joined table:
@@ -21,17 +20,20 @@
 //!   update joined table using set(object) function"
 //! - CTEs: "should create an update query that uses a CTE"
 //! - `modify_end`: "modifyEnd should add arbitrary SQL to the end of the query"
-//! - `top`, `output`, which only MSSQL has (no SQLite or Postgres expectation): "should update
-//!   top", "should update top percent", "should update some rows and return updated rows when
-//!   `output` is used", "should update rows using `from` and return target table values when
-//!   `output` is used"
+//! - `top`, `output`, and `from` after an aliased `update_table`, which only MSSQL has (no SQLite
+//!   or Postgres expectation): "should update one row with table alias in from clause", "should
+//!   update using a from clause and a join" (MSSQL), "should update top", "should update top
+//!   percent", "should update some rows and return updated rows when `output` is used", "should
+//!   update rows using `from` and return target table values when `output` is used"
 
 #[macro_use]
 mod common;
 
 use kiseri::sql;
 
-use common::{expected, test_sql};
+use kiseri::Error;
+
+use common::{expected, lines, test_error, test_sql};
 
 #[test]
 fn should_update_one_row() {
@@ -207,5 +209,95 @@ fn should_update_some_rows_and_return_updated_rows_when_returning_is_used() {
             r#"update "wizard" set "last_name" = ? where "house_id" = ? returning "first_name", "last_name""#,
             params!["Longbottom", 2],
         ),
+    );
+}
+
+#[test]
+fn should_update_some_rows_and_join_a_table_when_from_is_called() {
+    test_sql(
+        |db| {
+            db.update_table("wizard")
+                .from("spell")
+                .set_expr("first_name", |eb| eb.ref_("spell.name"))
+                .and_where_ref("spell.wizard_id", "=", "wizard.id")
+                .and_where("wizard.first_name", "=", "Hermione")
+                .returning("first_name")
+                .compile()
+        },
+        expected(
+            lines(&[
+                r#"update "wizard" set "first_name" = "spell"."name" from "spell""#,
+                r#"where "spell"."wizard_id" = "wizard"."id" and "wizard"."first_name" = $1"#,
+                r#"returning "first_name""#,
+            ]),
+            params!["Hermione"],
+        ),
+        expected(
+            lines(&[
+                r#"update "wizard" set "first_name" = "spell"."name" from "spell""#,
+                r#"where "spell"."wizard_id" = "wizard"."id" and "wizard"."first_name" = ?"#,
+                r#"returning "first_name""#,
+            ]),
+            params!["Hermione"],
+        ),
+    );
+}
+
+#[test]
+fn should_update_using_a_from_clause_and_a_join() {
+    let sql_text = |placeholder: &str| {
+        lines(&[
+            r#"update "spell" as "s" set "name" = coalesce("wizard"."first_name","#,
+            &format!(r#"{placeholder}) from "spell" inner join "wizard" on "wizard"."id" = "spell"."wizard_id""#),
+            r#"where "s"."id" = "spell"."id""#,
+        ])
+    };
+    test_sql(
+        |db| {
+            db.update_table("spell as s")
+                .from("spell")
+                .and_where_ref("s.id", "=", "spell.id")
+                .inner_join("wizard", "wizard.id", "spell.wizard_id")
+                .set_expr("name", |eb| eb.fn_().coalesce(("wizard.first_name", eb.val(""))))
+                .compile()
+        },
+        expected(sql_text("$1"), params![""]),
+        expected(sql_text("?"), params![""]),
+    );
+}
+
+#[test]
+fn from_takes_a_subquery_and_more_tables_and_the_joins_take_a_callback() {
+    let sql_text = lines(&[
+        r#"update "wizard" set "house_id" = "h"."id" from (select "id", "name" from "house") as "h", "spell""#,
+        r#"left join "artifact" on "artifact"."spell_id" = "spell"."id" and "artifact"."label" = "#,
+    ]);
+    test_sql(
+        |db| {
+            db.update_table("wizard")
+                .from(db.select_from("house").select(["id", "name"]).as_("h"))
+                .from("spell")
+                .left_join_on("artifact", |join| {
+                    join.on_ref("artifact.spell_id", "=", "spell.id")
+                        .on("artifact.label", "=", "Elder Wand")
+                })
+                .set_expr("house_id", |eb| eb.ref_("h.id"))
+                .compile()
+        },
+        expected(format!("{sql_text}$1"), params!["Elder Wand"]),
+        expected(format!("{sql_text}?"), params!["Elder Wand"]),
+    );
+}
+
+#[test]
+fn a_join_without_from_does_not_compile() {
+    test_error(
+        |db| {
+            db.update_table("wizard")
+                .inner_join("spell", "spell.wizard_id", "wizard.id")
+                .set("year", 1)
+                .compile()
+        },
+        |error| matches!(error, Error::InvalidJoin { message } if message.contains("`from`")),
     );
 }

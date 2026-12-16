@@ -13,7 +13,7 @@ There are three ways to run queries on one connection:
 
 | Method | Use it when |
 | --- | --- |
-| [`transaction`](/guide/transactions/closure) | The queries succeed or fail together, and you want the commit and the rollback handled for you |
+| [`transaction().execute(..)`](/guide/transactions/closure) | The queries succeed or fail together, and you want the commit and the rollback handled for you |
 | [`start_transaction`](/guide/transactions/manual) | You decide when to commit or roll back, or you need savepoints, an isolation level, or an access mode |
 | [`connection`](/guide/transactions/connection) | The queries share session state, but need no transaction |
 

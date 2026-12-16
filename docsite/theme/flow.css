@@ -54,15 +54,15 @@
   fill: var(--rp-c-text-3);
 }
 
-/* A step that is not built: dashed, no fill, muted text. */
-.k-flow__planned rect {
+/* A step that runs only when it is set up (plugins): dashed, no fill, muted text. */
+.k-flow__optional rect {
   fill: none;
   stroke: var(--rp-c-text-3);
   stroke-width: 1;
   stroke-dasharray: 4 3;
 }
 
-.k-flow__planned text {
+.k-flow__optional text {
   fill: var(--rp-c-text-3);
   font-size: 12px;
 }

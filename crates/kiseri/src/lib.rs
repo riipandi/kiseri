@@ -36,6 +36,7 @@ mod kiseri;
 pub mod migration;
 pub mod operation_node;
 mod parser;
+pub mod plugin;
 pub mod query_builder;
 pub mod query_compiler;
 mod query_creator;
@@ -50,7 +51,7 @@ mod value;
 
 pub use driver::{AccessMode, CancelStrategy, IsolationLevel};
 pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
-pub use expression::{Expression, ExpressionBuilder};
+pub use expression::{AliasedExpression, Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
 #[cfg(feature = "macros")]
 pub use kiseri_macros::{FromRow, migrations};
@@ -59,14 +60,19 @@ pub use operation_node::Op;
 pub use parser::data_type_parser::IntoDataType;
 pub use parser::insert_values_parser::IntoRows;
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
-pub use parser::reference_parser::{IntoNames, IntoReference};
+pub use parser::reference_parser::{IntoArguments, IntoNames, IntoReference};
+pub use parser::set_operation_parser::IntoSetOperands;
+pub use parser::table_parser::IntoTable;
 pub use parser::value_parser::IntoOperand;
-pub use query_compiler::{CompiledQuery, DefaultQueryCompiler, QueryCompiler};
+pub use query_builder::JsonOp;
+pub use query_compiler::{Clause, CompiledQuery, DefaultQueryCompiler, QueryCompiler};
 pub use query_creator::QueryCreator;
 pub use query_id::QueryId;
 pub use raw_builder::sql;
 pub use row::{FromRow, FromValue, Row, RowIndex};
-pub use transaction::{Connection, ControlledTransaction, ControlledTransactionBuilder, Transaction};
+pub use transaction::{
+    Connection, ControlledTransaction, ControlledTransactionBuilder, Transaction, TransactionBuilder,
+};
 pub use value::Value;
 
 /// Support for code that `#[derive(FromRow)]` generates; not part of the API.

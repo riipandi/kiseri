@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-15T20:00:00+07:00
+updated: 2026-12-16T14:40:00+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -17,13 +17,13 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 1 | Execution | landed (plan-00002, cc04af3) | `archive/plan-00002-query-execution.md` | 2026-12-13 |
 | Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `archive/plan-00003-schema-and-migrations.md` | 2026-12-13 |
 | Phase 3 | CLI | landed (plan-00004, 678eeec) | `archive/plan-00004-cli-commands.md` | 2026-12-14 |
-| Phase 4 | Surface parity | planned (plan-00012; open picks Q1 to Q8) | `plans/plan-00012-surface-parity.md` | 2026-12-15 |
+| Phase 4 | Surface parity | landed (plan-00012, PR #41) | `archive/plan-00012-surface-parity.md` | 2026-12-16 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
-| RI-1 | `transaction_with` | parked (owner-deferred 2026-12-12) | `architecture.md` D47 | 2026-12-12 |
+| RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
 | RI-2 | A dropped stream emits `cancelled` | planned (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-12 |
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
 | RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
-| RI-5 | `Display` for `QueryId` | parked (owner-deferred 2026-12-12) | `architecture.md` D22 | 2026-12-12 |
+| RI-5 | `Display` for `QueryId` | landed (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-12 |
 | RI-6 | Rust seeds | planned (plan-00013 phase 2) | `architecture.md` D64 | 2026-12-14 |
 | RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
 
@@ -55,9 +55,9 @@ The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app disco
 
 ## Phase 4: surface parity
 
-- status: planned (plan-00012, waiting on the owner's picks and go-ahead) · updated 2026-12-15
+- status: landed (plan-00012, PR #41; the differences from Kysely are K74 to K103 and D69) · updated 2026-12-16
 
-The join callback form (`inner_join` and friends taking a closure over a `JoinBuilder` with `on`, `on_ref`, `on_expr`; name to settle with the owner), CTEs, set operations, `on_conflict`, `case`, `fn` and window functions, JSON helpers, the plugins (WithSchema, HandleEmptyInLists, ParseJSONResults, DeduplicateJoins, CamelCase), then `merge_into`.
+Aliased expressions and subqueries as tables, join callbacks (`inner_join_on` and its siblings over a `JoinBuilder`), lateral joins, `update ... from`, `delete ... using`, functions, aggregates, window functions, `case`, set operations, CTEs, insert from a select, `on_conflict`, SQLite's insert actions, `distinct_on`, row locks, JSON paths and helpers, the plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`; `HandleEmptyInLists` is skipped, K97), and `merge_into` on Postgres. RI-1 and RI-5 landed with it. Not built, by the owner's choice: `then_update` and `then_insert` with a builder, `modifyEnd`, `top`, `output` (K100), and the plugin options Kysely has beyond the four of `CamelCase` (K98, K99).
 
 ## Phase 5: typed layer
 
@@ -71,11 +71,9 @@ Each entry was an open decision in `architecture.md`; the owner deferred it on 2
 
 ### RI-1: `transaction_with`
 
-- status: parked (owner-deferred 2026-12-12; unlock: a user needs an isolation level or access mode on the closure form) · updated 2026-12-12
+- status: landed (plan-00012 phase 9, owner 2026-12-15) · updated 2026-12-16
 
-`Kiseri::transaction` starts with the default settings (`crates/kiseri/src/transaction.rs:106`). Settings need `start_transaction().set_isolation_level(..).execute()` and an explicit `commit`. Kysely's `transaction()` returns a builder with `execute(callback)`.
-
-**Unlock:** a request for settings on the closure form. **First move:** a builder in front of the closure, or a second method; settle the name with the owner.
+`Kiseri::transaction()` returns a `TransactionBuilder` with `set_isolation_level`, `set_access_mode`, and `execute(callback)`, as Kysely's does (`crates/kiseri/src/transaction.rs`). The closure form `transaction(callback)` is gone. The callback keeps its commit-on-`Ok` and rollback-on-`Err` behavior. SQLite ignores both settings (D47).
 
 ### RI-2: A dropped stream emits `cancelled`
 
@@ -99,11 +97,9 @@ The builder replaced both `connect_with` and `from_pool`. `connect(url)` keeps i
 
 ### RI-5: `Display` for `QueryId`
 
-- status: parked (owner-deferred 2026-12-12; unlock: a consumer needs the id as text) · updated 2026-12-12
+- status: landed (plan-00012 phase 7, owner 2026-12-15) · updated 2026-12-16
 
-`QueryId` has no `Display` (`crates/kiseri/src/query_id.rs:13`), so the `tracing` event writes the inner `u64` (`crates/kiseri/src/query_log.rs:73`).
-
-**Unlock:** a request for the id in a log line or an error. **First move:** a `Display` that prints the number.
+`QueryId` implements `Display` (`crates/kiseri/src/query_id.rs`), the number, and the `tracing` event writes `query_id` through it (`crates/kiseri/src/query_log.rs`).
 
 ## Parked from Phase 3
 

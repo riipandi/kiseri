@@ -1,12 +1,12 @@
 //! Mirrors Kysely's `query-builder/insert-query-builder.ts`.
 
-use super::{InsertResult, QueryContext, execute_methods, returning_methods};
-use crate::operation_node::{InsertQueryNode, RootNode};
+use super::{InsertResult, OnConflictBuilder, QueryContext, execute_methods, keep, returning_methods};
+use crate::operation_node::{InsertQueryNode, OrAction, OrActionNode, RootNode, WithNode};
 use crate::parser::insert_values_parser::{IntoRows, parse_insert_expression};
 use crate::parser::reference_parser::{IntoNames, parse_column_name};
 use crate::parser::table_parser::parse_table;
 use crate::query_id::QueryId;
-use crate::{CompiledQuery, Error, Result};
+use crate::{CompiledQuery, Error, Expression, Result};
 
 /// Builds an `insert` query.
 ///
@@ -46,15 +46,28 @@ impl InsertQueryBuilder {
         Self {
             context,
             node: InsertQueryNode {
+                with: None,
                 into,
                 columns: Vec::new(),
                 values: None,
+                expression: None,
+                on_conflict: None,
+                or_action: None,
+                replace: false,
                 returning: None,
                 default_values: false,
             },
             error,
             query_id: QueryId::new(),
         }
+    }
+
+    /// Starts the query with the `with` clause its creator carries.
+    pub(crate) fn with_clause(mut self, with: Option<WithNode>, error: Option<Error>) -> Self {
+        self.node.with = with;
+        // The clause comes first in the SQL, so its error comes first too.
+        self.error = error.or(self.error);
+        self
     }
 
     /// Sets the columns that the values fill, as `insert into t (a, b)`.
@@ -99,6 +112,118 @@ impl InsertQueryBuilder {
         let (columns, values) = parse_insert_expression(rows.into_rows());
         self.node.columns = columns;
         self.node.values = Some(values);
+        self.node.expression = None;
+        self
+    }
+
+    /// Inserts the rows of a query, as `insert into t (a, b) select ..`; name the columns with
+    /// [`columns`](Self::columns). The operand is a subquery, or any
+    /// [`Expression`](crate::Expression). It replaces the rows of [`values`](Self::values), and
+    /// `values` replaces it.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .insert_into("wizard")
+    ///     .columns(["first_name", "last_name"])
+    ///     .expression(db.select_from("alumnus").select(["first_name", "last_name"]).and_where("year", "<", 1990))
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"insert into "wizard" ("first_name", "last_name") select "first_name", "last_name" from "alumnus" where "year" < $1"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn expression(mut self, query: impl Into<Expression>) -> Self {
+        if let Some(expression) = keep(&mut self.error, query.into().into_node()) {
+            self.node.expression = Some(expression);
+            self.node.values = None;
+        }
+        self
+    }
+
+    /// Adds the `on conflict` clause the closure builds from an [`OnConflictBuilder`]. A second call
+    /// replaces the first.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .insert_into("spell")
+    ///     .values([("name", "Lumos".into())])
+    ///     .on_conflict(|oc| oc.column("name").do_nothing())
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"insert into "spell" ("name") values ($1) on conflict ("name") do nothing"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn on_conflict(mut self, build: impl FnOnce(OnConflictBuilder) -> OnConflictBuilder) -> Self {
+        let clause = build(OnConflictBuilder::new(self.context.clone())).into_node();
+        if let Some(clause) = keep(&mut self.error, clause) {
+            self.node.on_conflict = Some(clause);
+        }
+        self
+    }
+
+    /// Makes the query `insert or abort into`: a conflict aborts the statement and keeps its
+    /// earlier changes. Postgres has no `insert or`, so `compile()` fails there with
+    /// [`Error::UnsupportedClause`]; the same holds for the four methods below. A later `or_*`
+    /// call replaces an earlier one.
+    ///
+    /// Since v0.1.0.
+    pub fn or_abort(self) -> Self {
+        self.or_action(OrAction::Abort)
+    }
+
+    /// Makes the query `insert or fail into`: a conflict fails the statement and keeps the rows it
+    /// already changed. See [`or_abort`](Self::or_abort).
+    ///
+    /// Since v0.1.0.
+    pub fn or_fail(self) -> Self {
+        self.or_action(OrAction::Fail)
+    }
+
+    /// Makes the query `insert or ignore into`: a conflicting row is skipped. See
+    /// [`or_abort`](Self::or_abort).
+    ///
+    /// Since v0.1.0.
+    pub fn or_ignore(self) -> Self {
+        self.or_action(OrAction::Ignore)
+    }
+
+    /// Makes the query `insert or replace into`: a conflicting row is deleted and the new one
+    /// inserted. See [`or_abort`](Self::or_abort).
+    ///
+    /// Since v0.1.0.
+    pub fn or_replace(self) -> Self {
+        self.or_action(OrAction::Replace)
+    }
+
+    /// Makes the query `insert or rollback into`: a conflict rolls back the transaction. See
+    /// [`or_abort`](Self::or_abort).
+    ///
+    /// Since v0.1.0.
+    pub fn or_rollback(self) -> Self {
+        self.or_action(OrAction::Rollback)
+    }
+
+    fn or_action(mut self, action: OrAction) -> Self {
+        self.node.or_action = Some(OrActionNode { action });
+        self
+    }
+
+    /// Starts the statement as `replace into` instead of `insert into`.
+    pub(crate) fn replace(mut self) -> Self {
+        self.node.replace = true;
         self
     }
 

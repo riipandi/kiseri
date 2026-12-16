@@ -3,6 +3,7 @@
 
 #![allow(missing_docs)]
 
+use kiseri::plugin::{CamelCase, DeduplicateJoins};
 use kiseri::sql;
 use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Row, Value};
 
@@ -102,6 +103,251 @@ pub async fn select_orders_descending_and_pages(f: &Fixture) {
     assert_eq!(rows[1].get::<String>("house_name").unwrap(), "Ravenclaw");
 }
 
+pub async fn recursive_and_materialized_ctes_run(f: &Fixture) {
+    let rows =
+        f.db.with_recursive(
+            "counting(n)",
+            f.db.select_no_from(|eb| [eb.lit(1).as_("n")]).union_all(
+                f.db.select_from("counting")
+                    .select_expr(|eb| [eb.cmp("n", "+", 1).as_("n")])
+                    .and_where("n", "<", 5),
+            ),
+        )
+        .select_from("counting")
+        .select("n")
+        .order_by(("n", "desc"))
+        .execute()
+        .await
+        .unwrap();
+    let counted: Vec<i64> = rows.iter().map(|row| row.get("n").unwrap()).collect();
+    assert_eq!(counted, [5, 4, 3, 2, 1]);
+
+    let rows =
+        f.db.with_materialized(
+            "gryffindors",
+            f.db.select_from("wizard")
+                .select(["id", "first_name"])
+                .and_where("house_id", "=", 1),
+        )
+        .with_not_materialized(
+            "others",
+            f.db.select_from("wizard")
+                .select(["id", "first_name"])
+                .and_where("house_id", "!=", 1),
+        )
+        .select_from("gryffindors")
+        .select("first_name")
+        .union(f.db.select_from("others").select("first_name").and_where("id", "<", 4))
+        .order_by("first_name")
+        .execute()
+        .await
+        .unwrap();
+    let names: Vec<String> = rows.iter().map(|row| row.get("first_name").unwrap()).collect();
+    assert_eq!(names, ["Albus", "Draco", "Harry", "Hermione"]);
+}
+
+pub async fn set_operations_combine_ordered_and_limited_queries(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name as name")
+            .and_where("house_id", "=", 1)
+            .union(f.db.select_from("house").select("name"))
+            .order_by(("name", "asc"))
+            .limit(4)
+            .offset(1)
+            .execute()
+            .await
+            .unwrap();
+    let names: Vec<String> = rows.iter().map(|row| row.get("name").unwrap()).collect();
+    assert_eq!(names, ["Gryffindor", "Harry", "Hermione", "Hufflepuff"]);
+
+    let ids = |rows: Vec<Row>| rows.iter().map(|row| row.get::<i64>("id").unwrap()).collect::<Vec<_>>();
+    let rows =
+        f.db.select_from("house")
+            .select("id")
+            .except(
+                f.db.select_from("wizard")
+                    .select("house_id as id")
+                    .and_where("year", ">", 5),
+            )
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(ids(rows), [1, 2, 4]);
+
+    let rows =
+        f.db.select_from("wizard")
+            .select("house_id as id")
+            .intersect(f.db.select_from("house").select("id").and_where("id", ">", 2))
+            .union_all(f.db.select_from("house").select("id").and_where("id", "=", 1))
+            .order_by(("id", "desc"))
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(ids(rows), [4, 3, 1]);
+}
+
+pub async fn insert_from_a_select_copies_rows(f: &Fixture) {
+    let result =
+        f.db.with(
+            "gryffindors",
+            f.db.select_from("wizard")
+                .select(["first_name", "year"])
+                .and_where("house_id", "=", 1),
+        )
+        .insert_into("artifact")
+        .columns(["label", "count"])
+        .expression(f.db.select_from("gryffindors").select(["first_name", "year"]))
+        .execute_result()
+        .await
+        .unwrap();
+    assert_eq!(result.num_inserted_or_updated_rows, Some(3));
+
+    let rows =
+        f.db.insert_into("artifact")
+            .columns("label")
+            .expression(
+                f.db.select_from("spell")
+                    .select("name")
+                    .and_where("incantation", "!=", None::<String>),
+            )
+            .returning("label")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 2);
+
+    let rows =
+        f.db.select_from("artifact")
+            .select(["label", "count"])
+            .and_where("count", "!=", None::<i64>)
+            .order_by("label")
+            .execute()
+            .await
+            .unwrap();
+    let copied: Vec<(String, Option<i64>)> = rows
+        .iter()
+        .map(|row| (row.get("label").unwrap(), row.get("count").unwrap()))
+        .collect();
+    assert_eq!(copied, [("Harry".to_owned(), Some(5)), ("Hermione".to_owned(), Some(5))]);
+}
+
+pub async fn upserts_insert_update_or_skip(f: &Fixture) {
+    let founder = |name: &'static str| {
+        let db = f.db.clone();
+        async move {
+            db.select_from("house")
+                .select("founder")
+                .and_where("name", "=", name)
+                .execute_take_first()
+                .await
+                .unwrap()
+                .map(|row| row.get::<Option<String>>("founder").unwrap())
+        }
+    };
+
+    // A conflict updates from the row that was not inserted.
+    f.db.insert_into("house")
+        .values([("name", "Gryffindor".into()), ("founder", "Godric".into())])
+        .on_conflict(|oc| {
+            oc.column("name")
+                .do_update_set()
+                .set_expr("founder", |eb| eb.ref_("excluded.founder"))
+        })
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Gryffindor").await, Some(Some("Godric".to_owned())));
+
+    // The update's own condition can keep the row as it is.
+    f.db.insert_into("house")
+        .values([("name", "Gryffindor".into()), ("founder", "Salazar".into())])
+        .on_conflict(|oc| {
+            oc.column("name")
+                .set_expr("founder", |eb| eb.ref_("excluded.founder"))
+                .and_where("excluded.founder", "!=", "Salazar")
+        })
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Gryffindor").await, Some(Some("Godric".to_owned())));
+
+    // `do nothing` skips the conflicting row, and a new row goes in.
+    f.db.insert_into("house")
+        .values([("name", "Slytherin".into()), ("founder", "Draco".into())])
+        .on_conflict(|oc| oc.column("name").do_nothing())
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Slytherin").await, Some(Some("Salazar Slytherin".to_owned())));
+    f.db.insert_into("house")
+        .values([("name", "Durmstrang".into()), ("founder", "Nerida".into())])
+        .on_conflict(|oc| oc.columns(["name"]).do_nothing())
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Durmstrang").await, Some(Some("Nerida".to_owned())));
+
+    // An `on conflict` with no action never reaches the database.
+    let error =
+        f.db.insert_into("house")
+            .values([("name", "Gryffindor".into())])
+            .on_conflict(|oc| oc.column("name"))
+            .execute()
+            .await
+            .unwrap_err();
+    assert!(matches!(error, Error::InvalidOnConflict { .. }), "{error:?}");
+}
+
+pub async fn plugins_rewrite_queries_and_rows(f: &Fixture) {
+    // The seed is snake_case; the plugin writes `houseId` as `house_id` and reads the column back.
+    let camel = f.db.with_plugin(CamelCase::new());
+    let rows = camel
+        .select_from("wizard")
+        .select(["firstName", "houseId"])
+        .and_where("houseId", "=", 1)
+        .order_by("id")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(rows[0].columns(), ["firstName", "houseId"]);
+    let names: Vec<String> = rows.iter().map(|row| row.get("firstName").unwrap()).collect();
+    assert_eq!(names, ["Harry", "Hermione", "Albus"]);
+
+    // A join added twice runs once, and a schema qualifies the table: the case's own schema on
+    // Postgres, SQLite's `main`.
+    let schema = f.schema.clone().unwrap_or_else(|| "main".to_owned());
+    let db = f.db.with_schema(&schema).with_plugin(DeduplicateJoins::new());
+    let rows = db
+        .select_from("wizard")
+        .inner_join("house", "house.id", "wizard.house_id")
+        .inner_join("house", "house.id", "wizard.house_id")
+        .select(["wizard.first_name", "house.name"])
+        .and_where("wizard.id", "=", 1)
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<String>("name").unwrap(), "Gryffindor");
+
+    // The plugins follow a transaction, and the original instance still has none.
+    let renamed = camel
+        .transaction()
+        .execute(async |trx| trx.select_from("wizard").select("firstName").limit(1).execute().await)
+        .await
+        .unwrap();
+    assert_eq!(renamed[0].columns(), ["firstName"]);
+    let plain =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .limit(1)
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(plain[0].columns(), ["first_name"]);
+}
+
 pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")
@@ -128,6 +374,307 @@ pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {
             .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].get::<i32>("year").unwrap(), 5);
+}
+
+pub async fn aliased_subqueries_work_in_the_select_list_and_as_tables(f: &Fixture) {
+    let rows =
+        f.db.select_from("house as h")
+            .select("h.name")
+            .select_expr(|eb| {
+                [eb.select_from("wizard")
+                    .select_expr(|_| [sql::raw("count(*)").as_("n")])
+                    .and_where_ref("wizard.house_id", "=", "h.id")
+                    .as_("wizards")]
+            })
+            .order_by("h.id")
+            .execute()
+            .await
+            .unwrap();
+    let counts: Vec<(String, i64)> = rows
+        .iter()
+        .map(|row| (row.get::<String>("name").unwrap(), row.get::<i64>("wizards").unwrap()))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("Gryffindor".to_owned(), 3),
+            ("Slytherin".to_owned(), 1),
+            ("Hufflepuff".to_owned(), 1),
+            ("Ravenclaw".to_owned(), 1),
+        ]
+    );
+
+    let rows =
+        f.db.select_from(
+            f.db.select_from("wizard")
+                .select(["first_name", "house_id"])
+                .and_where("year", ">=", 5)
+                .as_("w"),
+        )
+        .inner_join(f.db.select_from("house").select(["id", "name"]).as_("h"), "h.id", "w.house_id")
+        .select(["w.first_name", "h.name as house"])
+        .order_by("w.first_name")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(names(&rows), ["Cedric", "Draco", "Harry", "Hermione"]);
+    assert_eq!(rows[1].get::<String>("house").unwrap(), "Slytherin");
+
+    let row =
+        f.db.select_no_from(|eb| {
+            [eb.select_from("house")
+                .select("name")
+                .order_by("id")
+                .limit(1)
+                .as_("first_house")]
+        })
+        .execute_take_first_or_throw()
+        .await
+        .unwrap();
+    assert_eq!(row.get::<String>("first_house").unwrap(), "Gryffindor");
+}
+
+pub async fn cast_between_and_parentheses_run(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .select_expr(|eb| [eb.cast("year", "text").as_("year_text")])
+            .and_where_expr(|eb| eb.and([eb.between("year", 5, 6), eb.parens(eb.cmp("house_id", "<", 3))]))
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&rows), ["Harry", "Hermione", "Draco"]);
+    assert_eq!(rows[0].get::<String>("year_text").unwrap(), "5");
+}
+
+pub async fn an_outer_join_takes_two_conditions(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard as w")
+            .left_join_on("house as h", |join| {
+                join.on_ref("h.id", "=", "w.house_id").on("h.name", "=", "Gryffindor")
+            })
+            .select(["w.first_name", "h.name as house"])
+            .order_by("w.id")
+            .execute()
+            .await
+            .unwrap();
+    let houses: Vec<Option<String>> = rows.iter().map(|row| row.get("house").unwrap()).collect();
+    assert_eq!(
+        houses,
+        [
+            Some("Gryffindor".to_owned()),
+            Some("Gryffindor".to_owned()),
+            None,
+            None,
+            None,
+            Some("Gryffindor".to_owned()),
+        ]
+    );
+    assert_eq!(names(&rows), ["Harry", "Hermione", "Draco", "Luna", "Cedric", "Albus"]);
+}
+
+pub async fn update_from_reads_another_table(f: &Fixture) {
+    f.db.update_table("wizard")
+        .from("house")
+        .set_expr("last_name", |eb| eb.ref_("house.founder"))
+        .and_where_ref("house.id", "=", "wizard.house_id")
+        .and_where("wizard.first_name", "=", "Draco")
+        .execute()
+        .await
+        .unwrap();
+    let row =
+        f.db.select_from("wizard")
+            .select("last_name")
+            .and_where("first_name", "=", "Draco")
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<String>("last_name").unwrap(), "Salazar Slytherin");
+
+    f.db.update_table("wizard")
+        .from("house")
+        .inner_join("spell", "spell.id", "house.id")
+        .set_expr("year", |eb| eb.ref_("spell.id"))
+        .and_where_ref("house.id", "=", "wizard.house_id")
+        .and_where("wizard.first_name", "=", "Cedric")
+        .execute()
+        .await
+        .unwrap();
+    let row =
+        f.db.select_from("wizard")
+            .select("year")
+            .and_where("first_name", "=", "Cedric")
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<i32>("year").unwrap(), 3);
+}
+
+pub async fn aggregates_group_filter_and_count_rows(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("house_id")
+            .select_expr(|eb| {
+                [
+                    eb.fn_().count("id").as_("wizards"),
+                    eb.fn_().sum("year").as_("years"),
+                    eb.fn_().count_all().filter_where("year", ">", 4).as_("seniors"),
+                    eb.fn_().max("last_name").distinct().as_("last"),
+                ]
+            })
+            .group_by("house_id")
+            .having_expr(|eb| eb.cmp(eb.fn_().count("id"), ">=", 1))
+            .order_by(("house_id", "asc"))
+            .execute()
+            .await
+            .unwrap();
+    let table: Vec<(i64, i64, i64, i64, String)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.get("house_id").unwrap(),
+                row.get("wizards").unwrap(),
+                row.get("years").unwrap(),
+                row.get("seniors").unwrap(),
+                row.get("last").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        table,
+        [
+            (1, 3, 10, 2, "Potter".to_owned()),
+            (2, 1, 5, 1, "Malfoy".to_owned()),
+            (3, 1, 6, 1, "Diggory".to_owned()),
+            (4, 1, 4, 0, "Lovegood".to_owned()),
+        ]
+    );
+
+    let total =
+        f.db.select_from("wizard")
+            .select_expr(|eb| {
+                [
+                    eb.fn_().count_all().as_("all"),
+                    eb.cast(eb.fn_().avg("year"), "double precision").as_("average"),
+                ]
+            })
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(total.get::<i64>("all").unwrap(), 6);
+    assert_eq!(total.get::<f64>("average").unwrap(), 5.0);
+}
+
+pub async fn window_functions_number_rows_per_partition(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .select_expr(|eb| {
+                [
+                    eb.fn_()
+                        .agg("row_number", ())
+                        .over(|over| over.partition_by("house_id").order_by("id"))
+                        .as_("place"),
+                    eb.fn_()
+                        .agg("rank", ())
+                        .over(|over| over.order_by("house_id"))
+                        .as_("standing"),
+                    eb.fn_()
+                        .sum("id")
+                        .over(|over| over.partition_by("house_id"))
+                        .as_("house_ids"),
+                ]
+            })
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    let table: Vec<(String, i64, i64, i64)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.get("first_name").unwrap(),
+                row.get("place").unwrap(),
+                row.get("standing").unwrap(),
+                row.get("house_ids").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        table,
+        [
+            ("Harry".to_owned(), 1, 1, 9),
+            ("Hermione".to_owned(), 2, 1, 9),
+            ("Draco".to_owned(), 1, 4, 3),
+            ("Luna".to_owned(), 1, 6, 4),
+            ("Cedric".to_owned(), 1, 5, 5),
+            ("Albus".to_owned(), 3, 1, 9),
+        ]
+    );
+}
+
+pub async fn case_expressions_choose_a_value_per_row(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .select_expr(|eb| {
+                [
+                    eb.case()
+                        .when("year", ">=", 5)
+                        .then("senior")
+                        .when("year", ">=", 4)
+                        .then("junior")
+                        .else_("unknown")
+                        .end()
+                        .as_("level"),
+                    eb.case_value("house_id")
+                        .when(1)
+                        .then(10)
+                        .when(2)
+                        .then(20)
+                        .else_(0)
+                        .end()
+                        .as_("points"),
+                ]
+            })
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    let table: Vec<(String, String, i64)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.get("first_name").unwrap(),
+                row.get("level").unwrap(),
+                row.get("points").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        table,
+        [
+            ("Harry".to_owned(), "senior".to_owned(), 10),
+            ("Hermione".to_owned(), "senior".to_owned(), 10),
+            ("Draco".to_owned(), "senior".to_owned(), 20),
+            ("Luna".to_owned(), "junior".to_owned(), 0),
+            ("Cedric".to_owned(), "senior".to_owned(), 0),
+            ("Albus".to_owned(), "unknown".to_owned(), 10),
+        ]
+    );
+
+    let count =
+        f.db.select_from("wizard")
+            .select_expr(|eb| {
+                [eb.fn_()
+                    .count(eb.case().when("house_id", "=", 1).then(1).end())
+                    .as_("gryffindors")]
+            })
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(count.get::<i64>("gryffindors").unwrap(), 3);
 }
 
 pub async fn a_null_condition_matches_null_rows(f: &Fixture) {

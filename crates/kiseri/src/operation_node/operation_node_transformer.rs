@@ -1,17 +1,20 @@
 //! Mirrors Kysely's `operation-node/operation-node-transformer.ts`.
 
 use super::{
-    AddColumnNode, AddConstraintNode, AliasNode, AlterColumnNode, AlterTableColumnAlterationNode, AlterTableNode,
-    AndNode, BinaryOperationNode, CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode,
-    ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode,
-    DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode,
-    ForeignKeyConstraintNode, FromNode, GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode,
-    InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode,
-    ParensNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode,
-    ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode,
-    SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
-    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode,
-    WhereNode,
+    AddColumnNode, AddConstraintNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
+    AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
+    CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, CommonTableExpressionNameNode,
+    CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
+    DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
+    ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
+    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
+    JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, OffsetNode,
+    OnConflictNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
+    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
+    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
+    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
+    SetOperationNode, TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode,
+    ValueNode, ValuesItemNode, ValuesNode, WhenNode, WhereNode, WithNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -29,6 +32,7 @@ pub trait OperationNodeTransformer {
             RootNode::Insert(n) => RootNode::Insert(Box::new(self.transform_insert_query(*n))),
             RootNode::Update(n) => RootNode::Update(Box::new(self.transform_update_query(*n))),
             RootNode::Delete(n) => RootNode::Delete(Box::new(self.transform_delete_query(*n))),
+            RootNode::Merge(n) => RootNode::Merge(Box::new(self.transform_merge_query(*n))),
             RootNode::Raw(n) => RootNode::Raw(self.transform_raw(n)),
             RootNode::CreateTable(n) => RootNode::CreateTable(Box::new(self.transform_create_table(*n))),
             RootNode::AlterTable(n) => RootNode::AlterTable(Box::new(self.transform_alter_table(*n))),
@@ -63,66 +67,60 @@ pub trait OperationNodeTransformer {
             ExpressionNode::Raw(n) => ExpressionNode::Raw(self.transform_raw(n)),
             ExpressionNode::SelectQuery(n) => ExpressionNode::SelectQuery(Box::new(self.transform_select_query(*n))),
             ExpressionNode::DataType(n) => ExpressionNode::DataType(self.transform_data_type(n)),
+            ExpressionNode::Cast(n) => ExpressionNode::Cast(self.transform_cast(n)),
+            ExpressionNode::Function(n) => ExpressionNode::Function(self.transform_function(n)),
+            ExpressionNode::AggregateFunction(n) => {
+                ExpressionNode::AggregateFunction(Box::new(self.transform_aggregate_function(*n)))
+            }
+            ExpressionNode::Case(n) => ExpressionNode::Case(Box::new(self.transform_case(*n))),
             ExpressionNode::OrderByItem(n) => ExpressionNode::OrderByItem(Box::new(self.transform_order_by_item(*n))),
+            ExpressionNode::JsonReference(n) => {
+                ExpressionNode::JsonReference(Box::new(self.transform_json_reference(*n)))
+            }
         }
     }
 
     /// Rebuilds the `SelectQueryNode` from its transformed children.
     fn transform_select_query(&mut self, node: SelectQueryNode) -> SelectQueryNode {
-        SelectQueryNode {
-            from: node.from.map(|n| self.transform_from(n)),
-            front_modifiers: node
-                .front_modifiers
-                .into_iter()
-                .map(|n| self.transform_select_modifier(n))
-                .collect(),
-            selections: node
-                .selections
-                .into_iter()
-                .map(|n| self.transform_selection(n))
-                .collect(),
-            joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
-            group_by: node.group_by.map(|n| self.transform_group_by(n)),
-            order_by: node.order_by.map(|n| self.transform_order_by(n)),
-            where_: node.where_.map(|n| self.transform_where(n)),
-            limit: node.limit.map(|n| self.transform_limit(n)),
-            offset: node.offset.map(|n| self.transform_offset(n)),
-            having: node.having.map(|n| self.transform_having(n)),
-        }
+        select_query_children(self, node)
     }
 
     /// Rebuilds the `InsertQueryNode` from its transformed children.
     fn transform_insert_query(&mut self, node: InsertQueryNode) -> InsertQueryNode {
-        InsertQueryNode {
-            into: node.into.map(|n| self.transform_table(n)),
-            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
-            values: node.values.map(|n| self.transform_values(n)),
-            returning: node.returning.map(|n| self.transform_returning(n)),
-            default_values: node.default_values,
-        }
+        insert_query_children(self, node)
     }
 
     /// Rebuilds the `UpdateQueryNode` from its transformed children.
     fn transform_update_query(&mut self, node: UpdateQueryNode) -> UpdateQueryNode {
-        UpdateQueryNode {
-            table: node.table.map(|n| self.transform_expression(n)),
-            where_: node.where_.map(|n| self.transform_where(n)),
-            updates: node
-                .updates
-                .into_iter()
-                .map(|n| self.transform_column_update(n))
-                .collect(),
-            returning: node.returning.map(|n| self.transform_returning(n)),
+        update_query_children(self, node)
+    }
+
+    /// Rebuilds the `MergeQueryNode` from its transformed children.
+    fn transform_merge_query(&mut self, node: MergeQueryNode) -> MergeQueryNode {
+        merge_query_children(self, node)
+    }
+
+    /// Rebuilds the `MergeWhenNode` from its transformed children.
+    fn transform_merge_when(&mut self, node: MergeWhenNode) -> MergeWhenNode {
+        MergeWhenNode {
+            matched: node.matched,
+            condition: node.condition.map(|n| self.transform_expression(n)),
+            action: match node.action {
+                MergeAction::Update(updates) => {
+                    MergeAction::Update(updates.into_iter().map(|n| self.transform_column_update(n)).collect())
+                }
+                MergeAction::Insert { columns, values } => MergeAction::Insert {
+                    columns: columns.into_iter().map(|n| self.transform_column(n)).collect(),
+                    values: values.into_iter().map(|n| self.transform_expression(n)).collect(),
+                },
+                other => other,
+            },
         }
     }
 
     /// Rebuilds the `DeleteQueryNode` from its transformed children.
     fn transform_delete_query(&mut self, node: DeleteQueryNode) -> DeleteQueryNode {
-        DeleteQueryNode {
-            from: self.transform_from(node.from),
-            where_: node.where_.map(|n| self.transform_where(n)),
-            returning: node.returning.map(|n| self.transform_returning(n)),
-        }
+        delete_query_children(self, node)
     }
 
     /// Rebuilds the `RawNode` from its transformed children.
@@ -264,6 +262,123 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    /// Rebuilds the `JsonReferenceNode` from its transformed children.
+    fn transform_json_reference(&mut self, node: JsonReferenceNode) -> JsonReferenceNode {
+        JsonReferenceNode {
+            reference: self.transform_reference(node.reference),
+            traversal: match node.traversal {
+                JsonTraversal::Path(n) => JsonTraversal::Path(self.transform_json_path(n)),
+                JsonTraversal::OperatorChain(n) => JsonTraversal::OperatorChain(self.transform_json_operator_chain(n)),
+            },
+        }
+    }
+
+    /// Rebuilds the `JsonPathNode` from its transformed children.
+    fn transform_json_path(&mut self, node: JsonPathNode) -> JsonPathNode {
+        JsonPathNode {
+            in_operator: node.in_operator.map(|n| self.transform_operator(n)),
+            path_legs: node
+                .path_legs
+                .into_iter()
+                .map(|n| self.transform_json_path_leg(n))
+                .collect(),
+        }
+    }
+
+    /// Returns the `JsonPathLegNode` as it is, since it has no children.
+    fn transform_json_path_leg(&mut self, node: JsonPathLegNode) -> JsonPathLegNode {
+        node
+    }
+
+    /// Rebuilds the `JsonOperatorChainNode` from its transformed children.
+    fn transform_json_operator_chain(&mut self, node: JsonOperatorChainNode) -> JsonOperatorChainNode {
+        JsonOperatorChainNode {
+            operator: self.transform_operator(node.operator),
+            values: node.values.into_iter().map(|n| self.transform_value(n)).collect(),
+        }
+    }
+
+    /// Rebuilds the `CastNode` from its transformed children.
+    fn transform_cast(&mut self, node: CastNode) -> CastNode {
+        CastNode {
+            node: Box::new(self.transform_expression(*node.node)),
+            data_type: Box::new(self.transform_expression(*node.data_type)),
+        }
+    }
+
+    /// Rebuilds the `FunctionNode` from its transformed children.
+    fn transform_function(&mut self, node: FunctionNode) -> FunctionNode {
+        FunctionNode {
+            func: node.func,
+            arguments: node
+                .arguments
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+        }
+    }
+
+    /// Rebuilds the `AggregateFunctionNode` from its transformed children.
+    fn transform_aggregate_function(&mut self, node: AggregateFunctionNode) -> AggregateFunctionNode {
+        AggregateFunctionNode {
+            func: node.func,
+            aggregated: node
+                .aggregated
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
+            distinct: node.distinct,
+            order_by: node.order_by.map(|n| self.transform_order_by(n)),
+            within_group: node.within_group.map(|n| self.transform_order_by(n)),
+            filter: node.filter.map(|n| self.transform_where(n)),
+            over: node.over.map(|n| self.transform_over(n)),
+        }
+    }
+
+    /// Rebuilds the `OverNode` from its transformed children.
+    fn transform_over(&mut self, node: OverNode) -> OverNode {
+        OverNode {
+            partition_by: node.partition_by.map(|n| self.transform_partition_by(n)),
+            order_by: node.order_by.map(|n| self.transform_order_by(n)),
+        }
+    }
+
+    /// Rebuilds the `PartitionByNode` from its transformed children.
+    fn transform_partition_by(&mut self, node: PartitionByNode) -> PartitionByNode {
+        PartitionByNode {
+            items: node
+                .items
+                .into_iter()
+                .map(|n| self.transform_partition_by_item(n))
+                .collect(),
+        }
+    }
+
+    /// Rebuilds the `PartitionByItemNode` from its transformed children.
+    fn transform_partition_by_item(&mut self, node: PartitionByItemNode) -> PartitionByItemNode {
+        PartitionByItemNode {
+            partition_by: self.transform_expression(node.partition_by),
+        }
+    }
+
+    /// Rebuilds the `CaseNode` from its transformed children.
+    fn transform_case(&mut self, node: CaseNode) -> CaseNode {
+        CaseNode {
+            value: node.value.map(|n| Box::new(self.transform_expression(*n))),
+            when: node.when.into_iter().map(|n| self.transform_when(n)).collect(),
+            else_: node.else_.map(|n| Box::new(self.transform_expression(*n))),
+            is_statement: node.is_statement,
+        }
+    }
+
+    /// Rebuilds the `WhenNode` from its transformed children.
+    fn transform_when(&mut self, node: WhenNode) -> WhenNode {
+        WhenNode {
+            condition: Box::new(self.transform_expression(*node.condition)),
+            result: node.result.map(|n| Box::new(self.transform_expression(*n))),
+        }
+    }
+
     /// Rebuilds the `ParensNode` from its transformed children.
     fn transform_parens(&mut self, node: ParensNode) -> ParensNode {
         ParensNode {
@@ -271,10 +386,73 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    /// Rebuilds the `WithNode` from its transformed children.
+    fn transform_with(&mut self, node: WithNode) -> WithNode {
+        WithNode {
+            expressions: node
+                .expressions
+                .into_iter()
+                .map(|n| self.transform_common_table_expression(n))
+                .collect(),
+            recursive: node.recursive,
+        }
+    }
+
+    /// Rebuilds the `CommonTableExpressionNode` from its transformed children.
+    fn transform_common_table_expression(&mut self, node: CommonTableExpressionNode) -> CommonTableExpressionNode {
+        CommonTableExpressionNode {
+            name: self.transform_common_table_expression_name(node.name),
+            materialized: node.materialized,
+            expression: self.transform_expression(node.expression),
+        }
+    }
+
+    /// Rebuilds the `CommonTableExpressionNameNode` from its transformed children.
+    fn transform_common_table_expression_name(
+        &mut self,
+        node: CommonTableExpressionNameNode,
+    ) -> CommonTableExpressionNameNode {
+        CommonTableExpressionNameNode {
+            table: self.transform_table(node.table),
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+        }
+    }
+
+    /// Rebuilds the `SetOperationNode` from its transformed children.
+    fn transform_set_operation(&mut self, node: SetOperationNode) -> SetOperationNode {
+        SetOperationNode {
+            operator: node.operator,
+            expression: self.transform_expression(node.expression),
+            all: node.all,
+        }
+    }
+
+    /// Rebuilds the `OnConflictNode` from its transformed children.
+    fn transform_on_conflict(&mut self, node: OnConflictNode) -> OnConflictNode {
+        OnConflictNode {
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+            constraint: node.constraint.map(|n| self.transform_identifier(n)),
+            index_expression: node.index_expression.map(|n| self.transform_expression(n)),
+            index_where: node.index_where.map(|n| self.transform_where(n)),
+            updates: node
+                .updates
+                .map(|updates| updates.into_iter().map(|n| self.transform_column_update(n)).collect()),
+            update_where: node.update_where.map(|n| self.transform_where(n)),
+            do_nothing: node.do_nothing,
+        }
+    }
+
     /// Rebuilds the `FromNode` from its transformed children.
     fn transform_from(&mut self, node: FromNode) -> FromNode {
         FromNode {
             froms: node.froms.into_iter().map(|n| self.transform_expression(n)).collect(),
+        }
+    }
+
+    /// Rebuilds the `UsingNode` from its transformed children.
+    fn transform_using(&mut self, node: UsingNode) -> UsingNode {
+        UsingNode {
+            tables: node.tables.into_iter().map(|n| self.transform_expression(n)).collect(),
         }
     }
 
@@ -658,5 +836,113 @@ pub trait OperationNodeTransformer {
             if_exists: node.if_exists,
             cascade: node.cascade,
         }
+    }
+}
+
+/// The default body of `transform_select_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn select_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: SelectQueryNode,
+) -> SelectQueryNode {
+    SelectQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        from: node.from.map(|n| t.transform_from(n)),
+        distinct_on: node
+            .distinct_on
+            .into_iter()
+            .map(|n| t.transform_expression(n))
+            .collect(),
+        front_modifiers: node
+            .front_modifiers
+            .into_iter()
+            .map(|n| t.transform_select_modifier(n))
+            .collect(),
+        selections: node.selections.into_iter().map(|n| t.transform_selection(n)).collect(),
+        joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
+        group_by: node.group_by.map(|n| t.transform_group_by(n)),
+        set_operations: node
+            .set_operations
+            .into_iter()
+            .map(|n| t.transform_set_operation(n))
+            .collect(),
+        order_by: node.order_by.map(|n| t.transform_order_by(n)),
+        where_: node.where_.map(|n| t.transform_where(n)),
+        limit: node.limit.map(|n| t.transform_limit(n)),
+        offset: node.offset.map(|n| t.transform_offset(n)),
+        having: node.having.map(|n| t.transform_having(n)),
+        end_modifiers: node
+            .end_modifiers
+            .into_iter()
+            .map(|n| t.transform_select_modifier(n))
+            .collect(),
+    }
+}
+
+/// The default body of `transform_insert_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn insert_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: InsertQueryNode,
+) -> InsertQueryNode {
+    InsertQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        into: node.into.map(|n| t.transform_table(n)),
+        columns: node.columns.into_iter().map(|n| t.transform_column(n)).collect(),
+        values: node.values.map(|n| t.transform_values(n)),
+        expression: node.expression.map(|n| t.transform_expression(n)),
+        on_conflict: node.on_conflict.map(|n| t.transform_on_conflict(n)),
+        or_action: node.or_action,
+        replace: node.replace,
+        returning: node.returning.map(|n| t.transform_returning(n)),
+        default_values: node.default_values,
+    }
+}
+
+/// The default body of `transform_update_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn update_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: UpdateQueryNode,
+) -> UpdateQueryNode {
+    UpdateQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        table: node.table.map(|n| t.transform_expression(n)),
+        from: node.from.map(|n| t.transform_from(n)),
+        joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
+        where_: node.where_.map(|n| t.transform_where(n)),
+        updates: node.updates.into_iter().map(|n| t.transform_column_update(n)).collect(),
+        returning: node.returning.map(|n| t.transform_returning(n)),
+    }
+}
+
+/// The default body of `transform_merge_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn merge_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: MergeQueryNode,
+) -> MergeQueryNode {
+    MergeQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        into: t.transform_expression(node.into),
+        using: t.transform_join(node.using),
+        whens: node.whens.into_iter().map(|n| t.transform_merge_when(n)).collect(),
+        returning: node.returning.map(|n| t.transform_returning(n)),
+    }
+}
+
+/// The default body of `transform_delete_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn delete_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: DeleteQueryNode,
+) -> DeleteQueryNode {
+    DeleteQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        from: t.transform_from(node.from),
+        using: node.using.map(|n| t.transform_using(n)),
+        joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
+        where_: node.where_.map(|n| t.transform_where(n)),
+        returning: node.returning.map(|n| t.transform_returning(n)),
     }
 }

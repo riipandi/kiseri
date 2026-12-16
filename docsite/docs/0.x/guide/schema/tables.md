@@ -181,7 +181,7 @@ db.schema().drop_table("student").if_exists().execute().await?;
 ```rust
 use kiseri::Error;
 
-db.transaction(async |trx| {
+db.transaction().execute(async |trx| {
     trx.schema()
         .create_table("artifact")
         .add_column_with("id", "integer", |column| column.primary_key())

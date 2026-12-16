@@ -1,6 +1,6 @@
 ---
 title: A transaction in a closure
-description: "Run queries in a transaction with the transaction method: Ok commits, Err rolls back, and the call returns the closure's value."
+description: "Run queries in a transaction with transaction().execute: Ok commits, Err rolls back, and the call returns the closure's value."
 ---
 
 # A transaction in a closure
@@ -11,11 +11,11 @@ Transactions work in the repository on SQLite and Postgres. Nothing is released 
 
 The snippets use the `wizard` and `owl` tables and the `db` from [the setup on the overview](/guide/transactions), and run inside an `async fn` that returns `kiseri::Result<()>`.
 
-`transaction` takes an async closure. It begins a transaction, runs the closure with a handle to it, and ends it for you: `Ok` commits and `Err` rolls back. The call returns the closure's value or its error.
+`transaction()` returns a builder, and its `execute` takes an async closure. It begins a transaction, runs the closure with a handle to it, and ends it for you: `Ok` commits and `Err` rolls back. The call returns the closure's value or its error.
 
 ```rust
 let id = db
-    .transaction(async |trx| {
+    .transaction().execute(async |trx| {
         let harry = trx
             .insert_into("wizard")
             .values([("first_name", "Harry".into()), ("last_name", "Potter".into())])
@@ -43,7 +43,7 @@ A failure rolls everything back. The second insert breaks the unique constraint 
 
 ```rust
 let result = db
-    .transaction(async |trx| {
+    .transaction().execute(async |trx| {
         trx.insert_into("owl").values([("name", "Errol".into())]).execute_result().await?;
         trx.insert_into("owl").values([("name", "Errol".into())]).execute_result().await?;
         Ok::<_, Error>(())
@@ -75,7 +75,7 @@ impl From<Error> for SortingError {
 }
 
 let result: Result<(), SortingError> = db
-    .transaction(async |trx| {
+    .transaction().execute(async |trx| {
         trx.insert_into("owl").values([("name", "Pigwidgeon".into())]).execute_result().await?;
         Err(SortingError::TooBrave)
     })
@@ -88,3 +88,39 @@ Err(TooBrave)
 ```
 
 An error from beginning or committing the transaction converts into the closure's error type the same way.
+
+## Isolation level and access mode
+
+Set them on the builder before `execute`. `set_isolation_level` takes an `IsolationLevel` and `set_access_mode` an `AccessMode`; [Isolation level and access mode](/guide/transactions/manual#isolation-level-and-access-mode-postgres) lists the values and what each database does with them. This snippet runs on Postgres with a `house` table of four rows:
+
+```rust
+use kiseri::{AccessMode, IsolationLevel};
+
+let houses = db
+    .transaction()
+    .set_isolation_level(IsolationLevel::Serializable)
+    .set_access_mode(AccessMode::ReadOnly)
+    .execute(async |trx| trx.select_from("house").select_all().execute().await)
+    .await?;
+println!("{} houses", houses.len());
+
+let result = db
+    .transaction()
+    .set_access_mode(AccessMode::ReadOnly)
+    .execute(async |trx| {
+        trx.insert_into("house")
+            .values([("id", 5.into()), ("name", "Beauxbatons".into())])
+            .execute_result()
+            .await?;
+        Ok::<_, Error>(())
+    })
+    .await;
+println!("{}", result.unwrap_err());
+```
+
+```text
+4 houses
+database error: ERROR: cannot execute INSERT in a read-only transaction
+```
+
+SQLite ignores both settings, so a read-only transaction on SQLite still takes the write.

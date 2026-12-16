@@ -449,7 +449,7 @@ async fn next_row(stream: &mut Pin<&mut RowStream>) -> Option<std::result::Resul
 /// write when it returns no columns, so a raw `select` does not report its row count as changes.
 fn counts_as_write(query: &CompiledQuery, statement: &Statement) -> bool {
     match query.query {
-        RootNode::Insert(_) | RootNode::Update(_) | RootNode::Delete(_) => true,
+        RootNode::Insert(_) | RootNode::Update(_) | RootNode::Delete(_) | RootNode::Merge(_) => true,
         RootNode::Select(_)
         | RootNode::CreateTable(_)
         | RootNode::AlterTable(_)
@@ -475,7 +475,9 @@ fn changes_schema(query: &CompiledQuery, statement: &Statement) -> bool {
         | RootNode::DropTable(_)
         | RootNode::CreateIndex(_)
         | RootNode::DropIndex(_) => true,
-        RootNode::Select(_) | RootNode::Insert(_) | RootNode::Update(_) | RootNode::Delete(_) => false,
+        RootNode::Select(_) | RootNode::Insert(_) | RootNode::Update(_) | RootNode::Delete(_) | RootNode::Merge(_) => {
+            false
+        }
         RootNode::Raw(_) => statement.columns().is_empty(),
     }
 }

@@ -12,7 +12,7 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust. You build quer
 - The traits a database driver implements (`Driver`, `DatabaseConnection`). This crate knows no database: add a driver crate, which brings its dialect.
 - The schema builders (`create_table`, `alter_table`, `drop_table`, `create_index`, `drop_index`) and schema introspection (`db.introspection().get_tables()`).
 - The `Migrator`, which runs SQL and Rust migrations in batches, with checksums, a transaction per migration, and a lock on Postgres.
-- Coming: plugins that rewrite a query before it compiles.
+- Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) that rewrite a query before it compiles and its rows after it runs.
 
 ## Features
 

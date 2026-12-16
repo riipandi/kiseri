@@ -513,6 +513,214 @@ fn a_raw_value_helper_still_binds_through_the_executor() {
     }
 }
 
+/// Plugins on the executor: the result side of a query, a stream chunk, and a transaction.
+mod plugins {
+    use std::future::poll_fn;
+
+    use futures_core::Stream;
+    use kiseri::operation_node::RootNode;
+    use kiseri::plugin::{CamelCase, Plugin};
+    use kiseri::{QueryId, Row};
+
+    use super::*;
+
+    /// Appends its tag to every column name of a result and remembers the ids it saw.
+    struct Tag {
+        tag: &'static str,
+        seen: Arc<Mutex<Vec<(&'static str, QueryId)>>>,
+    }
+
+    impl Plugin for Tag {
+        fn transform_query(&self, query_id: QueryId, node: RootNode) -> RootNode {
+            self.seen.lock().unwrap().push(("query", query_id));
+            node
+        }
+
+        fn transform_result(&self, query_id: QueryId, mut result: QueryResult) -> QueryResult {
+            self.seen.lock().unwrap().push(("result", query_id));
+            result.rows = result
+                .rows
+                .into_iter()
+                .map(|row| {
+                    let columns: Arc<[String]> = row.columns().iter().map(|c| format!("{c}{}", self.tag)).collect();
+                    Row::new(columns, row.values().to_vec())
+                })
+                .collect();
+            result
+        }
+    }
+
+    fn sqlite(rows: Vec<Row>) -> (Kiseri, Arc<Log>) {
+        let (driver, log) = test_driver(with_rows(rows));
+        (Kiseri::new(SqliteDialect::new(driver)), log)
+    }
+
+    #[test]
+    fn camel_case_renames_the_columns_of_a_result_and_snake_cases_the_query() {
+        let (db, log) = sqlite(wizards());
+        let db = db.with_plugin(CamelCase::new());
+        let rows = block_on(db.select_from("wizard").select("firstName").execute()).unwrap();
+        assert_eq!(log.executed.lock().unwrap()[0].0, r#"select "first_name" from "wizard""#);
+        assert_eq!(rows[0].columns(), ["id", "firstName", "houseId"]);
+        assert_eq!(rows[0].get::<String>("firstName").unwrap(), "Harry");
+        assert_eq!(rows[1].columns(), rows[0].columns());
+    }
+
+    #[test]
+    fn a_plugin_sees_one_query_id_on_both_sides() {
+        let (db, _) = sqlite(wizards());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let db = db.with_plugin(Tag {
+            tag: "",
+            seen: Arc::clone(&seen),
+        });
+        let query = db.select_from("wizard").select_all();
+        block_on(query.execute()).unwrap();
+        let id = query.compile().unwrap().query_id;
+        let seen = seen.lock().unwrap();
+        // `compile()` ran once inside `execute` and once above, with the builder's own id each time.
+        assert_eq!(*seen, [("query", id), ("result", id), ("query", id)]);
+    }
+
+    #[test]
+    fn results_pass_through_the_plugins_in_registration_order() {
+        let (db, _) = sqlite(wizards());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let db = db
+            .with_plugin(Tag {
+                tag: "_a",
+                seen: Arc::clone(&seen),
+            })
+            .with_plugin(Tag {
+                tag: "_b",
+                seen: Arc::clone(&seen),
+            });
+        let rows = block_on(db.select_from("wizard").select_all().execute()).unwrap();
+        assert_eq!(rows[0].columns(), ["id_a_b", "first_name_a_b", "house_id_a_b"]);
+    }
+
+    #[test]
+    fn each_chunk_of_a_stream_is_transformed() {
+        let (db, _) = sqlite(wizards());
+        let db = db.with_plugin(CamelCase::new());
+        let mut stream = Box::pin(db.select_from("wizard").select_all().stream(2));
+        let mut names = Vec::new();
+        while let Some(row) = block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))) {
+            names.push(row.unwrap().columns().to_vec());
+        }
+        assert_eq!(names.len(), 3);
+        assert!(
+            names
+                .iter()
+                .all(|columns| columns.as_slice() == ["id", "firstName", "houseId"])
+        );
+    }
+
+    #[test]
+    fn a_transaction_and_a_connection_keep_the_plugins() {
+        let (db, log) = sqlite(wizards());
+        let db = db.with_plugin(CamelCase::new());
+        let rows = block_on(
+            db.transaction()
+                .execute(async |trx| trx.select_from("wizardHouse").select_all().execute().await),
+        )
+        .unwrap();
+        assert_eq!(rows[0].columns()[2], "houseId");
+        let rows =
+            block_on(db.connection(async |conn| conn.select_from("wizardHouse").select_all().execute().await)).unwrap();
+        assert_eq!(rows[0].columns()[2], "houseId");
+        let executed = log.executed.lock().unwrap();
+        assert!(executed.iter().all(|(sql, _)| sql == r#"select * from "wizard_house""#));
+    }
+
+    #[test]
+    fn a_schema_statement_runs_through_the_plugins() {
+        let (db, log) = sqlite(vec![]);
+        let db = db.with_schema("hogwarts");
+        block_on(db.schema().drop_table("wizard").execute()).unwrap();
+        assert_eq!(log.executed.lock().unwrap()[0].0, r#"drop table "hogwarts"."wizard""#);
+    }
+
+    #[test]
+    fn the_original_instance_has_no_plugin() {
+        let (db, log) = sqlite(wizards());
+        let camel = db.with_plugin(CamelCase::new());
+        let rows = block_on(db.select_from("wizardHouse").select_all().execute()).unwrap();
+        assert_eq!(rows[0].columns()[2], "house_id");
+        block_on(camel.select_from("wizardHouse").select_all().execute()).unwrap();
+        let executed = log.executed.lock().unwrap();
+        assert_eq!(executed[0].0, r#"select * from "wizardHouse""#);
+        assert_eq!(executed[1].0, r#"select * from "wizard_house""#);
+    }
+
+    #[cfg(feature = "json")]
+    mod json {
+        use kiseri::plugin::ParseJsonResults;
+
+        use super::*;
+
+        fn pets() -> Vec<Row> {
+            let columns: Arc<[String]> = ["id", "owl_info"].map(String::from).to_vec().into();
+            vec![Row::new(
+                columns,
+                vec![
+                    Value::I64(1),
+                    Value::from(r#"{"owl_name":"Hedwig","spell_list":[{"spell_name":"Lumos"}]}"#),
+                ],
+            )]
+        }
+
+        #[test]
+        fn parsed_json_text_gets_camel_case_keys_unless_asked_to_keep_them() {
+            let (db, _) = sqlite(pets());
+            let db = db.with_plugin(ParseJsonResults::new());
+            let camel = block_on(
+                db.with_plugin(CamelCase::new())
+                    .select_from("wizard")
+                    .select_all()
+                    .execute(),
+            )
+            .unwrap();
+            assert_eq!(
+                camel[0].get::<Value>("owlInfo").unwrap(),
+                Value::Json(serde_json::json!({"owlName": "Hedwig", "spellList": [{"spellName": "Lumos"}]}))
+            );
+            let kept = block_on(
+                db.with_plugin(CamelCase::new().maintain_nested_object_keys(true))
+                    .select_from("wizard")
+                    .select_all()
+                    .execute(),
+            )
+            .unwrap();
+            assert_eq!(
+                kept[0].get::<Value>("owlInfo").unwrap(),
+                Value::Json(serde_json::json!({"owl_name": "Hedwig", "spell_list": [{"spell_name": "Lumos"}]}))
+            );
+        }
+
+        #[test]
+        fn text_that_is_not_json_stays_text() {
+            let columns: Arc<[String]> = ["note"].map(String::from).to_vec().into();
+            let rows = vec![
+                Row::new(Arc::clone(&columns), vec![Value::from("{not json}")]),
+                Row::new(Arc::clone(&columns), vec![Value::from("plain")]),
+                Row::new(columns, vec![Value::from("[1, 2]")]),
+            ];
+            let (db, _) = sqlite(rows);
+            let rows = block_on(
+                db.with_plugin(ParseJsonResults::new())
+                    .select_from("t")
+                    .select_all()
+                    .execute(),
+            )
+            .unwrap();
+            assert_eq!(rows[0].values()[0], Value::from("{not json}"));
+            assert_eq!(rows[1].values()[0], Value::from("plain"));
+            assert_eq!(rows[2].values()[0], Value::Json(serde_json::json!([1, 2])));
+        }
+    }
+}
+
 /// The `tracing` events, caught by a subscriber that keeps each event's fields as text.
 #[cfg(feature = "tracing")]
 mod logging {
@@ -593,7 +801,8 @@ mod logging {
         assert_eq!(fields["sql"], r#"select * from "wizard" where "id" = ?"#);
         assert_eq!(fields["rows"], "3");
         assert_eq!(fields["outcome"], "ok");
-        assert!(fields.contains_key("duration_ms") && fields.contains_key("query_id"));
+        assert!(fields.contains_key("duration_ms"));
+        assert!(fields["query_id"].parse::<u64>().is_ok());
         assert!(!fields.contains_key("parameters"));
     }
 
@@ -616,7 +825,7 @@ mod logging {
     fn a_transaction_keeps_the_setting() {
         let db = sqlite(with_rows(vec![])).log_parameters(true);
         let events = capture(|| {
-            block_on(db.transaction(async |trx| {
+            block_on(db.transaction().execute(async |trx| {
                 trx.select_from("wizard")
                     .select_all()
                     .and_where("id", "=", 7)

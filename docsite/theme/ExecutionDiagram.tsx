@@ -1,16 +1,16 @@
 // The flow of one query, from the builder call to your code. Drawn with inline SVG so the colors follow the
 // theme variables; the same steps are written out in the page, so the drawing adds nothing a reader needs
 // that the text does not say.
-type Step = { n?: number; title: string; note: string; planned?: boolean; edge?: boolean };
+type Step = { n?: number; title: string; note: string; optional?: boolean; edge?: boolean };
 
 const steps: Step[] = [
   { n: 1, title: 'Build', note: 'Builder calls make a node tree' },
-  { title: 'Transform query', note: 'planned', planned: true },
+  { title: 'Transform query', note: 'plugins', optional: true },
   { n: 2, title: 'Compile', note: 'The dialect writes SQL and parameters' },
   { n: 3, title: 'Execute', note: 'Lease a connection, send SQL, bind values' },
   { n: 4, title: 'Database', note: 'SQLite or Postgres runs the statement', edge: true },
   { n: 5, title: 'Results', note: 'QueryResult becomes rows or a stream' },
-  { title: 'Transform result', note: 'planned', planned: true },
+  { title: 'Transform result', note: 'plugins', optional: true },
   { n: 6, title: 'Your code', note: 'Rows, a struct, or a count' },
 ];
 
@@ -22,13 +22,13 @@ const left = 16;
 const boxWidth = width - 2 * left;
 
 const description = steps
-  .map((s) => (s.planned ? `Planned, not built: ${s.title.toLowerCase()}.` : `${s.n}. ${s.title}: ${s.note}.`))
+  .map((s) => (s.optional ? `Optional, when a plugin is installed: ${s.title.toLowerCase()}.` : `${s.n}. ${s.title}: ${s.note}.`))
   .join(' ');
 
 export function ExecutionDiagram() {
   let y = 4;
   const rows = steps.map((step) => {
-    const height = step.planned ? chipHeight : boxHeight;
+    const height = step.optional ? chipHeight : boxHeight;
     const top = y;
     y += height + gap;
     return { step, top, height };
@@ -57,11 +57,11 @@ export function ExecutionDiagram() {
                 markerEnd="url(#k-flow-arrow)"
               />
             ) : null}
-            {step.planned ? (
-              <g className="k-flow__planned">
+            {step.optional ? (
+              <g className="k-flow__optional">
                 <rect x={left + 40} y={top} width={boxWidth - 80} height={height} rx="15" />
                 <text x={width / 2} y={top + 19} textAnchor="middle">
-                  {step.title} (planned)
+                  {step.title} (plugins)
                 </text>
               </g>
             ) : (

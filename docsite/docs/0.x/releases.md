@@ -16,7 +16,7 @@ Everything here is in the repository and not published yet. You can build querie
 
 **Highlights**
 
-- Build select, insert, update, and delete queries and get SQL with bound parameters: [Query builder](/guide/query-builder).
+- Build select, insert, update, and delete queries with joins, functions, window functions, CTEs, upserts, JSON, and merge, and get SQL with bound parameters: [Query builder](/guide/query-builder). Rewrite them with [plugins](/guide/plugins).
 - Run them on SQLite or Postgres and read rows into your own structs: [Running queries](/guide/running-queries).
 - Run the Postgres driver on tokio, smol, or any runtime you implement: [Drivers](/guide/drivers).
 - Use transactions and savepoints, stream large results, and cancel a query by dropping it: [Transactions](/guide/transactions).
@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (99)</summary>
+<summary>All changes (135)</summary>
 
 **General**
 
@@ -42,7 +42,8 @@ Everything here is in the repository and not published yet. You can build querie
 - Add decoding of the JSON and jiff types from text, and of `Uuid` from text or 16 bytes, which is what SQLite returns. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `serde_json::Value`, `uuid::Uuid`, and the `jiff` date, time, and timestamp types as operands of `and_where`, `having`, `set`, and `sql::val`, bound as parameters with no `Value::from` wrapper. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `stream(chunk_size)` and `stream_as::<T>(chunk_size)` on the four builders. They return a `futures_core::Stream` of rows, read `chunk_size` at a time. ([#8](https://github.com/riipandi/kiseri/pull/8))
-- Add `Kiseri::transaction(async |trx| ...)`, which commits when the closure returns `Ok` and rolls back on `Err`. See [Transactions](/guide/transactions). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Kiseri::transaction().execute(async |trx| ...)`, which commits when the closure returns `Ok` and rolls back on `Err`. See [Transactions](/guide/transactions). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `TransactionBuilder`, which `Kiseri::transaction()` returns, with `set_isolation_level` and `set_access_mode` before `execute`. SQLite ignores both. See [A transaction in a closure](/guide/transactions/closure#isolation-level-and-access-mode). ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `Kiseri::start_transaction()`, a builder (`set_isolation_level`, `set_access_mode`, `execute`) for a `ControlledTransaction` with `commit`, `rollback`, `savepoint`, `rollback_to_savepoint`, and `release_savepoint`. Savepoint names are quoted as identifiers. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Error::TransactionCommitted` for a committed transaction that is used again, and `Error::TransactionAborted` for a rolled-back or aborted one. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Kiseri::connection(async |conn| ...)`, which pins one connection for the closure. ([#8](https://github.com/riipandi/kiseri/pull/8))
@@ -60,6 +61,9 @@ Everything here is in the repository and not published yet. You can build querie
 - Breaking: implement `Dialect::create_introspector`, now a required method. On a `compile_only()` dialect, introspection fails with `Error::NoDriver`. ([#12](https://github.com/riipandi/kiseri/pull/12))
 - Add `acquire_migration_lock` and `release_migration_lock` to `DialectAdapter`. The default takes no lock. ([#12](https://github.com/riipandi/kiseri/pull/12))
 - Fix a decode error for `bool` or an integer type that showed the number it read. It now says `expected bool, found integer` or `the integer is out of range for i8`. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+- Add `Plugin`, a trait with `transform_query` and `transform_result`, and `Kiseri::with_plugin`, `with_schema`, and `without_plugins`. Plugins run in the order installed, before a query compiles and after it runs, and a transaction keeps them. See [Plugins](/guide/plugins). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add the plugins `WithSchema`, `CamelCase`, `DeduplicateJoins`, and `ParseJsonResults` (feature `json`) in `kiseri::plugin`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Display` for `QueryId`; the `tracing` event writes `query_id` through it. ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Query builder**
 
@@ -73,6 +77,32 @@ Everything here is in the repository and not published yet. You can build querie
 - Add parameter binding for every value, quoting for every identifier, `1 = 0` for `in ()` with an empty list, and `is null` for `= None`. ([#6](https://github.com/riipandi/kiseri/pull/6))
 - Breaking: rename `where_`, `where_ref`, and `where_expr` to `and_where`, `and_where_ref`, and `and_where_expr` on the select, update, and delete builders, and `where_` and `where_expr` of `create_index` to `and_where` and `and_where_expr`. A second call joins with `and`, so the name says so. There is no `or_where`; write an `or` as `and_where_expr(|eb| eb.or(...))`. The SQL is unchanged. ([#28](https://github.com/riipandi/kiseri/pull/28), [#30](https://github.com/riipandi/kiseri/pull/30))
 - Fix a unary minus over an operand whose text starts with `-`. It compiles to `- -1`, where Kysely writes `--1`, which SQL reads as a comment. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+- Add `as_` on an expression or a subquery, and `select_expr` to put the aliased results in the select list. See [Subqueries and aliased expressions](/guide/query-builder#subqueries-and-aliased-expressions). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add an aliased subquery or aliased raw SQL as a table in `select_from`, `inner_join`, `left_join`, `right_join`, `full_join`, and `cross_join`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `select_no_from`, and `cast`, `between`, `between_symmetric`, and `parens` on the expression builder. See [Casts, ranges, and parentheses](/guide/query-builder#casts-ranges-and-parentheses). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `inner_join_on`, `left_join_on`, `right_join_on`, and `full_join_on`, which take a closure with `on`, `on_ref`, `on_expr`, and `on_true`, so a join can have several conditions. See [Joins](/guide/query-builder#joins). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `inner_join_lateral`, `left_join_lateral`, and `cross_join_lateral`, `update_table(..).from(..)`, and `delete_from(..).using(..)`, with the join methods on the update and delete builders. See [Lateral joins](/guide/query-builder#lateral-joins). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::UnsupportedClause`, which `compile()` returns for a clause the database cannot run, and `Error::InvalidJoin`, for a join with no condition or a join in an update or delete with no `from` or `using`. SQLite refuses lateral joins, `between symmetric`, and `delete ... using`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `eb.fn_()` and `db.fn_()`, with `count`, `sum`, `avg`, `min`, `max`, `count_all`, `count_all_from`, `coalesce`, `call` for any function, and `agg` for any aggregate. Arguments are references: a string is a column, and a value goes through `eb.val`. See [Functions, aggregates, and case](/guide/query-builder#functions-aggregates-and-case). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `AggregateFunctionBuilder`, with `distinct`, `order_by`, `within_group_order_by`, `filter_where`, `filter_where_ref`, `filter_where_expr`, `over`, and `as_`. It also works as a `having` or `order_by` key and as the left side of a comparison. SQLite refuses `within_group_order_by` and `count_all_from` with `Error::UnsupportedClause`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `eb.case()` and `eb.case_value(column)`, with `when`, `when_ref`, `when_expr`, `then`, `then_ref`, `then_expr`, `else_`, `else_ref`, `else_expr`, `end`, and `end_case`. A number, a boolean, and null in `then` and `else_` are written into the SQL; text is bound. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::InvalidFunctionName`: a function name is written as it is, so `compile()` accepts only `name` or `schema.name` made of letters, digits, and underscores. Add `Error::InvalidCase` for a hand-built case with no `when` or a `when` with no `then`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `union`, `union_all`, `intersect`, `intersect_all`, `except`, and `except_all` on the select builder. An operand is a query, an array or `Vec` of them, or a closure that returns either (`IntoSetOperands`); `eb.parens` writes the parentheses of an operand. SQLite refuses `intersect all`, `except all`, and a parenthesized operand with `Error::UnsupportedClause`. See [Set operations](/guide/query-builder#set-operations). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `with`, `with_recursive`, `with_materialized`, and `with_not_materialized` on `db` and `trx`: a common table expression, with an optional column list in the name (`"counting(n)"`), for select, insert, update, and delete. Any `with_recursive` makes the whole clause `with recursive`. See [Common table expressions](/guide/query-builder#common-table-expressions). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `InsertQueryBuilder::expression`, which inserts the rows of a query: `insert_into("t").columns(..).expression(select)`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `on_conflict` on the insert builder, with an `OnConflictBuilder` closure: a target (`column`, `columns`, `constraint`, `expression`), then `do_nothing()` or `do_update_set()` with `set` and `set_expr`, and `and_where` for the target's index and the update. See [Upserts](/guide/query-builder#upserts). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::InvalidOnConflict` for an `on conflict` with two targets, no action, both actions, or `do update` with no assignment. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `or_abort`, `or_fail`, `or_ignore`, `or_replace`, and `or_rollback` on the insert builder and `replace_into` on `db`, for SQLite. Postgres refuses them with `Error::UnsupportedClause`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `distinct_on` and the row locks `for_update`, `for_share`, `for_no_key_update`, `for_key_share`, `skip_locked`, and `no_wait` on the select builder, for Postgres. SQLite refuses them, and so it does `on conflict on constraint`, with `Error::UnsupportedClause`. See [Distinct on and row locks](/guide/query-builder#distinct-on-and-row-locks). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `eb.ref_json(column, JsonOp)`, which returns a `JsonPathBuilder` with `key`, `at`, `at_from_end`, and `as_`. `JsonOp` is `Arrow`, `ArrowText`, `ArrowPath`, or `ArrowTextPath`; the path forms run on SQLite only, and Postgres refuses them with `Error::UnsupportedClause`. A member name is escaped as a string literal. See [JSON columns](/guide/query-builder#json-columns). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `kiseri_postgres::helpers` and `kiseri_sqlite::helpers` with `json_array_from`, `json_object_from`, and `json_build_object`, so one query reads a parent row with its children as JSON. The SQLite helpers need named selections and return `Error::InvalidReference` for `select_all`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Expression::to_operation_node`, which returns the node an expression holds. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add the JSON nodes `JsonReferenceNode`, `JsonPathNode`, `JsonPathLegNode`, and `JsonOperatorChainNode`, the `DefaultQueryCompiler::sanitize_json_path_member` hook, and `Clause::JsonPath`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `merge_into` on `db` and `trx`, for Postgres: `using` or `using_on`, then `when_matched`, `when_not_matched`, and `when_not_matched_by_source` (each with `_and`, `_and_ref`, and `_and_expr`), then `then_delete`, `then_do_nothing`, `then_update_set`, or `then_insert_values`. `execute_result` returns a `MergeResult`. SQLite refuses `merge` with `Error::UnsupportedClause`. Postgres 15 or later is needed, and `when_not_matched_by_source`, `returning`, and `merge_action()` need 17. See [Merge into](/guide/query-builder#merge-into). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::InvalidMerge` for a merge with no `when`, an `update set` with no assignment, or an `insert` with no value. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `returning_expr` on the insert, update, delete, and merge builders, which takes aliased expressions as `select_expr` does. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add the nodes `MergeQueryNode`, `MergeWhenNode`, `MergeMatch`, and `MergeAction`, `RootNode::Merge`, `JoinType::Using`, and `Clause::MergeInto`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Make `WithSchema` and `CamelCase` rewrite a merge query. ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Schema and migrations**
 

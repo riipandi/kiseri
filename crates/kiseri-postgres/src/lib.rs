@@ -52,6 +52,8 @@ mod statement_cache;
 
 #[cfg(feature = "driver")]
 pub use builder::PostgresDriverBuilder;
+pub mod helpers;
+
 pub use dialect::{PostgresAdapter, PostgresDialect, PostgresIntrospector, PostgresQueryCompiler};
 #[cfg(feature = "driver")]
 pub use driver::PostgresDriver;

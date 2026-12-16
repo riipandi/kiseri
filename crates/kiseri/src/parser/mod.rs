@@ -11,9 +11,11 @@ pub(crate) mod join_parser;
 pub(crate) mod order_by_parser;
 pub(crate) mod reference_parser;
 pub(crate) mod select_parser;
+pub(crate) mod set_operation_parser;
 pub(crate) mod table_parser;
 pub(crate) mod update_set_parser;
 pub(crate) mod value_parser;
+pub(crate) mod with_parser;
 
 use crate::operation_node::IdentifierNode;
 use crate::{Error, Result};

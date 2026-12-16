@@ -88,21 +88,22 @@ async fn temporary_tables_drop_on_commit_and_drop_table_cascades() {
         .execute()
         .await
         .unwrap();
-    db.transaction(async |trx| {
-        trx.schema()
-            .create_table("scratch")
-            .temporary()
-            .on_commit(OnCommitAction::Drop)
-            .add_column("name", "text")
-            .execute()
-            .await?;
-        trx.insert_into("scratch")
-            .values([("name", "Lumos".into())])
-            .execute()
-            .await
-    })
-    .await
-    .unwrap();
+    db.transaction()
+        .execute(async |trx| {
+            trx.schema()
+                .create_table("scratch")
+                .temporary()
+                .on_commit(OnCommitAction::Drop)
+                .add_column("name", "text")
+                .execute()
+                .await?;
+            trx.insert_into("scratch")
+                .values([("name", "Lumos".into())])
+                .execute()
+                .await
+        })
+        .await
+        .unwrap();
 
     db.schema().drop_table("slytherin").cascade().execute().await.unwrap();
     assert!(!table_names(&fixture).await.contains(&"slytherin".to_owned()));

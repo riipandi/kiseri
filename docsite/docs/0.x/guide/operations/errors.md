@@ -25,11 +25,20 @@ The builder methods never fail. A mistake in the input is kept and returned by `
 | `EmptyInsert { table }` | An `insert` has neither rows nor `default values` |
 | `EmptyUpdate { table }` | An `update` assigns no column |
 | `InvalidImmediateValue { value }` | A value cannot be written into SQL text: bytes, a float that is not finite, or text given to a helper that takes numbers, booleans, and `null` only |
+| `InvalidJoin { message }` | A join callback that adds no condition, or a join in an `update` with no `from` or in a `delete` with no `using` |
+| `InvalidFunctionName { name }` | A function name that is not `name` or `schema.name` made of letters, digits, and underscores |
+| `InvalidCase { message }` | A hand-built `case` node with no `when`, or a `when` with no `then` (the builders cannot make one) |
+| `InvalidOnConflict { message }` | An `on_conflict` with two kinds of target, no action, both `do_nothing` and an update, or `do_update_set` with no assignment |
+| `InvalidMerge { message }` | A `merge_into` with no `when` branch, `then_update_set` with no assignment, or `then_insert_values` with no value |
+| `UnsupportedClause { clause, dialect }` | The database cannot run a clause the query uses, such as a lateral join on SQLite |
+| `InvalidDataType { data_type }` | A schema builder was given a data type that is not in the fixed list and is not an expression |
+| `InvalidColumnDefinition { message }` | A column option that needs another, such as `on_delete` without `references` |
 
 A query that compiles can still fail to run or to decode:
 
 | Variant | Meaning |
 | --- | --- |
+| `Migration(Arc<MigrationError>)` | A migration could not be read or validated, or failed to run. See [Migrations](/guide/migrations) |
 | `Database(Arc<dyn DatabaseError>)` | The database rejected the query: a constraint failed, the SQL was invalid, a table does not exist. See [below](#databaseerror) |
 | `NoResult` | A query that must return a row returned none (`execute_take_first_or_throw` and its `_as` form) |
 | `NoDriver` | The dialect has no driver, as with `compile_only()` |

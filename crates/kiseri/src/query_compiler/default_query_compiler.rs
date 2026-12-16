@@ -13,6 +13,82 @@ use crate::operation_node::*;
 use crate::query_id::QueryId;
 use crate::value::Value;
 
+/// A clause some database cannot run. A dialect names the ones its database rejects in
+/// [`DefaultQueryCompiler::check_clause`].
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Clause {
+    /// `inner join lateral`, `left join lateral`, and `cross join lateral`.
+    LateralJoin,
+    /// `between symmetric`.
+    BetweenSymmetric,
+    /// `using` in a `delete`.
+    DeleteUsing,
+    /// `within group (order by ..)` after an aggregate function.
+    WithinGroup,
+    /// A table wildcard as a function argument, as in `count("wizard".*)`.
+    TableWildcardArgument,
+    /// `intersect all`.
+    IntersectAll,
+    /// `except all`.
+    ExceptAll,
+    /// A parenthesized query as the operand of a set operation.
+    ParenthesizedSetOperand,
+    /// `on conflict on constraint "name"`.
+    OnConstraint,
+    /// `insert or <action> into`.
+    InsertOrAction,
+    /// `replace into`.
+    ReplaceInto,
+    /// `select distinct on (..)`.
+    DistinctOn,
+    /// `for update`, `for share`, `for no key update`, `for key share`, `nowait`, and
+    /// `skip locked`.
+    RowLock,
+    /// `merge into`.
+    MergeInto,
+    /// A JSON path string after `->` or `->>`, as in `"profile"->>'$."auth"'`.
+    JsonPath,
+}
+
+impl Clause {
+    /// How an [`Error::UnsupportedClause`] names the clause.
+    ///
+    /// Since v0.1.0.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::LateralJoin => "a lateral join",
+            Self::BetweenSymmetric => "`between symmetric`",
+            Self::DeleteUsing => "`using` in a delete",
+            Self::WithinGroup => "`within group`",
+            Self::TableWildcardArgument => "a table wildcard (`table.*`) as a function argument",
+            Self::IntersectAll => "`intersect all`",
+            Self::ExceptAll => "`except all`",
+            Self::ParenthesizedSetOperand => "a parenthesized query as the operand of a set operation",
+            Self::OnConstraint => "`on conflict on constraint`",
+            Self::InsertOrAction => "`insert or <action>`",
+            Self::ReplaceInto => "`replace into`",
+            Self::DistinctOn => "`distinct on`",
+            Self::RowLock => "a row lock (`for update`, `for share`, `skip locked`, ...)",
+            Self::JsonPath => "a JSON path (`->$` or `->>$`)",
+            Self::MergeInto => "`merge into`",
+        }
+    }
+
+    /// The error for a database that cannot run this clause: `dialect` is the database's name,
+    /// as in `Clause::LateralJoin.unsupported_by("SQLite")`.
+    ///
+    /// Since v0.1.0.
+    pub fn unsupported_by(self, dialect: &'static str) -> Error {
+        Error::UnsupportedClause {
+            clause: self.name(),
+            dialect,
+        }
+    }
+}
+
 /// The SQL every dialect shares, with the hooks a dialect overrides.
 ///
 /// Implement this for a unit struct and override a hook, as a Kysely dialect extends
@@ -62,6 +138,23 @@ pub trait DefaultQueryCompiler {
         value.replace('\'', "''")
     }
 
+    /// Escapes a member name that goes between the double quotes of a JSON path in a string
+    /// literal (`'$."name"'`): `'` is doubled, and `"` and `\` get a backslash. Escaping `\` keeps
+    /// a member from ending the JSON string, and from turning the `'` that follows it into an
+    /// escaped quote in a database that reads `\` in string literals.
+    fn sanitize_json_path_member(&self, value: &str) -> String {
+        let mut sanitized = String::with_capacity(value.len());
+        for c in value.chars() {
+            match c {
+                '\\' => sanitized.push_str("\\\\"),
+                '\'' => sanitized.push_str("''"),
+                '"' => sanitized.push_str("\\\""),
+                c => sanitized.push(c),
+            }
+        }
+        sanitized
+    }
+
     /// Writes `value` as a quoted string literal, escaped through
     /// [`DefaultQueryCompiler::sanitize_string_literal`].
     fn append_string_literal(&self, sql: &mut String, value: &str) {
@@ -98,6 +191,14 @@ pub trait DefaultQueryCompiler {
                 });
             }
         }
+        Ok(())
+    }
+
+    /// Returns an error for a clause the database cannot run; `compile` returns it instead of SQL
+    /// the database would reject. Every clause is accepted by default; a dialect matches the ones
+    /// it refuses and answers [`Clause::unsupported_by`] with its name, and accepts the rest
+    /// (`Clause` can grow, so keep a `_` arm).
+    fn check_clause(&self, _clause: Clause) -> Result<()> {
         Ok(())
     }
 
@@ -181,6 +282,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             RootNode::Insert(n) => self.insert_query(n, parent),
             RootNode::Update(n) => self.update_query(n, parent),
             RootNode::Delete(n) => self.delete_query(n, parent),
+            RootNode::Merge(n) => self.merge_query(n),
             RootNode::Raw(n) => self.raw(n),
             RootNode::CreateTable(n) => self.create_table(n),
             RootNode::AlterTable(n) => self.alter_table(n),
@@ -251,8 +353,121 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append(n.data_type());
                 Ok(())
             }
+            ExpressionNode::Cast(n) => {
+                self.append("cast(");
+                self.expression(&n.node)?;
+                self.append(" as ");
+                self.expression(&n.data_type)?;
+                self.append(")");
+                Ok(())
+            }
+            ExpressionNode::Function(n) => {
+                self.function_name(&n.func)?;
+                self.append("(");
+                self.list(&n.arguments, ", ", |s, a| s.expression(a))?;
+                self.append(")");
+                Ok(())
+            }
+            ExpressionNode::AggregateFunction(n) => self.aggregate_function(n),
+            ExpressionNode::Case(n) => self.case(n),
             ExpressionNode::OrderByItem(n) => self.order_by_item(n),
+            ExpressionNode::JsonReference(n) => self.json_reference(n),
         }
+    }
+
+    /// Writes a function name as it is, unquoted, after checking that it cannot carry SQL.
+    fn function_name(&mut self, name: &str) -> Result<()> {
+        if !is_function_name(name) {
+            return Err(Error::InvalidFunctionName { name: name.to_owned() });
+        }
+        self.append(name);
+        Ok(())
+    }
+
+    fn aggregate_function(&mut self, node: &AggregateFunctionNode) -> Result<()> {
+        self.function_name(&node.func)?;
+        self.append("(");
+        if node.distinct {
+            self.append("distinct ");
+        }
+        for argument in &node.aggregated {
+            if matches!(
+                argument,
+                ExpressionNode::Reference(ReferenceNode {
+                    column: ReferenceColumn::SelectAll(_),
+                    table: Some(_),
+                })
+            ) {
+                self.hooks.check_clause(Clause::TableWildcardArgument)?;
+            }
+        }
+        self.list(&node.aggregated, ", ", |s, a| s.expression(a))?;
+        if let Some(n) = &node.order_by {
+            self.append(" order by ");
+            self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
+        }
+        self.append(")");
+        if let Some(n) = &node.within_group {
+            self.hooks.check_clause(Clause::WithinGroup)?;
+            self.append(" within group (order by ");
+            self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
+            self.append(")");
+        }
+        if let Some(n) = &node.filter {
+            self.append(" filter(");
+            self.where_(n)?;
+            self.append(")");
+        }
+        if let Some(n) = &node.over {
+            self.append(" over(");
+            if let Some(partition_by) = &n.partition_by {
+                self.append("partition by ");
+                self.list(&partition_by.items, ", ", |s, item| s.expression(&item.partition_by))?;
+                if n.order_by.is_some() {
+                    self.append(" ");
+                }
+            }
+            if let Some(order_by) = &n.order_by {
+                self.append("order by ");
+                self.list(&order_by.items, ", ", |s, item| s.order_by_item(item))?;
+            }
+            self.append(")");
+        }
+        Ok(())
+    }
+
+    fn case(&mut self, node: &CaseNode) -> Result<()> {
+        if node.when.is_empty() {
+            return Err(Error::InvalidCase {
+                message: "a case needs at least one `when`".to_owned(),
+            });
+        }
+        self.append("case");
+        if let Some(value) = &node.value {
+            self.append(" ");
+            self.expression(value)?;
+        }
+        self.append(" ");
+        self.list(&node.when, " ", |s, when| {
+            let Some(result) = &when.result else {
+                return Err(Error::InvalidCase {
+                    message: "a `when` needs a `then`".to_owned(),
+                });
+            };
+            s.append("when ");
+            s.expression(&when.condition)?;
+            s.append(" then ");
+            s.expression(result)
+        })?;
+        if let Some(else_) = &node.else_ {
+            self.append(" else ");
+            self.expression(else_)?;
+        }
+        self.append(" end");
+        if node.is_statement {
+            self.append(" case");
+        }
+        Ok(())
     }
 
     fn select_query(&mut self, node: &SelectQueryNode, parent: Parent) -> Result<()> {
@@ -270,11 +485,20 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if wrap {
             self.append("(");
         }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
+        }
         self.append("select ");
+        if !node.distinct_on.is_empty() {
+            self.hooks.check_clause(Clause::DistinctOn)?;
+            self.append("distinct on (");
+            self.list(&node.distinct_on, ", ", |s, n| s.expression(n))?;
+            self.append(") ");
+        }
         for modifier in &node.front_modifiers {
-            self.append(match modifier.modifier {
-                SelectModifier::Distinct => "distinct ",
-            });
+            self.select_modifier(modifier.modifier)?;
+            self.append(" ");
         }
         self.list(&node.selections, ", ", |s, n| s.selection(n))?;
         if let Some(from) = &node.from {
@@ -297,6 +521,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" having ");
             self.expression(&n.having)?;
         }
+        for n in &node.set_operations {
+            self.append(" ");
+            self.set_operation(n)?;
+        }
         if let Some(n) = &node.order_by {
             self.append(" order by ");
             self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
@@ -309,14 +537,93 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" offset ");
             self.expression(&n.offset)?;
         }
+        // Lock strengths come before `nowait` and `skip locked`, whatever order they were called in.
+        let mut end_modifiers: Vec<_> = node.end_modifiers.iter().map(|n| n.modifier).collect();
+        end_modifiers.sort_by_key(|m| matches!(m, SelectModifier::NoWait | SelectModifier::SkipLocked));
+        for modifier in end_modifiers {
+            self.append(" ");
+            self.select_modifier(modifier)?;
+        }
         if wrap {
             self.append(")");
         }
         Ok(())
     }
 
+    fn select_modifier(&mut self, modifier: SelectModifier) -> Result<()> {
+        if !matches!(modifier, SelectModifier::Distinct) {
+            self.hooks.check_clause(Clause::RowLock)?;
+        }
+        self.append(match modifier {
+            SelectModifier::Distinct => "distinct",
+            SelectModifier::ForUpdate => "for update",
+            SelectModifier::ForNoKeyUpdate => "for no key update",
+            SelectModifier::ForShare => "for share",
+            SelectModifier::ForKeyShare => "for key share",
+            SelectModifier::NoWait => "nowait",
+            SelectModifier::SkipLocked => "skip locked",
+        });
+        Ok(())
+    }
+
+    fn on_conflict(&mut self, node: &OnConflictNode) -> Result<()> {
+        let invalid = |message: &str| Error::InvalidOnConflict {
+            message: message.to_owned(),
+        };
+        let targets = usize::from(!node.columns.is_empty())
+            + usize::from(node.constraint.is_some())
+            + usize::from(node.index_expression.is_some());
+        if targets > 1 {
+            return Err(invalid(
+                "the target is one of columns, a constraint, or an expression, not several",
+            ));
+        }
+        match (&node.updates, node.do_nothing) {
+            (None, false) => return Err(invalid("an `on conflict` needs `do_nothing` or `do_update_set`")),
+            (Some(_), true) => return Err(invalid("`do_nothing` and `do_update_set` exclude each other")),
+            (Some(updates), false) if updates.is_empty() => {
+                return Err(invalid("`do_update_set` needs at least one `set`"));
+            }
+            _ => {}
+        }
+        self.append("on conflict");
+        if !node.columns.is_empty() {
+            self.append(" (");
+            self.column_names(&node.columns);
+            self.append(")");
+        } else if let Some(constraint) = &node.constraint {
+            self.hooks.check_clause(Clause::OnConstraint)?;
+            self.append(" on constraint ");
+            self.identifier(constraint);
+        } else if let Some(expression) = &node.index_expression {
+            self.append(" (");
+            self.expression(expression)?;
+            self.append(")");
+        }
+        if let Some(n) = &node.index_where {
+            self.append(" ");
+            self.where_(n)?;
+        }
+        if node.do_nothing {
+            self.append(" do nothing");
+        } else if let Some(updates) = &node.updates {
+            self.append(" do update set ");
+            self.list(updates, ", ", |s, n| {
+                s.expression(&n.column)?;
+                s.append(" = ");
+                s.expression(&n.value)
+            })?;
+            if let Some(n) = &node.update_where {
+                self.append(" ");
+                self.where_(n)?;
+            }
+        }
+        Ok(())
+    }
+
     fn insert_query(&mut self, node: &InsertQueryNode, parent: Parent) -> Result<()> {
-        if !node.default_values && node.values.as_ref().is_none_or(|v| v.values.is_empty()) {
+        let has_rows = node.values.as_ref().is_some_and(|v| !v.values.is_empty()) || node.expression.is_some();
+        if !node.default_values && !has_rows {
             return Err(Error::EmptyInsert {
                 table: node.into.as_ref().map(|t| schemable_name(&t.table)).unwrap_or_default(),
             });
@@ -325,7 +632,21 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if wrap {
             self.append("(");
         }
-        self.append("insert");
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
+        }
+        if node.replace {
+            self.hooks.check_clause(Clause::ReplaceInto)?;
+            self.append("replace");
+        } else {
+            self.append("insert");
+        }
+        if let Some(or_action) = &node.or_action {
+            self.hooks.check_clause(Clause::InsertOrAction)?;
+            self.append(" or ");
+            self.append(or_action.action.as_str());
+        }
         if let Some(into) = &node.into {
             self.append(" into ");
             self.table(into);
@@ -353,8 +674,18 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 }
             })?;
         }
+        if let Some(expression) = &node.expression {
+            self.append(" ");
+            // The query of `insert ... select` takes no parentheses.
+            self.parent = Parent::Parens;
+            self.expression(expression)?;
+        }
         if node.default_values {
             self.append(" default values");
+        }
+        if let Some(n) = &node.on_conflict {
+            self.append(" ");
+            self.on_conflict(n)?;
         }
         if let Some(n) = &node.returning {
             self.append(" ");
@@ -376,6 +707,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if wrap {
             self.append("(");
         }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
+        }
         self.append("update ");
         if let Some(table) = &node.table {
             self.expression(table)?;
@@ -387,6 +722,18 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             s.append(" = ");
             s.expression(&n.value)
         })?;
+        if let Some(n) = &node.from {
+            self.append(" ");
+            self.from(n)?;
+        } else if !node.joins.is_empty() {
+            return Err(Error::InvalidJoin {
+                message: "a join in an update needs `from` first".to_owned(),
+            });
+        }
+        if !node.joins.is_empty() {
+            self.append(" ");
+            self.list(&node.joins, " ", |s, n| s.join(n))?;
+        }
         if let Some(n) = &node.where_ {
             self.append(" ");
             self.where_(n)?;
@@ -401,13 +748,86 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         Ok(())
     }
 
+    fn merge_query(&mut self, node: &MergeQueryNode) -> Result<()> {
+        self.hooks.check_clause(Clause::MergeInto)?;
+        if node.whens.is_empty() {
+            return Err(Error::InvalidMerge {
+                message: "a merge needs at least one `when`".to_owned(),
+            });
+        }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
+        }
+        self.append("merge into ");
+        self.expression(&node.into)?;
+        self.append(" ");
+        self.join(&node.using)?;
+        for when in &node.whens {
+            self.append(match when.matched {
+                MergeMatch::Matched => " when matched",
+                MergeMatch::NotMatched => " when not matched",
+                MergeMatch::NotMatchedBySource => " when not matched by source",
+            });
+            if let Some(condition) = &when.condition {
+                self.append(" and ");
+                self.expression(condition)?;
+            }
+            self.append(" then ");
+            match &when.action {
+                MergeAction::Delete => self.append("delete"),
+                MergeAction::DoNothing => self.append("do nothing"),
+                MergeAction::Update(updates) => {
+                    self.append("update set ");
+                    self.list(updates, ", ", |s, n| {
+                        s.expression(&n.column)?;
+                        s.append(" = ");
+                        s.expression(&n.value)
+                    })?;
+                }
+                MergeAction::Insert { columns, values } => {
+                    self.append("insert (");
+                    self.list(columns, ", ", |s, c| {
+                        s.identifier(&c.column);
+                        Ok(())
+                    })?;
+                    self.append(") values (");
+                    self.list(values, ", ", |s, v| s.expression(v))?;
+                    self.append(")");
+                }
+            }
+        }
+        if let Some(n) = &node.returning {
+            self.append(" ");
+            self.returning(n)?;
+        }
+        Ok(())
+    }
+
     fn delete_query(&mut self, node: &DeleteQueryNode, parent: Parent) -> Result<()> {
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
         }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
+        }
         self.append("delete ");
         self.from(&node.from)?;
+        if let Some(n) = &node.using {
+            self.hooks.check_clause(Clause::DeleteUsing)?;
+            self.append(" using ");
+            self.list(&n.tables, ", ", |s, t| s.expression(t))?;
+        } else if !node.joins.is_empty() {
+            return Err(Error::InvalidJoin {
+                message: "a join in a delete needs `using` first".to_owned(),
+            });
+        }
+        if !node.joins.is_empty() {
+            self.append(" ");
+            self.list(&node.joins, " ", |s, n| s.join(n))?;
+        }
         if let Some(n) = &node.where_ {
             self.append(" ");
             self.where_(n)?;
@@ -790,6 +1210,50 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         Ok(())
     }
 
+    fn with(&mut self, node: &WithNode) -> Result<()> {
+        self.append("with ");
+        if node.recursive {
+            self.append("recursive ");
+        }
+        self.list(&node.expressions, ", ", |s, n| {
+            s.table(&n.name.table);
+            if !n.name.columns.is_empty() {
+                s.append("(");
+                s.column_names(&n.name.columns);
+                s.append(")");
+            }
+            s.append(" as ");
+            match n.materialized {
+                Some(true) => s.append("materialized "),
+                Some(false) => s.append("not materialized "),
+                None => {}
+            }
+            s.expression(&n.expression)
+        })
+    }
+
+    fn set_operation(&mut self, node: &SetOperationNode) -> Result<()> {
+        self.append(match node.operator {
+            SetOperator::Union => "union ",
+            SetOperator::Intersect => "intersect ",
+            SetOperator::Except => "except ",
+        });
+        if node.all {
+            match node.operator {
+                SetOperator::Intersect => self.hooks.check_clause(Clause::IntersectAll)?,
+                SetOperator::Except => self.hooks.check_clause(Clause::ExceptAll)?,
+                SetOperator::Union => {}
+            }
+            self.append("all ");
+        }
+        if matches!(node.expression, ExpressionNode::Parens(_)) {
+            self.hooks.check_clause(Clause::ParenthesizedSetOperand)?;
+        }
+        // A query on the right of a set operation takes no parentheses of its own.
+        self.parent = Parent::Parens;
+        self.expression(&node.expression)
+    }
+
     fn from(&mut self, node: &FromNode) -> Result<()> {
         self.append("from ");
         self.list(&node.froms, ", ", |s, n| s.expression(n))
@@ -806,12 +1270,22 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn join(&mut self, node: &JoinNode) -> Result<()> {
+        if matches!(
+            node.join_type,
+            JoinType::LateralInnerJoin | JoinType::LateralLeftJoin | JoinType::LateralCrossJoin
+        ) {
+            self.hooks.check_clause(Clause::LateralJoin)?;
+        }
         self.append(match node.join_type {
             JoinType::InnerJoin => "inner join",
             JoinType::LeftJoin => "left join",
             JoinType::RightJoin => "right join",
             JoinType::FullJoin => "full join",
             JoinType::CrossJoin => "cross join",
+            JoinType::LateralInnerJoin => "inner join lateral",
+            JoinType::LateralLeftJoin => "left join lateral",
+            JoinType::LateralCrossJoin => "cross join lateral",
+            JoinType::Using => "using",
         });
         self.append(" ");
         self.expression(&node.table)?;
@@ -861,6 +1335,47 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         match &node.column {
             ReferenceColumn::Column(n) => self.identifier(&n.column),
             ReferenceColumn::SelectAll(_) => self.append("*"),
+        }
+        Ok(())
+    }
+
+    fn json_reference(&mut self, node: &JsonReferenceNode) -> Result<()> {
+        self.reference(&node.reference)?;
+        match &node.traversal {
+            JsonTraversal::Path(path) => {
+                self.hooks.check_clause(Clause::JsonPath)?;
+                if let Some(operator) = &path.in_operator {
+                    self.operator(operator)?;
+                }
+                self.append("'$");
+                for leg in &path.path_legs {
+                    match leg.kind {
+                        JsonPathLegKind::ArrayLocation => {
+                            self.append("[");
+                            let value = self.hooks.sanitize_string_literal(&leg.value);
+                            self.append(&value);
+                            self.append("]");
+                        }
+                        JsonPathLegKind::Member => {
+                            self.append(".\"");
+                            let value = self.hooks.sanitize_json_path_member(&leg.value);
+                            self.append(&value);
+                            self.append("\"");
+                        }
+                    }
+                }
+                self.append("'");
+            }
+            JsonTraversal::OperatorChain(chain) => {
+                for (i, value) in chain.values.iter().enumerate() {
+                    if i + 1 == chain.values.len() {
+                        self.operator(&chain.operator)?;
+                    } else {
+                        self.append("->");
+                    }
+                    self.value(value)?;
+                }
+            }
         }
         Ok(())
     }
@@ -916,6 +1431,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         match &node.operator {
             Op::Custom(raw) => self.raw(raw),
             op => {
+                if *op == Op::BetweenSymmetric {
+                    self.hooks.check_clause(Clause::BetweenSymmetric)?;
+                }
                 self.append(op.as_str().unwrap_or_default());
                 Ok(())
             }
@@ -990,5 +1508,18 @@ fn table_name(node: &ExpressionNode) -> String {
         ExpressionNode::Table(t) => schemable_name(&t.table),
         ExpressionNode::Alias(a) => table_name(&a.node),
         _ => String::new(),
+    }
+}
+
+/// `name` or `schema.name`, each part letters, digits, and underscores, not starting with a digit.
+fn is_function_name(name: &str) -> bool {
+    let part = |part: &str| {
+        let mut chars = part.chars();
+        chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    match name.split_once('.') {
+        Some((schema, function)) => part(schema) && part(function),
+        None => part(name),
     }
 }

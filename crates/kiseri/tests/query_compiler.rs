@@ -3,7 +3,7 @@
 use kiseri::dialect::DialectAdapter;
 use kiseri::operation_node::*;
 use kiseri::sql::AssertSqlSafe;
-use kiseri::{CompiledQuery, DefaultQueryCompiler, Error, QueryCompiler, QueryId, Value};
+use kiseri::{Clause, CompiledQuery, DefaultQueryCompiler, Error, QueryCompiler, QueryId, Value};
 use kiseri_postgres::{PostgresAdapter, PostgresQueryCompiler};
 use kiseri_sqlite::{SqliteAdapter, SqliteQueryCompiler};
 
@@ -106,6 +106,8 @@ fn raw(fragments: &[&str], parameters: Vec<ExpressionNode>) -> RawNode {
 
 fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
     SelectQueryNode {
+        with: None,
+        distinct_on: vec![],
         from: Some(FromNode {
             froms: vec![table_expr(table_name)],
         }),
@@ -113,11 +115,13 @@ fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
         selections,
         joins: vec![],
         group_by: None,
+        set_operations: vec![],
         order_by: None,
         where_: None,
         limit: None,
         offset: None,
         having: None,
+        end_modifiers: vec![],
     }
 }
 
@@ -133,9 +137,14 @@ fn select_where(condition: ExpressionNode) -> RootNode {
 
 fn insert(into: &str, columns: &[&str], values: Option<ValuesNode>, default_values: bool) -> InsertQueryNode {
     InsertQueryNode {
+        with: None,
         into: Some(table(into)),
         columns: columns.iter().map(|c| column(c)).collect(),
         values,
+        expression: None,
+        on_conflict: None,
+        or_action: None,
+        replace: false,
         returning: None,
         default_values,
     }
@@ -333,7 +342,10 @@ fn hostile_identifier_stays_one_quoted_identifier() {
 fn hostile_alias_and_column_update_names_are_escaped() {
     let hostile = r#"a" or "1"="1"#;
     let node = UpdateQueryNode {
+        with: None,
         table: Some(aliased("wizard", hostile)),
+        from: None,
+        joins: vec![],
         where_: None,
         updates: vec![ColumnUpdateNode {
             column: col(hostile),
@@ -628,7 +640,10 @@ fn insert_default_values() {
 #[test]
 fn update_with_where_and_returning() {
     let node = UpdateQueryNode {
+        with: None,
         table: Some(table_expr("wizard")),
+        from: None,
+        joins: vec![],
         where_: where_(op(col("id"), Op::Eq, val(7))),
         updates: vec![
             ColumnUpdateNode {
@@ -653,9 +668,12 @@ fn update_with_where_and_returning() {
 #[test]
 fn delete_with_where_and_returning() {
     let node = DeleteQueryNode {
+        with: None,
         from: FromNode {
             froms: vec![table_expr("spell")],
         },
+        using: None,
+        joins: vec![],
         where_: where_(op(col("wizard_id"), Op::Eq, val(3))),
         returning: Some(ReturningNode {
             selections: vec![SelectionNode {
@@ -787,7 +805,10 @@ fn insert_without_values_or_default_values_is_an_error() {
 #[test]
 fn update_without_column_updates_is_an_error() {
     let node = UpdateQueryNode {
+        with: None,
         table: Some(table_expr("wizard")),
+        from: None,
+        joins: vec![],
         where_: None,
         updates: vec![],
         returning: None,
@@ -838,6 +859,80 @@ fn hooks_are_overridable() {
 }
 
 #[test]
+fn a_json_path_member_cannot_end_the_string_or_the_literal() {
+    struct Plain;
+    impl DefaultQueryCompiler for Plain {}
+    let path = |member: &str| {
+        let mut node = select("wizard", vec![select_column("id")]);
+        node.selections = vec![SelectionNode {
+            selection: SelectionNodeChild::Alias(AliasNode {
+                node: Box::new(ExpressionNode::JsonReference(Box::new(JsonReferenceNode {
+                    reference: reference("wizard", "profile"),
+                    traversal: JsonTraversal::Path(JsonPathNode {
+                        in_operator: Some(OperatorNode {
+                            operator: Op::ArrowText,
+                        }),
+                        path_legs: vec![JsonPathLegNode {
+                            kind: JsonPathLegKind::Member,
+                            value: member.into(),
+                        }],
+                    }),
+                }))),
+                alias: ident("x"),
+            }),
+        }];
+        compile_with(&Plain, &RootNode::Select(Box::new(node)))
+            .expect("compiles")
+            .sql
+    };
+    assert_eq!(
+        path(r#"a"b'c\d"#),
+        r#"select "wizard"."profile"->>'$."a\"b''c\\d"' as "x" from "wizard""#
+    );
+    // A trailing `\` would otherwise turn the quote after it into an escaped one.
+    assert_eq!(
+        path(r"\' or 1 = 1 --"),
+        r#"select "wizard"."profile"->>'$."\\'' or 1 = 1 --"' as "x" from "wizard""#
+    );
+}
+
+#[test]
+fn a_dialect_refuses_a_clause_through_the_check_hook() {
+    struct NoDeleteUsing;
+    impl DefaultQueryCompiler for NoDeleteUsing {
+        fn check_clause(&self, clause: Clause) -> kiseri::Result<()> {
+            match clause {
+                Clause::DeleteUsing => Err(clause.unsupported_by("Owl DB")),
+                _ => Ok(()),
+            }
+        }
+    }
+    let delete = |using: Option<UsingNode>| {
+        RootNode::Delete(Box::new(DeleteQueryNode {
+            with: None,
+            from: FromNode {
+                froms: vec![table_expr("wizard")],
+            },
+            using,
+            joins: vec![],
+            where_: None,
+            returning: None,
+        }))
+    };
+    let using = || {
+        Some(UsingNode {
+            tables: vec![table_expr("house")],
+        })
+    };
+    let compiled = compile_with(&PostgresQueryCompiler, &delete(using())).expect("the default accepts it");
+    assert_eq!(compiled.sql, r#"delete from "wizard" using "house""#);
+    assert!(compile_with(&NoDeleteUsing, &delete(None)).is_ok());
+    let error = compile_with(&NoDeleteUsing, &delete(using())).unwrap_err();
+    assert!(matches!(error, Error::UnsupportedClause { dialect: "Owl DB", .. }), "{error:?}");
+    assert_eq!(error.to_string(), "Owl DB cannot run `using` in a delete");
+}
+
+#[test]
 fn compilers_and_adapters_are_object_safe() {
     let compilers: Vec<Box<dyn QueryCompiler>> = vec![Box::new(PostgresQueryCompiler), Box::new(SqliteQueryCompiler)];
     assert_eq!(compilers.len(), 2);
@@ -855,4 +950,118 @@ fn distinct_follows_select() {
     });
     let root = RootNode::Select(Box::new(node));
     check_same(&root, r#"select distinct "first_name" from "wizard""#);
+}
+
+fn selecting(expression: ExpressionNode) -> RootNode {
+    let mut node = select("wizard", vec![]);
+    node.selections.push(SelectionNode {
+        selection: SelectionNodeChild::Alias(AliasNode {
+            node: Box::new(expression),
+            alias: ident("n"),
+        }),
+    });
+    RootNode::Select(Box::new(node))
+}
+
+#[test]
+fn a_function_node_with_a_name_that_could_carry_sql_does_not_compile() {
+    let function = |name: &str| {
+        selecting(ExpressionNode::Function(FunctionNode {
+            func: name.to_owned(),
+            arguments: vec![ref_expr("wizard", "first_name")],
+        }))
+    };
+    let aggregate = |name: &str| {
+        selecting(ExpressionNode::AggregateFunction(Box::new(AggregateFunctionNode {
+            func: name.to_owned(),
+            aggregated: vec![],
+            distinct: false,
+            order_by: None,
+            within_group: None,
+            filter: None,
+            over: None,
+        })))
+    };
+    check_same(
+        &function("pg_catalog.upper"),
+        r#"select pg_catalog.upper("wizard"."first_name") as "n" from "wizard""#,
+    );
+    for name in ["upper(1) from wizard; --", "a.b.c", "", "1x", "x y"] {
+        for root in [function(name), aggregate(name)] {
+            for result in [
+                compile_with(&PostgresQueryCompiler, &root),
+                compile_with(&SqliteQueryCompiler, &root),
+            ] {
+                let error = result.unwrap_err();
+                assert!(
+                    matches!(&error, Error::InvalidFunctionName { name: bad } if bad == name),
+                    "{error:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_case_node_needs_a_when_with_a_then() {
+    let case = |when: Vec<WhenNode>| {
+        selecting(ExpressionNode::Case(Box::new(CaseNode {
+            value: None,
+            when,
+            else_: None,
+            is_statement: false,
+        })))
+    };
+    let when = |result: Option<ExpressionNode>| WhenNode {
+        condition: Box::new(op(ref_expr("wizard", "year"), Op::Gt, val(5))),
+        result: result.map(Box::new),
+    };
+    for root in [case(vec![]), case(vec![when(None)])] {
+        let error = compile_with(&PostgresQueryCompiler, &root).unwrap_err();
+        assert!(matches!(error, Error::InvalidCase { .. }), "{error:?}");
+    }
+    let compiled = compile_with(&SqliteQueryCompiler, &case(vec![when(Some(lit(1)))])).unwrap();
+    assert_eq!(
+        compiled.sql,
+        r#"select case when "wizard"."year" > ? then 1 end as "n" from "wizard""#
+    );
+}
+
+#[test]
+fn sqlite_refuses_within_group_and_a_table_wildcard_argument() {
+    let aggregate = |aggregated: Vec<ExpressionNode>, within_group: Option<OrderByNode>| {
+        selecting(ExpressionNode::AggregateFunction(Box::new(AggregateFunctionNode {
+            func: "count".to_owned(),
+            aggregated,
+            distinct: false,
+            order_by: None,
+            within_group,
+            filter: None,
+            over: None,
+        })))
+    };
+    let wildcard = || {
+        ExpressionNode::Reference(ReferenceNode {
+            column: ReferenceColumn::SelectAll(SelectAllNode),
+            table: Some(table("wizard")),
+        })
+    };
+    let within_group = || OrderByNode {
+        items: vec![OrderByItemNode {
+            order_by: ref_expr("wizard", "year"),
+            direction: None,
+        }],
+    };
+    let postgres = compile_with(&PostgresQueryCompiler, &aggregate(vec![wildcard()], Some(within_group()))).unwrap();
+    assert_eq!(
+        postgres.sql,
+        r#"select count("wizard".*) within group (order by "wizard"."year") as "n" from "wizard""#
+    );
+    for root in [
+        aggregate(vec![wildcard()], None),
+        aggregate(vec![], Some(within_group())),
+    ] {
+        let error = compile_with(&SqliteQueryCompiler, &root).unwrap_err();
+        assert!(matches!(error, Error::UnsupportedClause { dialect: "SQLite", .. }), "{error:?}");
+    }
 }

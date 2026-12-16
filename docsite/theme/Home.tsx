@@ -19,7 +19,7 @@ const trust = [
 
 // The number marks a line that a step in the text below the heading explains.
 const transactionExample = [
-  ['let id = db.transaction(async |trx| {'],
+  ['let id = db.transaction().execute(async |trx| {'],
   ['    let wizard = trx.insert_into("wizard")'],
   ['        .values([("first_name", "Harry".into()), ("last_name", "Potter".into())])'],
   ['        .returning("id")', 1],
@@ -65,11 +65,12 @@ const features = [
 ] as const;
 
 const status = [
-  ['Works', 'Query builder, with SQLite and Postgres compilers', '/guide/query-builder'],
+  ['Works', 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite and Postgres compilers', '/guide/query-builder'],
+  ['Works', 'Plugins: schema, camelCase, JSON parsing, and duplicate joins, or your own', '/guide/plugins'],
   ['Works', 'Drivers: transactions, streams, cancellation, FromRow', '/guide/running-queries'],
   ['Works', 'Schema builders and migrations', '/guide/migrations'],
   ['Works', 'The kiseri command', '/guide/cli'],
-  ['Planned', 'Turso and libSQL drivers, a wider query surface, a typed layer', '/guide/roadmap'],
+  ['Planned', 'Turso and libSQL drivers, a typed layer', '/guide/roadmap'],
   ['Limits', 'What Kiseri does not do yet, and the trade-offs it makes on purpose', '/guide/limitations'],
 ] as const;
 

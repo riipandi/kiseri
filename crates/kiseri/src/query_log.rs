@@ -70,7 +70,7 @@ pub(crate) fn emit(query: &CompiledQuery, log_parameters: bool, started: Instant
                 duration_ms,
                 rows = tally.rows,
                 affected_rows = tally.affected_rows,
-                query_id = query.query_id.0,
+                query_id = %query.query_id,
                 outcome,
                 parameters,
             )

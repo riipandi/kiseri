@@ -123,17 +123,18 @@ pub async fn a_renamed_migration_table_is_left_out_instead(f: &Fixture) {
 
 pub async fn introspection_reads_through_a_transaction_and_sees_its_ddl(f: &Fixture) {
     let seen =
-        f.db.transaction(async |trx| {
-            trx.schema()
-                .create_table("scroll")
-                .add_column("title", "text")
-                .execute()
-                .await?;
-            let tables = trx.introspection().get_tables().await?;
-            Ok::<_, Error>(tables.iter().any(|table| table.name == "scroll"))
-        })
-        .await
-        .unwrap();
+        f.db.transaction()
+            .execute(async |trx| {
+                trx.schema()
+                    .create_table("scroll")
+                    .add_column("title", "text")
+                    .execute()
+                    .await?;
+                let tables = trx.introspection().get_tables().await?;
+                Ok::<_, Error>(tables.iter().any(|table| table.name == "scroll"))
+            })
+            .await
+            .unwrap();
     assert!(seen);
     assert!(table_names(f).await.contains(&"scroll".to_owned()));
 }
