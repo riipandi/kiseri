@@ -47,5 +47,5 @@ For a bug fix, the test that failed before the change and passes after it.
 - [ ] Tests cover the new or fixed behavior, with SQL snapshots for each affected dialect.
 - [ ] Public items are documented, and a new item ends its doc comment with `Since v<x.y.z>.`
 - [ ] Docs the change touches are updated (README, `docsite/docs/`, rustdoc).
-- [ ] The release notes (`docsite/docs/0.x/releases.md`) have a one-line entry under `## Unreleased`, in its area, for a user-visible change (rule: `.agents/docs/rules.md`, "Release notes").
+- [ ] The release notes (`docsite/docs/0.x/en/releases.md`) have a one-line entry under `## Unreleased`, in its area, for a user-visible change (rule: `.agents/docs/rules.md`, "Release notes").
 - [ ] No secrets, credentials, or personal data in the diff.

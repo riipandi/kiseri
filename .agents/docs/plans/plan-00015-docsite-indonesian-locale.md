@@ -1,11 +1,11 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-16T18:55:00+07:00
-updated: 2026-12-16T18:55:00+07:00
+updated: 2026-12-17T01:08:58+07:00
 phases:
     - id: 1
       title: English locale layout
-      status: pending
+      status: in_progress
       note: —
     - id: 2
       title: Localized theme and the Indonesian landing page
@@ -62,6 +62,11 @@ The docsite (`docsite/`, Rspress 2.2.0) is English only. After this plan, the la
 | --- | --- | --- |
 | L1 | Languages | English and Indonesian |
 | L2 | Default language | English, without a URL prefix |
+| O1 | Browser-language redirect | `route.localeRedirect: 'never'` (P2) |
+| O2 | Release notes in Indonesian | A short Indonesian page that links to the English release notes (P4) |
+| O3 | Coverage | Every page in this plan (P5) |
+
+The owner decided O1 to O3 on 2026-12-16 and gave the go-ahead for Phases 1 to 7 on 2026-12-17.
 
 ## Decisions
 
@@ -71,7 +76,7 @@ The docsite (`docsite/`, Rspress 2.2.0) is English only. After this plan, the la
   - **Why.** The locked route parser reads the version first and the language second, so this is the only order that works with `multiVersion`.
   - **Cost.** Every English page moves once (`git mv`, so history follows). URLs do not change.
   - **Rejected:** dropping `multiVersion` to keep `docs/en/` at the top: CONTRIBUTING's "Adding a version" depends on it.
-- **P2. Browser language does not redirect (`route.localeRedirect: 'never'`).** Open pick O1 below. Recommended because the owner picked English as the default, a shared `/guide/...` link opens the same page for every reader, and the language switcher is one click.
+- **P2. Browser language does not redirect (`route.localeRedirect: 'never'`).** Decided as O1. English is the default, a shared `/guide/...` link opens the same page for every reader, and the language switcher is one click.
 - **P3. Theme text comes from two sources.**
   - **Short strings** (button labels, `aria-label`s, the footer, the width toggle, the diagram steps) go in `docsite/i18n.json`, read with `useI18n` from `@rspress/core/runtime`.
   - **The landing copy** moves out of `Home.tsx` into one module per language, `theme/home-copy/en.ts` and `theme/home-copy/id.ts`, with the same exported shape. `Home.tsx` picks one with `useLang()`. The copy is structured data (arrays of label, text, and link), which a flat key file holds badly.
@@ -85,9 +90,9 @@ The docsite (`docsite/`, Rspress 2.2.0) is English only. After this plan, the la
     - Identifiers, commands, crate names, config keys, and error text the program prints.
     - The footer's copyright and license line (`theme/SiteFooter.tsx`), which stays the same legal text in both languages.
     - The Contributing page: `id/guide/contributing.mdx` renders the same English `CONTRIBUTING.md`, with one Indonesian sentence above it saying the guide is in English.
-  - **Release notes.** Open pick O2 below. Recommended: `id/releases.md` is a short Indonesian page that links to the English release notes, which stay the single source `release.yml` reads.
+  - **Release notes.** Decided as O2: `id/releases.md` is a short Indonesian page that links to the English release notes, which stay the single source `release.yml` reads.
   - **Wording.** Indonesian follows the `clarity` skill's `references/indonesian.md`. Terms a Rust developer reads as code stay English: query builder, driver, dialect, migration, seed, plugin, stream, row, placeholder, runtime. "Kiseri" keeps its capital K.
-- **P5. Coverage.** Open pick O3 below. Recommended: every page at once, so the Indonesian switcher never leads to a 404 and the parity check holds from the first deploy.
+- **P5. Coverage.** Decided as O3: every page at once, so the Indonesian switcher never leads to a 404 and the parity check holds from the first deploy.
 - **P6. Parity is checked in CI, not by memory.**
   - **Check.** A step in `.github/workflows/docsite.yml`, before the build, runs a short Node script `docsite/scripts/check-locales.mjs` (no dependency) that fails when:
     - a file exists under `docs/0.x/en/` and not under `docs/0.x/id/`, or the reverse;
@@ -100,29 +105,7 @@ The docsite (`docsite/`, Rspress 2.2.0) is English only. After this plan, the la
 
 ## Open picks
 
-```text
-Unclear: O1, browser-language redirect. A wrong pick means Indonesian readers land on a language they did not choose, or the reverse.
-
-1. `never`: every URL opens the language it names; readers switch by hand  [recommended: matches "default English", stable shared links]
-2. `auto`: a browser set to Indonesian is sent to /id/ on first visit; the choice is then remembered
-3. Other: reply with the design you want
-```
-
-```text
-Unclear: O2, release notes in Indonesian. A wrong pick means a translation chore on every release, or an English page in the Indonesian nav.
-
-1. A short Indonesian page that links to the English release notes  [recommended: release.yml keeps one source; no per-release translation]
-2. Translate every release section into id/releases.md
-3. Other: reply with the design you want
-```
-
-```text
-Unclear: O3, coverage. A wrong pick means 404s from the language switcher, or a larger first change.
-
-1. Every page in this plan  [recommended: the switcher never 404s and the parity check applies at once]
-2. Landing page and Get Started first; the rest in a later plan, with the parity check off until then
-3. Other: reply with the design you want
-```
+None. O1 to O3 are decided (see "Owner picks").
 
 ## Shape and enforcement points
 

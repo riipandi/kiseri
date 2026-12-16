@@ -73,7 +73,7 @@ examples/
 
 - Give each folder a `README.md`: what it shows, the run command, and a short excerpt of the real output.
 - Name the folder `<database>-<topic>` (`sqlite-basic`, `postgres-transactions`), and name the package `example-<folder>`.
-- List the example in the table above and on the website's Examples page (`docsite/docs/0.x/guide/examples.md`), in the same group with the same description (`CONTRIBUTING.md`, "Adding an example").
+- List the example in the table above and on the website's Examples page (`docsite/docs/0.x/en/guide/examples.md`), in the same group with the same description (`CONTRIBUTING.md`, "Adding an example").
 - Set `publish = false` (so `cargo publish --workspace` skips it), inherit the workspace fields, and set `[lints] workspace = true`.
 - Depend on the Kiseri crates with `kiseri.workspace = true` (add `features = [...]` where the example needs them); the root `[workspace.dependencies]` holds the path to each crate. List only what the example uses.
 - The root `Cargo.toml` has `"examples/*"` in `members`, so a new folder is picked up without further wiring.

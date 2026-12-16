@@ -30,6 +30,10 @@ export default defineConfig({
   siteOrigin: origin,
   base,
   multiVersion: { default: '0.x', versions: ['0.x'] },
+  lang: 'en',
+  locales: [{ lang: 'en', label: 'English' }],
+  // A URL opens the language it names; the language switcher is the only way to change it.
+  route: { localeRedirect: 'never' },
   icon: '/favicon.svg',
   logo: { light: '/logo.svg', dark: '/logo-dark.svg', width: 28, height: 28 },
   logoText: 'Kiseri',
