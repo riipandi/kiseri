@@ -33,8 +33,8 @@ kiseri (core, no async runtime)
 kiseri-macros    #[derive(FromRow)], migrations!(dir), later #[derive(Table)]
 kiseri-sqlite    the SQLite dialect; behind the default `driver` feature, rusqlite on a dedicated std thread
 kiseri-postgres  the Postgres dialect; behind `driver`, tokio-postgres + deadpool's core on a `Runtime` (tokio or smol), cancel via control connection (D67)
-kiseri-turso     turso, the SQLite dialect from kiseri-sqlite without its driver (deferred)
-kiseri-libsql    libsql, remote Turso Cloud (deferred)
+kiseri-turso     turso, the SQLite dialect from kiseri-sqlite without its driver (v0.2.0)
+kiseri-libsql    libsql, remote Turso Cloud (v0.2.0)
 kiseri-cli       the `kiseri` binary and `kiseri_cli::run` for Rust migrations and seeds
 ```
 
@@ -173,7 +173,7 @@ Rejected: a `kiseri-core` plus facade crate (nothing to re-export yet); remote T
 - **Turso:** `turso` pinned `=0.8.4` with `default-features = false`: the default build fails on Rust 1.100 and installs a `mimalloc` global allocator. Runtime-neutral.
 - **libSQL:** `libsql`, for SQL against a remote Turso Cloud database.
 - **Runtime:** `kiseri`, `kiseri-sqlite`, and `kiseri-turso` depend on no async runtime; `kiseri-postgres` takes its runtime from a `Runtime` trait (D67, which supersedes "requires tokio"); `kiseri-cli` runs on tokio.
-- **Order:** SQLite and Postgres first. The Turso and libSQL drivers are deferred until both are done (owner, 2026-12-11).
+- **Order:** SQLite and Postgres first. v0.1.0 ships those two. Release targets (owner, 2026-12-17): Turso and libSQL v0.2.0, MySQL and MariaDB v0.3.0, DuckDB v0.4.0, MSSQL v0.5.0, ClickHouse v0.6.0, Neon v0.7.0 (roadmap-00002).
 
 Rejected: `sqlx` (its `Encode` model, and `query!` pulls users from the builder); tokio optional in every crate (a hand-rolled Postgres pool and a feature matrix to test); tokio mandatory in every driver (shuts out other runtimes for no gain on SQLite and Turso); `bb8-postgres` (adapter unreleased for a year).
 

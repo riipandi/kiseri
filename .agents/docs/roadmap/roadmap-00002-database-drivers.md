@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-16T20:04:00+07:00
+updated: 2026-12-17T03:00:00+07:00
 references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, roadmap-00001-port-phases.md
 ---
 
@@ -13,12 +13,27 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, road
 
 | ID | Entry | Status | Where | Updated |
 | --- | --- | --- | --- | --- |
-| DR-1 | Neon | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
-| DR-2 | DuckDB | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
-| DR-3 | ClickHouse | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
-| DR-4 | MariaDB | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
-| DR-5 | MySQL | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
-| DR-6 | MSSQL | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
+| DR-1 | Neon | parked (target v0.7.0; unlock: research done) | this file | 2026-12-17 |
+| DR-2 | DuckDB | parked (target v0.4.0; unlock: research done) | this file | 2026-12-17 |
+| DR-3 | ClickHouse | parked (target v0.6.0; unlock: research done) | this file | 2026-12-17 |
+| DR-4 | MariaDB | parked (target v0.3.0; unlock: research done) | this file | 2026-12-17 |
+| DR-5 | MySQL | parked (target v0.3.0; unlock: research done) | this file | 2026-12-17 |
+| DR-6 | MSSQL | parked (target v0.5.0; unlock: research done) | this file | 2026-12-17 |
+
+## Release targets
+
+Owner decision, 2026-12-17. v0.1.0 ships SQLite and Postgres only.
+
+| Release | Databases |
+| --- | --- |
+| v0.2.0 | Turso, libSQL (crates `kiseri-turso`, `kiseri-libsql`; roadmap-00001) |
+| v0.3.0 | MySQL, MariaDB (DR-5, DR-4) |
+| v0.4.0 | DuckDB (DR-2) |
+| v0.5.0 | MSSQL (DR-6) |
+| v0.6.0 | ClickHouse (DR-3) |
+| v0.7.0 | Neon (DR-1) |
+
+A target is the release an entry aims for; research still comes first, and a finding can move it.
 
 ## What every entry builds on
 
@@ -28,7 +43,7 @@ A database in Kiseri is a `Dialect` (compiler, adapter, introspector) and a `Dri
 
 ### DR-1: Neon
 
-- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+- status: parked (target v0.7.0; unlock: research done) · updated 2026-12-17
 
 Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guides/rust>. Likely `kiseri-postgres` with its `tls` feature plus a docs page and a test against Neon, not a new crate (unverified).
 
@@ -39,7 +54,7 @@ Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guide
 
 ### DR-2: DuckDB
 
-- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+- status: parked (target v0.4.0; unlock: research done) · updated 2026-12-17
 
 An embedded analytical database; the owner's reference is <https://duckdb.org/docs/2.0/clients/rust/overview>.
 
@@ -48,7 +63,7 @@ An embedded analytical database; the owner's reference is <https://duckdb.org/do
 
 ### DR-3: ClickHouse
 
-- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+- status: parked (target v0.6.0; unlock: research done) · updated 2026-12-17
 
 A column-oriented analytical server; the owner's reference is <https://clickhouse.com/docs/integrations/language-clients/rust>.
 
@@ -59,7 +74,7 @@ A column-oriented analytical server; the owner's reference is <https://clickhous
 
 ### DR-4: MariaDB
 
-- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+- status: parked (target v0.3.0; unlock: research done) · updated 2026-12-17
 
 The owner's reference is <https://mariadb.com/docs/connectors/other/mariadb-rust-connector-guide>. Likely shares the MySQL driver (DR-5) with dialect differences (unverified).
 
@@ -68,7 +83,7 @@ The owner's reference is <https://mariadb.com/docs/connectors/other/mariadb-rust
 
 ### DR-5: MySQL
 
-- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+- status: parked (target v0.3.0; unlock: research done) · updated 2026-12-17
 
 The owner asked for research first, with SQLx as the reference (`research/sqlx.md` holds the existing SQLx notes). Kysely ships a MySQL dialect to follow for the compiler (`research/kysely.md` names the pinned commit).
 
@@ -79,7 +94,7 @@ The owner asked for research first, with SQLx as the reference (`research/sqlx.m
 
 ### DR-6: MSSQL
 
-- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+- status: parked (target v0.5.0; unlock: research done) · updated 2026-12-17
 
 The owner's references are the SQLx discussion <https://github.com/transact-rs/sqlx/discussions/1616>, <https://github.com/tiberius-rs/tiberius>, and <https://github.com/microsoft/mssql-rs>. The organisation names in the first two links are as the owner gave them; the research confirms where they resolve. Kysely ships an MSSQL dialect to follow for the compiler.
 

@@ -11,8 +11,8 @@ Belum ada API untuk kedua driver ini, jadi tidak ada yang bisa dipakai di sini.
 
 | Database | Crate | Dibangun di atas | Status |
 | --- | --- | --- | --- |
-| Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan: belum ada API |
-| Turso Cloud (jarak jauh) | `kiseri-libsql` | `libsql` | Direncanakan: belum ada API |
+| Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan untuk v0.2.0: belum ada API |
+| Turso Cloud (jarak jauh) | `kiseri-libsql` | `libsql` | Direncanakan untuk v0.2.0: belum ada API |
 
 Turso dan libSQL datang setelah SQLite dan Postgres lengkap. Keduanya akan memakai dialect SQLite dari `kiseri-sqlite` tanpa drivernya: bangun crate itu dengan `default-features = false` dan kamu mendapat compiler, adapter, dan introspector SQLite tanpa library C. Crate baru menambahkan driver untuk library client-nya sendiri.
 
