@@ -52,6 +52,6 @@ A version below the minimum is unsupported and untested. The builder still write
 ## Migrations and the CLI
 
 - **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
-- **Rust migrations and Rust seeds need your own binary.** The `kiseri` binary cannot load Rust code, so a folder with an `.rs` file hands the command to `[migrations] runner`, a binary of yours that calls `kiseri_cli::run`. `seed:create` writes SQL files only. See [Seeds](/guide/cli/seeds#rust-seeds).
+- **Rust migrations and Rust seeds need your own binary.** The `kiseri` binary cannot load Rust code, so a folder with an `.rs` file hands the command to `[migrations] runner`, a binary of yours that calls `kiseri_cli::run`. See [Seeds](/guide/cli/seeds#rust-seeds).
 - **The runner is untested on Windows.** It has run on macOS and Linux only.
 - **Turso and libSQL URLs are not accepted**, because their drivers do not exist yet.

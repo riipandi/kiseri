@@ -107,7 +107,7 @@ The CLI's runner has been run on macOS and Linux only; each entry names what wou
 
 - status: landed (plan-00013 phase 2, owner 2026-12-15) · updated 2026-12-16
 
-`kiseri::migration::Seed`, `kiseri::seeds!`, and `kiseri_cli::run(migrations, seeds)` mirror Rust migrations; `seed:run` and the `--seed` flags go to `[migrations] runner` when the seeds folder holds an `.rs` file (D71, K67). `seed:create` still writes SQL only.
+`kiseri::migration::Seed`, `kiseri::seeds!`, and `kiseri_cli::run(migrations, seeds)` mirror Rust migrations; `seed:run` and the `--seed` flags go to `[migrations] runner` when the seeds folder holds an `.rs` file (D71, K67). `seed:create --rust` writes a Rust seed.
 
 ### RI-7: Windows runner testing
 

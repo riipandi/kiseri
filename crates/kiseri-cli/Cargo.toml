@@ -41,6 +41,10 @@ serde_json.workspace = true
 toml.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
+# The unit test that checks the Rust seed template embeds the fixture with `seeds!`.
+[dev-dependencies]
+kiseri = { workspace = true, features = ["macros"] }
+
 [[bin]]
 name = "kiseri"
 path = "src/main.rs"

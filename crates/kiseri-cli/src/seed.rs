@@ -18,9 +18,11 @@ use crate::migration::create::{validate_name, write_new};
 
 const TEMPLATE: &str = "-- Statements run in one transaction, in file name order, every time `kiseri seed:run` runs.\n-- Write them to be safe to run again.\n";
 
+const RUST_TEMPLATE: &str = "// Runs in one transaction, in file name order, every time `kiseri seed:run` runs.\n// Write it to be safe to run again.\n\nuse kiseri::{QueryCreator, Result};\n\npub async fn seed(db: &QueryCreator) -> Result<()> {\n    let _ = db;\n    Ok(())\n}\n";
+
 pub(crate) async fn execute(command: &SeedCommand, context: &Context, source: &Source) -> Result<(), CliError> {
     match command {
-        SeedCommand::Create { name } => create(context, name),
+        SeedCommand::Create { name, rust } => create(context, name, *rust),
         SeedCommand::Run { only } => {
             let seeds = load(context, source, only.as_deref())?;
             apply(&context.connect()?, &seeds).await
@@ -28,12 +30,13 @@ pub(crate) async fn execute(command: &SeedCommand, context: &Context, source: &S
     }
 }
 
-fn create(context: &Context, name: &str) -> Result<(), CliError> {
+fn create(context: &Context, name: &str, rust: bool) -> Result<(), CliError> {
     validate_name(name, "seed", "sort_houses")?;
     let dir = context.seeds_dir();
     fs::create_dir_all(dir).map_err(|error| CliError::io(format!("cannot create {}", dir.display()), error))?;
-    let path = dir.join(format!("{name}.sql"));
-    write_new(&path, TEMPLATE)?;
+    let (extension, template) = if rust { ("rs", RUST_TEMPLATE) } else { ("sql", TEMPLATE) };
+    let path = dir.join(format!("{name}.{extension}"));
+    write_new(&path, template)?;
     let _ = writeln!(io::stdout(), "created {}", path.display());
     Ok(())
 }
@@ -180,6 +183,21 @@ mod tests {
             "{error}"
         );
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_rust_template_is_the_fixture_that_seeds_accepts() {
+        let fixture = include_str!("../tests/seed_template/a_sort_houses.rs");
+        assert_eq!(RUST_TEMPLATE, fixture);
+        let seeds = kiseri::seeds!("tests/seed_template");
+        assert_eq!(names(&seeds), ["a_sort_houses"]);
+        #[cfg(feature = "sqlite")]
+        {
+            use kiseri_sqlite::{SqliteDialect, SqliteDriver};
+            let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory().unwrap()));
+            let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            runtime.block_on(seeds[0].run(&db)).unwrap();
+        }
     }
 
     #[test]
