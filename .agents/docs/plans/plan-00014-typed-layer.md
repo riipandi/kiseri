@@ -17,8 +17,8 @@ phases:
       note: ComparableWith, IntoWriteTable, New and Patch with IntoRow, IntoAssignments, and set_from; K109; an empty patch is the existing EmptyUpdate
     - id: 4
       title: schema:generate
-      status: pending
-      note: —
+      status: done
+      note: kiseri-cli schema/ (types, names, render), the [schema] output key, --output, --stdout; K110 and the P5 record in D72; golden files for SQLite and Postgres, compiled and used; a file it did not write is never overwritten
     - id: 5
       title: Example crate and docsite sync
       status: pending

@@ -18,6 +18,7 @@ const CONFIG_FILE: &str = "kiseri.toml";
 const ENV_FILE: &str = ".env";
 const DEFAULT_MIGRATIONS_DIR: &str = "migrations";
 const DEFAULT_SEEDS_DIR: &str = "seeds";
+const DEFAULT_SCHEMA_OUTPUT: &str = "src/schema.rs";
 const DEFAULT_TABLE: &str = "kiseri_migration";
 
 /// Everything a command needs to know about where it runs: the working directory, the config file
@@ -38,6 +39,7 @@ pub struct Context {
 struct Settings {
     migrations_dir: PathBuf,
     seeds_dir: PathBuf,
+    schema_output: PathBuf,
     table: String,
     naming: Naming,
     allow_unordered: bool,
@@ -161,6 +163,7 @@ impl Context {
         let settings = Settings {
             migrations_dir: expand_path("migrations.dir", config.migrations.dir.as_ref(), DEFAULT_MIGRATIONS_DIR)?,
             seeds_dir: expand_path("seeds.dir", config.seeds.dir.as_ref(), DEFAULT_SEEDS_DIR)?,
+            schema_output: expand_path("schema.output", config.schema.output.as_ref(), DEFAULT_SCHEMA_OUTPUT)?,
             table: match &config.migrations.table {
                 Some(table) => env.expand("migrations.table", table)?,
                 None => DEFAULT_TABLE.to_owned(),
@@ -225,6 +228,11 @@ impl Context {
     /// Since v0.1.0.
     pub fn seeds_dir(&self) -> &Path {
         &self.settings.seeds_dir
+    }
+
+    /// The file `schema:generate` writes (`[schema] output`, default `src/schema.rs`), as an absolute path.
+    pub(crate) fn schema_output(&self) -> &Path {
+        &self.settings.schema_output
     }
 
     /// The table that records applied migrations (`[migrations] table`, default `kiseri_migration`).

@@ -14,7 +14,7 @@ pub enum CliError {
     ///
     /// Since v0.1.0.
     Config(String),
-    /// A file `init` would have overwritten.
+    /// A file `init` or `schema:generate` would have overwritten.
     ///
     /// Since v0.1.0.
     Exists(PathBuf),

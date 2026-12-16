@@ -26,6 +26,7 @@ pub(crate) struct Config {
     pub(crate) database_url: Option<String>,
     pub(crate) migrations: MigrationsConfig,
     pub(crate) seeds: SeedsConfig,
+    pub(crate) schema: SchemaConfig,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -42,6 +43,12 @@ pub(crate) struct MigrationsConfig {
 #[serde(deny_unknown_fields, default)]
 pub(crate) struct SeedsConfig {
     pub(crate) dir: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub(crate) struct SchemaConfig {
+    pub(crate) output: Option<String>,
 }
 
 impl Config {
@@ -89,6 +96,9 @@ pub(crate) const TEMPLATE: &str = r#"# Kiseri configuration. Every key is option
 
 # [seeds]
 # dir = "seeds"
+
+# [schema]
+# output = "src/schema.rs"
 "#;
 
 #[cfg(test)]
@@ -114,6 +124,7 @@ mod tests {
         assert!(!config.migrations.allow_unordered);
         assert_eq!(config.migrations.runner.as_deref(), Some("cargo run --bin migrate --"));
         assert_eq!(config.seeds.dir.as_deref(), Some("seeds"));
+        assert_eq!(config.schema.output.as_deref(), Some("src/schema.rs"));
     }
 
     #[test]
@@ -122,6 +133,7 @@ mod tests {
             "databse_url = \"x\"",
             "[migrations]\ndirr = \"x\"",
             "[seeds]\nfolder = \"x\"",
+            "[schema]\nfile = \"x\"",
             "[migration]\ndir = \"x\"",
         ] {
             assert!(Config::parse(text).is_err(), "{text}");

@@ -10,6 +10,7 @@ use crate::context::Context;
 use crate::database;
 use crate::error::CliError;
 use crate::migration::{self, Source};
+use crate::schema;
 use crate::seed;
 use crate::sql;
 
@@ -30,6 +31,7 @@ pub(crate) async fn execute_with(command: &Command, context: &Context, source: &
             Ok(())
         }
         Command::Migration(command) => migration::execute(command, context, source).await,
+        Command::Schema(command) => schema::execute(command, context).await,
         Command::Seed(command) => seed::execute(command, context, source).await,
         Command::Database(command) => database::execute(command, context, source).await,
         Command::Sql { query, json } => sql::execute(context, query, *json).await,
