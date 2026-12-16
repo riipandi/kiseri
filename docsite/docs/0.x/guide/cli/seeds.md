@@ -82,8 +82,8 @@ With a `seeds` folder that holds `a_houses.sql` and `b_first_years.rs`, `kiseri`
 
 ```text
 $ kiseri migration:run --seed
-migrated  000001_create_house_table  (0 ms)
-migrated  000002_create_wizard_table  (0 ms)
+migrated  00000001_create_house_table  (0 ms)
+migrated  00000002_create_wizard_table  (0 ms)
 seeded  a_houses  (0 ms)
 seeded  b_first_years  (0 ms)
 ```

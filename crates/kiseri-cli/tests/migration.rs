@@ -9,11 +9,11 @@ use common::{CREATE_HOUSE, CREATE_SPELL, CREATE_WIZARD, Project};
 /// Three migrations on disk, applied one run each, so each is its own batch.
 fn three_batches(name: &str) -> Project {
     let project = Project::sqlite(name);
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000003_create_spell_table.sql", CREATE_SPELL);
+    project.write("migrations/00000003_create_spell_table.sql", CREATE_SPELL);
     project.kiseri(&["migration:run"]).ok();
     project
 }
@@ -28,7 +28,11 @@ fn assert_tables(project: &Project, expected: &[&str]) {
 fn create_numbers_the_files_and_picks_the_template_from_the_name() {
     let project = Project::sqlite("create");
     let created = project.kiseri(&["migration:create", "create_wizard_table"]).ok();
-    assert!(created.stdout.contains("000001_create_wizard_table.sql"), "{}", created.stdout);
+    assert!(
+        created.stdout.contains("00000001_create_wizard_table.sql"),
+        "{}",
+        created.stdout
+    );
     project.kiseri(&["migration:create", "create_house_table"]).ok();
     project.kiseri(&["migration:create", "add_house_id_to_wizard"]).ok();
     project.kiseri(&["migration:create", "sort_houses", "--rust"]).ok();
@@ -37,32 +41,31 @@ fn create_numbers_the_files_and_picks_the_template_from_the_name() {
     assert_eq!(
         project.list("migrations"),
         [
-            "000001_create_wizard_table.sql",
-            "000002_create_house_table.sql",
-            "000003_add_house_id_to_wizard.sql",
-            "000004_sort_houses.rs",
-            "000005_sort_prefects.sql",
+            "00000001_create_wizard_table.sql",
+            "00000002_create_house_table.sql",
+            "00000003_add_house_id_to_wizard.sql",
+            "00000004_sort_houses.rs",
+            "00000005_sort_prefects.sql",
         ]
     );
-    let wizard = project.read("migrations/000001_create_wizard_table.sql");
+    let wizard = project.read("migrations/00000001_create_wizard_table.sql");
     assert!(wizard.starts_with("-- +kiseri-up\ncreate table wizard ("), "{wizard}");
     assert!(wizard.ends_with("-- +kiseri-down\ndrop table wizard;\n"), "{wizard}");
     assert!(
         project
-            .read("migrations/000003_add_house_id_to_wizard.sql")
+            .read("migrations/00000003_add_house_id_to_wizard.sql")
             .contains("add column house_id")
     );
     assert!(
         project
-            .read("migrations/000004_sort_houses.rs")
+            .read("migrations/00000004_sort_houses.rs")
             .contains("pub async fn up(db: &QueryCreator)")
     );
 }
 
 #[test]
-fn create_with_timestamp_versions_by_the_clock_and_leaves_the_sequence_alone() {
+fn create_with_timestamp_versions_by_the_clock() {
     let project = Project::sqlite("timestamp");
-    project.kiseri(&["migration:create", "create_wizard_table"]).ok();
     project.kiseri(&["migration:create", "add_owl", "--timestamp"]).ok();
     let files = project.list("migrations");
     let stamped = files.iter().find(|file| file.ends_with("_add_owl.sql")).unwrap();
@@ -72,9 +75,27 @@ fn create_with_timestamp_versions_by_the_clock_and_leaves_the_sequence_alone() {
         version.starts_with("20") && version.bytes().all(|b| b.is_ascii_digit()),
         "{stamped}"
     );
-    // A timestamp never feeds the sequence.
-    project.kiseri(&["migration:create", "create_house_table"]).ok();
-    assert!(project.exists("migrations/000002_create_house_table.sql"));
+}
+
+#[test]
+fn create_never_mixes_timestamps_with_sequence_numbers() {
+    let project = Project::sqlite("no-mix");
+    project.kiseri(&["migration:create", "create_wizard_table"]).ok();
+    let run = project.kiseri(&["migration:create", "add_owl", "--timestamp"]).failed();
+    assert!(run.stderr.contains("holds sequence-numbered migrations"), "{}", run.stderr);
+    project.write("kiseri.toml", "[migrations]\nnaming = \"timestamp\"\n");
+    project.kiseri(&["migration:create", "add_owl"]).failed();
+    assert_eq!(project.list("migrations"), ["00000001_create_wizard_table.sql"]);
+
+    let other = Project::sqlite("no-mix-stamped");
+    other.kiseri(&["migration:create", "add_owl", "--timestamp"]).ok();
+    let run = other.kiseri(&["migration:create", "create_wizard_table"]).failed();
+    assert!(
+        run.stderr.contains("holds timestamp migrations") && run.stderr.contains("migration:fix"),
+        "{}",
+        run.stderr
+    );
+    assert_eq!(other.list("migrations").len(), 1);
 }
 
 #[test]
@@ -100,15 +121,15 @@ fn create_rejects_a_name_that_is_not_snake_case() {
 #[test]
 fn run_applies_every_pending_migration_in_one_batch() {
     let project = Project::sqlite("run");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
 
     let run = project.kiseri(&["migration:run"]).ok();
     let lines = run.lines();
     assert_eq!(lines.len(), 2, "{lines:?}");
-    assert!(lines[0].starts_with("migrated  000001_create_wizard_table  ("), "{lines:?}");
+    assert!(lines[0].starts_with("migrated  00000001_create_wizard_table  ("), "{lines:?}");
     assert!(lines[0].ends_with(" ms)"), "{lines:?}");
-    assert!(lines[1].starts_with("migrated  000002_create_house_table  ("), "{lines:?}");
+    assert!(lines[1].starts_with("migrated  00000002_create_house_table  ("), "{lines:?}");
     assert_tables(&project, &["house", "kiseri_migration", "wizard"]);
 
     let again = project.kiseri(&["migration:run"]).ok();
@@ -118,15 +139,15 @@ fn run_applies_every_pending_migration_in_one_batch() {
 #[test]
 fn run_stops_at_a_failing_migration_and_keeps_the_ones_before_it() {
     let project = Project::sqlite("failing");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write(
-        "migrations/000002_create_house_table.sql",
+        "migrations/00000002_create_house_table.sql",
         "-- +kiseri-up\ncreate table house (id integer primary key);\ninsert into azkaban values (1);\n",
     );
     let run = project.kiseri(&["migration:run"]).failed();
-    assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000001_create_wizard_table"), "{}", run.stdout);
     assert!(run.stderr.starts_with("error: "), "{}", run.stderr);
-    assert!(run.stderr.contains("000002_create_house_table"), "{}", run.stderr);
+    assert!(run.stderr.contains("00000002_create_house_table"), "{}", run.stderr);
     assert_tables(&project, &["kiseri_migration", "wizard"]);
 }
 
@@ -143,7 +164,7 @@ fn a_bad_migration_file_fails_before_the_database_opens() {
 fn an_old_style_marker_fails_naming_its_replacement() {
     let project = Project::sqlite("old-marker");
     project.write(
-        "migrations/000001_create_wizard_table.sql",
+        "migrations/00000001_create_wizard_table.sql",
         "-- +kiseri Up\ncreate table wizard (id integer primary key);\n",
     );
     let run = project.kiseri(&["migration:run"]).failed();
@@ -152,26 +173,26 @@ fn an_old_style_marker_fails_naming_its_replacement() {
         "{}",
         run.stderr
     );
-    assert!(run.stderr.contains("000001_create_wizard_table.sql"), "{}", run.stderr);
+    assert!(run.stderr.contains("00000001_create_wizard_table.sql"), "{}", run.stderr);
     assert!(!project.exists("hogwarts.db"));
 }
 
 #[test]
 fn status_lists_every_migration_with_its_state_batch_and_time() {
     let project = Project::sqlite("status");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000003_create_spell_table.sql", CREATE_SPELL);
+    project.write("migrations/00000003_create_spell_table.sql", CREATE_SPELL);
 
     let status = project.kiseri(&["migration:status"]).ok();
     let lines = status.lines();
     assert_eq!(lines.len(), 4, "{lines:?}");
     let columns = |line: &str| line.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
     assert_eq!(columns(lines[0]), ["name", "state", "batch", "applied", "at"]);
-    assert_eq!(&columns(lines[1])[..3], ["000001_create_wizard_table", "applied", "1"]);
-    assert_eq!(&columns(lines[2])[..3], ["000002_create_house_table", "applied", "1"]);
-    assert_eq!(columns(lines[3]), ["000003_create_spell_table", "pending", "-", "-"]);
+    assert_eq!(&columns(lines[1])[..3], ["00000001_create_wizard_table", "applied", "1"]);
+    assert_eq!(&columns(lines[2])[..3], ["00000002_create_house_table", "applied", "1"]);
+    assert_eq!(columns(lines[3]), ["00000003_create_spell_table", "pending", "-", "-"]);
     // The database's own timestamp, such as `2026-12-14 03:04:05`.
     assert!(columns(lines[1]).len() == 5 && columns(lines[1])[3].contains('-'), "{lines:?}");
 }
@@ -179,7 +200,7 @@ fn status_lists_every_migration_with_its_state_batch_and_time() {
 #[test]
 fn status_reads_only_and_a_fresh_database_shows_everything_pending() {
     let project = Project::sqlite("status-fresh");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     let status = project.kiseri(&["migration:status"]).ok();
     assert!(status.stdout.contains("pending"), "{}", status.stdout);
     assert_tables(&project, &[]);
@@ -191,7 +212,7 @@ fn rollback_undoes_the_last_batch() {
     let run = project.kiseri(&["migration:rollback"]).ok();
     assert_eq!(run.lines().len(), 1);
     assert!(
-        run.lines()[0].starts_with("rolled back  000003_create_spell_table  ("),
+        run.lines()[0].starts_with("rolled back  00000003_create_spell_table  ("),
         "{:?}",
         run.lines()
     );
@@ -199,21 +220,23 @@ fn rollback_undoes_the_last_batch() {
 
     // The rolled-back migration is pending again, so it shares a batch with the next new one.
     project.write(
-        "migrations/000004_add_owl_table.sql",
+        "migrations/00000004_add_owl_table.sql",
         "-- +kiseri-up\ncreate table owl (id integer);\n-- +kiseri-down\ndrop table owl;\n",
     );
     project.kiseri(&["migration:run"]).ok();
     let both = project.kiseri(&["migration:rollback"]).ok();
     assert_eq!(both.lines().len(), 2, "{:?}", both.lines());
-    assert!(both.lines()[0].contains("000004_add_owl_table") && both.lines()[1].contains("000003_create_spell_table"));
+    assert!(
+        both.lines()[0].contains("00000004_add_owl_table") && both.lines()[1].contains("00000003_create_spell_table")
+    );
 }
 
 #[test]
 fn rollback_step_undoes_that_many_migrations() {
     let project = three_batches("rollback-step");
     let run = project.kiseri(&["migration:rollback", "--step", "2"]).ok();
-    assert!(run.lines()[0].contains("000003_create_spell_table"), "{:?}", run.lines());
-    assert!(run.lines()[1].contains("000002_create_house_table"), "{:?}", run.lines());
+    assert!(run.lines()[0].contains("00000003_create_spell_table"), "{:?}", run.lines());
+    assert!(run.lines()[1].contains("00000002_create_house_table"), "{:?}", run.lines());
     assert_tables(&project, &["kiseri_migration", "wizard"]);
 }
 
@@ -221,22 +244,22 @@ fn rollback_step_undoes_that_many_migrations() {
 fn rollback_to_keeps_the_named_migration() {
     let project = three_batches("rollback-to");
     let run = project
-        .kiseri(&["migration:rollback", "--to", "000001_create_wizard_table"])
+        .kiseri(&["migration:rollback", "--to", "00000001_create_wizard_table"])
         .ok();
     assert_eq!(run.lines().len(), 2, "{:?}", run.lines());
     assert_tables(&project, &["kiseri_migration", "wizard"]);
 
     let unknown = project
-        .kiseri(&["migration:rollback", "--to", "000009_azkaban"])
+        .kiseri(&["migration:rollback", "--to", "00000009_azkaban"])
         .failed();
-    assert!(unknown.stderr.contains("000009_azkaban"), "{}", unknown.stderr);
+    assert!(unknown.stderr.contains("00000009_azkaban"), "{}", unknown.stderr);
 
-    // 000002 and 000003 are pending now: a rollback never applies them.
+    // 00000002 and 00000003 are pending now: a rollback never applies them.
     let pending = project
-        .kiseri(&["migration:rollback", "--to", "000003_create_spell_table"])
+        .kiseri(&["migration:rollback", "--to", "00000003_create_spell_table"])
         .failed();
     assert!(
-        pending.stderr.contains("000003_create_spell_table") && pending.stderr.contains("not applied"),
+        pending.stderr.contains("00000003_create_spell_table") && pending.stderr.contains("not applied"),
         "{}",
         pending.stderr
     );
@@ -256,24 +279,24 @@ fn reset_rolls_back_every_migration_of_a_local_database_without_asking() {
     let project = three_batches("reset");
     let run = project.kiseri(&["migration:reset"]).ok();
     assert_eq!(run.lines().len(), 3, "{:?}", run.lines());
-    assert!(run.lines()[0].contains("000003") && run.lines()[2].contains("000001"));
+    assert!(run.lines()[0].contains("00000003") && run.lines()[2].contains("00000001"));
     assert_tables(&project, &["kiseri_migration"]);
 }
 
 #[test]
 fn a_migration_below_an_applied_one_fails_until_unordered_is_allowed() {
     let project = Project::sqlite("unordered");
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
 
     let run = project.kiseri(&["migration:run"]).failed();
-    assert!(run.stderr.contains("000001_create_wizard_table"), "{}", run.stderr);
+    assert!(run.stderr.contains("00000001_create_wizard_table"), "{}", run.stderr);
     assert_tables(&project, &["house", "kiseri_migration"]);
 
     let allowed = project.kiseri(&["migration:run", "--allow-unordered"]).ok();
     assert!(
-        allowed.stdout.contains("migrated  000001_create_wizard_table"),
+        allowed.stdout.contains("migrated  00000001_create_wizard_table"),
         "{}",
         allowed.stdout
     );
@@ -283,9 +306,9 @@ fn a_migration_below_an_applied_one_fails_until_unordered_is_allowed() {
 #[test]
 fn the_config_can_allow_unordered_migrations() {
     let project = Project::sqlite("unordered-config");
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write(
         "kiseri.toml",
         "database_url = \"sqlite:hogwarts.db\"\n[migrations]\nallow_unordered = true\n",
@@ -297,13 +320,13 @@ fn the_config_can_allow_unordered_migrations() {
 #[test]
 fn a_changed_applied_file_fails_until_checksums_are_ignored() {
     let project = Project::sqlite("checksum");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
     project.write(
-        "migrations/000001_create_wizard_table.sql",
+        "migrations/00000001_create_wizard_table.sql",
         &format!("{CREATE_WIZARD}-- reviewed by Minerva McGonagall\n"),
     );
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
 
     let status = project.kiseri(&["migration:status"]).ok();
     assert!(status.stdout.contains("changed"), "{}", status.stdout);
@@ -313,7 +336,7 @@ fn a_changed_applied_file_fails_until_checksums_are_ignored() {
 
     let forced = project.kiseri(&["migration:run", "--ignore-checksum"]).ok();
     assert!(
-        forced.stdout.contains("migrated  000002_create_house_table"),
+        forced.stdout.contains("migrated  00000002_create_house_table"),
         "{}",
         forced.stdout
     );
@@ -323,7 +346,7 @@ fn a_changed_applied_file_fails_until_checksums_are_ignored() {
 fn rollback_and_reset_fail_on_a_changed_file_until_checksums_are_ignored() {
     let project = three_batches("checksum-down");
     project.write(
-        "migrations/000003_create_spell_table.sql",
+        "migrations/00000003_create_spell_table.sql",
         &format!("{CREATE_SPELL}-- reviewed by Minerva McGonagall\n"),
     );
     for args in [&["migration:rollback"][..], &["migration:reset"]] {
@@ -334,14 +357,14 @@ fn rollback_and_reset_fail_on_a_changed_file_until_checksums_are_ignored() {
 
     let rollback = project.kiseri(&["migration:rollback", "--ignore-checksum"]).ok();
     assert!(
-        rollback.stdout.contains("rolled back  000003_create_spell_table"),
+        rollback.stdout.contains("rolled back  00000003_create_spell_table"),
         "{}",
         rollback.stdout
     );
     assert_tables(&project, &["house", "kiseri_migration", "wizard"]);
 
     project.write(
-        "migrations/000001_create_wizard_table.sql",
+        "migrations/00000001_create_wizard_table.sql",
         &format!("{CREATE_WIZARD}-- reviewed by Albus Dumbledore\n"),
     );
     project.kiseri(&["migration:reset"]).failed();
@@ -356,7 +379,7 @@ fn the_migration_table_name_comes_from_the_config() {
         "kiseri.toml",
         "database_url = \"sqlite:hogwarts.db\"\n[migrations]\ntable = \"hogwarts_ledger\"\n",
     );
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
     assert_tables(&project, &["hogwarts_ledger", "wizard"]);
 }
@@ -364,28 +387,32 @@ fn the_migration_table_name_comes_from_the_config() {
 #[test]
 fn fix_renumbers_timestamp_files_after_the_highest_sequence() {
     let project = Project::sqlite("fix");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write("migrations/20261214090000_create_spell_table.sql", CREATE_SPELL);
     project.write("migrations/20261213120000_create_house_table.sql", CREATE_HOUSE);
+    let refused = project.kiseri(&["migration:run"]).failed();
+    assert!(refused.stderr.contains("not both"), "{}", refused.stderr);
 
     let run = project.kiseri(&["migration:fix"]).ok();
     assert_eq!(
         run.lines(),
         [
-            "renamed  20261213120000_create_house_table.sql  ->  000002_create_house_table.sql",
-            "renamed  20261214090000_create_spell_table.sql  ->  000003_create_spell_table.sql",
+            "renamed  20261213120000_create_house_table.sql  ->  00000002_create_house_table.sql",
+            "renamed  20261214090000_create_spell_table.sql  ->  00000003_create_spell_table.sql",
         ]
     );
     assert_eq!(
         project.list("migrations"),
         [
-            "000001_create_wizard_table.sql",
-            "000002_create_house_table.sql",
-            "000003_create_spell_table.sql"
+            "00000001_create_wizard_table.sql",
+            "00000002_create_house_table.sql",
+            "00000003_create_spell_table.sql"
         ]
     );
-    // The database was never opened.
+    // The refused run opened no database file, and neither did the fix.
     assert!(!project.exists("hogwarts.db"));
+
+    project.kiseri(&["migration:run"]).ok();
 
     let nothing = project.kiseri(&["migration:fix"]).ok();
     assert!(nothing.stdout.contains("nothing to fix"), "{}", nothing.stdout);
@@ -394,19 +421,19 @@ fn fix_renumbers_timestamp_files_after_the_highest_sequence() {
 #[test]
 fn fix_warns_when_a_renamed_migration_already_ran() {
     let project = Project::sqlite("fix-warn");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write("migrations/20261213120000_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
 
     let run = project.kiseri(&["migration:fix"]).ok();
-    assert!(run.stdout.contains("000002_create_house_table.sql"), "{}", run.stdout);
+    assert!(run.stdout.contains("00000002_create_house_table.sql"), "{}", run.stdout);
     assert!(
         run.stderr
             .contains("warning: 20261213120000_create_house_table already ran under its old name"),
         "{}",
         run.stderr
     );
-    assert!(!run.stderr.contains("000001_create_wizard_table"), "{}", run.stderr);
+    assert!(!run.stderr.contains("00000001_create_wizard_table"), "{}", run.stderr);
 }
 
 #[test]

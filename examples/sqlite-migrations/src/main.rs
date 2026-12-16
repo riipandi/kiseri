@@ -16,7 +16,7 @@ async fn main() -> kiseri::Result<()> {
     let mut migrations = read_sql_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))?;
     // A migration needs no file: the name carries the version (`3`) and the text the `-- +kiseri-up` and `-- +kiseri-down` sections.
     migrations.push(Migration::sql(
-        "000003_add_wand_column.sql",
+        "00000003_add_wand_column.sql",
         "-- +kiseri-up\nalter table wizard add column wand text;\n\n-- +kiseri-down\nalter table wizard drop column wand;\n",
     ));
 

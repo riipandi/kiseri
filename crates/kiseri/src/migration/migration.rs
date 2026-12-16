@@ -40,7 +40,8 @@ pub(crate) enum Kind {
 ///
 /// A migration file is `<version>_<name>.sql` or `.rs`. The version is the digits before the first
 /// `_`, an integer of at least 1, and migrations run in the numeric order of their versions, so
-/// `000002_…` (the sequential form) comes before `20261213120000_…` (a timestamp). The name is
+/// `00000002_…` (the sequential form) comes before `00000010_…`. A set uses sequence numbers or
+/// `20261213120000_…`-style timestamps, never both. The name is
 /// the file name without its extension, and it is what the `kiseri_migration` table records.
 ///
 /// Two sources make migrations: [`read_sql_dir`](super::read_sql_dir) reads SQL files at run time,
@@ -53,13 +54,13 @@ pub(crate) enum Kind {
 /// use kiseri::migration::Migration;
 ///
 /// let migration = Migration::sql(
-///     "000001_create_wizard_table.sql",
+///     "00000001_create_wizard_table.sql",
 ///     "-- +kiseri-up\n\
 ///      create table wizard (id integer primary key, first_name text not null);\n\
 ///      -- +kiseri-down\n\
 ///      drop table wizard;\n",
 /// );
-/// assert_eq!(migration.name(), "000001_create_wizard_table");
+/// assert_eq!(migration.name(), "00000001_create_wizard_table");
 /// assert_eq!(migration.version(), 1);
 /// assert!(migration.has_down());
 /// ```
@@ -87,7 +88,7 @@ impl fmt::Debug for Migration {
 }
 
 impl Migration {
-    /// A SQL migration from the text of the file `file_name` (`000001_create_wizard_table.sql`;
+    /// A SQL migration from the text of the file `file_name` (`00000001_create_wizard_table.sql`;
     /// the extension is optional). The checksum is the SHA-256 of `text`.
     ///
     /// The text follows the marker format: `-- +kiseri-up`, optionally `-- +kiseri-down`,
@@ -126,7 +127,7 @@ impl Migration {
         }
     }
 
-    /// A Rust migration from the file `file_name` (`000002_seed_houses.rs`; the extension is
+    /// A Rust migration from the file `file_name` (`00000002_seed_houses.rs`; the extension is
     /// optional), the text of that file for its checksum, and its `up` function. Chain
     /// [`down`](Self::down) and [`transaction`](Self::transaction) for the rest.
     ///
@@ -143,7 +144,7 @@ impl Migration {
     ///     })
     /// }
     ///
-    /// let migration = Migration::rust("000002_create_owl_table.rs", "fn up(...) {}", up);
+    /// let migration = Migration::rust("00000002_create_owl_table.rs", "fn up(...) {}", up);
     /// assert_eq!(migration.version(), 2);
     /// assert!(!migration.has_down());
     /// ```
@@ -276,7 +277,7 @@ pub(crate) fn checksum(text: &str) -> String {
         .collect()
 }
 
-/// Splits `000001_create_wizard_table.sql` into its name (without the extension) and its version.
+/// Splits `00000001_create_wizard_table.sql` into its name (without the extension) and its version.
 pub(crate) fn parse_file_name(file: &str) -> std::result::Result<(String, u64), MigrationError> {
     let invalid = |message: &str| MigrationError::InvalidName {
         file: file.to_owned(),
@@ -306,7 +307,8 @@ pub(crate) fn parse_file_name(file: &str) -> std::result::Result<(String, u64), 
     Ok((name.to_owned(), version))
 }
 
-/// Puts migrations in version order and rejects two with the same version, naming both files.
+/// Puts migrations in version order and rejects two with the same version, naming both files, and a
+/// set that mixes sequence numbers with timestamps.
 /// A migration whose file did not parse is returned as its error first.
 pub(crate) fn sort_and_check(mut migrations: Vec<Migration>) -> std::result::Result<Vec<Migration>, MigrationError> {
     if let Some(error) = migrations.iter().find_map(Migration::error) {
@@ -320,7 +322,28 @@ pub(crate) fn sort_and_check(mut migrations: Vec<Migration>) -> std::result::Res
             second: pair[1].file.clone(),
         });
     }
+    let first_timestamp = migrations.iter().find(|migration| migration.version >= TIMESTAMP_FLOOR);
+    let first_sequential = migrations.iter().find(|migration| migration.version < TIMESTAMP_FLOOR);
+    if let (Some(timestamp), Some(sequential)) = (first_timestamp, first_sequential) {
+        return Err(MigrationError::InvalidName {
+            file: timestamp.file.clone(),
+            message: mixed_versions_message(&sequential.file),
+        });
+    }
     Ok(migrations)
+}
+
+/// The first version written as a UTC `YYYYMMDDHHMMSS` timestamp (14 digits), told apart from a
+/// sequence number by size.
+const TIMESTAMP_FLOOR: u64 = 10_000_000_000_000;
+
+/// The message of the error for a set that mixes the two version forms. One ordering rule per set:
+/// a timestamp file made on a branch cannot then sort around the sequence.
+fn mixed_versions_message(sequential_file: &str) -> String {
+    format!(
+        "a migration set uses sequence numbers or timestamps, not both (`{sequential_file}` is a sequence number); \
+         rename one kind, or run `kiseri migration:fix` to renumber the timestamp files into the sequence"
+    )
 }
 
 #[cfg(test)]
@@ -336,8 +359,8 @@ mod tests {
     #[test]
     fn file_names_parse_to_a_name_and_a_version() {
         assert_eq!(
-            parse_file_name("000001_create_wizard_table.sql").unwrap(),
-            ("000001_create_wizard_table".to_owned(), 1)
+            parse_file_name("00000001_create_wizard_table.sql").unwrap(),
+            ("00000001_create_wizard_table".to_owned(), 1)
         );
         assert_eq!(
             parse_file_name("20261213120000_add_owl.rs").unwrap(),
@@ -350,10 +373,10 @@ mod tests {
     fn bad_file_names_are_invalid() {
         for file in [
             "create_wizard.sql",
-            "000001.sql",
-            "000001_.sql",
+            "00000001.sql",
+            "00000001_.sql",
             "_create.sql",
-            "000000_create.sql",
+            "00000000_create.sql",
             "1a_create.sql",
             "99999999999999999999999_create.sql",
             "-1_create.sql",
@@ -366,32 +389,66 @@ mod tests {
     }
 
     #[test]
-    fn a_sequential_version_sorts_before_a_timestamp() {
-        let migrations = sort_and_check(vec![
+    fn a_set_in_either_version_form_passes() {
+        let sequential = sort_and_check(vec![
+            Migration::sql("00000010_add_house.sql", SQL),
+            Migration::sql("00000002_add_wizard.sql", SQL),
+        ])
+        .unwrap();
+        assert_eq!(names(&sequential), ["00000002_add_wizard", "00000010_add_house"]);
+        let stamped = sort_and_check(vec![
+            Migration::sql("20261214090000_add_wand.sql", SQL),
             Migration::sql("20261213120000_add_owl.sql", SQL),
-            Migration::sql("000010_add_house.sql", SQL),
-            Migration::sql("000002_add_wizard.sql", SQL),
+        ])
+        .unwrap();
+        assert_eq!(names(&stamped), ["20261213120000_add_owl", "20261214090000_add_wand"]);
+    }
+
+    #[test]
+    fn a_mix_of_sequence_numbers_and_timestamps_is_rejected() {
+        let error = sort_and_check(vec![
+            Migration::sql("20261214090000_add_wand.sql", SQL),
+            Migration::sql("20261213120000_add_owl.sql", SQL),
+            Migration::sql("00000001_create_wizard.sql", SQL),
+        ])
+        .unwrap_err();
+        let MigrationError::InvalidName { file, message } = &error else {
+            panic!("expected InvalidName, got {error:?}");
+        };
+        assert_eq!(file, "20261213120000_add_owl.sql");
+        assert!(
+            message.contains("00000001_create_wizard.sql") && message.contains("migration:fix"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_six_digit_version_still_parses_and_sorts_with_eight_digit_versions() {
+        let migrations = sort_and_check(vec![
+            Migration::sql("00000003_add_wand.sql", SQL),
+            Migration::sql("000002_add_house.sql", SQL),
+            Migration::sql("00000001_create_wizard.sql", SQL),
         ])
         .unwrap();
         assert_eq!(
             names(&migrations),
-            ["000002_add_wizard", "000010_add_house", "20261213120000_add_owl"]
+            ["00000001_create_wizard", "000002_add_house", "00000003_add_wand"]
         );
     }
 
     #[test]
     fn a_duplicate_version_names_both_files() {
         let error = sort_and_check(vec![
-            Migration::sql("000001_create_wizard.sql", SQL),
+            Migration::sql("00000001_create_wizard.sql", SQL),
             Migration::sql("1_create_house.sql", SQL),
         ])
         .unwrap_err();
         assert!(matches!(
             &error,
             MigrationError::DuplicateVersion { version: 1, first, second }
-                if first == "000001_create_wizard.sql" && second == "1_create_house.sql"
+                if first == "00000001_create_wizard.sql" && second == "1_create_house.sql"
         ));
-        assert!(error.to_string().contains("000001_create_wizard.sql"));
+        assert!(error.to_string().contains("00000001_create_wizard.sql"));
         assert!(error.to_string().contains("1_create_house.sql"));
     }
 
@@ -401,8 +458,8 @@ mod tests {
             Box::pin(async { Ok(()) })
         }
         let error = sort_and_check(vec![
-            Migration::sql("000003_a.sql", SQL),
-            Migration::rust("000003_b.rs", "", up),
+            Migration::sql("00000003_a.sql", SQL),
+            Migration::rust("00000003_b.rs", "", up),
         ])
         .unwrap_err();
         assert!(matches!(error, MigrationError::DuplicateVersion { version: 3, .. }));
@@ -411,11 +468,11 @@ mod tests {
     #[test]
     fn an_invalid_migration_surfaces_its_error() {
         let error = sort_and_check(vec![
-            Migration::sql("000001_ok.sql", SQL),
-            Migration::sql("000002_broken.sql", "select 1;"),
+            Migration::sql("00000001_ok.sql", SQL),
+            Migration::sql("00000002_broken.sql", "select 1;"),
         ])
         .unwrap_err();
-        assert!(matches!(error, MigrationError::Parse { file, line: 1, .. } if file == "000002_broken.sql"));
+        assert!(matches!(error, MigrationError::Parse { file, line: 1, .. } if file == "00000002_broken.sql"));
         let error = sort_and_check(vec![Migration::sql("wizard.sql", SQL)]).unwrap_err();
         assert!(matches!(error, MigrationError::InvalidName { file, .. } if file == "wizard.sql"));
     }
@@ -427,30 +484,30 @@ mod tests {
             checksum("abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-        let migration = Migration::sql("000001_a.sql", SQL);
+        let migration = Migration::sql("00000001_a.sql", SQL);
         assert_eq!(migration.checksum(), checksum(SQL));
         assert_eq!(migration.checksum().len(), 64);
     }
 
     #[test]
     fn an_edit_changes_the_checksum() {
-        let a = Migration::sql("000001_a.sql", "-- +kiseri-up\nselect 1;\n");
-        let b = Migration::sql("000001_a.sql", "-- +kiseri-up\nselect 2;\n");
+        let a = Migration::sql("00000001_a.sql", "-- +kiseri-up\nselect 1;\n");
+        let b = Migration::sql("00000001_a.sql", "-- +kiseri-up\nselect 2;\n");
         assert_ne!(a.checksum(), b.checksum());
     }
 
     #[test]
     fn the_extension_is_optional() {
-        let migration = Migration::sql("000001_a", SQL);
-        assert_eq!((migration.name(), migration.file()), ("000001_a", "000001_a.sql"));
+        let migration = Migration::sql("00000001_a", SQL);
+        assert_eq!((migration.name(), migration.file()), ("00000001_a", "00000001_a.sql"));
     }
 
     #[test]
     fn markers_set_the_transaction_flag_and_down() {
-        let plain = Migration::sql("000001_a.sql", SQL);
+        let plain = Migration::sql("00000001_a.sql", SQL);
         assert!(plain.uses_transaction() && !plain.has_down());
         let concurrent = Migration::sql(
-            "000002_b.sql",
+            "00000002_b.sql",
             "-- +kiseri-no-transaction\n-- +kiseri-up\nselect 1;\n-- +kiseri-down\nselect 2;\n",
         );
         assert!(!concurrent.uses_transaction() && concurrent.has_down());

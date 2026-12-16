@@ -23,14 +23,14 @@ A migration file is `<version>_<name>.sql` or `<version>_<name>.rs`. The version
 
 ```text
 migrations/
-  000001_create_house_table.sql
-  000002_create_wizard_table.sql
-  000003_sort_the_first_years.rs
+  00000001_create_house_table.sql
+  00000002_create_wizard_table.sql
+  00000003_sort_the_first_years.rs
 ```
 
-Two styles work, and they can share a folder. A sequence uses six digits (`000001`), and a timestamp uses UTC `YYYYMMDDHHMMSS` (`20261213120000_add_wand_column.sql`). Because the order is numeric, every sequence number sorts before every timestamp. Two files with the same version are an error that names both.
+Two styles work, and a set uses one of them. A sequence uses eight digits (`00000001`), and a timestamp uses UTC `YYYYMMDDHHMMSS` (`20261213120000_add_wand_column.sql`). Files are ordered by their number. A set that holds both a sequence number and a timestamp is an error that names a file of each kind: a timestamp file made on a branch would otherwise sort around the sequence. `kiseri migration:fix` renumbers timestamp files into the sequence. Two files with the same version are an error that names both.
 
-The name without its extension (`000001_create_house_table`) is what the database records.
+The name without its extension (`00000001_create_house_table`) is what the database records.
 
 ## Transactions
 

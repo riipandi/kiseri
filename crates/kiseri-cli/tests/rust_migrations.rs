@@ -55,8 +55,8 @@ fn rust_project(name: &str) -> Project {
             migrate_example().display()
         ),
     );
-    project.write("migrations/000001_create_wizard_table.rs", "wizard");
-    project.write("migrations/000002_create_house_table.rs", "house");
+    project.write("migrations/00000001_create_wizard_table.rs", "wizard");
+    project.write("migrations/00000002_create_house_table.rs", "house");
     project
 }
 
@@ -66,7 +66,7 @@ fn the_runner_applies_the_embedded_rust_migrations() {
     let run = project.kiseri(&["migration:run"]).ok();
     assert_eq!(run.lines().len(), 2, "{:?}", run.lines());
     assert!(
-        run.lines()[0].starts_with("migrated  000001_create_wizard_table  ("),
+        run.lines()[0].starts_with("migrated  00000001_create_wizard_table  ("),
         "{:?}",
         run.lines()
     );
@@ -76,12 +76,12 @@ fn the_runner_applies_the_embedded_rust_migrations() {
 
     let status = project.kiseri(&["migration:status"]).ok();
     let line = status.lines()[2].split_whitespace().take(3).collect::<Vec<_>>();
-    assert_eq!(line, ["000002_create_house_table", "applied", "1"], "{}", status.stdout);
+    assert_eq!(line, ["00000002_create_house_table", "applied", "1"], "{}", status.stdout);
     assert_eq!(project.kiseri(&["migration:run"]).ok().lines(), ["nothing to migrate"]);
 
     let rollback = project.kiseri(&["migration:rollback", "--step", "1"]).ok();
     assert!(
-        rollback.stdout.contains("rolled back  000002_create_house_table"),
+        rollback.stdout.contains("rolled back  00000002_create_house_table"),
         "{}",
         rollback.stdout
     );
@@ -95,7 +95,7 @@ fn the_runner_gets_the_working_directory_and_flags_of_the_config() {
     // From another directory, with -C: the runner must still find the project's config and database.
     let elsewhere = std::env::temp_dir();
     let run = run(&elsewhere, &["-C", project.dir.to_str().unwrap(), "migration:run"]).ok();
-    assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000001_create_wizard_table"), "{}", run.stdout);
     let by_file = common::run(
         &elsewhere,
         &[
@@ -122,8 +122,8 @@ fn the_runner_failure_is_the_exit_code_of_the_command() {
     let output = command.output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
-    assert!(stderr.contains("000003_escape_azkaban"), "{stderr}");
-    assert!(String::from_utf8_lossy(&output.stdout).contains("migrated  000002_create_house_table"));
+    assert!(stderr.contains("00000003_escape_azkaban"), "{stderr}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("migrated  00000002_create_house_table"));
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn the_runner_command_is_printed_with_its_url_masked_and_a_value_with_spaces_sta
 #[test]
 fn rust_files_without_a_runner_fail_naming_the_key() {
     let project = Project::sqlite("no-runner");
-    project.write("migrations/000001_create_wizard_table.rs", "wizard");
+    project.write("migrations/00000001_create_wizard_table.rs", "wizard");
     for command in [
         "migration:run",
         "migration:status",
@@ -194,11 +194,11 @@ fn create_and_fix_never_go_to_the_runner() {
         "kiseri.toml",
         "database_url = \"sqlite:hogwarts.db\"\n[migrations]\nrunner = \"sh -c 'exit 9' --\"\n",
     );
-    project.write("migrations/000001_create_wizard_table.rs", "wizard");
+    project.write("migrations/00000001_create_wizard_table.rs", "wizard");
     project.kiseri(&["migration:create", "add_owl", "--rust"]).ok();
     project.write("migrations/20261213120000_add_wand.rs", "wand");
     let fixed = project.kiseri(&["migration:fix"]).ok();
-    assert!(fixed.stdout.contains("000003_add_wand.rs"), "{}", fixed.stdout);
+    assert!(fixed.stdout.contains("00000003_add_wand.rs"), "{}", fixed.stdout);
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn sql_only_folders_stay_with_the_binary() {
         "kiseri.toml",
         "database_url = \"sqlite:hogwarts.db\"\n[migrations]\nrunner = \"sh -c 'exit 9' --\"\n",
     );
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
 }
 
@@ -323,7 +323,7 @@ fn the_seed_flags_run_the_embedded_seeds_after_the_migrations() {
     let project = rust_seed_project("runner-seed-flags");
     let run = project.kiseri(&["migration:run", "--seed"]).ok();
     let lines = run.lines();
-    assert!(lines[1].starts_with("migrated  000002_create_house_table"), "{lines:?}");
+    assert!(lines[1].starts_with("migrated  00000002_create_house_table"), "{lines:?}");
     assert!(lines[2].starts_with("seeded  a_harry"), "{lines:?}");
     assert_eq!(wizards(&project), ["Harry", "Hermione"]);
 
@@ -335,10 +335,10 @@ fn the_seed_flags_run_the_embedded_seeds_after_the_migrations() {
 #[test]
 fn rust_seeds_with_sql_migrations_reach_the_runner_only_for_the_seed_commands() {
     let project = rust_seed_project("runner-seed-only");
-    for file in ["000001_create_wizard_table.rs", "000002_create_house_table.rs"] {
+    for file in ["00000001_create_wizard_table.rs", "00000002_create_house_table.rs"] {
         std::fs::remove_file(project.dir.join("migrations").join(file)).unwrap();
     }
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     // The runner (which embeds the Rust migrations) is not asked to migrate: the binary does it.
     project.kiseri(&["migration:run"]).ok();
     assert_eq!(project.tables(), ["kiseri_migration", "wizard"]);

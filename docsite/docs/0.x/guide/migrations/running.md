@@ -96,9 +96,9 @@ for status in migrator.status().await? {
 ```
 
 ```text
-000001_create_house_table Pending
-000002_create_wizard_table Pending
-000003_sort_the_first_years Pending
+00000001_create_house_table Pending
+00000002_create_wizard_table Pending
+00000003_sort_the_first_years Pending
 ```
 
 After `migrate_to_latest` the states are `Applied`, and `batch` and `executed_at` hold the batch and the time it ran. The four states are:
@@ -158,13 +158,13 @@ match migrator.migrate_to_latest().await {
 ```
 
 ```text
-000001_create_house_table failed after 0 migrations: database error: no such table: spell_book (code 1)
+00000001_create_house_table failed after 0 migrations: database error: no such table: spell_book (code 1)
 ```
 
 When a migration's file changes after it ran, the message shows both checksums:
 
 ```text
-migration error: migration `000001_create_house_table` was applied with checksum 5a715d3b... but its file is now 83e64dcb...
+migration error: migration `00000001_create_house_table` was applied with checksum 5a715d3b... but its file is now 83e64dcb...
 ```
 
 ## Two runs at once
