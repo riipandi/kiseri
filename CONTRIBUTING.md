@@ -30,7 +30,7 @@ SQLite and Turso are embedded, so `just test` and `just test-sqlite` need nothin
 
 ### The website
 
-The site at <https://riipandi.github.io/kiseri/> is an [Rspress](https://rspress.rs) project in `docsite/`, and its pages are Markdown files in `docsite/docs/`. You need Node.js 22.12 or newer and [pnpm](https://pnpm.io).
+The site at <https://riipandi.github.io/kiseri/> is an [Rspress](https://rspress.rs) project in `docsite/`, and its pages are Markdown files in `docsite/docs/`, in English and in Indonesian. You need Node.js 22.12 or newer and [pnpm](https://pnpm.io).
 
 ```sh
 just docsite-dev        # live-reload server
@@ -41,6 +41,16 @@ Code blocks show line numbers, except `text` and `sh` blocks and one-line blocks
 
 The Contributing page of the site renders this file (`docsite/docs/0.x/en/guide/contributing.mdx` imports it), so there is one copy; write its links as absolute URLs, because a relative link to a file outside `docsite/docs/` fails the build.
 
+#### Writing in two languages
+
+Each version folder holds one folder per language: `docsite/docs/0.x/en/` (the default, served without a prefix) and `docsite/docs/0.x/id/` (served under `/id/`). A page keeps the same path in both. A docs change lands in both languages in the same pull request, because the language switcher links the two copies of a page and a missing page is a 404.
+
+- Translate the prose into natural Indonesian, not word for word: sentence case, "kamu" for the reader, and no em dash. Keep code, identifiers, and the common technical terms in English (query builder, migration, driver, dialect, plugin, stream, row, placeholder, schema); "transaction" is "transaksi". "Kiseri" keeps its capital K.
+- A code block is byte-identical to its English block, comments included, so a snippet is run once. Heading anchors stay English: when another page links to a heading, add its English slug to the Indonesian heading (``## Kenapa `and_where` {#why-and_where}``).
+- The release notes page is English only; `id/releases.md` is a short note that links to it.
+- The landing page text is two modules, `docsite/theme/home-copy/en.ts` and `id.ts`, with the same keys, array lengths, and hrefs. The text of the theme (the footer, the header toggle, the diagram, Rspress's own labels) is in `docsite/i18n.json`. A link that a theme component draws goes through `useLocalePath()` from `theme/localePath.ts`, since Rspress prefixes only the links in Markdown.
+- `node docsite/scripts/check-locales.mjs` checks that both languages match: the same files, the same code blocks, the same sidebar entries, and the same home-copy shape. CI runs it before the build.
+
 Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
 The release notes are a page of the site, `docsite/docs/0.x/en/releases.md`, and there is no `CHANGELOG.md`. The [Limitations](https://riipandi.github.io/kiseri/guide/limitations) page (`docsite/docs/0.x/en/guide/limitations.md`) lists what Kiseri cannot do yet; a change that adds or removes a limit edits that page in the same pull request.
@@ -49,13 +59,13 @@ The theme is in `docsite/theme/`. `layout.css` holds the compact and wide widths
 
 #### Adding a version
 
-The docs are versioned: each version is a folder under `docsite/docs/` (today `0.x/`), and `multiVersion` in `docsite/rspress.config.ts` names them. The `default` version is served without a prefix (`/guide/introduction`); every other version is served under its folder name (`/0.x/guide/introduction`). Only `docsite/docs/public/` sits outside the version folders; a page outside them has no valid link from the other versions' switcher or navigation.
+The docs are versioned: each version is a folder under `docsite/docs/` (today `0.x/`) that holds a folder per language (`en/` and `id/`), and `multiVersion` in `docsite/rspress.config.ts` names them. The `default` version is served without a prefix (`/guide/introduction`, and `/id/guide/introduction` in Indonesian); every other version is served under its folder name (`/0.x/guide/introduction`). Only `docsite/docs/public/` sits outside the version folders; a page outside them has no valid link from the other versions' switcher or navigation.
 
 When a new major version ships (for example 1.0):
 
-1. Copy the default folder: `cp -R docsite/docs/0.x docsite/docs/1.x`. The old folder stays as it was, a frozen copy of the docs for that line; fix a mistake in it, but write new content in the new folder.
+1. Copy the default folder: `cp -R docsite/docs/0.x docsite/docs/1.x`, which copies both language folders. The old folder stays as it was, a frozen copy of the docs for that line; fix a mistake in it, but write new content in the new folder.
 2. In `docsite/rspress.config.ts`, add the version and make it the default: `multiVersion: { default: '1.x', versions: ['0.x', '1.x'] }`. The old version's URLs now carry the `/0.x/` prefix, and the unprefixed URLs show the new docs.
-3. Keep the release notes in step: `releases.md` is in each version folder. The new folder's copy is the live one, where `## Unreleased` and new releases go, and the old folder's copy stays as it was. `.github/workflows/release.yml` reads the copy in the default version's folder, so change the `notes=` path there to the new folder.
+3. Keep the release notes in step: `releases.md` is in the `en/` folder of each version (the Indonesian page only links to it). The new folder's copy is the live one, where `## Unreleased` and new releases go, and the old folder's copy stays as it was. `.github/workflows/release.yml` reads the English copy in the default version's folder, so change the `notes=` path there to `docsite/docs/1.x/en/releases.md`.
 4. Build (`just docsite-build`) and open the switcher on a page of each version. Rspress shows its own switcher once there are two versions; until then `docsite/theme/VersionSwitcher.tsx` draws one for a single version and steps aside. In Rspress 2.2.0, the default version's own entry in the switcher drops the first path segment of the current page (`/guide/introduction` becomes `/introduction`), so check that entry; a link crawl over `docsite/doc_build` finds it.
 
 ## Design reference

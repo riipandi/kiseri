@@ -18,11 +18,11 @@ phases:
     - id: 4
       title: Locale parity check in CI
       status: committed
-      note: this commit
+      note: 21254c1
     - id: 5
       title: Human docs sync
-      status: pending
-      note: —
+      status: committed
+      note: this commit
     - id: 6
       title: Agent docs sync and ledger close
       status: pending
