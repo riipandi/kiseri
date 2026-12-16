@@ -44,15 +44,12 @@ export function useSiteNav() {
     }
   }
 
-  const linked = new Set(sections.flatMap((s) => s.links.map((l) => l.link)));
   const github = site.themeConfig.socialLinks?.find((s) => s.icon === 'github')?.content;
 
   return {
     primary: nav,
     // Sections that would render empty are left out.
     sections: sections.filter((s) => s.links.length > 0),
-    // Primary links the sections do not already list (the release notes).
-    extra: nav.filter((item) => !linked.has(item.link)),
     github: typeof github === 'string' ? github : undefined,
   };
 }

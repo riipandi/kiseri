@@ -44,7 +44,7 @@ function Legal() {
 // and get the columns, one per section of the guide's sidebar. Both read their links from `useSiteNav`.
 export function SiteFooter() {
   const t = useI18n();
-  const { primary, sections, extra, github } = useSiteNav();
+  const { primary, sections, github } = useSiteNav();
   const slim = useHasSidebar();
   const githubLink = github ? (
     <a href={github} target="_blank" rel="noopener noreferrer">
@@ -74,17 +74,7 @@ export function SiteFooter() {
   return (
     <footer className="k-sitefooter">
       <div className="k-sitefooter__main">
-        <div>
-          <Brand tagline />
-          <ul className="k-sitefooter__extra">
-            {extra.map((item) => (
-              <li key={item.link}>
-                <Link href={item.link}>{item.text}</Link>
-              </li>
-            ))}
-            {githubLink ? <li>{githubLink}</li> : null}
-          </ul>
-        </div>
+        <Brand tagline />
         <nav className="k-sitefooter__cols" aria-label={t('footerNav')} style={{ '--k-cols': sections.length + sections.filter(isLong).length } as CSSProperties}>
           {sections.map((section) => (
             <div key={section.title} className={isLong(section) ? 'k-sitefooter__col k-sitefooter__col--long' : 'k-sitefooter__col'}>

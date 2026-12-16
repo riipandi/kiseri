@@ -635,17 +635,12 @@ html:root {
   display: block;
 }
 
-.k-sitefooter__extra,
 .k-sitefooter__col ul {
   display: grid;
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.k-sitefooter__extra {
-  margin-top: 16px;
 }
 
 /* One track per section, and a long section takes two; `dense` lets a short one fill the gap a long one leaves
