@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (134)</summary>
+<summary>All changes (135)</summary>
 
 **General**
 
@@ -129,7 +129,7 @@ Everything here is in the repository and not published yet. You can build querie
 
 - Add `kiseri init`, which writes `kiseri.toml` and a migrations folder, and `kiseri completions <shell>`. See [The `kiseri` command](/guide/cli). ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add the database from `--database-url`, `database_url` in `kiseri.toml`, or `DATABASE_URL` in the environment or a `.env` file beside the config. ([#14](https://github.com/riipandi/kiseri/pull/14))
-- Add `kiseri.toml` discovery: the nearest one at or above the working directory (`-c` names one, `-C` changes directory). Values may read `${VAR}`, and an unknown key is an error. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `kiseri.toml` discovery: the nearest one at or above the working directory (`-c` names one, `-D, --dir` changes directory). Values may read `${VAR}`, and an unknown key is an error. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add URL schemes that pick the driver: `postgres://`, `postgresql://`, `sqlite:<path>`, and `sqlite::memory:`. Each driver is a Cargo feature of `kiseri-cli`, both on by default. Postgres connections have no TLS. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add `migration:create` (a template from the name, `--timestamp`, `--rust`), `migration:run` (`--seed`, `--allow-unordered`, `--ignore-checksum`), `migration:rollback` (the last batch, `--step N`, `--to <name>`), `migration:reset`, `migration:fresh`, `migration:status`, and `migration:fix`. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Change the sequential migration prefix to eight digits: `migration:create` writes `00000001_create_house_table.sql` and `migration:fix` renumbers timestamp files the same way. A version still reads any number of digits, so a file named `000001_…` keeps working beside the new ones.
@@ -140,6 +140,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `kiseri sql "<query>"`, which prints a text table, or one JSON array of row objects with `--json`. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add a hand-off of Rust migrations to the command in `[migrations] runner`: a binary of yours that calls `kiseri_cli::run(kiseri::migrations!("migrations"), kiseri::seeds!("seeds"))`. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add Rust seeds: `seed:create --rust` writes one, `seed:run` and the `--seed` flags of `migration:run` and `migration:fresh` go to `[migrations] runner` when the seeds folder holds an `.rs` file, and `kiseri_cli::run(migrations, seeds)` takes the embedded seeds beside the migrations (pass `Vec::new()` for none). See [Seeds](/guide/cli/seeds#rust-seeds). ([#46](https://github.com/riipandi/kiseri/pull/46), [#47](https://github.com/riipandi/kiseri/pull/47))
+- Add the global flags `-D, --dir <DIR>`, which runs as if started in that directory, and `--env-file <FILE>`, which loads that file instead of the `.env` beside the config and lets its values win over the process environment. See [Configuration](/guide/cli/configuration#naming-an-env-file). ([#52](https://github.com/riipandi/kiseri/pull/52))
 - Add `kiseri-cli` as a library (`Cli`, `Command`, `MigrationCommand`, `SeedCommand`, `DatabaseCommand`, `GlobalArgs`, `Context`, `execute`, `run`, `CliError`), so your own clap CLI can `#[command(flatten)]` its commands. ([#14](https://github.com/riipandi/kiseri/pull/14))
 
 **SQLite**

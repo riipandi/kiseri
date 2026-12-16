@@ -85,7 +85,7 @@ pub(crate) fn delegate(context: &Context, args: &[OsString], why: &Embedded<'_>)
     let Some((program, leading)) = words.split_first() else {
         return Err(CliError::Runner("`runner` under `[migrations]` is empty".to_owned()));
     };
-    let forwarded = forwarded(args, context.config_file());
+    let forwarded = forwarded(args, context.config_file(), context.env_file());
     let shown: Vec<String> = words
         .iter()
         .cloned()
@@ -125,21 +125,28 @@ fn shown_word(word: &str) -> String {
     }
 }
 
-/// The arguments the runner gets: the config file this run found, as an absolute path, and the
-/// command line without `-c` and `-C`. The runner starts in the config directory, where a
-/// relative `-C` or `-c` would point somewhere else.
-fn forwarded(args: &[OsString], config_file: Option<&Path>) -> Vec<OsString> {
-    let mut out: Vec<OsString> = config_file
-        .map(|file| vec![OsString::from("-c"), file.as_os_str().to_owned()])
-        .unwrap_or_default();
+/// The arguments the runner gets: the config file this run found and the env file `--env-file`
+/// named, as absolute paths, and the command line without `-c`, `-D`, and `--env-file`. The runner
+/// starts in the config directory, where a relative path would point somewhere else.
+fn forwarded(args: &[OsString], config_file: Option<&Path>, env_file: Option<&Path>) -> Vec<OsString> {
+    let mut out: Vec<OsString> = Vec::new();
+    for (flag, file) in [("-c", config_file), ("--env-file", env_file)] {
+        if let Some(file) = file {
+            out.extend([OsString::from(flag), file.as_os_str().to_owned()]);
+        }
+    }
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let text = arg.to_string_lossy();
         match text.as_ref() {
-            "-c" | "-C" | "--config" => {
+            "-c" | "-D" | "--config" | "--dir" | "--env-file" => {
                 args.next();
             }
-            _ if text.starts_with("--config=") || text.starts_with("-C") || text.starts_with("-c") => {}
+            _ if text.starts_with("--config=")
+                || text.starts_with("--dir=")
+                || text.starts_with("--env-file=")
+                || text.starts_with("-D")
+                || text.starts_with("-c") => {}
             _ => out.push(arg.clone()),
         }
     }
@@ -264,20 +271,28 @@ mod tests {
     #[test]
     fn the_runner_gets_the_command_line_without_the_path_flags() {
         let args = strings(&[
-            "-C",
+            "-D",
             "hogwarts",
             "migration:run",
             "--allow-unordered",
+            "--env-file",
+            ".env.local",
             "-c",
             "other.toml",
             "--database-url",
             "sqlite:x.db",
         ]);
         assert_eq!(
-            forwarded(&args, Some(Path::new("/srv/hogwarts/kiseri.toml"))),
+            forwarded(
+                &args,
+                Some(Path::new("/srv/hogwarts/kiseri.toml")),
+                Some(Path::new("/srv/hogwarts/.env.local"))
+            ),
             strings(&[
                 "-c",
                 "/srv/hogwarts/kiseri.toml",
+                "--env-file",
+                "/srv/hogwarts/.env.local",
                 "migration:run",
                 "--allow-unordered",
                 "--database-url",
@@ -286,13 +301,17 @@ mod tests {
         );
         let attached = strings(&[
             "--config=a.toml",
-            "-Chogwarts",
+            "-Dhogwarts",
+            "--dir=hogwarts",
+            "--dir",
+            "hogwarts",
+            "--env-file=.env.local",
             "-cb.toml",
             "--config",
             "c.toml",
             "migration:status",
         ]);
-        assert_eq!(forwarded(&attached, None), strings(&["migration:status"]));
+        assert_eq!(forwarded(&attached, None, None), strings(&["migration:status"]));
     }
 
     #[test]

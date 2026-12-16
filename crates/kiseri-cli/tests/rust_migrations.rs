@@ -92,9 +92,9 @@ fn the_runner_applies_the_embedded_rust_migrations() {
 #[test]
 fn the_runner_gets_the_working_directory_and_flags_of_the_config() {
     let project = rust_project("runner-flags");
-    // From another directory, with -C: the runner must still find the project's config and database.
+    // From another directory, with -D: the runner must still find the project's config and database.
     let elsewhere = std::env::temp_dir();
-    let run = run(&elsewhere, &["-C", project.dir.to_str().unwrap(), "migration:run"]).ok();
+    let run = run(&elsewhere, &["-D", project.dir.to_str().unwrap(), "migration:run"]).ok();
     assert!(run.stdout.contains("migrated  00000001_create_wizard_table"), "{}", run.stdout);
     let by_file = common::run(
         &elsewhere,
@@ -107,6 +107,34 @@ fn the_runner_gets_the_working_directory_and_flags_of_the_config() {
     .ok();
     assert!(by_file.stdout.contains("applied"), "{}", by_file.stdout);
     assert!(project.tables().contains(&"wizard".to_owned()));
+}
+
+#[test]
+fn the_runner_gets_the_env_file_by_its_absolute_path() {
+    let project = rust_project("runner-env-file");
+    // No `database_url` in the config: the env file is the only source, and it beats the process.
+    project.write(
+        "kiseri.toml",
+        &format!("[migrations]\nrunner = \"{}\"\n", migrate_example().display()),
+    );
+    project.write("staging.env", "DATABASE_URL=sqlite:hogwarts.db\n");
+    let output = Command::new(env!("CARGO_BIN_EXE_kiseri"))
+        .args([
+            "-D",
+            project.dir.to_str().unwrap(),
+            "--env-file",
+            "staging.env",
+            "migration:run",
+        ])
+        .current_dir(std::env::temp_dir())
+        .env("DATABASE_URL", "sqlite:process.db")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(project.tables().contains(&"wizard".to_owned()));
+    assert!(!project.exists("process.db"), "the process URL won over the env file");
 }
 
 #[test]
