@@ -1,0 +1,194 @@
+---
+title: Insert, update, delete, dan merge
+description: Tulis row dengan insert, update, dan delete, selesaikan konflik dengan on_conflict, dan lakukan merge di Postgres, beserta SQL yang dihasilkan masing-masing.
+---
+
+# Insert, update, delete, dan merge
+
+Statement write pada [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, dan `merge_into`. Setiap snippet memakai `compile_only()`, jadi menampilkan SQL tanpa database.
+
+## Insert, update, dan delete
+
+`insert_into`, `update_table`, dan `delete_from` memulai statement lainnya. Setiap nilai di-bind:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let insert = db
+    .insert_into("wizard")
+    .values([("first_name", "Hermione".into()), ("last_name", "Granger".into())])
+    .returning("id")
+    .compile()?;
+
+let update = db
+    .update_table("wizard")
+    .set("house_id", 1)
+    .and_where("last_name", "=", "Potter")
+    .compile()?;
+
+let delete = db.delete_from("spell").and_where("wizard_id", "=", 7).compile()?;
+
+for query in [insert, update, delete] {
+    println!("{}", query.sql);
+    println!("{:?}", query.parameters);
+}
+```
+
+```text
+insert into "wizard" ("first_name", "last_name") values ($1, $2) returning "id"
+[Text("Hermione"), Text("Granger")]
+update "wizard" set "house_id" = $1 where "last_name" = $2
+[I64(1), Text("Potter")]
+delete from "spell" where "wizard_id" = $1
+[I64(7)]
+```
+
+Query select juga menerima `select_all`, `distinct`, `group_by`, `having`, `limit`, dan `offset`, serta [join](/guide/query-builder/joins).
+
+Untuk menyisipkan row hasil sebuah query, sebutkan kolomnya dan berikan sebuah select ke `expression`. Ia menggantikan `values`, dan `values` menggantikannya. Memilih nilai yang bukan kolom dilakukan lewat `select_expr` dengan `eb.val(..)`; [common table expression](/guide/query-builder/select#common-table-expressions) juga bisa menjadi sumbernya:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .with(
+        "gryffindors",
+        db.select_from("wizard").select("first_name").and_where("house_id", "=", 1),
+    )
+    .insert_into("alumnus")
+    .columns("first_name")
+    .expression(db.select_from("gryffindors").select("first_name"))
+    .returning("id")
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+with "gryffindors" as (select "first_name" from "wizard" where "house_id" = $1) insert into "alumnus" ("first_name") select "first_name" from "gryffindors" returning "id"
+[I64(1)]
+```
+
+## Upsert {#upserts}
+
+`on_conflict` menerima closure atas sebuah `OnConflictBuilder`. Pilih target dengan `column`, `columns`, `constraint`, atau `expression`, lalu satu aksi: `do_nothing()`, atau `do_update_set()` dengan `set` dan `set_expr` untuk assignment-nya. `eb.ref_("excluded.founder")` membaca row yang tidak jadi disisipkan. `and_where` sebelum aksi memfilter index target konflik; setelah `set`, ia memfilter update-nya:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .insert_into("house")
+    .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+    .on_conflict(|oc| {
+        oc.column("name")
+            .do_update_set()
+            .set_expr("founder", |eb| eb.ref_("excluded.founder"))
+            .and_where("house.founder", "!=", "Godric Gryffindor")
+    })
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+insert into "house" ("name", "founder") values ($1, $2) on conflict ("name") do update set "founder" = "excluded"."founder" where "house"."founder" != $3
+[Text("Gryffindor"), Text("Godric Gryffindor"), Text("Godric Gryffindor")]
+```
+
+Bentuk yang tidak bisa dijalankan database adalah error `InvalidOnConflict` dari `compile()`: dua jenis target, tanpa aksi, kedua aksi sekaligus, atau `do_update_set` tanpa assignment. `constraint("house_name_key")` menulis `on conflict on constraint "house_name_key"`, yang dijalankan Postgres dan ditolak SQLite dengan `UnsupportedClause`. Di SQLite, `insert .. select .. from ..` yang diikuti `on conflict` butuh `where true` setelah query-nya, karena SQLite membaca `on` sebagai bagian dari sebuah join.
+
+SQLite juga punya aksi insert sendiri. `or_abort`, `or_fail`, `or_ignore`, `or_replace`, dan `or_rollback` pada sebuah insert menulis `insert or ignore into ...`, dan `replace_into` pada `db` menulis `replace into`. Postgres menolaknya dengan `UnsupportedClause`:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_sqlite::SqliteDialect;
+
+let db = Kiseri::new(SqliteDialect::compile_only());
+
+let ignore = db
+    .insert_into("house")
+    .values([("name", "Hufflepuff".into())])
+    .or_ignore()
+    .compile()?;
+let replace = db
+    .replace_into("house")
+    .values([("id", 1.into()), ("name", "Gryffindor".into())])
+    .compile()?;
+println!("{}", ignore.sql);
+println!("{}", replace.sql);
+```
+
+```text
+insert or ignore into "house" ("name") values (?)
+replace into "house" ("id", "name") values (?, ?)
+```
+
+## Merge into {#merge-into}
+
+`merge_into(table)` membandingkan tabel target dengan sebuah sumber dan bertindak atas setiap row sesuai cara row itu cocok. `using` menyebut sumber dan kondisi `on` (`using_on` menerima closure untuk lebih dari satu kondisi). Setiap `when_matched`, `when_not_matched`, atau `when_not_matched_by_source` memulai sebuah cabang, dan method `then_*` yang menyusul mengakhirinya, sehingga sebuah cabang selalu punya aksi. Cabang tanpa aksi tidak ada di tipe-tipenya, dan merge tanpa cabang sama sekali adalah error `InvalidMerge` dari `compile()`.
+
+`then_delete` dan `then_do_nothing` tidak menerima argumen. `then_update_set` dan `then_insert_values` menerima closure yang menambahkan `set(column, value)` atau `set_expr(column, |eb| ..)`. Kolom di sini adalah nama polos, karena Postgres menolak `"owl"."name"` di sisi kiri `set`. Setiap method `when_*` punya bentuk `_and`, `_and_ref`, dan `_and_expr` yang menambahkan kondisi, seperti `and_where`. `returning` dan `returning_expr` membaca row yang diubah merge, dan `execute_result` mengembalikan `MergeResult` dengan `num_changed_rows`.
+
+Hanya Postgres yang punya `merge`, jadi compiler SQLite mengembalikan `UnsupportedClause`. Kiseri mendukung Postgres 17 dan yang lebih baru, dan setiap fitur `merge_into` berjalan di semuanya. Server di bawah 17 tidak didukung: builder menulis SQL yang sama, dan server lama menolak apa yang tidak dikenalnya (`when_not_matched_by_source`, `returning`, `merge_action()`) saat query dijalankan:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .merge_into("owl")
+    .using_on("wizard", |on| {
+        on.on_ref("owl.wizard_id", "=", "wizard.id")
+            .on("wizard.house_id", "=", 1)
+    })
+    .when_matched_and("owl.species", "=", "barn owl")
+    .then_delete()
+    .when_matched()
+    .then_update_set(|set| set.set_expr("name", |eb| eb.ref_("wizard.first_name")))
+    .when_not_matched()
+    .then_insert_values(|set| {
+        set.set("species", "snowy owl")
+            .set_expr("name", |eb| eb.ref_("wizard.first_name"))
+            .set_expr("wizard_id", |eb| eb.ref_("wizard.id"))
+    })
+    .returning("owl.name")
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+merge into "owl" using "wizard" on "owl"."wizard_id" = "wizard"."id" and "wizard"."house_id" = $1 when matched and "owl"."species" = $2 then delete when matched then update set "name" = "wizard"."first_name" when not matched then insert ("species", "name", "wizard_id") values ($3, "wizard"."first_name", "wizard"."id") returning "owl"."name"
+[I64(1), Text("barn owl"), Text("snowy owl")]
+```
+
+`returning_expr` menerima ekspresi ber-alias, seperti `select_expr`, dan builder insert, update, serta delete juga memilikinya:
+
+```rust
+let query = db
+    .merge_into("owl")
+    .using("wizard", "owl.wizard_id", "wizard.id")
+    .when_not_matched_by_source()
+    .then_delete()
+    .returning_expr(|eb| [eb.fn_().call("merge_action", ()).as_("action")])
+    .returning("owl.name")
+    .compile()?;
+println!("{}", query.sql);
+```
+
+```text
+merge into "owl" using "wizard" on "owl"."wizard_id" = "wizard"."id" when not matched by source then delete returning merge_action() as "action", "owl"."name"
+```
+
+Builder ini tidak punya `then_update` atau `then_insert` yang menerima builder update atau insert, tidak punya `modifyEnd`, dan tidak punya klausa SQL Server (`top`, `output`).

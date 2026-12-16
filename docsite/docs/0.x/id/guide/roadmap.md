@@ -1,0 +1,17 @@
+---
+title: Roadmap
+description: Urutan pembangunan Kiseri, langkah mana yang sudah masuk repositori, dan apa yang direncanakan berikutnya.
+---
+
+# Roadmap
+
+Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah sebelumnya. Langkah 1 sampai 6 sudah masuk repositori dan belum dirilis (rilis pertama adalah v0.1.0).
+
+1. **Query tree dan compiler SQL.** Selesai, belum dirilis. Tree yang dihasilkan setiap builder, dan compiler untuk SQLite dan Postgres (masing-masing di crate drivernya), diuji terhadap kumpulan SQL yang diharapkan untuk tiap dialect. Lihat [query builder](/guide/query-builder).
+2. **Menjalankan query.** Selesai, belum dirilis. Driver untuk SQLite dan Postgres, row dan `#[derive(FromRow)]`, transaksi dengan savepoint, stream, dan pembatalan query. Lihat [menjalankan query](/guide/running-queries), [transaksi](/guide/transactions), [driver](/guide/drivers), [error](/guide/operations/errors), dan [pembatalan](/guide/operations/cancellation). Driver Turso dan libSQL menyusul setelah SQLite dan Postgres lengkap.
+3. **Schema builder dan migration.** Selesai, belum dirilis. Buat, ubah, dan drop tabel serta index dari Rust, baca tabel dan kolom database, dan jalankan migration dari file SQL atau dari kode Rust, dalam batch dengan checksum dan lock di Postgres. Lihat [schema builder](/guide/schema) dan [migration](/guide/migrations).
+4. **Perintah `kiseri`.** Selesai, belum dirilis. Migration, seed, database, dan query sekali jalan dari terminal, dikonfigurasi lewat `kiseri.toml` dan environment, dengan migration Rust dan seed Rust yang dijalankan lewat binary-mu sendiri. Lihat [perintah `kiseri`](/guide/cli). Belum ada di dalamnya: TLS ke Postgres, serta Turso dan libSQL.
+5. **Permukaan query yang lebih luas.** Selesai, belum dirilis. Join dengan beberapa kondisi dan lateral join, function, aggregate, window function dan `case`, set operation, common table expression, `on_conflict`, JSON path dan helper, `merge_into` di Postgres, dan [plugin](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). Lihat [query builder](/guide/query-builder) dan [batasan](/guide/limitations).
+6. **Lapisan bertype yang opsional.** Selesai, belum dirilis. `#[derive(Table)]` memberi handle tabel dan kolom yang memeriksa type nilai filter dan join, struct `New` dan `Patch` untuk insert dan update, dan `kiseri schema:generate` menulis struct dari databasemu. Query builder tanpa type tetap lengkap dengan sendirinya. Lihat [typed query](/guide/typed-queries) dan [perintah schema](/guide/cli/schema).
+
+Ikuti perkembangannya di [repositori](https://github.com/riipandi/kiseri) dan [catatan rilis](/releases).

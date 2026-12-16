@@ -1,0 +1,5 @@
+[
+  { "text": "Guide", "link": "/guide/introduction", "activeMatch": "^/guide/(?!examples)" },
+  { "text": "Examples", "link": "/guide/examples", "activeMatch": "^/guide/examples" },
+  { "text": "Releases", "link": "/releases", "activeMatch": "^/releases" }
+]

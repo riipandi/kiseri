@@ -1,28 +1,18 @@
-import { useSite, useVersion } from '@rspress/core/runtime';
-import { IconArrowDown, SvgWrapper, useHoverGroup } from '@rspress/core/theme-original';
+import { useI18n, useSite, useVersion } from '@rspress/core/runtime';
+import { Dropdown } from './Dropdown';
+import { useSwitchRoute } from './switchRoute';
 
-// Rspress draws its own switcher only from two versions up. With one version this draws the same
-// dropdown, so the header shows which docs the reader is on; from the second version on it steps aside.
+// The documentation version in the header. With one version the list holds only the current one, so the
+// header still shows which docs the reader is on; with more, each other version links to this page.
 export function VersionSwitcher() {
+  const t = useI18n();
   const { site } = useSite();
   const current = useVersion();
+  const switchRoute = useSwitchRoute();
   const versions: string[] = site.multiVersion?.versions ?? [];
-  const { hoverGroup, handleMouseEnter, handleMouseLeave } = useHoverGroup({
-    items: versions.map((text) => ({ text })),
-    activeMatcher: (item) => item.text === current,
-  });
 
-  if (versions.length !== 1) return null;
+  if (versions.length === 0) return null;
 
-  return (
-    <ul className="rp-nav-menu kiseri-version-switcher">
-      <li className="rp-nav-menu__item" onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-        <div className="rp-nav-menu__item__container">
-          {current}
-          <SvgWrapper icon={IconArrowDown} className="rp-nav-menu__item__icon" />
-        </div>
-        {hoverGroup}
-      </li>
-    </ul>
-  );
+  const items = versions.map((v) => ({ key: v, text: v, href: v === current ? undefined : switchRoute({ version: v }) }));
+  return <Dropdown className="k-version" label={`${t('navVersion')} (${current})`} trigger={current} items={items} />;
 }

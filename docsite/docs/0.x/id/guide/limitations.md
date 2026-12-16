@@ -1,0 +1,60 @@
+---
+title: Batasan
+description: Apa yang belum bisa dilakukan Kiseri, dan trade-off yang sengaja diambilnya.
+---
+
+# Batasan
+
+Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu bisa memutuskan sebelum bergantung padanya. Sebagian sudah direncanakan (lihat [roadmap](/guide/roadmap)), dan sebagian adalah trade-off yang sengaja diambil Kiseri.
+
+## Status rilis
+
+- **Belum ada yang dirilis.** Crate di crates.io (0.0.0) hanya mengamankan namanya dan belum punya API. Sampai v0.1.0, kamu bergantung pada checkout lokal repositori, seperti yang ditunjukkan [Instalasi](/guide/installation#try-the-library).
+- **Dependency `git` tidak jalan.** Repositori memakai object ID SHA-256, dan Cargo hanya bisa mengambil repositori SHA-1.
+- **Nama bisa berubah sebelum v0.1.0.** Baca [catatan rilis](/releases) sebelum memperbarui checkout.
+- **Rust 1.100 atau lebih baru** diperlukan.
+
+## Versi database yang didukung {#supported-database-versions}
+
+| Database | Versi minimum | Yang diuji CI | Alasan |
+| --- | --- | --- | --- |
+| PostgreSQL | 17 | 17, 18, dan 19 | `merge_into` dengan `returning`, `when_not_matched_by_source`, dan `merge_action()` butuh 17. Lihat [versi Postgres](/guide/drivers/official/postgres#supported-versions) |
+| SQLite | Tidak ditetapkan. Driver membundel 3.55.0 | 3.55.0, build bawaan | `rusqlite` membangun SQLite ke dalam binary-mu, jadi library sistem tidak berpengaruh. Beberapa clause butuh SQLite yang lebih baru kalau kamu mengompilasi dengan driver lain. Lihat [versi SQLite](/guide/drivers/official/sqlite#supported-versions) |
+| Turso | Tidak ditetapkan | Tidak ada: crate belum punya API | Lihat [Turso dan libSQL](/guide/drivers/official/turso#supported-versions) |
+| libSQL | Tidak ditetapkan | Tidak ada: crate belum punya API | Halaman yang sama: belum ada versi engine atau server yang dipilih |
+
+Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
+
+## Database
+
+- **Hanya SQLite dan PostgreSQL.** Crate driver Turso dan libSQL belum punya API, dan tidak ada dialect MySQL atau MSSQL.
+- **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
+- **Beberapa type Postgres tidak bisa di-decode.** Kolom dengan type yang tidak bisa dipegang `Value`, seperti array, interval, atau alamat jaringan, membuat row gagal dengan `Error::Decode`. Teks tidak bisa di-bind ke kolom `numeric`. Lihat [Decoding nilai](/guide/drivers/official/postgres#decoding-values).
+
+## Query builder {#query-builder}
+
+- **Pemeriksaan saat kompilasi bersifat opsional dan parsial.** Tabel dan kolom yang ditulis sebagai string tidak diperiksa: salah ketik menjadi error dari database ketika query berjalan. Struct dengan `#[derive(Table)]` (atau yang ditulis `kiseri schema:generate`) memberi handle yang memeriksa type nilai filter dan kedua sisi join. Tidak ada yang memeriksa kolom yang kamu select: type hasilnya adalah struct pilihanmu, dan kolom yang kamu lewatkan gagal ketika row dibaca. Lihat [Typed query](/guide/typed-queries).
+- **Handle menamai tabel, bukan alias.** Query yang memberi alias pada tabel menulis kolomnya sebagai string. Statement write menerima handle atau nama, bukan ekspresi ber-alias.
+- **Filter bertype mengenal daftar tetap type kolom.** Integer, `f64`, `bool`, `String`, `Vec<u8>`, `Value`, dan dengan feature tertentu `serde_json::Value`, `uuid::Uuid`, dan type `jiff`, masing-masing dengan `Option`. Field dengan type lain butuh `try_from`, atau kolomnya difilter sebagai string. `having`, `case`, dan cabang `merge` menerima handle tetapi tidak memeriksa nilainya.
+- **Clause yang tidak bisa dijalankan SQLite adalah error.** Lateral join, `between symmetric`, `delete ... using`, `within group`, argumen wildcard tabel (`count("wizard".*)`), `intersect all`, `except all`, operand set operation berkurung, `distinct_on`, row lock, `merge_into`, dan `on_conflict` pada constraint tidak punya sintaks SQLite, dan `insert or ..`, `replace into`, serta string JSON path (`ArrowPath`, `ArrowTextPath`) tidak punya sintaks Postgres, sehingga `compile()` mengembalikan `Error::UnsupportedClause` alih-alih mengirim SQL yang akan ditolak database. Query builder memilikinya hanya untuk Postgres. Lihat [Join](/guide/query-builder/joins#joins), [Function, aggregate, dan case](/guide/query-builder/expressions#functions-aggregates-and-case), [Set operation](/guide/query-builder/select#set-operations), [Upsert](/guide/query-builder/writes#upserts), [Distinct on dan row lock](/guide/query-builder/select#distinct-on-and-row-locks), dan [Kolom JSON](/guide/query-builder/expressions#json-columns).
+- **Raw SQL adalah potongan query, bukan statement utuh.** [`sql::raw`](/guide/query-builder/raw-sql) mengisi slot di builder, seperti filter atau urutan. Belum ada cara menjalankan statement tulisan tangan yang utuh lewat `Kiseri`. Taruh di [migration](/guide/migrations), jalankan dengan [`kiseri sql`](/guide/cli/sql), atau kirim langsung lewat `rusqlite` atau `tokio-postgres`.
+- **Common table expression memegang sebuah select.** Insert, update, atau delete di dalam `with` belum dibangun. Lihat [Common table expression](/guide/query-builder/select#common-table-expressions).
+- **`merge_into` lebih sempit daripada milik Kysely.** Ia tidak punya `then_update` atau `then_insert` yang menerima builder, tidak punya `modifyEnd`, dan tidak punya clause SQL Server. `then_update_set` dan `then_insert_values` menerima closure alih-alih objek. Lihat [Merge into](/guide/query-builder/writes#merge-into).
+- **Row lock tidak punya daftar `of`.** `for_update` dan saudara-saudaranya mengunci setiap tabel di query. Lihat [Distinct on dan row lock](/guide/query-builder/select#distinct-on-and-row-locks).
+- **JSON path tidak punya bentuk mandiri.** `ref_json` membaca kolom, dan tidak ada builder untuk path telanjang seperti argumen `json_set`. Bentuk path (`ArrowPath`, `ArrowTextPath`) hanya jalan di SQLite. Lihat [Kolom JSON](/guide/query-builder/expressions#json-columns).
+- **Plugin bersifat sinkron, dan ada empat yang dibawa.** `WithSchema`, `CamelCase`, `ParseJsonResults` (feature `json`), dan `DeduplicateJoins`; tidak ada `HandleEmptyInLists` (compiler sudah menulis `1 = 0` dan `1 = 1`), `ImmediateValue`, atau `SafeNullComparison`. `ParseJsonResults` tidak punya opsi, `CamelCase` tidak punya override untuk dua mapper-nya, dan tidak ada yang memeriksa bahwa plugin mengembalikan jenis root node yang sama dengan yang diterimanya. Lihat [Plugin](/guide/plugins).
+
+## Driver Postgres
+
+- **Perubahan schema bisa menggagalkan satu query di dalam transaksi.** Setiap koneksi meng-cache prepared statement-nya. Di luar transaksi, statement yang sudah tertinggal oleh schema (`select *` setelah `add column`) disiapkan ulang dan dijalankan sekali lagi; di dalam transaksi, server membatalkan transaksinya, dan run berikutnya menyiapkan ulang. Lihat [Prepared statement](/guide/drivers/official/postgres#prepared-statements).
+- **Koneksi yang mati saat idle memakan satu timeout.** Koneksi yang idle selama 30 detik diuji dengan query kosong sebelum pool menyerahkannya, dan yang mati diganti setelah timeout koneksi. Koneksi yang mati di antara dua query pada pool yang sibuk ditemukan oleh query itu, atau oleh TCP keepalive dari connection string. Lihat [Koneksi idle dan mati](/guide/drivers/official/postgres#idle-and-dead-connections).
+- **`SmolRuntime` menjalankan setiap background task di thread-nya sendiri.** Jumlah thread dibatasi ukuran pool, yang cukup untuk aplikasi, bukan untuk ribuan koneksi.
+- **TLS butuh `sslmode=require` agar ketat.** Default `prefer` jatuh ke teks biasa ketika server tidak menawarkan TLS. Lihat [driver Postgres](/guide/drivers/official/postgres#tls).
+
+## Migration dan CLI
+
+- **CLI berjalan di tokio.** Library tidak membutuhkannya, binary `kiseri` membutuhkannya.
+- **Migration Rust dan seed Rust butuh binary-mu sendiri.** Binary `kiseri` tidak bisa memuat kode Rust, jadi folder dengan file `.rs` menyerahkan perintah ke `[migrations] runner`, binary milikmu yang memanggil `kiseri_cli::run`. Lihat [Seed](/guide/cli/seeds#rust-seeds).
+- **Runner belum diuji di Windows.** Ia baru dijalankan di macOS dan Linux.
+- **URL Turso dan libSQL tidak diterima**, karena driver-nya belum ada.
+- **`schema:generate` hanya memetakan SQLite dan Postgres**, dan menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).

@@ -196,6 +196,14 @@ html {
   max-width: 72ch;
 }
 
+/* The wide layout (layout.css) lets the content follow the column: prose, lists, and the text of a callout
+   fill it like the code blocks and tables do. */
+@media (min-width: 1360px) {
+  html[data-layout='wide'][data-sidebar] .rp-doc :is(p, li) {
+    max-width: none;
+  }
+}
+
 .rp-doc a.rp-link:not(.rp-header-anchor) {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--rp-c-link) 40%, transparent);
@@ -352,22 +360,10 @@ html .rp-doc a:not(pre, .rp-not-doc *) > code {
 }
 
 /* Navigation */
-.rp-nav {
-  border-bottom: 1px solid var(--rp-c-divider-light);
-}
-
-.rp-nav__title {
-  gap: 10px;
-}
-
 .rp-nav__title__logo-text,
 .rp-nav__title__text {
   font-weight: 650;
   letter-spacing: -0.02em;
-}
-
-.rp-nav-menu__item--active .rp-nav-menu__item__container {
-  color: var(--rp-c-link);
 }
 
 /* Sidebar: labelled groups split by dividers, muted rows, a guide line under each open

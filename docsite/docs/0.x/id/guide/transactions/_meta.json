@@ -1,0 +1,6 @@
+[
+  { "type": "file", "name": "closure", "label": "Dalam closure" },
+  { "type": "file", "name": "manual", "label": "Diakhiri sendiri" },
+  { "type": "file", "name": "connection", "label": "Satu koneksi" },
+  { "type": "file", "name": "dropped", "label": "Saat di-drop" }
+]

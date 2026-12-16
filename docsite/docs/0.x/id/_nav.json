@@ -1,0 +1,5 @@
+[
+  { "text": "Panduan", "link": "/guide/introduction", "activeMatch": "^/id/guide/(?!examples)" },
+  { "text": "Contoh", "link": "/guide/examples", "activeMatch": "^/id/guide/examples" },
+  { "text": "Rilis", "link": "/releases", "activeMatch": "^/id/releases" }
+]

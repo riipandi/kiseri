@@ -1,0 +1,263 @@
+{
+  "languagesText": {
+    "id": "Bahasa"
+  },
+  "themeText": {
+    "id": "Tema"
+  },
+  "versionsText": {
+    "id": "Versi"
+  },
+  "menuTitle": {
+    "id": "Menu"
+  },
+  "outlineTitle": {
+    "id": "DI HALAMAN INI"
+  },
+  "scrollToTopText": {
+    "id": "Kembali ke atas"
+  },
+  "lastUpdatedText": {
+    "id": "Terakhir diperbarui"
+  },
+  "lastUpdatedAuthorText": {
+    "id": "oleh"
+  },
+  "prevPageText": {
+    "id": "Halaman sebelumnya"
+  },
+  "nextPageText": {
+    "id": "Halaman berikutnya"
+  },
+  "sourceCodeText": {
+    "id": "Kode sumber"
+  },
+  "searchPlaceholderText": {
+    "id": "Cari"
+  },
+  "searchPanelCancelText": {
+    "id": "Batal"
+  },
+  "searchNoResultsText": {
+    "id": "Tidak ada hasil yang cocok"
+  },
+  "searchSuggestedQueryText": {
+    "id": "Coba kata kunci lain"
+  },
+  "overview.filterNameText": {
+    "id": "Filter"
+  },
+  "overview.filterPlaceholderText": {
+    "id": "Cari API"
+  },
+  "overview.filterNoResultText": {
+    "id": "API yang cocok tidak ditemukan"
+  },
+  "openInText": {
+    "id": "Buka di {{name}}"
+  },
+  "copyMarkdownText": {
+    "id": "Salin Markdown"
+  },
+  "copyMarkdownLinkText": {
+    "id": "Salin tautan Markdown"
+  },
+  "viewMarkdownText": {
+    "id": "Lihat sebagai Markdown"
+  },
+  "editLinkText": {
+    "id": "Edit halaman ini"
+  },
+  "codeButtonGroupCopyButtonText": {
+    "id": "Salin kode"
+  },
+  "codeButtonGroupWrapButtonText": {
+    "id": "Bungkus baris kode"
+  },
+  "notFoundText": {
+    "id": "HALAMAN TIDAK DITEMUKAN"
+  },
+  "takeMeHomeText": {
+    "id": "Kembali ke beranda"
+  },
+  "errorTitleText": {
+    "id": "Terjadi kesalahan"
+  },
+  "errorDescriptionText": {
+    "id": "Halaman ini tidak bisa dimuat. Coba muat ulang atau kembali ke beranda."
+  },
+  "reloadPageText": {
+    "id": "Muat ulang halaman"
+  },
+  "errorDetailsText": {
+    "id": "Detail kesalahan"
+  },
+  "promptCopyText": {
+    "id": "Salin prompt"
+  },
+  "promptCopiedText": {
+    "id": "Tersalin"
+  },
+  "promptExpandText": {
+    "id": "Buka"
+  },
+  "promptCollapseText": {
+    "id": "Tutup"
+  },
+  "footerHome": {
+    "en": "Kiseri home",
+    "id": "Beranda Kiseri"
+  },
+  "footerTagline": {
+    "en": "A runtime-agnostic, database-agnostic SQL query builder for Rust.",
+    "id": "Query builder SQL untuk Rust yang netral soal runtime dan database."
+  },
+  "footerNav": {
+    "en": "Footer",
+    "id": "Footer"
+  },
+  "footerGithub": {
+    "en": "GitHub",
+    "id": "GitHub"
+  },
+  "navPrimary": {
+    "en": "Main",
+    "id": "Utama"
+  },
+  "navLanguage": {
+    "en": "Language",
+    "id": "Bahasa"
+  },
+  "navVersion": {
+    "en": "Documentation version",
+    "id": "Versi dokumentasi"
+  },
+  "navGithub": {
+    "en": "Kiseri on GitHub",
+    "id": "Kiseri di GitHub"
+  },
+  "displaySettings": {
+    "en": "Display settings",
+    "id": "Pengaturan tampilan"
+  },
+  "displayTheme": {
+    "en": "Theme",
+    "id": "Tema"
+  },
+  "themeLight": {
+    "en": "Light",
+    "id": "Terang"
+  },
+  "themeDark": {
+    "en": "Dark",
+    "id": "Gelap"
+  },
+  "themeSystem": {
+    "en": "System",
+    "id": "Sistem"
+  },
+  "displayLayout": {
+    "en": "Layout",
+    "id": "Tata letak"
+  },
+  "layoutNarrow": {
+    "en": "Narrow",
+    "id": "Sempit"
+  },
+  "layoutWide": {
+    "en": "Wide",
+    "id": "Lebar"
+  },
+  "untranslatedNotice": {
+    "en": "This page is not available in English, so it is shown in the language it was written in.",
+    "id": "Halaman ini belum tersedia dalam bahasa Indonesia, jadi ditampilkan dalam bahasa Inggris."
+  },
+  "menuOpen": {
+    "en": "Open menu",
+    "id": "Buka menu"
+  },
+  "menuClose": {
+    "en": "Close menu",
+    "id": "Tutup menu"
+  },
+  "menuNavigate": {
+    "en": "Navigate",
+    "id": "Navigasi"
+  },
+  "menuLinks": {
+    "en": "Links",
+    "id": "Tautan"
+  },
+  "flowTitle": {
+    "en": "How a query runs",
+    "id": "Cara query dijalankan"
+  },
+  "flowOptional": {
+    "en": "Optional, when a plugin is installed: {{title}}.",
+    "id": "Opsional, jika plugin terpasang: {{title}}."
+  },
+  "flowPlugins": {
+    "en": "plugins",
+    "id": "plugin"
+  },
+  "flowPluginsTitle": {
+    "en": "{{title}} (plugins)",
+    "id": "{{title}} (plugin)"
+  },
+  "flowBuild": {
+    "en": "Build",
+    "id": "Susun"
+  },
+  "flowBuildNote": {
+    "en": "Builder calls make a node tree",
+    "id": "Pemanggilan builder membentuk node tree"
+  },
+  "flowTransformQuery": {
+    "en": "Transform query",
+    "id": "Ubah query"
+  },
+  "flowCompile": {
+    "en": "Compile",
+    "id": "Kompilasi"
+  },
+  "flowCompileNote": {
+    "en": "The dialect writes SQL and parameters",
+    "id": "Dialect menulis SQL dan parameter"
+  },
+  "flowExecute": {
+    "en": "Execute",
+    "id": "Eksekusi"
+  },
+  "flowExecuteNote": {
+    "en": "Lease a connection, send SQL, bind values",
+    "id": "Pinjam koneksi, kirim SQL, bind nilai"
+  },
+  "flowDatabase": {
+    "en": "Database",
+    "id": "Database"
+  },
+  "flowDatabaseNote": {
+    "en": "SQLite or Postgres runs the statement",
+    "id": "SQLite atau Postgres menjalankan statement"
+  },
+  "flowResults": {
+    "en": "Results",
+    "id": "Hasil"
+  },
+  "flowResultsNote": {
+    "en": "QueryResult becomes rows or a stream",
+    "id": "QueryResult menjadi row atau stream"
+  },
+  "flowTransformResult": {
+    "en": "Transform result",
+    "id": "Ubah hasil"
+  },
+  "flowYourCode": {
+    "en": "Your code",
+    "id": "Kodemu"
+  },
+  "flowYourCodeNote": {
+    "en": "Rows, a struct, or a count",
+    "id": "Row, sebuah struct, atau jumlah"
+  }
+}

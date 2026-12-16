@@ -3,7 +3,7 @@
 # A pushed tag `vX.Y.Z` builds the `kiseri` archives, publishes the GitHub Release with them and the
 # filled Homebrew formula, pushes the formula to riipandi/homebrew-tap, and publishes the crates to
 # crates.io. The tag must match `[workspace.package] version`, and the release notes page
-# (docsite/docs/0.x/releases.md) must have a `## vX.Y.Z` section: it becomes the release notes. The
+# (docsite/docs/0.x/en/releases.md) must have a `## vX.Y.Z` section: it becomes the release notes. The
 # page lives in the default docs version, so a new default version moves the path below. Links
 # that start with `/` point into the site, so the extract makes them absolute for the release page.
 # The tap push needs HOMEBREW_TAP_TOKEN (a fine-grained token with contents write on the tap only);
@@ -48,7 +48,7 @@ jobs:
           else
             version="$crate"
           fi
-          notes=docsite/docs/0.x/releases.md
+          notes=docsite/docs/0.x/en/releases.md
           awk -v v="$version" '
             index($0, "## v" v " ") == 1 || $0 == "## v" v { on = 1; next }
             on && /^## / { exit }

@@ -1,0 +1,63 @@
+---
+title: Bagaimana query berjalan
+description: Enam langkah dari panggilan builder sampai row (node tree, compiler, executor, database, hasil) dan di mana pembatalan serta transaksi mengubah alurnya.
+---
+
+import { ExecutionDiagram } from '../../../../theme/ExecutionDiagram';
+
+# Bagaimana query berjalan
+
+Query melewati langkah yang sama setiap kali, dari pemanggilan method di kodemu sampai row yang kamu baca. Mengetahuinya memberi tahu dari mana sebuah error datang, kapan database pertama kali disentuh, dan di mana koneksi ditahan. Alurnya mengikuti [Kysely](https://kysely.dev/docs/execution), dan langkah di bawah adalah apa yang dikerjakan kode saat ini.
+
+<ExecutionDiagram />
+
+## 1. Susun tree {#1-build-the-tree}
+
+`db.select_from("wizard")` memulai sebuah builder. Setiap panggilan sesudahnya (`select`, `and_where`, `order_by`) mengambil builder by value dan mengembalikannya dengan satu node tambahan di tree operation node-nya. Tree itulah query-nya. Belum ada yang menyentuh database, dan belum ada SQL.
+
+Builder mem-parse inputnya saat diberikan. Input yang tidak bisa di-parse, seperti operator yang tidak ada, disimpan sebagai error pertama builder dan dikembalikan nanti, di langkah 2. Builder adalah `Clone`, jadi kamu bisa menyimpan query dasar dan memperluas salinannya.
+
+## 2. Kompilasi
+
+`compile()` menyerahkan tree ke compiler yang dibuat dialect, `SqliteDialect` atau `PostgresDialect`. Setiap method execute memanggil `compile()` lebih dulu. Hasilnya `CompiledQuery`: `sql` dengan placeholder milik dialect, `parameters` berurutan, tree asal SQL itu, dan sebuah query id. Nilai selalu menjadi parameter, tidak pernah bagian dari teks SQL.
+
+Di sinilah error input muncul: error yang disimpan builder, dan tree yang tidak punya SQL valid, seperti `select` tanpa kolom. Lihat [Error muncul dari `compile()`](/guide/query-builder#errors-surface-from-compile). Dialect yang dibuat dengan `compile_only()` tidak punya driver, jadi berhenti setelah langkah ini, dan method execute mengembalikan `Error::NoDriver`.
+
+## 3. Eksekusi
+
+Executor butuh koneksi. Di dalam [transaksi atau blok `connection`](/guide/transactions) ia mengambil koneksi yang di-pin. Kalau tidak, ia meminta driver: pool di Postgres, dan di SQLite satu-satunya koneksi, yang gagal dengan `ConnectionBusy` kalau query lain menahannya melewati timeout.
+
+Lalu ia memanggil `before_query` milik koneksi, yang memungkinkan driver bersiap kalau query dibatalkan, dan mengirim SQL dengan parameter yang sudah di-bind. Dengan feature `tracing`, query yang dijalankan dicatat sebagai event: lihat [Logging query](/guide/operations/logging).
+
+## 4. Database
+
+SQLite atau Postgres menjalankan statement. Kegagalan kembali sebagai `Error::Database`, dengan pesan dan kode dari database sendiri: lihat [Error](/guide/operations/errors).
+
+## 5. Hasil
+
+Driver mengembalikan `QueryResult`: `rows`, jumlah row yang diubah sebuah write, dan id row terakhir yang di-insert di SQLite. Apa yang kamu dapat bergantung pada method yang dipanggil:
+
+- `execute` mengembalikan row dari `select`, atau dari write dengan `returning`.
+- `execute_result` pada write mengembalikan ringkasannya, seperti berapa row yang berubah.
+- `execute_as::<T>()` men-decode setiap row dengan `FromRow`, dan `Row::get` membaca satu kolom sebagai type Rust.
+- `stream(n)` mengembalikan row sebagai stream, `n` sekaligus, dan menahan koneksi sampai stream selesai.
+
+Lihat [Menjalankan query](/guide/running-queries).
+
+## 6. Kembali ke kodemu
+
+Koneksi kembali ke driver, atau ke slot yang di-pin untuk query berikutnya di sebuah transaksi. Ia kembali juga ketika query gagal, dan error query menang atas error saat mengembalikan koneksi. Lalu kodemu mendapat row, struct, atau error-nya.
+
+## Plugin
+
+Plugin menulis ulang tree sebelum langkah 2 dan hasil sesudah langkah 5, seperti di Kysely. Diagram menampilkan kedua langkah itu putus-putus karena mereka berjalan hanya ketika kamu memasang plugin di instance `Kiseri`. Plugin berjalan sesuai urutan pemasangan, dan melihat query id yang sama. Lihat [Plugin](/guide/plugins).
+
+## Yang mengubah alur
+
+- **Future atau stream yang di-drop.** Kalau kamu berhenti meng-await query sebelum selesai, executor tidak mengembalikan koneksi. Ia menyerahkannya ke `abort_query` milik driver, yang membatalkan query sesuai cancel strategy. Dengan feature `tracing`, stream yang di-drop juga mengeluarkan [event](/guide/operations/logging#streams) dengan `outcome="cancelled"`. Lihat [Pembatalan](/guide/operations/cancellation).
+- **Transaksi.** Ia mem-pin satu koneksi dari `begin` sampai `commit`. Setiap query mengambil koneksi itu di langkah 3 dan mengembalikannya di langkah 6, jadi query dalam satu transaksi berjalan satu per satu, sesuai urutan permintaannya. Lihat [Transaksi dan koneksi](/guide/transactions).
+
+## Langkah berikutnya
+
+- [Query builder](/guide/query-builder) membahas langkah 1 dan 2, dan [Menjalankan query](/guide/running-queries) membahas langkah 3 sampai 6.
+- [Driver](/guide/drivers) menjelaskan apa yang dilakukan tiap driver dengan koneksi.

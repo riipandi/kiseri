@@ -1,0 +1,6 @@
+[
+  { "type": "file", "name": "raw-sql", "label": "SQL tulis tangan" },
+  { "type": "file", "name": "sqlx", "label": "SQLx" },
+  { "type": "file", "name": "sea-query", "label": "SeaQuery" },
+  { "type": "file", "name": "diesel", "label": "Diesel" }
+]

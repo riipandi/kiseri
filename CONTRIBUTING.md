@@ -30,7 +30,7 @@ SQLite and Turso are embedded, so `just test` and `just test-sqlite` need nothin
 
 ### The website
 
-The site at <https://riipandi.github.io/kiseri/> is an [Rspress](https://rspress.rs) project in `docsite/`, and its pages are Markdown files in `docsite/docs/`. You need Node.js 22.12 or newer and [pnpm](https://pnpm.io).
+The site at <https://riipandi.github.io/kiseri/> is an [Rspress](https://rspress.rs) project in `docsite/`, and its pages are Markdown files in `docsite/docs/`, in English and in Indonesian. You need Node.js 22.12 or newer and [pnpm](https://pnpm.io).
 
 ```sh
 just docsite-dev        # live-reload server
@@ -39,24 +39,34 @@ just docsite-build      # production build into docsite/doc_build
 
 Code blocks show line numbers, except `text` and `sh` blocks and one-line blocks; add `lineNumbers=false` to a fence to turn them off. A fence's meta can add a title (`toml title="Cargo.toml"`) and mark lines (`rust {3,5-6}`); a comment such as `// [!code error]` marks a line as an error and is removed from the rendered and copied code. Use them where they teach, not on every block.
 
-The Contributing page of the site renders this file (`docsite/docs/0.x/guide/contributing.mdx` imports it), so there is one copy; write its links as absolute URLs, because a relative link to a file outside `docsite/docs/` fails the build.
+The Contributing page of the site renders this file (`docsite/docs/0.x/en/guide/contributing.mdx` imports it), so there is one copy; write its links as absolute URLs, because a relative link to a file outside `docsite/docs/` fails the build.
+
+#### Writing in two languages
+
+Each version folder holds one folder per language: `docsite/docs/0.x/en/` (the default, served without a prefix) and `docsite/docs/0.x/id/` (served under `/id/`). A page keeps the same path in both. A docs change lands in both languages in the same pull request, because the language switcher links the two copies of a page and a missing page is a 404.
+
+- Translate the prose into natural Indonesian, not word for word: sentence case, "kamu" for the reader, and no em dash. Keep code, identifiers, and the common technical terms in English (query builder, migration, driver, dialect, plugin, stream, row, placeholder, schema); "transaction" is "transaksi". "Kiseri" keeps its capital K.
+- A code block is byte-identical to its English block, comments included, so a snippet is run once. Heading anchors stay English: when another page links to a heading, add its English slug to the Indonesian heading (``## Kenapa `and_where` {#why-and_where}``).
+- The release notes page is English only. `docsite/english-only.json` lists such pages: each is served under `/id/` from its English file (`docsite/english-only.ts`), with a short Indonesian notice above it, so there is no Indonesian copy to keep. Do not add `id/releases.md`; the check fails if you do.
+- The landing page text is two modules, `docsite/theme/home-copy/en.ts` and `id.ts`, with the same keys, array lengths, and hrefs. The text of the theme (the header, the mobile menu, the footer, the diagram, Rspress's own labels) is in `docsite/i18n.json`. A link that a theme component draws goes through `useLocalePath()` from `theme/localePath.ts`, since Rspress prefixes only the links in Markdown.
+- `node docsite/scripts/check-locales.mjs` checks that both languages match: the same files, the same code blocks, the same sidebar and nav entries, the English-only pages, no empty sidebar section, and the same home-copy shape. CI runs it before the build.
 
 Mark anything that is not built yet as **Planned**; the site never presents unbuilt API as working. Pushes to `main` that touch `docsite/` deploy the site.
 
-The release notes are a page of the site, `docsite/docs/0.x/releases.md`, and there is no `CHANGELOG.md`. The [Limitations](https://riipandi.github.io/kiseri/guide/limitations) page (`docsite/docs/0.x/guide/limitations.md`) lists what Kiseri cannot do yet; a change that adds or removes a limit edits that page in the same pull request.
+The release notes are a page of the site, `docsite/docs/0.x/en/releases.md`, and there is no `CHANGELOG.md`. The [Limitations](https://riipandi.github.io/kiseri/guide/limitations) page (`docsite/docs/0.x/en/guide/limitations.md`) lists what Kiseri cannot do yet; a change that adds or removes a limit edits that page in the same pull request.
 
-The theme is in `docsite/theme/`. `layout.css` holds the compact and wide widths, and the header button in `WidthToggle.tsx` switches between them (the choice is kept in `localStorage`). `Home.tsx` and `home.css` are the landing page, `SiteFooter.tsx` is the footer, and `releases.css` lays out the release notes. None of it adds a dependency; check a change at 390px, in both widths, and in light and dark.
+The theme is in `docsite/theme/`. `Nav.tsx` is the header (the primary links from `_nav.json`, the search, and the language, display settings, and GitHub buttons; below 769px `MobileMenu.tsx` holds them). `layout.css` holds the compact and wide widths, and the Layout choice in the display menu (`DisplaySettings.tsx`) switches between them on the guide pages (the choice is kept in `localStorage`). `Home.tsx` and `home.css` are the landing page, `SiteFooter.tsx` is the footer, and `releases.css` lays out the release notes. The header and the footer read their links from `_nav.json` and the guide's `_meta.json` (`siteNav.ts`), so a page you add or rename there is in both; neither has a list of links of its own. None of it adds a dependency; check a change at 390px, in both widths, and in light and dark.
 
 #### Adding a version
 
-The docs are versioned: each version is a folder under `docsite/docs/` (today `0.x/`), and `multiVersion` in `docsite/rspress.config.ts` names them. The `default` version is served without a prefix (`/guide/introduction`); every other version is served under its folder name (`/0.x/guide/introduction`). Only `docsite/docs/public/` sits outside the version folders; a page outside them has no valid link from the other versions' switcher or navigation.
+The docs are versioned: each version is a folder under `docsite/docs/` (today `0.x/`) that holds a folder per language (`en/` and `id/`), and `multiVersion` in `docsite/rspress.config.ts` names them. The `default` version is served without a prefix (`/guide/introduction`, and `/id/guide/introduction` in Indonesian); every other version is served under its folder name (`/0.x/guide/introduction`). Only `docsite/docs/public/` sits outside the version folders; a page outside them has no valid link from the other versions' switcher or navigation.
 
 When a new major version ships (for example 1.0):
 
-1. Copy the default folder: `cp -R docsite/docs/0.x docsite/docs/1.x`. The old folder stays as it was, a frozen copy of the docs for that line; fix a mistake in it, but write new content in the new folder.
+1. Copy the default folder: `cp -R docsite/docs/0.x docsite/docs/1.x`, which copies both language folders. The old folder stays as it was, a frozen copy of the docs for that line; fix a mistake in it, but write new content in the new folder.
 2. In `docsite/rspress.config.ts`, add the version and make it the default: `multiVersion: { default: '1.x', versions: ['0.x', '1.x'] }`. The old version's URLs now carry the `/0.x/` prefix, and the unprefixed URLs show the new docs.
-3. Keep the release notes in step: `releases.md` is in each version folder. The new folder's copy is the live one, where `## Unreleased` and new releases go, and the old folder's copy stays as it was. `.github/workflows/release.yml` reads the copy in the default version's folder, so change the `notes=` path there to the new folder.
-4. Build (`just docsite-build`) and open the switcher on a page of each version. Rspress shows its own switcher once there are two versions; until then `docsite/theme/VersionSwitcher.tsx` draws one for a single version and steps aside. In Rspress 2.2.0, the default version's own entry in the switcher drops the first path segment of the current page (`/guide/introduction` becomes `/introduction`), so check that entry; a link crawl over `docsite/doc_build` finds it.
+3. Keep the release notes in step: `releases.md` is in the `en/` folder of each version (the Indonesian page only links to it). The new folder's copy is the live one, where `## Unreleased` and new releases go, and the old folder's copy stays as it was. `.github/workflows/release.yml` reads the English copy in the default version's folder, so change the `notes=` path there to `docsite/docs/1.x/en/releases.md`.
+4. Build (`just docsite-build`) and open the version switcher in the header on a page of each version. `docsite/theme/VersionSwitcher.tsx` draws it for one version or more, with `switchRoute.ts` building each link (Rspress's own switcher is not used; in 2.2.0 its default-version entry drops the first path segment of the current page, `/guide/introduction` becomes `/introduction`). Check every entry; a link crawl over `docsite/doc_build` finds a bad one.
 
 ## Design reference
 
@@ -91,13 +101,13 @@ Examples are crates under `examples/`; `examples/README.md` ("Layout") has the C
 
 - Name the folder `sqlite-<topic>` or `postgres-<topic>`, and the package `example-<folder>`.
 - Give the folder a `README.md` with what it shows, the run command, and a sample of the output.
-- Add the example to the [Examples page](https://riipandi.github.io/kiseri/guide/examples) (`docsite/docs/0.x/guide/examples.md`) and to `examples/README.md`, in the same topic group and with the same one-sentence description, so the two lists agree.
+- Add the example to the [Examples page](https://riipandi.github.io/kiseri/guide/examples) (`docsite/docs/0.x/en/guide/examples.md`) and to `examples/README.md`, in the same topic group and with the same one-sentence description, so the two lists agree.
 - Run `cargo run -p example-<folder>` before you open the pull request.
 
 ## Pull requests
 
 1. Branch from `main`.
-2. Add tests, update the docs the change touches, and add an entry for anything a user can see on the [release notes](https://riipandi.github.io/kiseri/releases) page (`docsite/docs/0.x/releases.md`): under `## Unreleased`, in the area it belongs to, one line that starts with a verb (Add, Change, Fix, Remove). The format is the "Release notes" rule in `.agents/docs/rules.md`.
+2. Add tests, update the docs the change touches, and add an entry for anything a user can see on the [release notes](https://riipandi.github.io/kiseri/releases) page (`docsite/docs/0.x/en/releases.md`): under `## Unreleased`, in the area it belongs to, one line that starts with a verb (Add, Change, Fix, Remove). The format is the "Release notes" rule in `.agents/docs/rules.md`.
 3. Run `just verify`.
 4. Write commits as `type(scope): what changed`, where the type is one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, and the scope is a crate without its prefix (`core`, `sqlite`, `turso`, `postgres`, `cli`).
 5. Open the pull request with the template filled in.

@@ -1,0 +1,194 @@
+---
+title: Tabel
+description: Buat, ubah, dan hapus tabel, pilih tipe data dan nilai default, lihat SQL hasil kompilasi setiap builder, dan jalankan DDL dalam transaksi.
+---
+
+# Tabel
+
+:::warning Belum dirilis
+Schema builder sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
+:::
+
+Snippet memakai `db` dari [ikhtisar](/guide/schema), database SQLite in-memory, dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
+
+## Membuat tabel
+
+`create_table` menerima nama tabel. Setiap kolom ditulis `add_column(name, data_type)`, atau `add_column_with(name, data_type, |column| ...)` ketika butuh opsi seperti `primary_key`, `not_null`, `unique`, atau `references`. Closure menerima column builder dan mengembalikannya.
+
+```rust
+use kiseri::operation_node::OnModifyForeignAction;
+
+db.schema()
+    .create_table("house")
+    .add_column_with("id", "integer", |column| column.primary_key())
+    .add_column_with("name", "text", |column| column.not_null().unique())
+    .execute()
+    .await?;
+
+db.schema()
+    .create_table("wizard")
+    .if_not_exists()
+    .add_column_with("id", "integer", |column| column.primary_key())
+    .add_column_with("first_name", "text", |column| column.not_null())
+    .add_column_with("last_name", "text", |column| column.not_null())
+    .add_column_with("house_id", "integer", |column| {
+        column.references("house.id").on_delete(OnModifyForeignAction::SetNull)
+    })
+    .add_column_with("wand", "text", |column| column.default_to("Holly and phoenix feather"))
+    .execute()
+    .await?;
+```
+
+`references` menerima `table.column`. `on_delete` dan `on_update` menerima `OnModifyForeignAction` (`Cascade`, `NoAction`, `Restrict`, `SetDefault`, `SetNull`) dan hanya masuk akal setelah `references`. Tanpa itu, `compile()` mengembalikan `Error::InvalidColumnDefinition`.
+
+Constraint tingkat tabel adalah `add_primary_key_constraint`, `add_unique_constraint`, `add_check_constraint`, dan `add_foreign_key_constraint`. Masing-masing menerima nama constraint lebih dulu, dan masing-masing punya varian `_with` yang menerima closure untuk opsi seperti `deferrable`. Column builder juga punya `generated_always_as`, `generated_always_as_identity`, `generated_by_default_as_identity`, `stored`, `check`, dan `auto_increment`. `create_table` sendiri menerima `temporary`, `on_commit`, dan `as_`, yang membuat tabel dari sebuah `select`.
+
+## Melihat SQL-nya
+
+`compile()` mengembalikan SQL tanpa menjalankannya, sehingga kamu bisa melihat apa yang dibuat sebuah builder. Postgres dan SQLite berbeda dalam hal kecil, dan dialect `compile_only()` menampilkan keduanya. Contoh ini mencetak bentuk Postgres:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+use kiseri::sql;
+
+let pg = Kiseri::new(PostgresDialect::compile_only());
+
+let query = pg
+    .schema()
+    .create_table("spell")
+    .add_column_with("id", "bigserial", |column| column.primary_key())
+    .add_column_with("name", "varchar(255)", |column| column.not_null())
+    .add_column_with("wizard_id", "integer", |column| column.references("wizard.id"))
+    .add_column_with("learned_at", "timestamptz", |column| {
+        column.default_to(sql::raw("now()")).not_null()
+    })
+    .add_unique_constraint("spell_name_wizard_unique", ["name", "wizard_id"])
+    .compile()?;
+
+println!("{}", query.sql);
+```
+
+```text
+create table "spell" ("id" bigserial primary key, "name" varchar(255) not null, "wizard_id" integer references "wizard" ("id"), "learned_at" timestamptz default now() not null, constraint "spell_name_wizard_unique" unique ("name", "wizard_id"))
+```
+
+Identifier selalu di-quote. Daftar parameter statement schema selalu kosong, karena database tidak meng-bind parameter di DDL. Nilai masuk ke teks SQL, yang penting untuk [nilai default](#defaults).
+
+## Tipe data
+
+Tipe data adalah teks dari daftar tetap: `integer`, `bigint`, `smallint`, `text`, `varchar(255)`, `char(2)`, `boolean`, `real`, `numeric(10, 2)`, `date`, `time`, `timestamp`, `timestamptz`, `serial`, `bigserial`, `uuid`, `json`, `jsonb`, `blob`, `bytea`, dan tipe range Postgres seperti `int4range`. Tipe yang menerima ukuran bisa memakai `(n)`, dan `decimal` serta `numeric` menerima `(precision, scale)`.
+
+Teks lain tidak ditulis ke SQL. `compile()` mengembalikan `Error::InvalidDataType`, yang menangkap typo sebelum database melakukannya:
+
+```rust
+let error = db
+    .schema()
+    .create_table("owl")
+    .add_column("id", "intger")
+    .compile()
+    .unwrap_err();
+println!("{error}");
+```
+
+```text
+invalid data type `intger`
+```
+
+Tipe yang tidak ada di daftar dimasukkan sebagai ekspresi, yang berarti kamu menyatakan bahwa teksnya aman:
+
+```rust
+use kiseri::sql;
+
+let query = pg
+    .schema()
+    .create_table("owl")
+    .add_column("flight", sql::raw("int4range"))
+    .compile()?;
+
+println!("{}", query.sql);
+```
+
+```text
+create table "owl" ("flight" int4range)
+```
+
+## Nilai default {#defaults}
+
+`default_to` menulis nilai ke SQL, karena klausa `default` tidak bisa menerima parameter. Angka dan boolean ditulis apa adanya. Teks di-quote dan di-escape sesuai dialect: SQLite menggandakan `'`, dan Postgres menulis string `E'...'` dengan `\` dan `'` digandakan, yang benar apa pun nilai `standard_conforming_strings`.
+
+```text
+-- SQLite
+create table "wizard" ("wand" text default 'Holly and phoenix feather')
+
+-- Postgres
+create table "wizard" ("wand" text default E'Holly and phoenix feather')
+```
+
+Byte dan float yang bukan bilangan terbatas tidak diterima: `compile()` mengembalikan `Error::InvalidImmediateValue`. Default yang memanggil function, seperti `now()`, adalah ekspresi: `default_to(sql::raw("now()"))`.
+
+## Mengubah tabel
+
+`alter_table` menerima nama tabel, dan setiap method menambahkan satu perubahan. `add_column`, `rename_column`, `drop_column`, dan `rename_to` berjalan di kedua database:
+
+```rust
+db.schema().alter_table("wizard").add_column("owl", "text").execute().await?;
+db.schema().alter_table("wizard").rename_column("owl", "pet").execute().await?;
+db.schema().alter_table("wizard").drop_column("pet").execute().await?;
+db.schema().alter_table("wizard").rename_to("student").execute().await?;
+```
+
+Postgres menjalankan lebih banyak bentuk `alter table` daripada SQLite. Kedua contoh ini dikompilasi untuk kedua dialect, tetapi SQLite menolaknya saat dijalankan, karena tidak punya `alter column` dan tidak bisa menambahkan constraint ke tabel yang sudah ada. Snippet ini dikompilasi untuk Postgres:
+
+```rust
+use kiseri::operation_node::OnModifyForeignAction;
+
+let query = pg
+    .schema()
+    .alter_table("wizard")
+    .alter_column("last_name", |column| column.set_data_type("varchar(40)"))
+    .compile()?;
+println!("{}", query.sql);
+
+let query = pg
+    .schema()
+    .alter_table("wizard")
+    .add_foreign_key_constraint("wizard_house_fk", ["house_id"], "house", ["id"])
+    .on_delete(OnModifyForeignAction::Cascade)
+    .compile()?;
+println!("{}", query.sql);
+```
+
+```text
+alter table "wizard" alter column "last_name" type varchar(40)
+alter table "wizard" add constraint "wizard_house_fk" foreign key ("house_id") references "house" ("id") on delete cascade
+```
+
+`alter_column` menerima closure dengan `set_data_type`, `set_default`, `drop_default`, `set_not_null`, dan `drop_not_null`. Method constraint-nya adalah `add_unique_constraint`, `add_check_constraint`, `add_primary_key_constraint`, `add_foreign_key_constraint`, `drop_constraint`, dan `rename_constraint`. Merantai dua panggilan `add_column` menulis satu statement dengan dua klausa, yang diterima Postgres dan ditolak SQLite, jadi di SQLite jalankan satu perubahan per statement.
+
+## Menghapus tabel
+
+```rust
+db.schema().drop_table("student").if_exists().execute().await?;
+```
+
+`drop_table` menerima `if_exists`, `cascade`, dan `temporary`.
+
+## Dalam transaksi
+
+`schema()` juga ada di handle transaksi, sehingga DDL ikut dalam transaksi. SQLite dan Postgres sama-sama me-rollback DDL bersama transaksinya:
+
+```rust
+use kiseri::Error;
+
+db.transaction().execute(async |trx| {
+    trx.schema()
+        .create_table("artifact")
+        .add_column_with("id", "integer", |column| column.primary_key())
+        .add_column("name", "text")
+        .execute()
+        .await?;
+    Ok::<_, Error>(())
+})
+.await?;
+```

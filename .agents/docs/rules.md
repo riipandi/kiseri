@@ -15,18 +15,18 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | A path, tool, or command | `shape.md` |
 | Findings from reading upstream code (Kysely, SQLx, other prior art) | `research/` |
 | A public item | its rustdoc, and the docsite page that shows it |
-| A user-visible change (API, emitted SQL, CLI) | an entry on the release notes page, `docsite/docs/0.x/releases.md` ("Release notes" below) |
-| Any user-visible change (a feature, a fix, a status change) | the pages of `docsite/docs/` that describe it, in the same change, with every Rust snippet run before it lands |
-| A change that removes or adds a known limit (a feature that lands, a trade-off that changes, a new gap found) | `docsite/docs/0.x/guide/limitations.md`, in the same commit; the page is the one list of what kiseri cannot do, and the release notes only record what changed |
+| A user-visible change (API, emitted SQL, CLI) | an entry on the release notes page, `docsite/docs/0.x/en/releases.md` ("Release notes" below) |
+| Any user-visible change (a feature, a fix, a status change) | the pages of `docsite/docs/` that describe it, in both languages (`en/` and `id/`) in the same change, with every Rust snippet run before it lands; an Indonesian code block is byte-identical to the English one, and `docsite/scripts/check-locales.mjs` fails on a page in one language only |
+| A change that removes or adds a known limit (a feature that lands, a trade-off that changes, a new gap found) | `docsite/docs/0.x/en/guide/limitations.md`, in the same commit; the page is the one list of what kiseri cannot do, and the release notes only record what changed |
 | A CLI command, flag, or config key | `docsite/docs/` (the Rspress site, published to GitHub Pages) and the command's `--help` |
 | Product purpose, users, principles | `PRODUCT.md` |
-| The list of examples (groups and one-sentence descriptions) | `examples/README.md` and `docsite/docs/0.x/guide/examples.md`, changed together in the same commit |
+| The list of examples (groups and one-sentence descriptions) | `examples/README.md` and `docsite/docs/0.x/en/guide/examples.md`, changed together in the same commit |
 | Setup or contribution steps | `CONTRIBUTING.md` (the site's Contributing page renders it; do not copy it) |
 | A new or moved agent document | `index.md` |
 
 ## Release notes
 
-`docsite/docs/0.x/releases.md` is the only record of user-visible changes. A change a user can see adds its entry in the same commit. The folder is the default docs version (`shape.md`, "docsite"); a new default version moves the page and the path in `release.yml`.
+`docsite/docs/0.x/en/releases.md` is the only record of user-visible changes (the Indonesian `id/releases.md` only links to it). A change a user can see adds its entry in the same commit. The folder is the default docs version and language (`shape.md`, "docsite"); a new default version moves the page and the path in `release.yml`.
 
 - **Order.** `## Unreleased` comes first, then the releases from newest to oldest. A release heading is `## vX.Y.Z`, followed by the date in italics on its own line (`_Dec 20, 2026_`). The release workflow reads the section under the tag's heading as the GitHub Release body, so nothing that belongs to a release goes outside its section.
 - **Summary.** Each release opens with one or two plain sentences on what changed for a user, then `Highlights`: three to six one-line bullets, each naming something a user can now do and linking to its guide page. `Unreleased` gets its summary when it is cut.
@@ -36,6 +36,15 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 - **Length.** A release with more than about fifteen entries wraps its areas in `<details><summary>All changes (N)</summary>`, so the summary and highlights stay on screen; keep N equal to the number of entries.
 - **Links.** A link to a guide page is a site path (`/guide/drivers`), which the docsite resolves for the version; the release workflow turns it into an absolute URL for the GitHub Release.
 - **Tone.** Plain words, no marketing, no "we". The same rules as the rest of the human docs apply (the `clarity` skill, sample data from Harry Potter and Dan Brown).
+
+## Docsite languages
+
+The docsite is English (default) and Indonesian (D73). The owner's picks of 2026-12-16 and the plan's decisions are in `architecture.md`; the working rules:
+
+- Every page exists in both `docs/0.x/en/` and `docs/0.x/id/` with the same path; the Indonesian release notes page is a short note that links to the English one.
+- Indonesian prose is natural Indonesian (the `clarity` skill, `references/indonesian.md`): sentence case, "kamu" for the reader, no em dash. Code, identifiers, and the technical terms of a Rust developer stay English (query builder, migration, driver, dialect, plugin, stream, row, placeholder, schema, runtime, commit); "transaction" is "transaksi". "Kiseri" keeps its capital K.
+- A code block is byte-identical in both languages, comments included. A heading that another page links to keeps its English slug in the Indonesian page (`## Heading {#english-slug}`).
+- The landing text is two modules (`theme/home-copy/en.ts`, `id.ts`) and the short theme strings are in `docsite/i18n.json`; a theme link goes through `useLocalePath()`.
 
 ## Dependencies
 
@@ -68,7 +77,7 @@ No emoji in docs or Markdown files (README, the release notes, `.agents/`, skill
 
 - kiseri is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`, `[workspace.package] license`).
 - Kysely is MIT (Copyright (c) 2022 Sami Koskimäki). kiseri follows its structure, not its text; `README.md` credits Kysely in "Acknowledgements". Human docs, rustdoc, and crate descriptions never call kiseri a port of anything (owner, 2026-12-11). Copying a large block verbatim (a test fixture, an introspection query) needs the MIT notice next to it.
-- Human docs (README, the docsite, rustdoc, crate descriptions) may say kiseri feels familiar to Kysely users, and credit Kysely and other reference libraries as inspiration or the source of a concept, in an acknowledgements section. They never call kiseri a port or claim parity with Kysely. One exception: the docsite's comparison section (`docsite/docs/0.x/guide/comparison/`) may compare kiseri with other Rust database libraries (SQLx, SeaQuery, Diesel) and with hand-written SQL on its own drivers (`rusqlite`, `tokio-postgres`) when every fact comes from the library's own README, docs, or source, and the page records the versions and the date it was checked. Everywhere else, reference libraries other than Kysely appear only as inspiration in the acknowledgements (owner, 2026-12-12).
+- Human docs (README, the docsite, rustdoc, crate descriptions) may say kiseri feels familiar to Kysely users, and credit Kysely and other reference libraries as inspiration or the source of a concept, in an acknowledgements section. They never call kiseri a port or claim parity with Kysely. One exception: the docsite's comparison section (`docsite/docs/0.x/en/guide/comparison/`) may compare kiseri with other Rust database libraries (SQLx, SeaQuery, Diesel) and with hand-written SQL on its own drivers (`rusqlite`, `tokio-postgres`) when every fact comes from the library's own README, docs, or source, and the page records the versions and the date it was checked. Everywhere else, reference libraries other than Kysely appear only as inspiration in the acknowledgements (owner, 2026-12-12).
 
 ## Product name
 
