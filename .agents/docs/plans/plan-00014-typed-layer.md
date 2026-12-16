@@ -21,8 +21,8 @@ phases:
       note: kiseri-cli schema/ (types, names, render), the [schema] output key, --output, --stdout; K110 and the P5 record in D72; golden files for SQLite and Postgres, compiled and used; a file it did not write is never overwritten
     - id: 5
       title: Example crate and docsite sync
-      status: pending
-      note: —
+      status: done
+      note: examples/sqlite-typed-queries, the Typed queries guide (index and writes), cli/schema.md, configuration, limitations, roadmap, releases, homepage status, and the four comparison pages; every snippet run in a scratch crate
     - id: 6
       title: Agent docs sync and ledger close
       status: pending

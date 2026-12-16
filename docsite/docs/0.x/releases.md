@@ -17,14 +17,14 @@ Everything here is in the repository and not published yet. You can build querie
 **Highlights**
 
 - Build select, insert, update, and delete queries with joins, functions, window functions, CTEs, upserts, JSON, and merge, and get SQL with bound parameters: [Query builder](/guide/query-builder). Rewrite them with [plugins](/guide/plugins).
-- Run them on SQLite or Postgres and read rows into your own structs: [Running queries](/guide/running-queries).
+- Run them on SQLite or Postgres and read rows into your own structs: [Running queries](/guide/running-queries). Check a filter's value type at compile time with `#[derive(Table)]`, or write the structs from your database: [Typed queries](/guide/typed-queries).
 - Run the Postgres driver on tokio, smol, or any runtime you implement: [Drivers](/guide/drivers).
 - Use transactions and savepoints, stream large results, and cancel a query by dropping it: [Transactions](/guide/transactions).
 - Create and alter tables, read a database's schema, and run migrations from SQL or Rust: [Migrations](/guide/migrations).
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (132)</summary>
+<summary>All changes (136)</summary>
 
 **General**
 
@@ -103,6 +103,9 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `returning_expr` on the insert, update, delete, and merge builders, which takes aliased expressions as `select_expr` does. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add the nodes `MergeQueryNode`, `MergeWhenNode`, `MergeMatch`, and `MergeAction`, `RootNode::Merge`, `JoinType::Using`, and `Clause::MergeInto`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Make `WithSchema` and `CamelCase` rewrite a merge query. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `#[derive(Table)]` (feature `macros`), which gives a struct handles for its table and columns (`Wizard::TABLE`, `Wizard::FIRST_NAME`) that every builder takes in place of a name, and reads rows as `FromRow` does. See [Typed queries](/guide/typed-queries). ([#50](https://github.com/riipandi/kiseri/pull/50))
+- Add a typed filter: with a column handle on the left, `and_where`, `set`, and the join shorthands accept only values of the column's type, and `and_where_ref` and the joins check that two handles hold the same type, so a nullable key meets the key it points at. A string on the left takes any value, as before. ([#50](https://github.com/riipandi/kiseri/pull/50))
+- Add the `New<Name>` and `<Name>Patch` structs of `#[derive(Table)]`, `UpdateQueryBuilder::set_from`, and the attributes `generated`, `db_default`, and `updatable`; `insert_into`, `update_table`, `delete_from`, and `merge_into` take a handle or a name. `IntoRow` and `IntoAssignments` are the traits behind them. See [Insert and update structs](/guide/typed-queries/writes). ([#50](https://github.com/riipandi/kiseri/pull/50))
 
 **Schema and migrations**
 
@@ -139,6 +142,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add a hand-off of Rust migrations to the command in `[migrations] runner`: a binary of yours that calls `kiseri_cli::run(kiseri::migrations!("migrations"), kiseri::seeds!("seeds"))`. ([#14](https://github.com/riipandi/kiseri/pull/14))
 - Add Rust seeds: `seed:create --rust` writes one, `seed:run` and the `--seed` flags of `migration:run` and `migration:fresh` go to `[migrations] runner` when the seeds folder holds an `.rs` file, and `kiseri_cli::run(migrations, seeds)` takes the embedded seeds beside the migrations (pass `Vec::new()` for none). See [Seeds](/guide/cli/seeds#rust-seeds). ([#46](https://github.com/riipandi/kiseri/pull/46), [#47](https://github.com/riipandi/kiseri/pull/47))
 - Add `kiseri-cli` as a library (`Cli`, `Command`, `MigrationCommand`, `SeedCommand`, `DatabaseCommand`, `GlobalArgs`, `Context`, `execute`, `run`, `CliError`), so your own clap CLI can `#[command(flatten)]` its commands. ([#14](https://github.com/riipandi/kiseri/pull/14))
+- Add `kiseri schema:generate`, which writes a `#[derive(Table)]` struct for every table and view of the database to `[schema] output` (default `src/schema.rs`), `--output <file>`, or stdout (`--stdout`). See [Schema commands](/guide/cli/schema). ([#50](https://github.com/riipandi/kiseri/pull/50))
 
 **SQLite**
 

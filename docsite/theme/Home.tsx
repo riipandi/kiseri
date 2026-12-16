@@ -69,8 +69,9 @@ const status = [
   ['Works', 'Plugins: schema, camelCase, JSON parsing, and duplicate joins, or your own', '/guide/plugins'],
   ['Works', 'Drivers: transactions, streams, cancellation, FromRow', '/guide/running-queries'],
   ['Works', 'Schema builders and migrations', '/guide/migrations'],
+  ['Works', 'Typed queries: table handles, insert and update structs, and schema:generate', '/guide/typed-queries'],
   ['Works', 'The kiseri command', '/guide/cli'],
-  ['Planned', 'Turso and libSQL drivers, a typed layer', '/guide/roadmap'],
+  ['Planned', 'Turso and libSQL drivers', '/guide/roadmap'],
   ['Limits', 'What Kiseri does not do yet, and the trade-offs it makes on purpose', '/guide/limitations'],
 ] as const;
 

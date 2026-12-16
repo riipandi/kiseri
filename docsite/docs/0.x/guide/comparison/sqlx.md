@@ -7,7 +7,7 @@ description: How Kiseri compares with SQLx, a toolkit for handwritten SQL checke
 
 SQLx is a released toolkit for handwritten SQL, optionally checked by macros, and it includes its own drivers and pool. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
+Kiseri is unreleased, so its column describes the repository on 2026-12-16, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
 
 Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
@@ -17,7 +17,7 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 | --- | --- | --- |
 | Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | Handwritten SQL, optionally checked by macros. Its `QueryBuilder` appends text and binds values |
 | How a query is written | Method chains with string table and column names | SQL strings, values bound with `bind` |
-| Compile-time checking | None in the untyped builder. An optional typed layer is planned | `query!` macros check SQL against a development database or an offline cache |
+| Compile-time checking | Optional: `#[derive(Table)]` handles check a filter's value type and the two sides of a join. The string builder is unchecked, and no result type is inferred from the columns you select | `query!` macros check SQL against a development database or an offline cache |
 | Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | The `Any` driver picks the database from the URL scheme. Otherwise each database has its own types |
 | Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | `&'static str` only. Dynamic text needs `AssertSqlSafe` |
 | The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. [Plugins](/guide/plugins) rewrite it before it compiles | No tree: `QueryBuilder` holds a `String` and its arguments |
@@ -50,4 +50,4 @@ Checked on 2026-12-12:
 
 - SQLx 0.9.1: [crates.io](https://crates.io/crates/sqlx), the [README](https://github.com/transact-rs/sqlx), the [`sqlx-cli` README](https://github.com/transact-rs/sqlx/blob/main/sqlx-cli/README.md), and the source of `QueryBuilder` and `SqlSafeStr` in `sqlx-core`. [Docs](https://docs.rs/sqlx/0.9.1/sqlx/).
 
-The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-16 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

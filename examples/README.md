@@ -28,6 +28,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | Folder | What it shows | Database |
 | --- | --- | --- |
 | [`sqlite-from-row`](sqlite-from-row/README.md) | Decode rows into your own structs with `#[derive(FromRow)]` and its field attributes. | SQLite |
+| [`sqlite-typed-queries`](sqlite-typed-queries/README.md) | Query through `#[derive(Table)]` handles that check a filter's value type, join over them, and insert and update through the generated structs. | SQLite |
 | [`sqlite-value-types`](sqlite-value-types/README.md) | Store JSON, UUID, and date and time values, and read them back as Rust types. | SQLite |
 
 ## Transactions and streaming

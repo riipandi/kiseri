@@ -170,6 +170,7 @@ Three flags work on every command, before or after its name.
 | [`database:create`](/guide/cli/database#databasecreate) | Create the database the URL names |
 | [`database:drop`](/guide/cli/database#databasedrop) | Drop it |
 | [`database:reset`](/guide/cli/database#databasereset) | Drop it, create it again, and run every migration |
+| [`schema:generate`](/guide/cli/schema#schemagenerate) | Write a `Table` struct for every table and view of the database |
 | [`sql <query>`](/guide/cli/sql) | Run one statement and print the result |
 
 ## Known limits
