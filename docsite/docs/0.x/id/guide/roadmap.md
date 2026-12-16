@@ -14,7 +14,7 @@ Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah 
 5. **Permukaan query yang lebih luas.** Selesai, belum dirilis. Join dengan beberapa kondisi dan lateral join, function, aggregate, window function dan `case`, set operation, common table expression, `on_conflict`, JSON path dan helper, `merge_into` di Postgres, dan [plugin](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). Lihat [query builder](/guide/query-builder) dan [batasan](/guide/limitations).
 6. **Lapisan bertype yang opsional.** Selesai, belum dirilis. `#[derive(Table)]` memberi handle tabel dan kolom yang memeriksa type nilai filter dan join, struct `New` dan `Patch` untuk insert dan update, dan `kiseri schema:generate` menulis struct dari databasemu. Query builder tanpa type tetap lengkap dengan sendirinya. Lihat [typed query](/guide/typed-queries) dan [perintah schema](/guide/cli/schema).
 
-## Dukungan database
+## Dukungan database {#database-support}
 
 v0.1.0 mendukung SQLite dan Postgres. Database lain menyusul, satu rilis demi satu rilis:
 

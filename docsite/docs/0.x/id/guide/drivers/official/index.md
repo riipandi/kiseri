@@ -26,4 +26,4 @@ Setiap driver resmi adalah crate yang memuat dialect sebuah database beserta dri
 
 Kedua driver menjalankan conformance suite yang sama, jadi query, transaksi, stream, pembatalan, dan migration berperilaku sama di mana pun tabel tidak menyebut perbedaan. Setiap perbedaan di dalamnya disengaja, dan [Membuat driver sendiri](/guide/drivers/building/testing) menunjukkan bagaimana suite mencatatnya.
 
-Turso dan libSQL [direncanakan](/guide/drivers/official/turso).
+Turso dan libSQL [direncanakan untuk v0.2.0](/guide/drivers/official/turso).

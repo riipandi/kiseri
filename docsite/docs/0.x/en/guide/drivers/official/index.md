@@ -26,4 +26,4 @@ Each official driver is a crate that holds a database's dialect and its driver. 
 
 Both drivers run the same conformance suite, so a query, a transaction, a stream, a cancellation, and a migration behave the same wherever the table does not name a difference. Each difference in it is a deliberate one, and [Building your driver](/guide/drivers/building/testing) shows how the suite records them.
 
-Turso and libSQL are [planned](/guide/drivers/official/turso).
+Turso and libSQL are [planned for v0.2.0](/guide/drivers/official/turso).

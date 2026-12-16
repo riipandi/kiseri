@@ -27,9 +27,9 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 
 | | Kiseri (belum dirilis) | SeaQuery |
 | --- | --- | --- |
-| Database | SQLite dan Postgres sudah jalan. Turso dan libSQL direncanakan | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
+| Database | SQLite dan Postgres sudah jalan. Turso dan libSQL direncanakan untuk v0.2.0, lainnya di [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
 | Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect-nya dan driver di balik feature `driver` yang aktif secara default: `kiseri-sqlite` di atas `rusqlite`, dan `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri. Driver Turso dan libSQL direncanakan | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect-nya dan driver di balik feature `driver` yang aktif secara default: `kiseri-sqlite` di atas `rusqlite`, dan `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri. Driver Turso dan libSQL direncanakan untuk v0.2.0, lainnya di [roadmap](/guide/roadmap#database-support) | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Tidak ada di SeaQuery. SeaORM memetakan row ke entity |
 
 ## Migration dan tooling

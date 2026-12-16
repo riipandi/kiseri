@@ -13,8 +13,8 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)` at
 | --- | --- | --- | --- |
 | SQLite | `kiseri-sqlite` | `rusqlite`, dengan SQLite yang dibundel | Jalan |
 | Postgres | `kiseri-postgres` | `tokio-postgres`, di tokio atau smol atau runtime milikmu | Jalan |
-| Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan: belum ada API |
-| Turso Cloud (jarak jauh) | `kiseri-libsql` | `libsql` | Direncanakan: belum ada API |
+| Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan untuk v0.2.0: belum ada API |
+| Turso Cloud (jarak jauh) | `kiseri-libsql` | `libsql` | Direncanakan untuk v0.2.0: belum ada API |
 
 :::warning Belum dirilis
 Kedua driver sudah berjalan di repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).

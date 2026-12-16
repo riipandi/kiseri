@@ -17,21 +17,21 @@ Kiseri belum dirilis sampai v0.1.0. Query builder, dialect SQLite dan Postgres, 
 
 - Developer Rust yang ingin menulis query berbentuk SQL tanpa menyambung string dan tanpa ORM.
 - Tim yang sudah mengenal [Kysely](https://github.com/kysely-org/kysely): builder-nya terasa familiar, hanya saja di layanan Rust.
-- Proyek yang berjalan di lebih dari satu database (SQLite, Turso, libSQL, atau Postgres) dan butuh satu query yang dikompilasi untuk masing-masing.
+- Proyek yang berjalan di lebih dari satu database (saat ini SQLite atau Postgres, dan lainnya ada di [roadmap](/guide/roadmap#database-support)) dan butuh satu query yang dikompilasi untuk masing-masing.
 
 ## Prinsip
 
 - **Nama yang familiar.** Method builder memakai nama yang sudah kamu kenal dari SQL dan Kysely, dalam snake_case: `select_from`, `inner_join`, `on_conflict`. Perbedaan yang disengaja punya alasan, dan alasannya dicatat.
 - **SQL tetap terlihat.** Setiap query bisa dikompilasi dan diperiksa tanpa database. Tidak ada query implisit, lazy loading, atau identity map.
 - **Aman sejak desain.** Nilai selalu di-bind sebagai parameter dan identifier selalu di-quote. Raw SQL tersedia, dan namanya sudah menyatakan itu.
-- **Dialect adalah plugin, bukan fork.** Satu query tree dikompilasi ke SQLite, Turso, dan Postgres. Menambah driver tidak pernah berarti menyalin compiler.
+- **Dialect adalah plugin, bukan fork.** Satu query tree dikompilasi ke setiap dialect: saat ini SQLite dan Postgres, berikutnya Turso dan libSQL. Menambah driver tidak pernah berarti menyalin compiler.
 - **Tanpa tipe tetap bisa, bertipe itu opsional.** Builder dinamis sudah lengkap dengan sendirinya. Lapisan bertipe, yaitu struct `#[derive(Table)]` yang kamu tulis atau buat dari schema, memeriksa tipe nilai sebuah filter dan membangun query yang sama. Lihat [Typed query](/guide/typed-queries).
 
 ## Yang tidak dilakukan Kiseri
 
 - Kiseri bukan ORM: tidak ada relasi, pelacakan perubahan, atau siklus hidup model.
 - Kiseri tidak memeriksa string SQL tulis tangan saat kompilasi.
-- Kiseri tidak menargetkan server database selain SQLite, Turso, dan Postgres sebelum ketiganya lengkap.
+- Kiseri belum mendukung database selain SQLite dan Postgres. [Roadmap](/guide/roadmap#database-support) menetapkan target rilis untuk tiap database berikutnya.
 
 ## Ucapan terima kasih
 

@@ -26,7 +26,7 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 
 | | Kiseri (unreleased) | Diesel |
 | --- | --- | --- |
-| Databases | SQLite and Postgres run today. Turso and libSQL are planned | PostgreSQL, MySQL, SQLite, MariaDB |
+| Databases | SQLite and Postgres run today. Turso and libSQL are planned for v0.2.0, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
 | Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
 | Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own. Turso and libSQL drivers are planned | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `Queryable`, `Selectable`, and `QueryableByName` derives |

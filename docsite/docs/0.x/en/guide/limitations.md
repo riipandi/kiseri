@@ -27,7 +27,7 @@ A version below the minimum is unsupported and untested. The builder still write
 
 ## Databases
 
-- **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet, and there is no MySQL or MSSQL dialect.
+- **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet (planned for v0.2.0), and MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
 

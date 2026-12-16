@@ -17,21 +17,21 @@ Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres di
 
 - Rust developers who want to write SQL-shaped queries without string concatenation and without an ORM.
 - Teams that already know [Kysely](https://github.com/kysely-org/kysely): the builder should feel familiar to them, in a Rust service.
-- Projects that run on more than one database (SQLite, Turso, libSQL, or Postgres) and need one query to compile for each.
+- Projects that run on more than one database (SQLite or Postgres today, with more on the [roadmap](/guide/roadmap#database-support)) and need one query to compile for each.
 
 ## Principles
 
 - **Familiar names.** Builder methods keep the names you know from SQL and from Kysely, in snake_case: `select_from`, `inner_join`, `on_conflict`. A deliberate difference has a reason, and the reason is written down.
 - **SQL stays visible.** Every query can be compiled and inspected without a database. There are no implicit queries, lazy loading, or identity maps.
 - **Safe by construction.** Values are always bound as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.
-- **Dialects are plugins, not forks.** One query tree compiles to SQLite, Turso, and Postgres. Adding a driver never means copying the compiler.
+- **Dialects are plugins, not forks.** One query tree compiles to every dialect: SQLite and Postgres today, Turso and libSQL next. Adding a driver never means copying the compiler.
 - **Untyped works, typed is opt-in.** The dynamic builder is complete on its own. The typed layer, `#[derive(Table)]` structs that you write or generate from the schema, checks a filter's value type and builds the same queries. See [Typed queries](/guide/typed-queries).
 
 ## What it will not do
 
 - It is not an ORM: no relations, change tracking, or model lifecycles.
 - It does not check handwritten SQL strings at compile time.
-- It does not target database servers other than SQLite, Turso, and Postgres until those three are complete.
+- It does not support databases beyond SQLite and Postgres yet. The [roadmap](/guide/roadmap#database-support) sets the release each next one targets.
 
 ## Acknowledgements
 

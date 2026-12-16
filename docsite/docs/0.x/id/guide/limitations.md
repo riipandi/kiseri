@@ -27,7 +27,7 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 
 ## Database
 
-- **Hanya SQLite dan PostgreSQL.** Crate driver Turso dan libSQL belum punya API, dan tidak ada dialect MySQL atau MSSQL.
+- **Hanya SQLite dan PostgreSQL.** Crate driver Turso dan libSQL belum punya API (direncanakan untuk v0.2.0), dan MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Beberapa type Postgres tidak bisa di-decode.** Kolom dengan type yang tidak bisa dipegang `Value`, seperti array, interval, atau alamat jaringan, membuat row gagal dengan `Error::Decode`. Teks tidak bisa di-bind ke kolom `numeric`. Lihat [Decoding nilai](/guide/drivers/official/postgres#decoding-values).
 
