@@ -1,0 +1,7 @@
+[
+  { "type": "file", "name": "writes", "label": "Insert, update, delete, merge" },
+  { "type": "file", "name": "joins", "label": "Joins" },
+  { "type": "file", "name": "select", "label": "Subqueries and set operations" },
+  { "type": "file", "name": "expressions", "label": "Expressions and JSON" },
+  { "type": "file", "name": "raw-sql", "label": "Raw SQL" }
+]

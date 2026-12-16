@@ -34,7 +34,7 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 | [`sqlite-filtering-and-sorting`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-filtering-and-sorting/src/main.rs) | Filter with `and_where`, sort, page with `limit` and `offset`, and fetch a single row. | SQLite | [Query builder](/guide/query-builder) |
 | [`sqlite-joins`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-joins/src/main.rs) | Join tables with aliases, keep unmatched rows with a left join, and group with `having`. | SQLite | [Query builder](/guide/query-builder) |
 | [`sqlite-insert-update-delete`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-insert-update-delete/src/main.rs) | Write rows, get generated values back with `returning`, and read the counts a write reports. | SQLite | [Running queries](/guide/running-queries/execute#write-results) |
-| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Choose the right way to write raw SQL, and bind or quote anything that comes from outside. | SQLite | [Query builder](/guide/query-builder#raw-sql) |
+| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Choose the right way to write raw SQL, and bind or quote anything that comes from outside. | SQLite | [Query builder](/guide/query-builder/raw-sql) |
 
 ## Rows and types
 
