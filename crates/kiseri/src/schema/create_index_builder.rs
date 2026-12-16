@@ -147,7 +147,7 @@ impl CreateIndexBuilder {
     ///
     /// Since v0.1.0.
     pub fn columns(mut self, columns: impl IntoNames) -> Self {
-        for column in columns.into_names() {
+        for column in columns.into_bare_names() {
             if let Some(column) = keep(&mut self.error, parse_ordered_column_name(&column)) {
                 self.node.columns.push(column);
             }

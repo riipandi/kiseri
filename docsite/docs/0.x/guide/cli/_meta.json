@@ -3,6 +3,7 @@
   { "type": "file", "name": "migrations", "label": "Migration commands" },
   { "type": "file", "name": "seeds", "label": "Seeds" },
   { "type": "file", "name": "database", "label": "Database commands" },
+  { "type": "file", "name": "schema", "label": "Schema commands" },
   { "type": "file", "name": "sql", "label": "The sql command" },
   { "type": "file", "name": "completions", "label": "Completions and exit codes" },
   { "type": "file", "name": "embedding", "label": "Embedding and features" }

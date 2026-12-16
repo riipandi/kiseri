@@ -25,7 +25,7 @@ Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres di
 - **SQL stays visible.** Every query can be compiled and inspected without a database. There are no implicit queries, lazy loading, or identity maps.
 - **Safe by construction.** Values are always bound as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.
 - **Dialects are plugins, not forks.** One query tree compiles to SQLite, Turso, and Postgres. Adding a driver never means copying the compiler.
-- **Untyped works, typed is opt-in.** The dynamic builder is complete on its own. A typed layer generated from the schema comes later and builds the same queries.
+- **Untyped works, typed is opt-in.** The dynamic builder is complete on its own. The typed layer, `#[derive(Table)]` structs that you write or generate from the schema, checks a filter's value type and builds the same queries. See [Typed queries](/guide/typed-queries).
 
 ## What it will not do
 

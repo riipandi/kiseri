@@ -29,6 +29,9 @@ runner = "cargo run --bin migrate --"
 
 [seeds]
 dir = "seeds"
+
+[schema]
+output = "src/schema.rs"
 ```
 
 | Key | Default | Meaning |
@@ -40,6 +43,7 @@ dir = "seeds"
 | `[migrations] allow_unordered` | `false` | Accept a pending migration that sorts before an applied one, as `--allow-unordered` does |
 | `[migrations] runner` | none | The command that runs [Rust migrations](/guide/cli/migrations#rust-migrations) |
 | `[seeds] dir` | `seeds` | The folder of seed files |
+| `[schema] output` | `src/schema.rs` | The file [`schema:generate`](/guide/cli/schema) writes |
 
 An unknown key is an error, so a typo such as `databse_url` never silently falls back to a default. A parse error names the line and the kind of the problem (`line 2: unknown field`), and never prints the line or any value from it, which could be the connection URL.
 

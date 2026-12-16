@@ -17,7 +17,7 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 | --- | --- | --- |
 | Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | ORM and query builder with a typed DSL |
 | How a query is written | Method chains with string table and column names | `users::table.filter(...)` over a generated schema module |
-| Compile-time checking | None in the untyped builder. An optional typed layer is planned | The compiler checks queries and result types against your schema |
+| Compile-time checking | Optional: `#[derive(Table)]` handles check a filter's value type and the two sides of a join. The string builder is unchecked, and no result type is inferred from the columns you select | The compiler checks queries and result types against your schema |
 | Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | `#[derive(MultiConnection)]` makes an enum of connections to different databases. Otherwise the backend is a type |
 | Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | `sql_query`, with values bound through `bind` |
 | The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. [Plugins](/guide/plugins) rewrite it before it compiles | Extended through traits, including third-party backends |
@@ -42,7 +42,7 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 
 ## When Diesel is the better choice
 
-Pick Diesel when you want the compiler to check queries against your schema, together with a migration tool and a CLI that prints that schema. It is an ORM-style toolkit, and its typed DSL rejects a wrong column or type before the program runs. That precision costs a generated schema module and a type-heavy API. Kiseri starts from the opposite end: an untyped builder that is complete on its own, with a typed layer generated from the schema planned for later and building the same queries.
+Pick Diesel when you want the compiler to check queries against your schema, together with a migration tool and a CLI that prints that schema. It is an ORM-style toolkit, and its typed DSL rejects a wrong column or type before the program runs. That precision costs a generated schema module and a type-heavy API. Kiseri starts from the opposite end: an untyped builder that is complete on its own, with an optional typed layer, written from your database by `kiseri schema:generate`, that checks a filter's value type and builds the same queries.
 
 ## Sources
 

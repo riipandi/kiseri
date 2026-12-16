@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-16T18:30:00+07:00
+updated: 2026-12-16T21:55:01+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,14 +14,14 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K104), decision records (D1 to D71) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K111), decision records (D1 to D72) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
 | Path | What it holds |
 | --- | --- |
 | `plans/plan-00015-docsite-indonesian-locale.md` | awaiting-approval (2026-12-16): the docsite in English (default, URLs unchanged) and Indonesian (`/id/`) through Rspress i18n: pages move to `docs/0.x/<lang>/`, theme text from `i18n.json` and per-language landing copy, every page translated with identical code blocks, a CI parity check; open picks O1 (browser redirect), O2 (Indonesian release notes), O3 (coverage). |
-| `plans/plan-00014-typed-layer.md` | awaiting-approval (2026-12-16): roadmap Phase 5, the typed layer: `#[derive(Table)]` with typed column handles (`Wizard::NAME`) over the existing builders, a typed `and_where`, `New<Name>` and `<Name>Patch` for inserts and `set_from`, and `kiseri schema:generate` from the introspector; owner picks T1 to T8 decided 2026-12-16, ships in v0.1.0. |
+| `archive/plan-00014-typed-layer.md` | done (2026-12-16, final validation green): roadmap Phase 5, the typed layer: `#[derive(Table)]` with typed column handles (`Wizard::NAME`) over the existing builders, a typed `and_where`, `New<Name>` and `<Name>Patch` for inserts and `set_from`, and `kiseri schema:generate` from the introspector; owner picks T1 to T15; recorded as K105 to K109, K111, and D72; ships in v0.1.0. |
 | `archive/plan-00013-parked-roadmap-items.md` | done (2026-12-16, final validation green): the parked roadmap items RI-2 (a dropped stream emits a `cancelled` event, D22, K104) and RI-6 (Rust seeds: `Seed`, `seeds!`, `kiseri_cli::run(migrations, seeds)`, D71); picks Q1 to Q3 decided 2026-12-15, RI-7 (Windows) deferred. |
 | `archive/plan-00012-surface-parity.md` | done (2026-12-16, final validation green): roadmap Phase 4, Kysely's everyday surface (aliased expressions, join callbacks, functions and windows, case, set operations, CTEs, on conflict, JSON, plugins, merge, transaction settings) in twelve phases on one pull request (#41); owner picks Q1 to Q9 decided 2026-12-15, RI-1 and RI-5 folded in; recorded as K74 to K103 and D69. |
 | `archive/plan-00007-open-issue-items.md` | done (2026-12-15; phase 4 moved to plan-00008): settled the open items of issues 1, 2, and 4 (unary minus spacing, decode error text, dead SQLite worker cancel threads, `DatabaseMetadataOptions::migration_table`, hot-path timings with `just bench`); final validation green. |
@@ -41,9 +41,11 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 4 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012); RI-1 to RI-6 landed (RI-2 and RI-6 by plan-00013); RI-7 is parked. |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 5 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012; Phase 5, the typed layer, by plan-00014); RI-1 to RI-6 landed (RI-2 and RI-6 by plan-00013); RI-7 is parked. |
+| `roadmap/roadmap-00002-database-drivers.md` | Databases to support later, recorded before research (2026-12-16): DR-1 Neon, DR-2 DuckDB, DR-3 ClickHouse, DR-4 MariaDB, DR-5 MySQL (SQLx as the reference), DR-6 MSSQL; all parked until researched and picked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), the Postgres prepare round trip resolved (plan-00011 phase 1, D68), one item open with a trigger (the SQLite copy of values of 1 MiB and up, measured by `just bench`, numbers in the file). Open. |
-| `handover/handover-00011-surface-parity.md` | done: what plan-00012 phases 10 to 12 landed (the docsite check, D69 and the accepted gaps, the final validation and the security review), the ledger moves, and the traps (the guide is still one page; merge needs Postgres 17 for three features; `just test-pg` needs `DATABASE_URL` exported). |
+| `handover/handover-00012-typed-layer.md` | done: what plan-00014 phase 6 and the merges of #51 and #52 landed (D72 in full, T15, K111 after the K110 clash, the adapted `schema:generate` flags, the corrected conformance counts), the ledger moves, and the traps (the release notes count after a merge, K-row IDs across branches, `git grep`). |
+| `archive/handover-00011-surface-parity.md` | done, superseded by handover-00012: what plan-00012 phases 10 to 12 landed (the docsite check, D69 and the accepted gaps, the final validation and the security review), the ledger moves, and the traps (the guide is still one page; merge needs Postgres 17 for three features; `just test-pg` needs `DATABASE_URL` exported). |
 | `archive/handover-00010-docsite-revamp.md` | done, superseded by handover-00011: what plan-00010 landed per commit (versioned docs, release notes in place of `CHANGELOG.md`, the width toggle, the landing page, a Limitations page, the README revamp), the ledger moves, and the traps (the default version's switcher entry drops a path segment; Rspress lists h3 and h4 in the outline; `theme/` is not type-checked). |
 | `archive/handover-00009-runtime-agnostic-postgres.md` | partial, superseded by handover-00010 (plan-00008 is archived and done; issue-00002 and issue-00007 stay open): what plan-00008 phases 5 to 7 landed per commit (the conformance suite on smol, the docsite and READMEs, D67, K73), the ledger moves (RI-3 and RI-4 landed, handover-00008 archived), open threads (phase 8, the final validation; issue-00002 and issue-00007; the untested live TLS handshake), and the traps (a raw client on the smol thread needs the background runtime; a runtime-gated test breaks `just hack`). |
 | `archive/handover-00008-and-where-and-kebab-markers.md` | partial, superseded by handover-00009 (plan-00009 is archived and done): what plan-00009 landed per commit (phases 1 to 4: `and_where` and the kebab-case markers, K72, D8, D37), the ledger moves, and the traps (the stale-name grep matches the new names; `grep` skips hidden directories; markers are lowercase). |

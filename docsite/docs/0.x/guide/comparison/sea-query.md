@@ -17,7 +17,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 | --- | --- | --- |
 | Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | Query builder that makes an AST. The base of SeaORM |
 | How a query is written | Method chains with string table and column names | Method chains with `Expr`, and strings or `Iden` types for names |
-| Compile-time checking | None in the untyped builder. An optional typed layer is planned | Dynamic by design: statements are assembled at runtime |
+| Compile-time checking | Optional: `#[derive(Table)]` handles check a filter's value type and the two sides of a join. The string builder is unchecked, and no result type is inferred from the columns you select | Dynamic by design: statements are assembled at runtime |
 | Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | Statements are backend-neutral: pass a `PostgresQueryBuilder` or another backend to `build` |
 | Filter method | `and_where`, and a second call joins with `and`. See [Why `and_where`](/guide/query-builder#why-and_where) | `and_where`, which also joins with `and` |
 | Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | Custom expressions with `Expr::cust_with_values`, and a `raw_query!` macro with named parameters |

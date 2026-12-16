@@ -33,7 +33,7 @@ kiseri-sqlite = { path = "../kiseri-sqlite", default-features = false }
 json = ["dep:serde_json"]
 uuid = ["dep:uuid"]
 jiff = ["dep:jiff"]
-# Re-exports `#[derive(FromRow)]` and `migrations!`; the `json` field attribute of the derive also needs the
+# Re-exports `#[derive(FromRow)]`, `#[derive(Table)]`, and `migrations!`; the `json` field attribute of the derive also needs the
 # `json` feature.
 macros = ["dep:kiseri-macros"]
 # One `tracing` event per executed query (`kiseri::query` target); parameters only with `Kiseri::log_parameters`.

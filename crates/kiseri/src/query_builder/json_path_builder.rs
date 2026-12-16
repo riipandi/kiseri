@@ -144,6 +144,8 @@ impl From<JsonPathBuilder> for Expression {
 }
 
 impl IntoReference for JsonPathBuilder {
+    type Operand = crate::table::Untyped;
+
     fn into_reference(self) -> Result<ExpressionNode> {
         Expression::from(self).into_node()
     }

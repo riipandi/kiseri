@@ -2,11 +2,13 @@
 
 use super::{QueryContext, keep};
 use crate::operation_node::{ExpressionNode, OnConflictNode, WhereNode};
-use crate::parser::binary_operation_parser::{and_condition, parse_referential_comparison, parse_value_comparison};
+use crate::parser::binary_operation_parser::{
+    and_condition, parse_typed_referential_comparison, parse_typed_value_comparison,
+};
 use crate::parser::identifier;
 use crate::parser::reference_parser::{IntoNames, IntoReference, parse_column_name};
-use crate::parser::update_set_parser::parse_update;
-use crate::parser::value_parser::IntoOperand;
+use crate::parser::update_set_parser::{parse_expression_update, parse_update};
+use crate::table::{ComparableWith, OperandFor};
 use crate::{Error, Expression, ExpressionBuilder, Op, Result};
 
 /// Builds the `on conflict` clause of an insert, in the closure that
@@ -79,7 +81,7 @@ impl OnConflictBuilder {
     pub fn columns(mut self, columns: impl IntoNames) -> Self {
         self.node
             .columns
-            .extend(columns.into_names().iter().map(|name| parse_column_name(name)));
+            .extend(columns.into_bare_names().iter().map(|name| parse_column_name(name)));
         self
     }
 
@@ -109,13 +111,13 @@ impl OnConflictBuilder {
     /// [`and_where`](super::SelectQueryBuilder::and_where).
     ///
     /// Since v0.1.0.
-    pub fn and_where(
+    pub fn and_where<L: IntoReference>(
         self,
-        lhs: impl IntoReference,
+        lhs: L,
         op: impl TryInto<Op, Error: Into<Error>>,
-        rhs: impl IntoOperand,
+        rhs: impl OperandFor<L::Operand>,
     ) -> Self {
-        let condition = parse_value_comparison(lhs, op, rhs);
+        let condition = parse_typed_value_comparison(lhs, op, rhs);
         self.push_where(condition)
     }
 
@@ -124,13 +126,16 @@ impl OnConflictBuilder {
     /// [`and_where`](Self::and_where).
     ///
     /// Since v0.1.0.
-    pub fn and_where_ref(
+    pub fn and_where_ref<L: IntoReference, R: IntoReference>(
         self,
-        lhs: impl IntoReference,
+        lhs: L,
         op: impl TryInto<Op, Error: Into<Error>>,
-        rhs: impl IntoReference,
-    ) -> Self {
-        let condition = parse_referential_comparison(lhs, op, rhs);
+        rhs: R,
+    ) -> Self
+    where
+        R::Operand: ComparableWith<L::Operand>,
+    {
+        let condition = parse_typed_referential_comparison(lhs, op, rhs);
         self.push_where(condition)
     }
 
@@ -180,7 +185,7 @@ impl OnConflictBuilder {
     /// [`UpdateQueryBuilder::set`](super::UpdateQueryBuilder::set).
     ///
     /// Since v0.1.0.
-    pub fn set(mut self, column: impl IntoReference, value: impl IntoOperand) -> Self {
+    pub fn set<C: IntoReference>(mut self, column: C, value: impl OperandFor<C::Operand>) -> Self {
         if let Some(update) = keep(&mut self.error, parse_update(column, value)) {
             self.node.updates.get_or_insert_with(Vec::new).push(update);
         }
@@ -192,9 +197,16 @@ impl OnConflictBuilder {
     /// inserted.
     ///
     /// Since v0.1.0.
-    pub fn set_expr(self, column: impl IntoReference, build: impl FnOnce(&ExpressionBuilder) -> Expression) -> Self {
+    pub fn set_expr(
+        mut self,
+        column: impl IntoReference,
+        build: impl FnOnce(&ExpressionBuilder) -> Expression,
+    ) -> Self {
         let value = build(&ExpressionBuilder::new(self.context.clone()));
-        self.set(column, value)
+        if let Some(update) = keep(&mut self.error, parse_expression_update(column, value)) {
+            self.node.updates.get_or_insert_with(Vec::new).push(update);
+        }
+        self
     }
 
     /// The clause, or the first input error.

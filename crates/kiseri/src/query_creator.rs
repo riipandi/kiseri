@@ -1,5 +1,6 @@
 //! Mirrors Kysely's `query-creator.ts`: the methods that start a query.
 
+use crate::IntoWriteTable;
 use crate::operation_node::{CommonTableExpressionNode, WithNode};
 use crate::parser::table_parser::IntoTable;
 use crate::parser::with_parser::parse_common_table_expression_name;
@@ -228,10 +229,11 @@ impl QueryCreator {
         FunctionModule::new(self.context.clone())
     }
 
-    /// Starts an `insert` query into `table`.
+    /// Starts an `insert` query into `table`: a `table` or `schema.table` string, or a
+    /// [`TableRef`](crate::table::TableRef) handle. An alias is not read.
     ///
     /// Since v0.1.0.
-    pub fn insert_into(&self, table: &str) -> InsertQueryBuilder {
+    pub fn insert_into(&self, table: impl IntoWriteTable) -> InsertQueryBuilder {
         InsertQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
@@ -252,29 +254,32 @@ impl QueryCreator {
     /// ```
     ///
     /// Since v0.1.0.
-    pub fn replace_into(&self, table: &str) -> InsertQueryBuilder {
+    pub fn replace_into(&self, table: impl IntoWriteTable) -> InsertQueryBuilder {
         self.insert_into(table).replace()
     }
 
-    /// Starts an `update` query on `table`.
+    /// Starts an `update` query on `table`: a string (which may carry an alias) or a
+    /// [`TableRef`](crate::table::TableRef) handle.
     ///
     /// Since v0.1.0.
-    pub fn update_table(&self, table: &str) -> UpdateQueryBuilder {
+    pub fn update_table(&self, table: impl IntoWriteTable) -> UpdateQueryBuilder {
         UpdateQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
-    /// Starts a `delete` query on `table`.
+    /// Starts a `delete` query on `table`: a string (which may carry an alias) or a
+    /// [`TableRef`](crate::table::TableRef) handle.
     ///
     /// Since v0.1.0.
-    pub fn delete_from(&self, table: &str) -> DeleteQueryBuilder {
+    pub fn delete_from(&self, table: impl IntoWriteTable) -> DeleteQueryBuilder {
         DeleteQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
-    /// Starts a `merge into` query on `table`, which may carry an alias. Postgres only: on SQLite
+    /// Starts a `merge into` query on `table`, a string that may carry an alias or a
+    /// [`TableRef`](crate::table::TableRef) handle. Postgres only: on SQLite
     /// `compile()` returns [`Error::UnsupportedClause`]. See [`MergeQueryBuilder`].
     ///
     /// Since v0.1.0.
-    pub fn merge_into(&self, table: &str) -> MergeQueryBuilder {
+    pub fn merge_into(&self, table: impl IntoWriteTable) -> MergeQueryBuilder {
         MergeQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 

@@ -1,36 +1,36 @@
 ---
-status: awaiting-approval
+status: done
 created: 2026-12-16T21:00:00+07:00
-updated: 2026-12-16T21:00:00+07:00
+updated: 2026-12-16T21:54:43+07:00
 phases:
     - id: 1
       title: Typed column handles and the typed where
-      status: pending
-      note: —
+      status: done
+      note: kiseri::table, IntoReference::Operand, the typed signatures; K105 to K108 and D72; coherence forced a per-type OperandFor table (see D72)
     - id: 2
       title: The Table derive
-      status: pending
-      note: —
+      status: done
+      note: derive Table with the handles, the Table impl, and FromRow; T9 to T11 recorded; K108 settled
     - id: 3
       title: Typed inserts and updates
-      status: pending
-      note: —
+      status: done
+      note: ComparableWith, IntoWriteTable, New and Patch with IntoRow, IntoAssignments, and set_from; K109; an empty patch is the existing EmptyUpdate
     - id: 4
       title: schema:generate
-      status: pending
-      note: —
+      status: done
+      note: kiseri-cli schema/ (types, names, render), the [schema] output key, --output, --stdout; K111 and the P5 record in D72; golden files for SQLite and Postgres, compiled and used; a file it did not write is never overwritten
     - id: 5
       title: Example crate and docsite sync
-      status: pending
-      note: —
+      status: done
+      note: examples/sqlite-typed-queries, the Typed queries guide (index and writes), cli/schema.md, configuration, limitations, roadmap, releases, homepage status, and the four comparison pages; every snippet run in a scratch crate
     - id: 6
       title: Agent docs sync and ledger close
-      status: pending
-      note: —
+      status: done
+      note: D72 (T1 to T15, P1 to P6), D3, D12, K1, K105 to K109 and K111; shape, rust, crates/AGENTS, index, roadmap; plan and handover-00011 archived, handover-00012 written
     - id: 7
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: matrix, rust-verify-harden, security-review over origin/main..HEAD, CI green on Postgres 17, 18, 19; see handover-00012
 ---
 
 # The typed layer: column handles, a Table derive, and schema:generate
@@ -84,6 +84,13 @@ The boundary: the typed layer produces the same operation nodes as the string bu
 | T6 | Handle names | Associated consts: `Wizard::TABLE`, `Wizard::NAME` |
 | T7 | `Table` and `FromRow` | One derive. `#[derive(Table)]` also implements `FromRow`. |
 | T8 | The patch method on update | `set_from(patch)` |
+| T9 | Mixing a handle with a string or an expression in `and_where_ref` and the joins (2026-12-16, after Phase 1) | Allowed. One new public trait carries it; it lands at the start of Phase 3. |
+| T10 | The table argument of a write statement (2026-12-16, after Phase 1) | `insert_into`, `update_table`, `delete_from`, and `merge_into` take a new bound that accepts `&str` and `TableRef` only, so no alias goes into a write. It lands at the start of Phase 3. |
+| T11 | The closed per-type operand table and the two hidden bare methods (2026-12-16, after Phase 1) | Stay as they are (K106, K107). |
+| T12 | The insert attribute that makes a `New` field optional (2026-12-16, after Phase 2) | `#[kiseri(db_default)]`. `default` keeps its `FromRow` meaning (`Default::default()` when the column is missing). |
+| T13 | The Phase 3 mixing trait and nullable keys (2026-12-16, after Phase 2) | `Option<V>` meets `V` in handle joins and `and_where_ref`, so a nullable foreign key joins its primary key. |
+| T14 | Where the derive is exported (2026-12-16, after Phase 2) | `kiseri::table::Table` only, beside the trait; no root `kiseri::Table`. |
+| T15 | The generated file and the lints of a user crate (2026-12-16, after Phase 5) | The generated schema file stays plain. The docs tell users to put `#[allow(dead_code, unreachable_pub)]` on `mod schema;`; the generator changes nothing. |
 
 ## Decisions
 
@@ -111,7 +118,7 @@ The boundary: the typed layer produces the same operation nodes as the string bu
     - `Vec<X>` and `[X; N]` for `in`;
     - `Expression`, `SelectQueryBuilder`, and another `Column<_, V>` as escape hatches.
   - **Where the same rule applies:** `and_where`, `and_where_ref`, `on_conflict`'s `and_where`, `set`, and the join shorthands. For the joins, `lhs` and `rhs` become `impl IntoReference`, and two typed handles must share `V`.
-  - **Risk.** Trait coherence between the blanket `X: Into<V>` and the escape-hatch implementations. If coherence blocks the design, the executor stops and reports with the smallest working alternative; it does not invent an API.
+  - **Outcome (Phase 1).** Coherence does block the blanket `X: Into<V>`: it overlaps with the `Untyped` impl and with the escape hatches (checked in a scratch crate). The smallest working alternative, in the tree, spells the accepted types per `V` in a macro table (`crates/kiseri/src/table.rs`); the public API is the one this decision lists. Recorded as K106 and D72.
   - **Rejected:**
     - Methods on the column (`Wizard::NAME.eq(..)`): owner pick T5.
     - A separate `and_where_typed`: T5.
@@ -120,19 +127,19 @@ The boundary: the typed layer produces the same operation nodes as the string bu
   - **`FromRow`.** It reuses the `FromRow` code path, so `execute_as::<Wizard>()` works. Writing both derives on one struct fails with a clear error that points at the `FromRow` derive.
   - **`NewWizard`.**
     - Fields marked `#[kiseri(generated)]` are left out.
-    - Fields marked `#[kiseri(default)]` become `Option<_>`, where `None` writes `default`.
+    - Fields marked `#[kiseri(db_default)]` become `Option<_>`, where `None` writes `default`.
     - Every other field is required.
     - It implements `IntoRows`, alone and in a `Vec`.
   - **`WizardPatch`.** Every field is `Option<_>`; generated fields are left out unless they are also marked `#[kiseri(updatable)]`. It implements the trait behind `set_from`.
   - **Table attributes:** `#[kiseri(table = "..", schema = "..")]`. The table name defaults to the snake case of the struct name, with no pluralizing.
-  - **Field attributes:** `rename` and `rename_all` (shared with `FromRow`), `generated`, `default`, and `skip`.
+  - **Field attributes:** `rename` and `rename_all` (shared with `FromRow`), `generated`, `db_default` (T12), and `skip`.
   - **Visibility.** The generated structs copy the visibility of the input struct.
   - **Rejected:**
     - Pluralized table names (Laravel style): Kysely's table names are written as the database has them, and Kiseri's sample tables are singular (`wizard`, `house`).
 - **P5. `schema:generate` (T3).**
   - **Flow.** It connects as every command does (D62), runs `get_tables` (the migration table excluded, K71), and writes one `#[derive(Table)]` struct per table or view to a single file.
   - **Output path.** `[schema] output` in `kiseri.toml`, a new section, `deny_unknown_fields` kept. The default is `src/schema.rs`, relative to the config file. `--output <path>` overrides it. `--stdout` prints instead of writing.
-  - **Type mapping.** Per dialect, from `data_type`. Nullable columns become `Option<_>`, and auto-incrementing columns get `#[kiseri(generated)]`. Columns with a default value get `#[kiseri(default)]`.
+  - **Type mapping.** Per dialect, from `data_type`. Nullable columns become `Option<_>`, and auto-incrementing columns get `#[kiseri(generated)]`. Columns with a default value get `#[kiseri(db_default)]`.
   - **Feature types.** The `uuid`, `jiff`, and `json` types map only when the user's crate enables the feature. Without a way to know that, the generator writes them unconditionally and its header comment names the features needed.
   - **Unknown types** map to `kiseri::Value`, with a comment naming the database type.
   - **Generated file.** It starts with a "generated by `kiseri schema:generate`, do not edit" comment, and its output is deterministic (sorted tables, column order kept), so a rerun shows a clean diff.
@@ -140,7 +147,7 @@ The boundary: the typed layer produces the same operation nodes as the string bu
     - `codegen`: owner pick T3.
     - One file per table: more files to wire up for no gain at this size.
 - **P6. Kysely is the reference for intent, not for mechanics.**
-  - **Correspondence.** Kysely types queries through TypeScript generics over a database interface, `ColumnType<Select, Insert, Update>`, `Generated<T>`, and `Selectable`/`Insertable`/`Updateable`. Phase 1 confirms the exact file paths at the pinned commit (expected `src/util/column-type.ts`). Kysely ships no code generator; `kysely-codegen` is a separate project.
+  - **Correspondence.** Kysely types queries through TypeScript generics over a database interface, `ColumnType<Select, Insert, Update>`, `Generated<T>`, and `Selectable`/`Insertable`/`Updateable`. Confirmed at the pinned commit `5c32a230` (Phase 1): `src/util/column-type.ts` for the column types, `src/parser/binary-operation-parser.ts` and `src/parser/reference-parser.ts` for the operand types, and `src/parser/update-set-parser.ts` for the update types. Kysely ships no code generator; `kysely-codegen` is a separate project.
   - **Recording.** Every difference is a K-row: handles instead of inferred result types, the qualified references, the derive-generated `New`/`Patch` structs, and `schema:generate` living in the CLI.
 
 ## Shape and enforcement points
@@ -181,16 +188,18 @@ The boundary: the typed layer produces the same operation nodes as the string bu
      - Compile-fail doc tests for a wrong value type and for a join over two different column types.
    - _Commit: `feat(core): typed column handles and a typed where`._
 2. **The Table derive.**
-   - **Lands.** `#[derive(Table)]` in `kiseri-macros`, re-exported under `macros`. It generates the handles, the `Table` impl, and the `FromRow` impl (P4), and errors on an extra `FromRow` derive.
+   - **Lands.** `#[derive(Table)]` in `kiseri-macros`, re-exported under `macros` as `kiseri::table::Table`, beside the trait. It generates the handles, the `Table` impl, and the `FromRow` impl (P4), and errors on an extra `FromRow` derive. A derive cannot see the other derives of its struct, so the error is rustc's E0119 on the second impl, and `FromRow` refuses the `table` and `schema` attributes with a pointer to `Table`. The attributes of this phase are the container `table`, `schema`, and `rename_all`, and the `FromRow` field attributes; `generated`, `skip`, and the `New` and `Patch` attributes wait for Phase 3.
    - **Validation.**
      - Derive tests in `crates/kiseri/tests/`.
      - Compile-fail doc tests.
      - A conformance case: select through handles, then `execute_as` on SQLite and Postgres.
    - _Commit: `feat(macros): derive Table`._
 3. **Typed inserts and updates.**
-   - **Lands.** `New<Name>` and `<Name>Patch`, `IntoRows` for them, `UpdateQueryBuilder::set_from`, and the `generated`, `default`, and `updatable` attributes.
+   - **Lands.**
+     - First, T9 and T10: the trait that lets a handle and a string or expression meet in `and_where_ref` and the joins (K108), and the table bound of the four write entry points. The mix must also accept an `Option<V>` handle against a `V` handle (T13), because a nullable foreign key joins its primary key.
+     - Then `New<Name>` and `<Name>Patch`, `IntoRows` for them, `UpdateQueryBuilder::set_from`, and the `generated`, `db_default`, and `updatable` attributes. `default` keeps its `FromRow` meaning ("`Default::default()` when the column is missing", also on `Table`), so the attribute that makes a `New` field optional is `db_default` (T12).
    - **Validation.**
-     - SQL snapshots per dialect: a `default` for a `None` default field, and a patch writing only `Some` fields.
+     - SQL snapshots per dialect: a `default` for a `None` `db_default` field, and a patch writing only `Some` fields.
      - A patch with no `Some` field is an error that `compile()` returns. A new variant is ask-first; reuse the existing error for an update with no assignment if there is one.
      - A conformance case that inserts and updates through the structs.
    - _Commit: `feat(macros): typed inserts and updates`._

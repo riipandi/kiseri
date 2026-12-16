@@ -7,6 +7,7 @@
   { "type": "divider" },
   { "type": "section-header", "label": "Core Runtime" },
   { "type": "dir", "name": "query-builder", "label": "Query builder", "collapsible": true, "collapsed": true },
+  { "type": "dir", "name": "typed-queries", "label": "Typed queries", "collapsible": true, "collapsed": true },
   "how-a-query-runs",
   { "type": "dir", "name": "running-queries", "label": "Running queries", "collapsible": true, "collapsed": true },
   { "type": "dir", "name": "transactions", "label": "Transactions", "collapsible": true, "collapsed": true },

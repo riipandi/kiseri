@@ -88,6 +88,12 @@ pub enum Command {
     #[command(flatten)]
     Database(DatabaseCommand),
 
+    /// The `schema:` commands.
+    ///
+    /// Since v0.1.0.
+    #[command(flatten)]
+    Schema(SchemaCommand),
+
     /// Run one statement and print its rows or its affected row count.
     ///
     /// Since v0.1.0.
@@ -270,6 +276,28 @@ pub enum DatabaseCommand {
     },
 }
 
+/// The `schema:` commands.
+///
+/// Since v0.1.0.
+// The enum's doc comment is rustdoc only: clap would copy it into the about text of a CLI that
+// flattens the enum.
+#[derive(Debug, Subcommand)]
+#[command(about = None, long_about = None)]
+pub enum SchemaCommand {
+    /// Write a `#[derive(Table)]` struct for every table and view of the database.
+    ///
+    /// Since v0.1.0.
+    #[command(name = "schema:generate", about = "Write Table structs from the database", long_about = None)]
+    Generate {
+        /// Write the file here instead of `[schema] output`, relative to the working directory
+        #[arg(long, value_name = "FILE", conflicts_with = "stdout")]
+        output: Option<PathBuf>,
+        /// Print the file instead of writing it
+        #[arg(long)]
+        stdout: bool,
+    },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -299,6 +327,9 @@ mod tests {
             &["seed:create", "sort_houses"],
             &["seed:create", "sort_houses", "--rust"],
             &["seed:run", "--only", "sort_houses"],
+            &["schema:generate"],
+            &["schema:generate", "--output", "src/hogwarts.rs"],
+            &["schema:generate", "--stdout"],
             &["database:create"],
             &["database:drop", "--force"],
             &["database:reset", "--force"],
@@ -340,6 +371,11 @@ mod tests {
             Some(PathBuf::from("hogwarts"))
         );
         assert!(Cli::try_parse_from(["kiseri", "-C", "hogwarts", "migration:status"]).is_err());
+    }
+
+    #[test]
+    fn schema_generate_output_and_stdout_conflict() {
+        assert!(Cli::try_parse_from(["kiseri", "schema:generate", "--output", "x.rs", "--stdout"]).is_err());
     }
 
     #[test]

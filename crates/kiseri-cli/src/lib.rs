@@ -17,6 +17,7 @@ mod execute;
 mod guard;
 mod migration;
 mod runner;
+mod schema;
 mod seed;
 mod session;
 mod sql;
@@ -29,7 +30,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use kiseri::migration::{Migration, Seed};
 
-pub use cli::{Cli, Command, DatabaseCommand, GlobalArgs, MigrationCommand, SeedCommand};
+pub use cli::{Cli, Command, DatabaseCommand, GlobalArgs, MigrationCommand, SchemaCommand, SeedCommand};
 pub use config::Naming;
 pub use context::Context;
 pub use error::CliError;

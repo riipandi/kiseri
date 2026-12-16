@@ -38,6 +38,16 @@ impl Run {
         self
     }
 
+    /// A command line clap refused: exit 2.
+    pub(crate) fn usage_error(self) -> Self {
+        assert_eq!(
+            self.code, 2,
+            "expected exit 2\nstdout: {}\nstderr: {}",
+            self.stdout, self.stderr
+        );
+        self
+    }
+
     pub(crate) fn lines(&self) -> Vec<&str> {
         self.stdout.lines().collect()
     }

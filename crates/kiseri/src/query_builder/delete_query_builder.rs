@@ -1,8 +1,9 @@
 //! Mirrors Kysely's `query-builder/delete-query-builder.ts`.
 
 use super::{DeleteResult, QueryContext, execute_methods, join_methods, keep, returning_methods, where_methods};
+use crate::IntoWriteTable;
 use crate::operation_node::{DeleteQueryNode, FromNode, RootNode, UsingNode, WithNode};
-use crate::parser::table_parser::{IntoTable, parse_aliased_table};
+use crate::parser::table_parser::IntoTable;
 use crate::query_id::QueryId;
 use crate::{CompiledQuery, Error, Result};
 
@@ -32,8 +33,8 @@ pub struct DeleteQueryBuilder {
 }
 
 impl DeleteQueryBuilder {
-    pub(crate) fn new(context: QueryContext, from: &str) -> Self {
-        let (froms, error) = match parse_aliased_table(from) {
+    pub(crate) fn new(context: QueryContext, from: impl IntoWriteTable) -> Self {
+        let (froms, error) = match from.into_aliased_table() {
             Ok(table) => (vec![table], None),
             Err(error) => (Vec::new(), Some(error)),
         };

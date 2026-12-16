@@ -1,12 +1,13 @@
 //! Mirrors Kysely's `query-builder/update-query-builder.ts`.
 
 use super::{QueryContext, UpdateResult, execute_methods, join_methods, keep, returning_methods, where_methods};
+use crate::IntoWriteTable;
 use crate::operation_node::{FromNode, RootNode, UpdateQueryNode, WithNode};
 use crate::parser::reference_parser::IntoReference;
-use crate::parser::table_parser::{IntoTable, parse_aliased_table};
-use crate::parser::update_set_parser::parse_update;
-use crate::parser::value_parser::IntoOperand;
+use crate::parser::table_parser::IntoTable;
+use crate::parser::update_set_parser::{IntoAssignments, parse_expression_update, parse_named_update, parse_update};
 use crate::query_id::QueryId;
+use crate::table::OperandFor;
 use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Result};
 
 /// Builds an `update` query.
@@ -35,8 +36,8 @@ pub struct UpdateQueryBuilder {
 }
 
 impl UpdateQueryBuilder {
-    pub(crate) fn new(context: QueryContext, table: &str) -> Self {
-        let (table, error) = match parse_aliased_table(table) {
+    pub(crate) fn new(context: QueryContext, table: impl IntoWriteTable) -> Self {
+        let (table, error) = match table.into_aliased_table() {
             Ok(table) => (Some(table), None),
             Err(error) => (None, Some(error)),
         };
@@ -65,12 +66,27 @@ impl UpdateQueryBuilder {
     }
 
     /// Adds the assignment `column = value`. `value` is a value, an optional value, an
-    /// [`Expression`](crate::Expression), or a subquery.
+    /// [`Expression`](crate::Expression), or a subquery. For a typed
+    /// [`Column`](crate::table::Column) it must fit the column's value type, as the right side of
+    /// [`and_where`](Self::and_where) must.
     ///
     /// Since v0.1.0.
-    pub fn set(mut self, column: impl IntoReference, value: impl IntoOperand) -> Self {
+    pub fn set<C: IntoReference>(mut self, column: C, value: impl OperandFor<C::Operand>) -> Self {
         if let Some(update) = keep(&mut self.error, parse_update(column, value)) {
             self.node.updates.push(update);
+        }
+        self
+    }
+
+    /// Adds one assignment for each column the patch sets, as `set` does: the `<Name>Patch` struct
+    /// of `#[derive(Table)]` sets the columns whose field is `Some`. A patch with no `Some` field
+    /// adds nothing, so an update with no other `set` fails with
+    /// [`Error::EmptyUpdate`](crate::Error::EmptyUpdate) at `compile()`.
+    ///
+    /// Since v0.1.0.
+    pub fn set_from(mut self, patch: impl IntoAssignments) -> Self {
+        for (column, value) in patch.into_assignments() {
+            self.node.updates.push(parse_named_update(&column, value));
         }
         self
     }
@@ -79,9 +95,16 @@ impl UpdateQueryBuilder {
     /// in `set_expr("first_name", |eb| eb.ref_("last_name"))`.
     ///
     /// Since v0.1.0.
-    pub fn set_expr(self, column: impl IntoReference, build: impl FnOnce(&ExpressionBuilder) -> Expression) -> Self {
+    pub fn set_expr(
+        mut self,
+        column: impl IntoReference,
+        build: impl FnOnce(&ExpressionBuilder) -> Expression,
+    ) -> Self {
         let value = build(&ExpressionBuilder::new(self.context.clone()));
-        self.set(column, value)
+        if let Some(update) = keep(&mut self.error, parse_expression_update(column, value)) {
+            self.node.updates.push(update);
+        }
+        self
     }
 
     /// Adds a table to the `from` clause, which follows `set`, so the assignments and the `where`

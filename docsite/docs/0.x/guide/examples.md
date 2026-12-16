@@ -41,6 +41,7 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
 | [`sqlite-from-row`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-from-row/src/main.rs) | Decode rows into your own structs with `#[derive(FromRow)]` and its field attributes. | SQLite | [Running queries](/guide/running-queries/from-row) |
+| [`sqlite-typed-queries`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-typed-queries/src/main.rs) | Query through `#[derive(Table)]` handles that check a filter's value type, join over them, and insert and update through the generated structs. | SQLite | [Typed queries](/guide/typed-queries) |
 | [`sqlite-value-types`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-value-types/src/main.rs) | Store JSON, UUID, and date and time values, and read them back as Rust types. | SQLite | [SQLite driver](/guide/drivers/official/sqlite#how-sqlite-stores-values) |
 
 ## Transactions and streaming

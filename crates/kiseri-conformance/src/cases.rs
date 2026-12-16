@@ -14,12 +14,14 @@ mod migration;
 mod schema;
 mod stream;
 mod transaction;
+mod typed;
 
 pub use introspect::*;
 pub use migration::*;
 pub use schema::*;
 pub use stream::*;
 pub use transaction::*;
+pub use typed::*;
 
 /// The tables the seed makes; a case that lists tables leaves them out.
 const SEED_TABLES: [&str; 4] = ["artifact", "house", "spell", "wizard"];

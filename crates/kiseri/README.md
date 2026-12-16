@@ -16,14 +16,14 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust. You build quer
 
 ## Features
 
-None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant with `From` and `FromValue` conversions; `macros` adds `#[derive(FromRow)]`, `migrations!`, and `seeds!`; `tracing` logs each executed query as an event.
+None is on by default. `json`, `uuid`, and `jiff` each add a `Value` variant with `From` and `FromValue` conversions; `macros` adds `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`; `tracing` logs each executed query as an event.
 
 | Feature | Adds | Crate |
 | --- | --- | --- |
 | `json` | `Value::Json` | `serde_json` |
 | `uuid` | `Value::Uuid` | `uuid` |
 | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, `Value::Timestamp` | `jiff` |
-| `macros` | `#[derive(FromRow)]`, `migrations!`, and `seeds!`; the derive's `#[kiseri(json)]` field attribute also needs `json` | `kiseri-macros` |
+| `macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`; the derive's `#[kiseri(json)]` field attribute also needs `json` | `kiseri-macros` |
 | `tracing` | One event per executed query on the `kiseri::query` target (SQL, duration, rows, outcome); parameters only after `Kiseri::log_parameters(true)` | `tracing` |
 
 ## Drivers

@@ -1,7 +1,7 @@
 //! An application that flattens the exported command enums keeps its own help text.
 
 use clap::{CommandFactory, Parser, Subcommand};
-use kiseri_cli::{DatabaseCommand, MigrationCommand, SeedCommand};
+use kiseri_cli::{DatabaseCommand, MigrationCommand, SchemaCommand, SeedCommand};
 
 /// Hogwarts, the school's own tool.
 #[derive(Parser)]
@@ -19,6 +19,8 @@ enum AppCommand {
     Seed(SeedCommand),
     #[command(flatten)]
     Database(DatabaseCommand),
+    #[command(flatten)]
+    Schema(SchemaCommand),
     /// List the students.
     Students,
 }
@@ -34,7 +36,13 @@ fn the_app_keeps_its_about_text_beside_the_kiseri_commands() {
     let help = command.clone().render_long_help().to_string();
     assert!(help.contains("Manage the school's records"), "{help}");
     assert!(!help.contains("Since v") && !help.contains("commands."), "{help}");
-    for name in ["migration:run", "seed:run", "database:drop", "students"] {
+    for name in [
+        "migration:run",
+        "seed:run",
+        "database:drop",
+        "schema:generate",
+        "students",
+    ] {
         assert!(command.find_subcommand(name).is_some(), "{name}");
     }
 }
@@ -65,7 +73,12 @@ fn a_group_used_as_the_subcommand_leaves_the_app_about_alone() {
             Mine::command()
         }};
     }
-    for command in [app!(MigrationCommand), app!(SeedCommand), app!(DatabaseCommand)] {
+    for command in [
+        app!(MigrationCommand),
+        app!(SeedCommand),
+        app!(DatabaseCommand),
+        app!(SchemaCommand),
+    ] {
         assert_eq!(
             command.get_about().map(ToString::to_string).as_deref(),
             Some("Manage the school's records")

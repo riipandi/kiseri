@@ -30,6 +30,7 @@ Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FIL
 | `kiseri migration:status` | List every migration with its state |
 | `kiseri migration:fix` | Renumber timestamp migrations into the sequence |
 | `kiseri seed:create <name>`, `kiseri seed:run` | Write SQL or Rust (`--rust`) seeds and run them (`--only <name>`) |
+| `kiseri schema:generate` | Write a `#[derive(Table)]` struct for every table and view to `[schema] output` (`--output <file>`, or `--stdout`) |
 | `kiseri database:create`, `database:drop`, `database:reset` | Create, drop, or rebuild the database |
 | `kiseri sql "<query>"` | Run one statement; `--json` prints the rows as an array of objects |
 

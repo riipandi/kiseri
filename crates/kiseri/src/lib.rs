@@ -19,7 +19,7 @@
 //!
 //! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
 //! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
-//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]`, `migrations!`, and `seeds!` from `kiseri-macros`; the
+//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]`, `#[derive(Table)]` (as `kiseri::table::Table`), `migrations!`, and `seeds!` from `kiseri-macros`; the
 //! derive's `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
 //! `serde::Deserialize`. `tracing` emits one `tracing` event per executed query, on the
 //! `kiseri::query` target: `DEBUG` when it succeeds and `ERROR` when it fails, with the SQL, the
@@ -46,6 +46,7 @@ mod query_log;
 mod raw_builder;
 mod row;
 pub mod schema;
+pub mod table;
 mod transaction;
 mod value;
 
@@ -58,11 +59,12 @@ pub use kiseri_macros::{FromRow, migrations, seeds};
 pub use migration::Migrator;
 pub use operation_node::Op;
 pub use parser::data_type_parser::IntoDataType;
-pub use parser::insert_values_parser::IntoRows;
+pub use parser::insert_values_parser::{IntoRow, IntoRows};
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
 pub use parser::reference_parser::{IntoArguments, IntoNames, IntoReference};
 pub use parser::set_operation_parser::IntoSetOperands;
-pub use parser::table_parser::IntoTable;
+pub use parser::table_parser::{IntoTable, IntoWriteTable};
+pub use parser::update_set_parser::IntoAssignments;
 pub use parser::value_parser::IntoOperand;
 pub use query_builder::JsonOp;
 pub use query_compiler::{Clause, CompiledQuery, DefaultQueryCompiler, QueryCompiler};
