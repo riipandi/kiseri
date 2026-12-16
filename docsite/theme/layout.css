@@ -395,19 +395,18 @@ html:root {
 }
 
 .k-sitefooter__legal {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
   margin-top: 20px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--rp-c-divider-light);
   color: var(--rp-c-text-3);
   font-size: 0.8125rem;
 }
 
+/* One line of legal text: it left-aligns with the brand and wraps inside the container, and `pretty` keeps
+   a short last word from standing alone on a narrow screen. */
 .k-sitefooter__legal p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 .k-sitefooter__legal a {

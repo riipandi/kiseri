@@ -5,11 +5,11 @@ updated: 2026-12-17T01:08:58+07:00
 phases:
     - id: 1
       title: English locale layout
-      status: in_progress
-      note: —
+      status: committed
+      note: b87c775
     - id: 2
       title: Localized theme and the Indonesian landing page
-      status: pending
+      status: in_progress
       note: —
     - id: 3
       title: Indonesian guide pages

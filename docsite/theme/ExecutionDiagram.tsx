@@ -1,17 +1,20 @@
+import { useI18n } from '@rspress/core/runtime';
+
 // The flow of one query, from the builder call to your code. Drawn with inline SVG so the colors follow the
 // theme variables; the same steps are written out in the page, so the drawing adds nothing a reader needs
 // that the text does not say.
 type Step = { n?: number; title: string; note: string; optional?: boolean; edge?: boolean };
 
+// Titles and notes are i18n keys, resolved in the component.
 const steps: Step[] = [
-  { n: 1, title: 'Build', note: 'Builder calls make a node tree' },
-  { title: 'Transform query', note: 'plugins', optional: true },
-  { n: 2, title: 'Compile', note: 'The dialect writes SQL and parameters' },
-  { n: 3, title: 'Execute', note: 'Lease a connection, send SQL, bind values' },
-  { n: 4, title: 'Database', note: 'SQLite or Postgres runs the statement', edge: true },
-  { n: 5, title: 'Results', note: 'QueryResult becomes rows or a stream' },
-  { title: 'Transform result', note: 'plugins', optional: true },
-  { n: 6, title: 'Your code', note: 'Rows, a struct, or a count' },
+  { n: 1, title: 'flowBuild', note: 'flowBuildNote' },
+  { title: 'flowTransformQuery', note: 'flowPlugins', optional: true },
+  { n: 2, title: 'flowCompile', note: 'flowCompileNote' },
+  { n: 3, title: 'flowExecute', note: 'flowExecuteNote' },
+  { n: 4, title: 'flowDatabase', note: 'flowDatabaseNote', edge: true },
+  { n: 5, title: 'flowResults', note: 'flowResultsNote' },
+  { title: 'flowTransformResult', note: 'flowPlugins', optional: true },
+  { n: 6, title: 'flowYourCode', note: 'flowYourCodeNote' },
 ];
 
 const width = 360;
@@ -21,11 +24,13 @@ const gap = 26;
 const left = 16;
 const boxWidth = width - 2 * left;
 
-const description = steps
-  .map((s) => (s.optional ? `Optional, when a plugin is installed: ${s.title.toLowerCase()}.` : `${s.n}. ${s.title}: ${s.note}.`))
-  .join(' ');
-
 export function ExecutionDiagram() {
+  const t = useI18n();
+  const description = steps
+    .map((s) =>
+      s.optional ? t('flowOptional', { title: t(s.title).toLowerCase() }) : `${s.n}. ${t(s.title)}: ${t(s.note)}.`,
+    )
+    .join(' ');
   let y = 4;
   const rows = steps.map((step) => {
     const height = step.optional ? chipHeight : boxHeight;
@@ -38,7 +43,7 @@ export function ExecutionDiagram() {
   return (
     <figure className="k-flow">
       <svg viewBox={`0 0 ${width} ${total}`} role="img" aria-labelledby="k-flow-title k-flow-desc" focusable="false">
-        <title id="k-flow-title">How a query runs</title>
+        <title id="k-flow-title">{t('flowTitle')}</title>
         <desc id="k-flow-desc">{description}</desc>
         <defs>
           <marker id="k-flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
@@ -61,7 +66,7 @@ export function ExecutionDiagram() {
               <g className="k-flow__optional">
                 <rect x={left + 40} y={top} width={boxWidth - 80} height={height} rx="15" />
                 <text x={width / 2} y={top + 19} textAnchor="middle">
-                  {step.title} (plugins)
+                  {t('flowPluginsTitle', { title: t(step.title) })}
                 </text>
               </g>
             ) : (
@@ -72,10 +77,10 @@ export function ExecutionDiagram() {
                   {step.n}
                 </text>
                 <text className="k-flow__title" x={left + 48} y={top + 24}>
-                  {step.title}
+                  {t(step.title)}
                 </text>
                 <text className="k-flow__note" x={left + 48} y={top + 43}>
-                  {step.note}
+                  {t(step.note)}
                 </text>
               </g>
             )}

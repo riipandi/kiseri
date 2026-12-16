@@ -6,6 +6,8 @@ const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
 const description =
   'A runtime-agnostic, database-agnostic SQL query builder for Rust. You build queries with method chains, Kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.';
+const descriptionId =
+  'Query builder SQL untuk Rust yang netral soal runtime dan database. Kamu menyusun query dengan method chain, Kiseri mengubahnya menjadi tree, dan sebuah dialect mengompilasi tree itu menjadi SQL dengan parameter yang di-bind.';
 
 export default defineConfig({
   builderConfig: {
@@ -31,7 +33,10 @@ export default defineConfig({
   base,
   multiVersion: { default: '0.x', versions: ['0.x'] },
   lang: 'en',
-  locales: [{ lang: 'en', label: 'English' }],
+  locales: [
+    { lang: 'en', label: 'English', description },
+    { lang: 'id', label: 'Bahasa Indonesia', description: descriptionId },
+  ],
   // A URL opens the language it names; the language switcher is the only way to change it.
   route: { localeRedirect: 'never' },
   icon: '/favicon.svg',

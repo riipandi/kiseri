@@ -1,0 +1,4 @@
+[
+  { "text": "Panduan", "link": "/guide/introduction", "activeMatch": "^/id/guide/" },
+  { "text": "Catatan rilis", "link": "/releases", "activeMatch": "^/id/releases" }
+]

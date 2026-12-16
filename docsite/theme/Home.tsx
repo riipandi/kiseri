@@ -1,21 +1,22 @@
+import { useLang } from '@rspress/core/runtime';
 import { Link } from '@rspress/core/theme-original';
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { copy as en } from './home-copy/en';
+import { copy as id } from './home-copy/id';
+import { useLocalePath } from './localePath';
 
 const repo = 'https://github.com/riipandi/kiseri';
 const installCommand = 'cargo add kiseri kiseri-sqlite';
 
-const hero = {
-  lines: ['Write queries in Rust.', 'See the SQL they run.'],
-  tagline: 'A query builder for SQLite and Postgres, with no ORM and no hidden queries.',
-};
+const copies: Record<string, typeof en> = { en, id };
 
-// Every fact links to the page that backs it.
-const trust = [
-  ['No unsafe of its own', '/guide/introduction'],
-  ['tokio, smol, or your own runtime', '/guide/drivers/official/postgres'],
-  ['MIT or Apache-2.0', `${repo}#license`],
-  ['Known limitations', '/guide/limitations'],
-] as const;
+// The landing text of the page's language; English when the language has no copy.
+function useCopy(): typeof en {
+  return copies[useLang()] ?? en;
+}
+
+// Fills `{{name}}` placeholders, the form Rspress's own i18n text uses.
+const fill = (text: string, params: Record<string, string | number>) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => String(params[key] ?? ''));
 
 // The number marks a line that a step in the text below the heading explains.
 const transactionExample = [
@@ -32,60 +33,6 @@ const transactionExample = [
   ['})'],
   ['.await?;'],
   ['println!("wizard {id} has an owl");'],
-] as const;
-
-const steps = [
-  ['Insert and get the id back', '`returning` and `execute_take_first_or_throw` hand back the new row.'],
-  ['Use it in the next insert', 'The owl row points at the wizard it was just given.'],
-  ['Commit on `Ok`, roll back on `Err`', 'The closure result ends the transaction.'],
-] as const;
-
-
-const features = [
-  {
-    title: 'Runtime-agnostic',
-    text: 'The core and the SQLite driver need no async runtime. The Postgres driver runs on tokio, smol, or any runtime that implements its Runtime trait.',
-    links: [['Postgres driver', '/guide/drivers/official/postgres']],
-  },
-  {
-    title: 'Database-agnostic',
-    text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite and Postgres run today; Turso and libSQL come after.',
-    links: [['One query, two dialects', '/guide/query-builder#one-query-two-dialects']],
-  },
-  {
-    title: 'Safe SQL',
-    text: 'Values are always bound as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.',
-    links: [['Query builder', '/guide/query-builder'], ['Raw SQL', '/guide/query-builder/raw-sql']],
-  },
-  {
-    title: 'Migrations and a CLI',
-    text: 'Create and alter tables from Rust, then run migrations from SQL files or Rust code, in batches with checksums. The kiseri command runs them from a terminal, with seeds and one-off queries.',
-    links: [['Migrations', '/guide/migrations'], ['The kiseri command', '/guide/cli']],
-  },
-] as const;
-
-const status = [
-  ['Works', 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite and Postgres compilers', '/guide/query-builder'],
-  ['Works', 'Plugins: schema, camelCase, JSON parsing, and duplicate joins, or your own', '/guide/plugins'],
-  ['Works', 'Drivers: transactions, streams, cancellation, FromRow', '/guide/running-queries'],
-  ['Works', 'Schema builders and migrations', '/guide/migrations'],
-  ['Works', 'Typed queries: table handles, insert and update structs, and schema:generate', '/guide/typed-queries'],
-  ['Works', 'The kiseri command', '/guide/cli'],
-  ['Planned', 'Turso and libSQL drivers', '/guide/roadmap'],
-  ['Limits', 'What Kiseri does not do yet, and the trade-offs it makes on purpose', '/guide/limitations'],
-] as const;
-
-const trySteps = [
-  'git clone https://github.com/riipandi/kiseri',
-  'cd kiseri',
-  'cargo run -p example-sqlite-basic',
-] as const;
-
-const compare = [
-  ['Hand-written SQL', 'SQL strings on rusqlite or tokio-postgres, with no builder.', '/guide/comparison/raw-sql'],
-  ['SQLx', 'You write the SQL and the compiler checks it.', '/guide/comparison/sqlx'],
-  ['SeaQuery', 'A released query builder that makes an AST, and the base of SeaORM.', '/guide/comparison/sea-query'],
-  ['Diesel', 'The compiler checks queries against your schema.', '/guide/comparison/diesel'],
 ] as const;
 
 type Dialect = 'postgres' | 'sqlite';
@@ -182,6 +129,7 @@ const StarIcon = () => (
 // The copy button writes to the clipboard and says so for a moment. Where the clipboard is blocked, it
 // selects the text instead, so the reader can press the copy shortcut.
 function CopyLine({ text, prompt = true, quiet = false }: { text: string; prompt?: boolean; quiet?: boolean }) {
+  const t = useCopy().copy;
   const [copied, setCopied] = useState(false);
   const codeRef = useRef<HTMLElement>(null);
   const timer = useRef<number>(0);
@@ -210,15 +158,15 @@ function CopyLine({ text, prompt = true, quiet = false }: { text: string; prompt
       <code ref={codeRef} className="k-copy__text" data-prompt={prompt ? '$' : undefined}>
         {text}
       </code>
-      <button type="button" className="k-copy__btn" onClick={copy} aria-label={`Copy: ${text}`} data-copied={copied}>
+      <button type="button" className="k-copy__btn" onClick={copy} aria-label={fill(t.buttonLabel, { text })} data-copied={copied}>
         <span className="k-copy__icon">
           <CopyIcon />
           <CheckIcon />
         </span>
-        <span className="k-copy__label">{copied ? 'Copied' : 'Copy'}</span>
+        <span className="k-copy__label">{copied ? t.copied : t.copy}</span>
       </button>
       <span className="k-sr" role="status">
-        {copied ? 'Copied to clipboard' : ''}
+        {copied ? t.copiedStatus : ''}
       </span>
     </div>
   );
@@ -264,13 +212,15 @@ function useStars() {
 }
 
 function StarButton({ stars }: { stars: number | null }) {
+  const t = useCopy().stars;
+  const lang = useLang();
   return (
     <a href={repo} target="_blank" rel="noopener noreferrer" className="k-btn k-btn--alt k-btn--star">
       <StarIcon />
-      Star on GitHub
+      {t.button}
       {stars !== null ? (
-        <span className="k-btn__count" aria-label={`${stars} stars`}>
-          {new Intl.NumberFormat('en', { notation: 'compact' }).format(stars)}
+        <span className="k-btn__count" aria-label={fill(t.label, { count: stars })}>
+          {new Intl.NumberFormat(lang, { notation: 'compact' }).format(stars)}
         </span>
       ) : null}
     </a>
@@ -278,6 +228,7 @@ function StarButton({ stars }: { stars: number | null }) {
 }
 
 function Demo() {
+  const t = useCopy().demo;
   const [dialect, setDialect] = useState<Dialect>('postgres');
   const tabs = useRef<Record<Dialect, HTMLButtonElement | null>>({ postgres: null, sqlite: null });
   const order: Dialect[] = ['postgres', 'sqlite'];
@@ -306,7 +257,7 @@ function Demo() {
   return (
     <div className="k-demo__frame">
       <div className="k-demo__bar">
-        <div className="k-demo__tabs" role="tablist" aria-label="Dialect" onKeyDown={onKeyDown} data-ink={ink ? '' : undefined}>
+        <div className="k-demo__tabs" role="tablist" aria-label={t.dialectLabel} onKeyDown={onKeyDown} data-ink={ink ? '' : undefined}>
           {order.map((d) => (
             <button
               key={d}
@@ -331,7 +282,7 @@ function Demo() {
       <div className="k-demo__panes" role="tabpanel" id="k-demo-panel" aria-labelledby={`k-tab-${dialect}`}>
         <div className="k-pane">
           <div className="k-pane__title">Rust</div>
-          <pre className="k-pane__code" tabIndex={0} aria-label="Rust query builder example">
+          <pre className="k-pane__code" tabIndex={0} aria-label={t.rustLabel}>
             <RustExample />
           </pre>
         </div>
@@ -344,14 +295,14 @@ function Demo() {
                 className="k-pane__code k-pane__code--wrap k-sql__item"
                 data-active={dialect === d}
                 tabIndex={dialect === d ? 0 : -1}
-                aria-label={`Compiled ${dialects[d].label} SQL`}
+                aria-label={fill(t.sqlLabel, { dialect: dialects[d].label })}
               >
                 <SqlExample dialect={d} />
               </pre>
             ))}
           </div>
           <div className="k-pane__params">
-            <span>Parameters</span>
+            <span>{t.parameters}</span>
             <code>
               <P>[</P>
               <F>Text</F>
@@ -367,12 +318,13 @@ function Demo() {
 }
 
 function RunExample() {
+  const t = useCopy().run;
   return (
     <div className="k-demo__frame">
       <div className="k-demo__bar">
-        <span className="k-demo__note">SQLite, in a transaction</span>
+        <span className="k-demo__note">{t.note}</span>
       </div>
-      <pre className="k-pane__code k-pane__code--tight" tabIndex={0} aria-label="Rust transaction example">
+      <pre className="k-pane__code k-pane__code--tight" tabIndex={0} aria-label={t.exampleLabel}>
         <code>
           {transactionExample.map(([line, mark], i) => (
             <span key={i} className="k-line" data-mark={mark}>
@@ -382,7 +334,7 @@ function RunExample() {
         </code>
       </pre>
       <div className="k-pane__params">
-        <span>Output</span>
+        <span>{t.output}</span>
         <code>wizard 1 has an owl</code>
       </div>
     </div>
@@ -390,15 +342,18 @@ function RunExample() {
 }
 
 function HomeMarkdown() {
-  const lines = [`# Kiseri`, '', `${hero.lines.join(' ')}`, '', `> ${hero.tagline}`, '', '- [Get started](/guide/introduction)', `- [Star on GitHub](${repo})`, ''];
-  lines.push('Unreleased: the crates on crates.io (0.0.0) have no API. [Try it from a checkout](/guide/installation#try-the-library) until v0.1.0.', '');
-  lines.push(trust.map(([text, href]) => `[${text}](${href})`).join(' · '), '');
-  lines.push('## Built around', '');
-  for (const f of features) lines.push(`- **${f.title}**: ${f.text} ${f.links.map(([label, href]) => `[${label}](${href})`).join(', ')}`);
-  lines.push('', '## What works today', '');
-  for (const [tag, text, href] of status) lines.push(`- ${tag}: [${text}](${href})`);
-  lines.push('', '## How it compares', '');
-  for (const [name, text, href] of compare) lines.push(`- [${name}](${href}): ${text}`);
+  const t = useCopy();
+  const path = useLocalePath();
+  const link = (text: string, href: string) => `[${text}](${path(href)})`;
+  const lines = [`# Kiseri`, '', `${t.hero.lines.join(' ')}`, '', `> ${t.hero.tagline}`, '', `- ${link(t.hero.getStarted, '/guide/introduction')}`, `- [${t.stars.button}](${repo})`, ''];
+  lines.push(`${t.markdown.unreleased} ${link(t.markdown.tryLink.text, t.markdown.tryLink.href)}${t.markdown.untilRelease}`, '');
+  lines.push(t.trust.map(({ text, href }) => (href.startsWith('/') ? link(text, href) : `[${text}](${href})`)).join(' · '), '');
+  lines.push(`## ${t.markdown.builtAround}`, '');
+  for (const f of t.features.items) lines.push(`- **${f.title}**: ${f.text} ${f.links.map(({ text, href }) => link(text, href)).join(', ')}`);
+  lines.push('', `## ${t.markdown.worksToday}`, '');
+  for (const { tag, text, href } of t.try.status) lines.push(`- ${tag}: ${link(text, href)}`);
+  lines.push('', `## ${t.markdown.howCompares}`, '');
+  for (const { name, text, href } of t.compare.items) lines.push(`- ${link(name, href)}: ${text}`);
   return <>{lines.join('\n')}</>;
 }
 
@@ -431,6 +386,8 @@ function useReveal(root: RefObject<HTMLElement | null>) {
 }
 
 export function Home() {
+  const t = useCopy();
+  const path = useLocalePath();
   const stars = useStars();
   const home = useRef<HTMLDivElement>(null);
   useReveal(home);
@@ -441,29 +398,29 @@ export function Home() {
       <section className="k-hero k-wrap" aria-labelledby="k-hero-title">
         <div className="k-hero__copy">
           <h1 id="k-hero-title" className="k-hero__title">
-            {hero.lines.map((line, i) => (
+            {t.hero.lines.map((line, i) => (
               <span key={line} className={i ? 'k-hero__line k-hero__line--accent' : 'k-hero__line'}>
                 {line}{' '}
               </span>
             ))}
           </h1>
-          <p className="k-hero__tagline">{hero.tagline}</p>
+          <p className="k-hero__tagline">{t.hero.tagline}</p>
           <div className="k-hero__actions">
-            <Link href="/guide/introduction" className="k-btn k-btn--brand">
-              Get started
+            <Link href={path('/guide/introduction')} className="k-btn k-btn--brand">
+              {t.hero.getStarted}
               <Arrow />
             </Link>
             <StarButton stars={stars} />
           </div>
           <div className="k-hero__install">
             <CopyLine text={installCommand} quiet />
-            <Link href="/guide/installation#try-the-library" className="k-tag k-tag--live" title="The crates on crates.io (0.0.0) have no API yet. Try it from a checkout.">
-              Unreleased
+            <Link href={path('/guide/installation#try-the-library')} className="k-tag k-tag--live" title={t.hero.unreleasedTitle}>
+              {t.hero.unreleased}
             </Link>
           </div>
-          <ul className="k-trust" aria-label="Facts">
-            {trust.map(([text, href]) => (
-              <li key={text}>{href.startsWith('/') ? <Link href={href}>{text}</Link> : <a href={href}>{text}</a>}</li>
+          <ul className="k-trust" aria-label={t.hero.factsLabel}>
+            {t.trust.map(({ text, href }) => (
+              <li key={text}>{href.startsWith('/') ? <Link href={path(href)}>{text}</Link> : <a href={href}>{text}</a>}</li>
             ))}
           </ul>
         </div>
@@ -475,11 +432,11 @@ export function Home() {
       <section className="k-run k-wrap" aria-labelledby="k-run-title">
         <div className="k-run__copy">
           <h2 id="k-run-title" className="k-section__title">
-            Run the same chain
+            {t.run.title}
           </h2>
-          <p className="k-section__lead">Point the same builder at a driver and it runs.</p>
+          <p className="k-section__lead">{t.run.lead}</p>
           <ol className="k-notes">
-            {steps.map(([title, text]) => (
+            {t.run.steps.map(({ title, text }) => (
               <li key={title}>
                 <strong>{withCode(title)}</strong>
                 <span>{withCode(text)}</span>
@@ -487,8 +444,11 @@ export function Home() {
             ))}
           </ol>
           <p className="k-run__links">
-            <Link href="/guide/transactions">Transactions</Link>
-            <Link href="/guide/running-queries">Running queries</Link>
+            {t.run.links.map(({ text, href }) => (
+              <Link key={href} href={path(href)}>
+                {text}
+              </Link>
+            ))}
           </p>
         </div>
         <RunExample />
@@ -496,17 +456,17 @@ export function Home() {
 
       <section className="k-section k-wrap" aria-labelledby="k-features-title">
         <h2 id="k-features-title" className="k-section__title">
-          Built around four ideas
+          {t.features.title}
         </h2>
         <ul className="k-features">
-          {features.map((f) => (
+          {t.features.items.map((f) => (
             <li key={f.title} className="k-feature">
               <h3 className="k-feature__title">{f.title}</h3>
               <p className="k-feature__text">{f.text}</p>
               <p className="k-feature__links">
-                {f.links.map(([label, href]) => (
-                  <Link key={href} href={href}>
-                    {label}
+                {f.links.map(({ text, href }) => (
+                  <Link key={href} href={path(href)}>
+                    {text}
                     <Arrow />
                   </Link>
                 ))}
@@ -518,30 +478,31 @@ export function Home() {
 
       <section className="k-section k-wrap" aria-labelledby="k-try-title">
         <h2 id="k-try-title" className="k-section__title">
-          Try it today, from a checkout
+          {t.try.title}
         </h2>
-        <p className="k-section__lead">Nothing is published yet, but everything marked Works runs in the repository.</p>
+        <p className="k-section__lead">{t.try.lead}</p>
         <div className="k-try">
           <ul className="k-status">
-            {status.map(([tag, text, href]) => (
+            {t.try.status.map(({ tag, live, text, href }) => (
               <li key={text}>
-                <span className={`k-tag ${tag === 'Works' ? 'k-tag--live' : ''}`}>{tag}</span>
-                <Link href={href}>{text}</Link>
+                <span className={`k-tag ${live ? 'k-tag--live' : ''}`}>{tag}</span>
+                <Link href={path(href)}>{text}</Link>
               </li>
             ))}
           </ul>
           <div className="k-steps">
-            <p className="k-steps__title">Run an example in a minute</p>
+            <p className="k-steps__title">{t.try.stepsTitle}</p>
             <ol>
-              {trySteps.map((step) => (
+              {t.try.steps.map((step) => (
                 <li key={step}>
                   <CopyLine text={step} />
                 </li>
               ))}
             </ol>
             <p className="k-steps__note">
-              Needs Rust 1.100 and Git 2.29 or later. <Link href="/guide/examples">Thirteen runnable examples</Link>, from a first query to
-              migrations.
+              {t.try.noteBefore}
+              <Link href={path(t.try.noteLink.href)}>{t.try.noteLink.text}</Link>
+              {t.try.noteAfter}
             </p>
           </div>
         </div>
@@ -549,13 +510,13 @@ export function Home() {
 
       <section className="k-section k-wrap" aria-labelledby="k-compare-title">
         <h2 id="k-compare-title" className="k-section__title">
-          Not sure it fits? See where the others win
+          {t.compare.title}
         </h2>
-        <p className="k-section__lead">Each page compares Kiseri on the same points and says when the other tool is the better pick.</p>
+        <p className="k-section__lead">{t.compare.lead}</p>
         <ul className="k-compare">
-          {compare.map(([name, text, href]) => (
+          {t.compare.items.map(({ name, text, href }) => (
             <li key={name}>
-              <Link href={href} className="k-compare__item">
+              <Link href={path(href)} className="k-compare__item">
                 <span className="k-compare__name">
                   {name}
                   <Arrow />
@@ -570,19 +531,21 @@ export function Home() {
       <section className="k-cta k-wrap" aria-labelledby="k-cta-title">
         <div className="k-cta__panel">
           <h2 id="k-cta-title" className="k-cta__title">
-            Run your first query in a minute
+            {t.cta.title}
           </h2>
-          <p className="k-cta__text">Clone the repository, run an example, and see the SQL for yourself.</p>
+          <p className="k-cta__text">{t.cta.text}</p>
           <div className="k-hero__actions">
-            <Link href="/guide/introduction" className="k-btn k-btn--brand">
-              Get started
+            <Link href={path('/guide/introduction')} className="k-btn k-btn--brand">
+              {t.hero.getStarted}
               <Arrow />
             </Link>
             <StarButton stars={stars} />
           </div>
-          <CopyLine text={trySteps[2]} quiet />
+          <CopyLine text={t.try.steps[2]} quiet />
           <p className="k-cta__hint">
-            Run it from a checkout, or read the <Link href="/releases">release notes</Link>.
+            {t.cta.hintBefore}
+            <Link href={path(t.cta.hintLink.href)}>{t.cta.hintLink.text}</Link>
+            {t.cta.hintAfter}
           </p>
         </div>
       </section>

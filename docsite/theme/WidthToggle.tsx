@@ -1,3 +1,4 @@
+import { useI18n } from '@rspress/core/runtime';
 import { useEffect, useState } from 'react';
 
 const KEY = 'kiseri-layout';
@@ -6,6 +7,7 @@ const KEY = 'kiseri-layout';
 // this mounts, so the first render only follows it; the icon swap is CSS, which keeps the markup the same
 // on the server and the client.
 export function WidthToggle() {
+  const t = useI18n();
   const [wide, setWide] = useState(false);
 
   useEffect(() => {
@@ -35,7 +37,7 @@ export function WidthToggle() {
   };
 
   return (
-    <button type="button" className="k-width-toggle" aria-pressed={wide} aria-label="Wide layout" title="Wide layout" onClick={toggle}>
+    <button type="button" className="k-width-toggle" aria-pressed={wide} aria-label={t('widthToggle')} title={t('widthToggle')} onClick={toggle}>
       <svg className="k-width-toggle__expand" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M10 12H3M6 8l-3 4 3 4M14 12h7M18 8l3 4-3 4" />
       </svg>
