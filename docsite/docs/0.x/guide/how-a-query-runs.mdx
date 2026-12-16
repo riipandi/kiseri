@@ -54,7 +54,7 @@ A plugin rewrites the tree before step 2 and the result after step 5, as in Kyse
 
 ## What changes the flow
 
-- **A dropped future or stream.** If you stop awaiting a query before it finishes, the executor does not hand the connection back. It hands it to the driver's `abort_query`, which cancels the query the way the cancel strategy says. See [Cancellation](/guide/operations/cancellation).
+- **A dropped future or stream.** If you stop awaiting a query before it finishes, the executor does not hand the connection back. It hands it to the driver's `abort_query`, which cancels the query the way the cancel strategy says. With the `tracing` feature, a dropped stream also emits its [event](/guide/operations/logging#streams) with `outcome="cancelled"`. See [Cancellation](/guide/operations/cancellation).
 - **A transaction.** It pins one connection from `begin` to `commit`. Each query takes that connection in step 3 and puts it back in step 6, so queries in one transaction run one at a time, in the order they ask. See [Transactions and connections](/guide/transactions).
 
 ## Where to go next

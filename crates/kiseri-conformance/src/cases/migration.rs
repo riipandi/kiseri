@@ -1,6 +1,6 @@
 //! The `Migrator`: batches, rollback forms, failures, checksums, order, status, hooks, Rust
-//! migrations, and two migrators at once. The migrations make `owl`, `broom`, and `cauldron`, which
-//! the seed does not have.
+//! migrations, two migrators at once, and seeds. The migrations make `owl`, `broom`, and `cauldron`,
+//! and the seed cases make `portrait`, which the seed does not have.
 
 #![allow(missing_docs)]
 
@@ -12,7 +12,7 @@ use std::task::Poll;
 use kiseri::driver::BoxFuture;
 use kiseri::introspection::DatabaseMetadataOptions;
 use kiseri::migration::{
-    Migration, MigrationDirection, MigrationError, MigrationInfo, MigrationResult, MigrationState, Migrator,
+    Migration, MigrationDirection, MigrationError, MigrationInfo, MigrationResult, MigrationState, Migrator, Seed,
     read_sql_dir,
 };
 use kiseri::{Error, QueryCreator, Result};
@@ -555,4 +555,85 @@ pub async fn two_migrators_at_once_apply_each_migration_once(f: &Fixture) {
     let (a, b) = (a.unwrap(), b.unwrap());
     assert_eq!(a.len() + b.len(), 3, "each migration ran once: {a:?} {b:?}");
     assert_eq!(recorded(f).await.len(), 3);
+}
+
+async fn create_portrait(f: &Fixture) {
+    f.db.schema()
+        .create_table("portrait")
+        .add_column_with("id", "integer", |column| column.primary_key())
+        .add_column_with("name", "text", |column| column.not_null())
+        .execute()
+        .await
+        .unwrap();
+}
+
+async fn portraits(f: &Fixture) -> Vec<String> {
+    let rows =
+        f.db.select_from("portrait")
+            .select("name")
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    rows.iter().map(|row| row.get::<String>("name").unwrap()).collect()
+}
+
+fn paint_the_fat_lady(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
+    Box::pin(async move {
+        db.insert_into("portrait")
+            .values([("id", 3.into()), ("name", "The Fat Lady".into())])
+            .execute()
+            .await
+            .map(drop)
+    })
+}
+
+/// Inserts a portrait and then fails on a table that does not exist.
+fn paint_then_fail(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
+    Box::pin(async move {
+        db.insert_into("portrait")
+            .values([("id", 4.into()), ("name", "Sir Cadogan".into())])
+            .execute()
+            .await?;
+        db.select_from("azkaban").select_all().execute().await.map(drop)
+    })
+}
+
+pub async fn sql_and_rust_seeds_commit_their_rows(f: &Fixture) {
+    create_portrait(f).await;
+    let sql = Seed::sql(
+        "paint_portraits.sql",
+        "insert into portrait (id, name) values (1, 'Violet');\ninsert into portrait (id, name) values (2, 'Nearly Headless Nick');\n",
+    );
+    sql.validate().unwrap();
+    sql.run(&f.db).await.unwrap();
+    Seed::rust("paint_the_fat_lady.rs", paint_the_fat_lady)
+        .run(&f.db)
+        .await
+        .unwrap();
+    assert_eq!(portraits(f).await, ["Violet", "Nearly Headless Nick", "The Fat Lady"]);
+}
+
+pub async fn a_failing_seed_rolls_back_all_of_its_changes(f: &Fixture) {
+    create_portrait(f).await;
+    Seed::rust("paint_the_fat_lady.rs", paint_the_fat_lady)
+        .run(&f.db)
+        .await
+        .unwrap();
+
+    let sql = Seed::sql(
+        "paint_portraits.sql",
+        "insert into portrait (id, name) values (1, 'Violet');\ninsert into portrait (id, name, nope) values (2, 'Nick', 1);\n",
+    );
+    assert!(matches!(sql.run(&f.db).await, Err(Error::Database(_))));
+    assert!(matches!(
+        Seed::rust("paint_then_fail.rs", paint_then_fail).run(&f.db).await,
+        Err(Error::Database(_))
+    ));
+    // Neither seed left a row, and the connection is free for the next query.
+    assert_eq!(portraits(f).await, ["The Fat Lady"]);
+
+    let broken = Seed::sql("broken.sql", "insert into portrait (id, name) values (1, 'Violet')\n");
+    assert!(matches!(broken.validate(), Err(Error::Migration(_))));
+    assert!(matches!(broken.run(&f.db).await, Err(Error::Migration(_))));
 }

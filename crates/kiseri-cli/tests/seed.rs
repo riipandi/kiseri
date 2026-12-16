@@ -115,17 +115,30 @@ fn only_runs_the_seed_it_names() {
 }
 
 #[test]
-fn a_rust_file_stops_the_run_before_any_seed_runs() {
+fn a_rust_seed_without_a_runner_names_the_key_and_runs_nothing() {
     let project = migrated("seed_rust");
     project.write("seeds/a_first.sql", "insert into wizard (first_name) values ('Harry');\n");
-    project.write("seeds/b_second.rs", "fn seed() {}\n");
+    project.write("seeds/b_second.rs", "pub async fn seed() {}\n");
 
     for args in [&["seed:run"][..], &["seed:run", "--only", "a_first"]] {
         let run = project.kiseri(args).failed();
-        assert!(run.stderr.contains("b_second.rs"), "{}", run.stderr);
-        assert!(run.stderr.contains("Rust seeds are not supported"), "{}", run.stderr);
+        assert!(run.stderr.contains("`runner` under `[migrations]`"), "{}", run.stderr);
+        assert!(run.stderr.contains("holds Rust seeds"), "{}", run.stderr);
     }
     assert!(wizards(&project).is_empty());
+}
+
+#[test]
+fn sql_only_seeds_stay_with_the_binary_whatever_the_migrations_hold() {
+    let project = migrated("seed_sql_only");
+    project.write(
+        "kiseri.toml",
+        "database_url = \"sqlite:hogwarts.db\"\n[migrations]\nrunner = \"sh -c 'exit 9' --\"\n",
+    );
+    project.write("migrations/000003_add_owl.rs", "pub async fn up() {}\n");
+    project.write("seeds/a_first.sql", "insert into wizard (first_name) values ('Harry');\n");
+    project.kiseri(&["seed:run"]).ok();
+    assert_eq!(wizards(&project), ["Harry"]);
 }
 
 #[test]
@@ -192,13 +205,28 @@ fn run_and_fresh_seed_after_the_migrations() {
 fn a_bad_seed_stops_run_seed_and_fresh_seed_before_anything_changes() {
     let project = Project::sqlite("seed_flag_bad");
     project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.write("seeds/b_rust.rs", "fn seed() {}\n");
+    project.write("seeds/b_broken.sql", "insert into wizard (first_name) values ('Ron')\n");
     let run = project.kiseri(&["migration:run", "--seed"]).failed();
-    assert!(run.stderr.contains("Rust seeds are not supported"), "{}", run.stderr);
+    assert!(run.stderr.contains("b_broken.sql:1: unfinished statement"), "{}", run.stderr);
     assert!(!project.exists("hogwarts.db"));
 
     project.kiseri(&["migration:run"]).ok();
     let fresh = project.kiseri(&["migration:fresh", "--seed"]).failed();
-    assert!(fresh.stderr.contains("Rust seeds are not supported"), "{}", fresh.stderr);
+    assert!(fresh.stderr.contains("b_broken.sql:1"), "{}", fresh.stderr);
+    assert_eq!(project.tables().len(), 2, "fresh must not drop anything");
+}
+
+#[test]
+fn a_rust_seed_without_a_runner_stops_the_seed_flags_before_anything_changes() {
+    let project = Project::sqlite("seed_flag_rust");
+    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("seeds/b_rust.rs", "pub async fn seed() {}\n");
+    let run = project.kiseri(&["migration:run", "--seed"]).failed();
+    assert!(run.stderr.contains("`runner` under `[migrations]`"), "{}", run.stderr);
+    assert!(!project.exists("hogwarts.db"));
+
+    project.kiseri(&["migration:run"]).ok();
+    let fresh = project.kiseri(&["migration:fresh", "--seed"]).failed();
+    assert!(fresh.stderr.contains("`runner` under `[migrations]`"), "{}", fresh.stderr);
     assert_eq!(project.tables().len(), 2, "fresh must not drop anything");
 }

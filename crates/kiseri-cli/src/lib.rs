@@ -27,7 +27,7 @@ use std::io::Write;
 use std::process::ExitCode;
 
 use clap::Parser;
-use kiseri::migration::Migration;
+use kiseri::migration::{Migration, Seed};
 
 pub use cli::{Cli, Command, DatabaseCommand, GlobalArgs, MigrationCommand, SeedCommand};
 pub use config::Naming;
@@ -42,9 +42,10 @@ use migration::Source;
 /// the command fails, 2 for a usage error.
 ///
 /// A command that works on the database through the migrations, in a folder that holds a Rust
-/// migration (`.rs`), goes to the `[migrations] runner` instead: the program starts in the config
-/// directory with this command line, and its exit code becomes this process's. Without a runner
-/// the command fails and names the key.
+/// migration (`.rs`), goes to the `[migrations] runner` instead, and so do `seed:run` and the
+/// `--seed` flags of `migration:run` and `migration:fresh` when the seeds folder holds a Rust seed:
+/// the program starts in the config directory with this command line, and its exit code becomes
+/// this process's. Without a runner the command fails and names the key.
 ///
 /// Since v0.1.0.
 pub fn main() -> ExitCode {
@@ -52,37 +53,47 @@ pub fn main() -> ExitCode {
     finish(start(&cli, &Source::Folder, true))
 }
 
-/// The entry point of a binary that carries the user's Rust migrations: the same command line and
-/// output as `kiseri`, with `migrations` (usually `kiseri::migrations!("migrations")`) in place of
-/// the migrations folder, and it never hands the command to a runner. Point `[migrations] runner`
-/// at this binary so `kiseri migration:run` and its siblings reach it.
+/// The entry point of a binary that carries the user's Rust migrations and seeds: the same command
+/// line and output as `kiseri`, with `migrations` (usually `kiseri::migrations!("migrations")`) and
+/// `seeds` (usually `kiseri::seeds!("seeds")`) in place of the two folders, and it never hands the
+/// command to a runner. Point `[migrations] runner` at this binary so `kiseri migration:run`,
+/// `kiseri seed:run`, and their siblings reach it. A binary without seeds passes `Vec::new()`.
 ///
 /// It returns the exit code to return from `main`: 0 on success, 1 when the command fails, 2 for
 /// a usage error.
 ///
-/// `kiseri::migrations!("migrations")` builds the list from the folder; `Migration::rust` builds
-/// one entry from a function:
+/// `kiseri::migrations!("migrations")` and `kiseri::seeds!("seeds")` build the lists from the
+/// folders; `Migration::rust` and `Seed::rust` build one entry from a function:
 ///
 /// ```no_run
 /// use std::process::ExitCode;
 ///
 /// use kiseri::driver::BoxFuture;
-/// use kiseri::migration::Migration;
-/// use kiseri::{QueryCreator, Result};
+/// use kiseri::migration::{Migration, Seed};
+/// use kiseri::{QueryCreator, Result, Value};
 ///
 /// fn up(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
 ///     Box::pin(async move { db.schema().create_table("wizard").add_column("id", "integer").execute().await })
 /// }
 ///
+/// fn sort_wizards(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
+///     Box::pin(async move {
+///         db.insert_into("wizard").values([("id", Value::from(1))]).execute_result().await.map(drop)
+///     })
+/// }
+///
 /// fn main() -> ExitCode {
-///     kiseri_cli::run(vec![Migration::rust("000001_create_wizard_table.rs", "fn up() {}", up)])
+///     kiseri_cli::run(
+///         vec![Migration::rust("000001_create_wizard_table.rs", "fn up() {}", up)],
+///         vec![Seed::rust("sort_wizards.rs", sort_wizards)],
+///     )
 /// }
 /// ```
 ///
 /// Since v0.1.0.
-pub fn run(migrations: Vec<Migration>) -> ExitCode {
+pub fn run(migrations: Vec<Migration>, seeds: Vec<Seed>) -> ExitCode {
     let cli = Cli::parse();
-    finish(start(&cli, &Source::Embedded(migrations), false))
+    finish(start(&cli, &Source::Embedded { migrations, seeds }, false))
 }
 
 fn finish(result: Result<u8, CliError>) -> ExitCode {
@@ -103,9 +114,9 @@ fn start(cli: &Cli, source: &Source, delegate: bool) -> Result<u8, CliError> {
         Command::Init | Command::Completions { .. } => Context::bare(&cli.global)?,
         _ => Context::resolve(&cli.global)?,
     };
-    if delegate && runner::needed(&cli.command, context.migrations_dir()) {
+    if delegate && let Some(why) = runner::needed(&cli.command, context.migrations_dir(), context.seeds_dir()) {
         let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-        return runner::delegate(&context, &args);
+        return runner::delegate(&context, &args, &why);
     }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

@@ -50,7 +50,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 
 | Folder | What it shows | Database |
 | --- | --- | --- |
-| [`cli-migrate-runner`](cli-migrate-runner/README.md) | A `migrate` binary that lets `kiseri migration:run` reach Rust migrations through a runner. | None |
+| [`cli-migrate-runner`](cli-migrate-runner/README.md) | A `migrate` binary that lets `kiseri migration:run` and `kiseri seed:run` reach Rust migrations and seeds through a runner. | None |
 
 The data comes from Harry Potter and Dan Brown's novels. The crates are unreleased, so the examples build against this checkout. There are no Postgres examples yet.
 

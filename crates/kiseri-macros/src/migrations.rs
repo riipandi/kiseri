@@ -97,7 +97,7 @@ pub(crate) fn expand_dir(root: &Path, span: Span) -> Result<TokenStream> {
     }})
 }
 
-fn path_literal(path: &Path, span: Span) -> Result<LitStr> {
+pub(crate) fn path_literal(path: &Path, span: Span) -> Result<LitStr> {
     let text = path
         .to_str()
         .ok_or_else(|| Error::new(span, format!("the path `{}` is not valid UTF-8", path.display())))?;

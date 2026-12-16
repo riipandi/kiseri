@@ -2,8 +2,11 @@
 
 #![allow(missing_docs)]
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::future::{Future, poll_fn};
 use std::pin::pin;
+use std::sync::{Arc, Mutex, Once};
 use std::task::Poll;
 use std::time::{Duration, Instant};
 
@@ -11,6 +14,9 @@ use futures_core::Stream;
 use kiseri::driver::{CancelStrategy, TransactionSettings};
 use kiseri::sql;
 use kiseri::{Error, FromRow, Kiseri, QueryCreator, Result, Value};
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Level, Metadata, Subscriber};
 
 use crate::Fixture;
 
@@ -337,4 +343,126 @@ pub async fn ignore_query_lets_the_statement_finish(f: &Fixture) {
         assert!(started.elapsed() < Duration::from_secs(10), "the statement never finished");
         poll_for(std::future::pending::<()>(), Duration::from_millis(50)).await;
     }
+}
+
+type Fields = BTreeMap<String, String>;
+type Events = Arc<Mutex<Vec<(Level, Fields)>>>;
+
+thread_local! {
+    /// Where the events of the case now polling on this thread go.
+    static SINK: RefCell<Option<Events>> = const { RefCell::new(None) };
+}
+
+/// The process-wide subscriber: it keeps each event's level and fields as text in the sink of the
+/// thread that emitted it. A global one, because `tracing` caches whether a call site is enabled,
+/// and with a subscriber per case, cases running at once on other threads could leave a call site
+/// cached as disabled while a case was waiting for its event.
+struct Capture;
+
+struct Collect<'a>(&'a mut Fields);
+
+impl Visit for Collect<'_> {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.0.insert(field.name().to_owned(), value.to_owned());
+    }
+
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        self.0.insert(field.name().to_owned(), format!("{value:?}"));
+    }
+}
+
+impl Subscriber for Capture {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+    fn event(&self, event: &Event<'_>) {
+        SINK.with(|sink| {
+            if let Some(events) = &*sink.borrow() {
+                let mut fields = Fields::new();
+                event.record(&mut Collect(&mut fields));
+                events
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push((*event.metadata().level(), fields));
+            }
+        });
+    }
+
+    fn enter(&self, _: &Id) {}
+
+    fn exit(&self, _: &Id) {}
+}
+
+/// Runs `body` and returns the events of its polls whose SQL selects from `table`. The sink is
+/// set around each poll, so it follows the future across the awaits of any runtime and never
+/// outlives the case.
+async fn events_of(table: &str, body: impl Future<Output = ()>) -> Vec<(Level, Fields)> {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        tracing::subscriber::set_global_default(Capture).expect("no other subscriber is set in the test process");
+    });
+    let events = Events::default();
+    let mut body = pin!(body);
+    poll_fn(|cx| {
+        SINK.with(|sink| *sink.borrow_mut() = Some(Arc::clone(&events)));
+        let polled = body.as_mut().poll(cx);
+        SINK.with(|sink| *sink.borrow_mut() = None);
+        polled
+    })
+    .await;
+    let marker = format!("from \"{table}\"");
+    let events = events.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    events
+        .iter()
+        .filter(|(_, fields)| fields.get("sql").is_some_and(|sql| sql.contains(&marker)))
+        .cloned()
+        .collect()
+}
+
+pub async fn a_dropped_stream_logs_one_cancelled_event_with_the_rows_read(f: &Fixture) {
+    fill_spells(&f.db, 1000).await;
+    let events = events_of("spell", async {
+        let mut stream = pin!(f.db.select_from("spell").select_all().stream(100));
+        assert!(matches!(poll_fn(|cx| stream.as_mut().poll_next(cx)).await, Some(Ok(_))));
+    })
+    .await;
+    assert_eq!(events.len(), 1, "{events:?}");
+    let (level, fields) = &events[0];
+    assert_eq!(*level, Level::DEBUG);
+    assert_eq!(fields["outcome"], "cancelled");
+    assert_eq!(fields["rows"], "100", "the chunk read before the drop");
+    // The connection went back: another query runs at once.
+    assert_eq!(count(&f.db, "spell").await, 1003);
+}
+
+pub async fn a_stream_read_to_its_end_logs_one_ok_event(f: &Fixture) {
+    let events = events_of("house", async {
+        let rows = collect(f.db.select_from("house").select_all().stream(2)).await;
+        assert_eq!(rows.len(), 4);
+    })
+    .await;
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0].0, Level::DEBUG);
+    assert_eq!(events[0].1["outcome"], "ok");
+    assert_eq!(events[0].1["rows"], "4");
+}
+
+pub async fn a_failing_stream_logs_one_error_event(f: &Fixture) {
+    let events = events_of("owl", async {
+        let items = collect(f.db.select_from("owl").select_all().stream(2)).await;
+        assert!(matches!(items[..], [Err(Error::Database(_))]));
+    })
+    .await;
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0].0, Level::ERROR);
+    assert_eq!(events[0].1["outcome"], "database_error");
 }

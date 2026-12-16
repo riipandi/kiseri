@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-16T14:40:00+07:00
+updated: 2026-12-16T18:30:00+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -20,11 +20,11 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 4 | Surface parity | landed (plan-00012, PR #41) | `archive/plan-00012-surface-parity.md` | 2026-12-16 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
-| RI-2 | A dropped stream emits `cancelled` | planned (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-12 |
+| RI-2 | A dropped stream emits `cancelled` | landed (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-16 |
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
 | RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
 | RI-5 | `Display` for `QueryId` | landed (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-12 |
-| RI-6 | Rust seeds | planned (plan-00013 phase 2) | `architecture.md` D64 | 2026-12-14 |
+| RI-6 | Rust seeds | landed (plan-00013 phase 2) | `architecture.md` D71 | 2026-12-16 |
 | RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
 
 ## Phase 0: AST and compiler (no I/O)
@@ -77,11 +77,9 @@ Each entry was an open decision in `architecture.md`; the owner deferred it on 2
 
 ### RI-2: A dropped stream emits `cancelled`
 
-- status: planned (plan-00013 phase 1, 2026-12-15) · updated 2026-12-15
+- status: landed (plan-00013 phase 1, owner 2026-12-15) · updated 2026-12-16
 
-A stream dropped before its end emits no event (`drive`, `crates/kiseri/src/executor.rs:391`). The cost of an event with `outcome = "cancelled"` is instrumentation in a `Drop` path.
-
-**Unlock:** a request from a logging user. **First move:** emit from the stream's drop guard with the rows read so far.
+A stream dropped before its end emits one event with `outcome = "cancelled"`, at `DEBUG`, the rows read so far, and the time until the drop. `drive` owns a `StreamLog` guard (`crates/kiseri/src/query_log.rs`), whose `Drop` emits the event when the stream did not end or fail first (D22, K104).
 
 ### RI-3: `PostgresDriver::connect_with`
 
@@ -103,15 +101,13 @@ The builder replaced both `connect_with` and `from_pool`. `connect(url)` keeps i
 
 ## Parked from Phase 3
 
-The CLI ships SQL seeds only and has been run on macOS and Linux only; each entry names what would reopen it.
+The CLI's runner has been run on macOS and Linux only; each entry names what would reopen it.
 
 ### RI-6: Rust seeds
 
-- status: planned (plan-00013 phase 2, 2026-12-15) · updated 2026-12-15
+- status: landed (plan-00013 phase 2, owner 2026-12-15) · updated 2026-12-16
 
-`seed:run` reads `.sql` files and fails on an `.rs` file in the seeds folder (`crates/kiseri-cli/src/seed.rs`, `load`). A Rust seed needs what Rust migrations have: a compile-time embed and a user binary that carries it.
-
-**Unlock:** a request for seeds in Rust. **First move:** a `seeds!` macro that mirrors `migrations!`, a `Seed` value, and `kiseri_cli::run` taking seeds beside migrations; the runner of `architecture.md` D61 then covers `seed:run`.
+`kiseri::migration::Seed`, `kiseri::seeds!`, and `kiseri_cli::run(migrations, seeds)` mirror Rust migrations; `seed:run` and the `--seed` flags go to `[migrations] runner` when the seeds folder holds an `.rs` file (D71, K67). `seed:create` still writes SQL only.
 
 ### RI-7: Windows runner testing
 

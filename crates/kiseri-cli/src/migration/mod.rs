@@ -9,7 +9,7 @@ use std::io::{self, Write};
 
 use kiseri::Kiseri;
 use kiseri::migration::{
-    Migration, MigrationDirection, MigrationResult, MigrationState, MigrationStatus, Migrator, read_sql_dir,
+    Migration, MigrationDirection, MigrationResult, MigrationState, MigrationStatus, Migrator, Seed, read_sql_dir,
 };
 
 use crate::cli::MigrationCommand;
@@ -19,18 +19,21 @@ use crate::error::CliError;
 use crate::guard;
 use crate::seed;
 
-/// Where the migrations come from: the `.sql` files of the folder, or the list a user's binary
-/// embedded with `kiseri::migrations!`.
+/// Where the migrations and the seeds come from: the `.sql` files of their folders, or the lists a
+/// user's binary embedded with `kiseri::migrations!` and `kiseri::seeds!`.
 pub(crate) enum Source {
     Folder,
-    Embedded(Vec<Migration>),
+    Embedded {
+        migrations: Vec<Migration>,
+        seeds: Vec<Seed>,
+    },
 }
 
 impl Source {
     fn load(&self, context: &Context) -> Result<Vec<Migration>, CliError> {
         match self {
             Self::Folder => Ok(read_sql_dir(context.migrations_dir())?),
-            Self::Embedded(migrations) => Ok(migrations.clone()),
+            Self::Embedded { migrations, .. } => Ok(migrations.clone()),
         }
     }
 }
@@ -46,7 +49,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
         } => {
             // The seeds are read first, so a bad seed fails before the migrations change anything.
             let seeds = if *seed {
-                Some(seed::load(context.seeds_dir(), None)?)
+                Some(seed::load(context, source, None)?)
             } else {
                 None
             };
@@ -54,7 +57,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             let applied = migrator.migrate_to_latest().await?;
             nothing_ran(&applied, "nothing to migrate");
             match seeds {
-                Some(seeds) => seed::apply(&context.open()?, &seeds).await,
+                Some(seeds) => seed::apply(&context.connect()?, &seeds).await,
                 None => Ok(()),
             }
         }
@@ -99,7 +102,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             // The files are read first, so a bad folder fails before anything is dropped.
             let migrations = source.load(context)?;
             let seeds = if *seed {
-                Some(seed::load(context.seeds_dir(), None)?)
+                Some(seed::load(context, source, None)?)
             } else {
                 None
             };
@@ -109,7 +112,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             let migrator = build(context, &session.db, migrations, false, false);
             nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
             match seeds {
-                Some(seeds) => seed::apply(&session, &seeds).await,
+                Some(seeds) => seed::apply(&session.db, &seeds).await,
                 None => Ok(()),
             }
         }

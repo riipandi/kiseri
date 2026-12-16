@@ -33,6 +33,8 @@ pub(crate) struct Tally {
     rows: u64,
     affected_rows: Option<u64>,
     error: Option<Error>,
+    /// The consumer dropped the stream before its end.
+    cancelled: bool,
 }
 
 impl Tally {
@@ -58,7 +60,11 @@ impl Tally {
 /// when `log_parameters` is set.
 pub(crate) fn emit(query: &CompiledQuery, log_parameters: bool, started: Instant, tally: &Tally) {
     let failed = tally.error.is_some();
-    let outcome = outcome(tally.error.as_ref());
+    let outcome = if tally.cancelled {
+        "cancelled"
+    } else {
+        outcome(tally.error.as_ref())
+    };
     let duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     let parameters = log_parameters.then(|| format!("{:?}", query.parameters));
     macro_rules! event {
@@ -80,5 +86,56 @@ pub(crate) fn emit(query: &CompiledQuery, log_parameters: bool, started: Instant
         event!(Level::ERROR)
     } else {
         event!(Level::DEBUG)
+    }
+}
+
+/// The event of one streamed query. [`finish`](Self::finish) emits it when the driver's stream
+/// ends or fails; a value dropped before that (the consumer dropped the stream) emits it with
+/// outcome `cancelled` and the rows read until then, or with the error if one was already read.
+pub(crate) struct StreamLog<'a> {
+    query: &'a CompiledQuery,
+    log_parameters: bool,
+    started: Instant,
+    tally: Tally,
+    emitted: bool,
+}
+
+impl<'a> StreamLog<'a> {
+    pub(crate) fn new(query: &'a CompiledQuery, log_parameters: bool) -> Self {
+        Self {
+            query,
+            log_parameters,
+            started: Instant::now(),
+            tally: Tally::default(),
+            emitted: false,
+        }
+    }
+
+    pub(crate) fn add(&mut self, result: &Result<QueryResult>) {
+        self.tally.add(result);
+    }
+
+    pub(crate) fn fail(&mut self, error: &Error) {
+        self.tally.fail(error);
+    }
+
+    pub(crate) fn finish(mut self) {
+        self.emit();
+    }
+
+    fn emit(&mut self) {
+        self.emitted = true;
+        emit(self.query, self.log_parameters, self.started, &self.tally);
+    }
+}
+
+impl Drop for StreamLog<'_> {
+    fn drop(&mut self) {
+        if !self.emitted {
+            // An error already read is the stream's outcome, even when the consumer dropped it
+            // before taking the error.
+            self.tally.cancelled = self.tally.error.is_none();
+            self.emit();
+        }
     }
 }
