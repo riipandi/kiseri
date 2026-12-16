@@ -13,7 +13,7 @@ The docs are written for people, and they are published in a form an LLM can rea
 | --- | --- |
 | [`llms.txt`](https://riipandi.github.io/kiseri/llms.txt) | An index: every page's title, its markdown link, and a one-sentence description. Small enough to read first |
 | [`llms-full.txt`](https://riipandi.github.io/kiseri/llms-full.txt) | Every page in one file. Large, so use it when an agent should hold the whole documentation at once |
-| `<page>.md` | One page as markdown: add `.md` to a page's URL, as in <https://riipandi.github.io/kiseri/guide/query-builder.md> |
+| `<page>.md` | One page as markdown: add `.md` to a page's URL, as in <https://riipandi.github.io/kiseri/guide/query-builder/joins.md> |
 
 Every page also has a **Copy Markdown** button under its title, which copies the same markdown, so you can paste a page into a chat.
 
