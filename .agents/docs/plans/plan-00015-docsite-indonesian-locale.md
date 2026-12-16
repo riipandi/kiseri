@@ -14,11 +14,11 @@ phases:
     - id: 3
       title: Indonesian guide pages
       status: committed
-      note: this commit
+      note: 6ca429a
     - id: 4
       title: Locale parity check in CI
-      status: pending
-      note: —
+      status: committed
+      note: this commit
     - id: 5
       title: Human docs sync
       status: pending
