@@ -20,8 +20,8 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | --- | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, dan 19 | `merge_into` dengan `returning`, `when_not_matched_by_source`, dan `merge_action()` butuh 17. Lihat [versi Postgres](/guide/drivers/official/postgres#supported-versions) |
 | SQLite | Tidak ditetapkan. Driver membundel 3.55.0 | 3.55.0, build bawaan | `rusqlite` membangun SQLite ke dalam binary-mu, jadi library sistem tidak berpengaruh. Beberapa clause butuh SQLite yang lebih baru kalau kamu mengompilasi dengan driver lain. Lihat [versi SQLite](/guide/drivers/official/sqlite#supported-versions) |
-| Turso | Tidak ditetapkan | Tidak ada: crate belum punya API | Lihat [Turso dan libSQL](/guide/drivers/official/turso#supported-versions) |
-| libSQL | Tidak ditetapkan | Tidak ada: crate belum punya API | Halaman yang sama: belum ada versi engine atau server yang dipilih |
+| Turso | Tidak ditetapkan | Tidak ada: crate belum punya API | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
+| libSQL | Tidak ditetapkan | Tidak ada: crate belum punya API | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 

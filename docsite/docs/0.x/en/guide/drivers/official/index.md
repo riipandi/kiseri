@@ -29,8 +29,8 @@ Both drivers run the same conformance suite, so a query, a transaction, a stream
 
 | Release | Database |
 | --- | --- |
-| v0.2.0 | [Turso and libSQL](/guide/drivers/official/turso) |
-| v0.3.0 | [MySQL and MariaDB](/guide/drivers/official/mysql) |
+| v0.2.0 | [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql) |
+| v0.3.0 | [MySQL](/guide/drivers/official/mysql), [MariaDB](/guide/drivers/official/mariadb) |
 | v0.4.0 | [DuckDB](/guide/drivers/official/duckdb) |
 | v0.5.0 | [MSSQL](/guide/drivers/official/mssql) |
 | v0.6.0 | [ClickHouse](/guide/drivers/official/clickhouse) |

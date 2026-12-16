@@ -20,8 +20,8 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | --- | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, and 19 | `merge_into` with `returning`, `when_not_matched_by_source`, and `merge_action()` need 17. See [Postgres versions](/guide/drivers/official/postgres#supported-versions) |
 | SQLite | None set. The driver bundles 3.55.0 | 3.55.0, the bundled build | `rusqlite` builds SQLite into your binary, so the system library does not matter. A few clauses need a newer SQLite if you compile with another driver. See [SQLite versions](/guide/drivers/official/sqlite#supported-versions) |
-| Turso | None set | Nothing: the crate has no API yet | See [Turso and libSQL](/guide/drivers/official/turso#supported-versions) |
-| libSQL | None set | Nothing: the crate has no API yet | Same page: no engine or server version is chosen |
+| Turso | None set | Nothing: the crate has no API yet | See [Turso](/guide/drivers/official/turso#supported-versions) |
+| libSQL | None set | Nothing: the crate has no API yet | See [libSQL](/guide/drivers/official/libsql#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 

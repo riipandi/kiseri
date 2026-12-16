@@ -27,7 +27,7 @@ Kedua driver sudah berjalan di repositori. Belum ada yang dirilis, dan nama bisa
 | [Driver resmi](/guide/drivers/official) | Kamu ingin memilih driver, atau membandingkan driver yang disertakan Kiseri |
 | [SQLite](/guide/drivers/official/sqlite) | Kamu membuka file atau database in-memory, dan ingin tahu bagaimana nilai disimpan |
 | [Postgres](/guide/drivers/official/postgres) | Kamu terhubung ke server, memilih runtime dan pengaturan pool, atau mengaktifkan TLS |
-| [Turso dan libSQL](/guide/drivers/official/turso) | Kamu penasaran kapan keduanya tiba |
+| [Turso](/guide/drivers/official/turso) dan [libSQL](/guide/drivers/official/libsql) | Kamu penasaran kapan keduanya tiba |
 | [Membuat driver sendiri](/guide/drivers/building) | Kamu menulis driver dan dialect untuk database yang belum punya |
 
 ## Pemakaian compile-only tanpa driver {#compile-only-use-without-the-driver}

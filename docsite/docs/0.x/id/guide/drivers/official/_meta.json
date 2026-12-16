@@ -12,12 +12,22 @@
   {
     "type": "file",
     "name": "turso",
-    "label": "Turso dan libSQL"
+    "label": "Turso"
+  },
+  {
+    "type": "file",
+    "name": "libsql",
+    "label": "libSQL"
   },
   {
     "type": "file",
     "name": "mysql",
-    "label": "MySQL dan MariaDB"
+    "label": "MySQL"
+  },
+  {
+    "type": "file",
+    "name": "mariadb",
+    "label": "MariaDB"
   },
   {
     "type": "file",

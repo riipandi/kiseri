@@ -29,8 +29,8 @@ Kedua driver menjalankan conformance suite yang sama, jadi query, transaksi, str
 
 | Rilis | Database |
 | --- | --- |
-| v0.2.0 | [Turso dan libSQL](/guide/drivers/official/turso) |
-| v0.3.0 | [MySQL dan MariaDB](/guide/drivers/official/mysql) |
+| v0.2.0 | [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql) |
+| v0.3.0 | [MySQL](/guide/drivers/official/mysql), [MariaDB](/guide/drivers/official/mariadb) |
 | v0.4.0 | [DuckDB](/guide/drivers/official/duckdb) |
 | v0.5.0 | [MSSQL](/guide/drivers/official/mssql) |
 | v0.6.0 | [ClickHouse](/guide/drivers/official/clickhouse) |
