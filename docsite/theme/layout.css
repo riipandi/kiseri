@@ -590,7 +590,7 @@ html:root {
    centered row in both. */
 .k-sitefooter {
   margin-top: var(--k-footer-gap);
-  padding: 28px var(--k-gutter) 16px;
+  padding: 28px 0 16px;
   border-top: 1px solid var(--rp-c-divider-light);
   background: var(--rp-c-bg);
   color: var(--rp-c-text-2);
@@ -709,6 +709,13 @@ html:root {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
+}
+
+/* The footer itself has no side padding, so the legal rule runs edge to edge like its top border; the rows
+   carry the gutter instead. */
+.k-sitefooter__main,
+.k-sitefooter__legal {
+  padding-inline: var(--k-gutter);
 }
 
 .k-sitefooter__legal {
