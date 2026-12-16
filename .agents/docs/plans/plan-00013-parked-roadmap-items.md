@@ -11,7 +11,7 @@ phases:
       status: done
     - id: 3
       title: Docsite sync
-      status: pending
+      status: done
     - id: 4
       title: Agent docs sync and ledger close
       status: pending
