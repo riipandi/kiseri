@@ -7,7 +7,7 @@ description: How Kiseri compares with SeaQuery, a query builder that builds SQL 
 
 SeaQuery is a released query builder that makes an AST and runs nothing, and it is the base of SeaORM. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri is unreleased, so its column describes the repository on 2026-12-13, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
+Kiseri is unreleased, so its column describes the repository on 2026-12-16, not a published release. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in the repository today.
 
 Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
@@ -43,7 +43,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 
 ## When SeaQuery is the better choice
 
-Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, transactions, schema builders, and a migrator with the builder, and a CLI with it, and plans plugins to follow, with SQLite and Postgres as the first two databases.
+Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, transactions, schema builders, and a migrator with the builder, a CLI, and plugins with it, with SQLite and Postgres as the first two databases.
 
 ## Sources
 
@@ -51,4 +51,4 @@ Checked on 2026-12-12:
 
 - SeaQuery 1.0.2: [crates.io](https://crates.io/crates/sea-query), the [README](https://github.com/SeaQL/sea-query), and the [docs](https://docs.rs/sea-query/1.0.2/sea_query/). For migrations, [`sea-orm-migration`](https://crates.io/crates/sea-orm-migration) 2.0.4 and its [README](https://github.com/SeaQL/sea-orm/tree/master/sea-orm-migration).
 
-The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-16 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-16T09:30:00+07:00
+updated: 2026-12-16T14:02:15+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -44,7 +44,9 @@ phases:
 
     - id: 10
       title: Docsite sync
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41). Phases 1 to 9 had already updated the query builder, plugins, limitations, errors, dialect, transactions, and release notes pages; this phase checked each against the tree and fixed what was left: the roadmap page (step 5 landed), the homepage status list (a Works row for the query surface and one for plugins, Planned drops the wider surface), the SeaQuery comparison text that still planned plugins, `MergeInto` in the SQLite refusal list of the dialect page, three missing rows of the errors page (InvalidDataType, InvalidColumnDefinition, Migration), the release notes count (135) and highlight, and the Postgres minimum versions of merge (15 for merge and then_do_nothing; 17 for when_not_matched_by_source, returning, and merge_action()) on the query builder, limitations, and release notes pages. The query builder guide stays one page (no subpages), so no URL moved; no Rust snippet was added or changed. rumdl and `just docsite-build` are clean."
+
     - id: 11
       title: Agent docs sync and ledger close
       status: pending

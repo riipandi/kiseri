@@ -59,7 +59,7 @@ impl DefaultQueryCompiler for OwlQueryCompiler {
 }
 ```
 
-A database that lacks a clause says so in `check_clause`, so `compile()` returns an error instead of SQL the database would reject. Match the clauses it refuses, return `clause.unsupported_by("Owl DB")` for them, and accept the rest. `Clause` can gain variants, so keep the `_` arm. The SQLite compiler refuses `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, and `RowLock`. The Postgres compiler refuses `InsertOrAction`, `ReplaceInto`, and `JsonPath`:
+A database that lacks a clause says so in `check_clause`, so `compile()` returns an error instead of SQL the database would reject. Match the clauses it refuses, return `clause.unsupported_by("Owl DB")` for them, and accept the rest. `Clause` can gain variants, so keep the `_` arm. The SQLite compiler refuses `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, `RowLock`, and `MergeInto`. The Postgres compiler refuses `InsertOrAction`, `ReplaceInto`, and `JsonPath`:
 
 ```rust
 use kiseri::Result;

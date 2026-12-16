@@ -740,7 +740,7 @@ select "name" from "spell" where "id" = $1 for update skip locked
 
 `then_delete` and `then_do_nothing` take no argument. `then_update_set` and `then_insert_values` take a closure that adds `set(column, value)` or `set_expr(column, |eb| ..)`. A column here is a plain name, because Postgres refuses `"owl"."name"` on the left of `set`. Each `when_*` method has `_and`, `_and_ref`, and `_and_expr` forms that add a condition, as `and_where` does. `returning` and `returning_expr` read the rows the merge changed, and `execute_result` returns a `MergeResult` with `num_changed_rows`.
 
-Only Postgres has `merge`, so the SQLite compiler returns `UnsupportedClause`. `when_not_matched_by_source` and the function `merge_action()` need Postgres 17, and `then_do_nothing` needs 15:
+Only Postgres has `merge`, so the SQLite compiler returns `UnsupportedClause`. Postgres 15 added `merge` and `then_do_nothing`; Postgres 17 added `when_not_matched_by_source`, `returning`, and the function `merge_action()`. The builder writes the SQL for any version, and an older server refuses what it does not know when the query runs:
 
 ```rust
 use kiseri::Kiseri;
