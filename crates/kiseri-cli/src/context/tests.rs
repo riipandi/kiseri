@@ -81,12 +81,12 @@ fn without_a_config_the_defaults_apply_in_the_working_directory() {
 }
 
 #[test]
-fn dash_big_c_moves_the_working_directory_before_discovery() {
-    let root = Scratch::new("dash-c-upper");
+fn dir_moves_the_working_directory_before_discovery() {
+    let root = Scratch::new("dir-moves");
     let config = root.write("apps/hogwarts/kiseri.toml", "");
     let elsewhere = Scratch::new("elsewhere");
     let absolute = GlobalArgs {
-        directory: Some(root.0.join("apps/hogwarts/src")),
+        dir: Some(root.0.join("apps/hogwarts/src")),
         ..GlobalArgs::default()
     };
     root.dir("apps/hogwarts/src");
@@ -95,7 +95,7 @@ fn dash_big_c_moves_the_working_directory_before_discovery() {
     assert_eq!(context.working_dir(), root.0.join("apps/hogwarts/src"));
 
     let relative = GlobalArgs {
-        directory: Some("hogwarts".into()),
+        dir: Some("hogwarts".into()),
         ..GlobalArgs::default()
     };
     assert_eq!(
@@ -105,15 +105,15 @@ fn dash_big_c_moves_the_working_directory_before_discovery() {
 }
 
 #[test]
-fn dash_big_c_rejects_a_missing_directory_and_a_file() {
-    let root = Scratch::new("dash-c-bad");
+fn dir_rejects_a_missing_directory_and_a_file() {
+    let root = Scratch::new("dir-bad");
     let file = root.write("kiseri.toml", "");
     for (directory, message) in [
         (root.0.join("nowhere"), "cannot use the directory"),
         (file, "is not a directory"),
     ] {
         let global = GlobalArgs {
-            directory: Some(directory),
+            dir: Some(directory),
             ..GlobalArgs::default()
         };
         assert!(error(resolve(&root.0, &global, &[])).contains(message));
@@ -136,7 +136,7 @@ fn dash_c_names_the_config_and_its_folder_anchors_the_paths() {
     assert_eq!(context.migrations_dir(), root.0.join("configs/db/migrations"));
 
     let with_directory = GlobalArgs {
-        directory: Some(root.0.join("configs")),
+        dir: Some(root.0.join("configs")),
         config: Some("prod.toml".into()),
         ..GlobalArgs::default()
     };
@@ -275,6 +275,7 @@ fn a_lone_dollar_stays_and_a_broken_reference_is_an_error_without_its_text() {
     let env = Env {
         process: env(&[("A", "1")]),
         dotenv: HashMap::new(),
+        file_wins: false,
     };
     assert_eq!(env.expand("k", "pa$$w${A}rd$").unwrap(), "pa$$w1rd$");
     for broken in ["${A", "${}", "${A B}", "${a-b}"] {
@@ -393,4 +394,116 @@ fn a_compiled_out_sqlite_driver_names_its_feature() {
         .unwrap()
         .to_string();
     assert!(shown.contains("`sqlite` feature"), "{shown}");
+}
+
+fn with_env_file(file: &str) -> GlobalArgs {
+    GlobalArgs {
+        env_file: Some(file.into()),
+        ..GlobalArgs::default()
+    }
+}
+
+#[test]
+fn an_env_file_replaces_the_dotenv_and_wins_over_the_process() {
+    let root = Scratch::new("env-file");
+    root.write("kiseri.toml", "");
+    root.write(".env", "DATABASE_URL=sqlite:from_dotenv.db\n");
+    root.write("staging.env", "DATABASE_URL=sqlite:from_file.db\n");
+    let process = [("DATABASE_URL", "sqlite:from_process.db")];
+    let file = |name: &str| Target::SqliteFile(root.0.join(name));
+
+    let context = resolve(&root.0, &with_env_file("staging.env"), &process).unwrap();
+    assert_eq!(which(&context), file("from_file.db"));
+
+    // A name the file lacks falls back to the process; the default `.env` is not read at all.
+    root.write("staging.env", "OTHER=1\n");
+    let context = resolve(&root.0, &with_env_file("staging.env"), &process).unwrap();
+    assert_eq!(which(&context), file("from_process.db"));
+    let context = resolve(&root.0, &with_env_file("staging.env"), &[]).unwrap();
+    assert!(context.target().is_err());
+}
+
+#[test]
+fn without_an_env_file_the_process_still_wins_over_the_dotenv() {
+    let root = Scratch::new("env-file-absent");
+    root.write(".env", "DATABASE_URL=sqlite:from_dotenv.db\n");
+    let process = [("DATABASE_URL", "sqlite:from_process.db")];
+    assert_eq!(
+        which(&ok(&root.0, &process)),
+        Target::SqliteFile(root.0.join("from_process.db"))
+    );
+}
+
+#[test]
+fn an_env_file_feeds_the_config_expansion_with_the_same_precedence() {
+    let root = Scratch::new("env-file-expand");
+    root.write("kiseri.toml", "[migrations]\ndir = \"${ROOMS}\"\n");
+    root.write("staging.env", "ROOMS=from_file\n");
+    root.write(".env", "ROOMS=from_dotenv\n");
+    let process = [("ROOMS", "from_process")];
+    let named = resolve(&root.0, &with_env_file("staging.env"), &process).unwrap();
+    assert_eq!(named.migrations_dir(), root.0.join("from_file"));
+    assert_eq!(ok(&root.0, &process).migrations_dir(), root.0.join("from_process"));
+    assert_eq!(ok(&root.0, &[]).migrations_dir(), root.0.join("from_dotenv"));
+}
+
+#[test]
+fn the_flag_and_the_config_still_beat_an_env_file() {
+    let root = Scratch::new("env-file-flag");
+    root.write("kiseri.toml", "database_url = \"sqlite:from_config.db\"\n");
+    root.write("staging.env", "DATABASE_URL=sqlite:from_file.db\n");
+    let context = resolve(&root.0, &with_env_file("staging.env"), &[]).unwrap();
+    assert_eq!(which(&context), Target::SqliteFile(root.0.join("from_config.db")));
+    let flag = GlobalArgs {
+        database_url: Some("sqlite:from_flag.db".into()),
+        ..with_env_file("staging.env")
+    };
+    let context = resolve(&root.0, &flag, &[]).unwrap();
+    assert_eq!(which(&context), Target::SqliteFile(root.0.join("from_flag.db")));
+}
+
+#[test]
+fn a_missing_env_file_is_an_error_that_names_it() {
+    let root = Scratch::new("env-file-missing");
+    let shown = error(resolve(&root.0, &with_env_file("absent.env"), &[]));
+    assert!(
+        shown.contains("cannot read the env file") && shown.contains("absent.env"),
+        "{shown}"
+    );
+    // The default `.env` stays optional.
+    assert!(resolve(&root.0, &GlobalArgs::default(), &[]).is_ok());
+}
+
+#[test]
+fn a_malformed_env_file_names_the_file_and_line_but_not_the_value() {
+    let root = Scratch::new("env-file-bad");
+    root.write(
+        "staging.env",
+        "OK=1\nDATABASE_URL=\"postgres://harry:horcrux@localhost/hogwarts\n",
+    );
+    let shown = error(resolve(&root.0, &with_env_file("staging.env"), &[]));
+    assert!(shown.contains("staging.env") && shown.contains("line 2"), "{shown}");
+    assert!(!shown.contains("horcrux"));
+}
+
+#[test]
+fn a_relative_env_file_resolves_against_the_directory_dir_names() {
+    let root = Scratch::new("env-file-dir");
+    root.write("apps/hogwarts/kiseri.toml", "");
+    root.write("apps/hogwarts/staging.env", "DATABASE_URL=sqlite:from_file.db\n");
+    root.write("staging.env", "DATABASE_URL=sqlite:wrong.db\n");
+    let global = GlobalArgs {
+        dir: Some("apps/hogwarts".into()),
+        ..with_env_file("staging.env")
+    };
+    let context = resolve(&root.0, &global, &[]).unwrap();
+    assert_eq!(which(&context), Target::SqliteFile(root.0.join("apps/hogwarts/from_file.db")));
+    assert_eq!(context.env_file(), Some(root.0.join("apps/hogwarts/staging.env").as_path()));
+}
+
+#[test]
+fn bare_ignores_an_env_file() {
+    let root = Scratch::new("env-file-bare");
+    let context = Context::resolve_in(&root.0, &with_env_file("absent.env"), HashMap::new(), false).unwrap();
+    assert_eq!(context.env_file(), None);
 }

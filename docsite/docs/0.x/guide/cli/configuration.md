@@ -11,7 +11,7 @@ The commands on this page work in the repository on SQLite and Postgres. Nothing
 
 ## init
 
-Writes `kiseri.toml` into the working directory (or the `-C` directory) and creates `migrations/` if it is missing. Every key in the file is commented out and shows its default. `init` never overwrites: if `kiseri.toml` exists it fails and touches nothing. It reads no configuration, so a broken `kiseri.toml` higher up the tree cannot block it.
+Writes `kiseri.toml` into the working directory (or the `--dir` directory) and creates `migrations/` if it is missing. Every key in the file is commented out and shows its default. `init` never overwrites: if `kiseri.toml` exists it fails and touches nothing. It reads no configuration, so a broken `kiseri.toml` higher up the tree cannot block it.
 
 ## Configuration
 
@@ -45,11 +45,11 @@ An unknown key is an error, so a typo such as `databse_url` never silently falls
 
 ### Finding the file
 
-`kiseri` uses the nearest `kiseri.toml` at or above the working directory, as rustfmt does, and `-c <file>` names one instead. A Cargo workspace can hold several apps, each with its own `kiseri.toml`, and `-C <dir>` starts in one of them from the root. Every relative path in a config, and the `.env` file, is relative to the folder that holds the `kiseri.toml`, never to the working directory. Without a config file, the working directory stands in.
+`kiseri` uses the nearest `kiseri.toml` at or above the working directory, as rustfmt does, and `-c <file>` names one instead. A Cargo workspace can hold several apps, each with its own `kiseri.toml`, and `-D <dir>` (`--dir`) starts in one of them from the root. Every relative path in a config, and the `.env` file, is relative to the folder that holds the `kiseri.toml`, never to the working directory. Without a config file, the working directory stands in.
 
 ### `${VAR}`
 
-Any string value may read the environment with `${NAME}`. `kiseri` looks in the process environment first, then in the `.env` beside the config. A variable that is set in neither is an error that names it. A `$` that is not followed by `{` stays as it is, since passwords contain it. There is no default-value syntax. `database_url` is expanded only when a command connects, so an unset variable there does not block `migration:create`.
+Any string value may read the environment with `${NAME}`. `kiseri` looks in the process environment first, then in the `.env` beside the config; with `--env-file`, in that file first, then in the process environment. A variable that is set in neither is an error that names it. A `$` that is not followed by `{` stays as it is, since passwords contain it. There is no default-value syntax. `database_url` is expanded only when a command connects, so an unset variable there does not block `migration:create`.
 
 ```toml
 database_url = "sqlite:${DB_FILE}"
@@ -65,6 +65,10 @@ database_url = "sqlite:${DB_FILE}"
 - There is no interpolation and no multi-line value. The last assignment of a name wins.
 - A malformed line is an error that names the line number and never shows the value.
 
+### Naming an env file
+
+`--env-file <FILE>` loads that file instead of the `.env` beside the config, and the flag wins: a variable in the file beats the same variable in the process environment, so one shell can run the same app against several databases (`kiseri --env-file staging.env migration:run`). The file uses the same format as `.env`. A relative path is relative to the working directory, after `-D`, as `-c` is. Unlike the default `.env`, which may be missing, a file you name must exist and be readable; otherwise the error names the path. A name the file lacks still comes from the process environment. `--database-url` and `database_url` in `kiseri.toml` still come first for the URL, `init` and `completions` ignore the flag, and a [Rust migration runner](/guide/cli/migrations#rust-migrations) gets the file by its absolute path.
+
 ## The database URL
 
 A command that connects takes the URL from the first of these:
@@ -73,6 +77,8 @@ A command that connects takes the URL from the first of these:
 2. `database_url` in `kiseri.toml`, after `${VAR}` expansion
 3. `DATABASE_URL` in the process environment
 4. `DATABASE_URL` in the `.env` beside the config
+
+With `--env-file`, the file stands in for the `.env` and moves ahead of the process environment: 3 is the file, 4 is the process environment.
 
 Without any of them, a command that needs the database fails and lists these four places.
 
