@@ -77,7 +77,7 @@ impl InsertQueryBuilder {
     /// Since v0.1.0.
     pub fn columns(mut self, columns: impl IntoNames) -> Self {
         self.node.columns = columns
-            .into_names()
+            .into_bare_names()
             .iter()
             .map(|name| parse_column_name(name))
             .collect();

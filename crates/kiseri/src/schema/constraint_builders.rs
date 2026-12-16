@@ -78,7 +78,7 @@ pub(super) use foreign_key_action_methods;
 
 fn column_nodes(columns: impl IntoNames) -> Vec<ColumnNode> {
     columns
-        .into_names()
+        .into_bare_names()
         .iter()
         .map(|name| parse_column_name(name))
         .collect()

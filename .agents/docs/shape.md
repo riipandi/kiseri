@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-16T18:30:00+07:00
+updated: 2026-12-16T23:00:00+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -38,6 +38,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `plugin/` | `Plugin` (`mod.rs`, which also holds the `QueryContext` methods that run the plugins in registration order), `WithSchema`, `CamelCase`, `DeduplicateJoins`, and `ParseJsonResults` (feature `json`): one file each. |
 | `query_creator.rs` | `QueryCreator`: `select_from`, `select_no_from`, `insert_into`, `replace_into`, `update_table`, `delete_from`, `fn_`, `with`, `with_recursive`, `with_materialized`, `with_not_materialized` (each returns a creator that carries the `with` clause), `schema`, `introspection`. |
 | `schema/` | `SchemaModule` (`create_table`, `alter_table`, `drop_table`, `create_index`, `drop_index`) and the builders, the column and constraint builders, and the `compile_methods` macro that gives each `compile()` and `execute()`. |
+| `table.rs` | `kiseri::table`: `Table` (name, schema, column names), `TableRef<T>` and `Column<T, V>` (the `Copy` handles; `const fn new`), `Untyped`, and `OperandFor<C>` with its per-type impl table (`column_type!`). Handles implement `IntoTable`, `IntoReference` (`Operand = V`), and `IntoNames`; the derive that writes them is not built yet. |
 | `introspection/` | `DatabaseIntrospector`, `Introspection`, `DatabaseMetadataOptions`, `SchemaMetadata`, `TableMetadata`, `ColumnMetadata`, and `query` (runs a statement the crate wrote itself). |
 | `migration/` | `Migration` and its file-name and checksum code (`migration.rs`), `sql_parser.rs` (the `-- +kiseri-` markers, and `split_statements`, the same splitter for a script with no markers), `source.rs` (`read_sql_dir`), `seed.rs` (`Seed` and `SeedFn`: a SQL or Rust seed that runs in a transaction of its own), `Migrator` (`migrator.rs`), `MigrationError`, and the results (`MigrationResult`, `MigrationInfo`, `MigrationStatus`, `MigrationState`). |
 | `query_builder/` | `SelectQueryBuilder`, `InsertQueryBuilder`, `UpdateQueryBuilder`, `DeleteQueryBuilder`, `JoinBuilder` (the closure argument of `inner_join_on` and its siblings), `FunctionModule` (`eb.fn_()` and `db.fn_()`), `AggregateFunctionBuilder` and `OverBuilder` (`over`), `OnConflictBuilder` (the closure argument of `on_conflict`: target, `do_nothing`, `do_update_set` with `set`), the `CaseBuilder` states (`eb.case()`), `JsonPathBuilder` and `JsonOp` (`eb.ref_json(column, op)`: `key`, `at`, `at_from_end`), the merge states (`MergeQueryBuilder` from `merge_into`, then `WheneableMergeQueryBuilder`, the two thenable states, and `MergeSetBuilder`), the macro that gives the three builders `and_where`, `and_where_ref`, and `and_where_expr`, the macro that gives select, update, and delete the `inner`, `left`, `right`, and `full` joins in their short and `_on` forms, `QueryContext` (shared compiler, adapter, and driver; runs a compiled query), the execute methods, `InsertResult`, `UpdateResult`, `DeleteResult`, `MergeResult`, `keep` (first stored error). |

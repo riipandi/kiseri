@@ -185,6 +185,8 @@ fn push_order_by(
 }
 
 impl IntoReference for AggregateFunctionBuilder {
+    type Operand = crate::table::Untyped;
+
     fn into_reference(self) -> Result<ExpressionNode> {
         self.into_node()
     }

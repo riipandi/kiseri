@@ -7,6 +7,7 @@ use crate::operation_node::{
     TableNode,
 };
 use crate::query_builder::SelectQueryBuilder;
+use crate::table::Untyped;
 use crate::{Error, Expression, Result};
 
 /// Parses `column`, `table.column`, and `schema.table.column`.
@@ -79,31 +80,60 @@ pub(crate) fn parse_ordered_column_name(column: &str) -> Result<ExpressionNode> 
 ///
 /// A malformed string is an error that `compile()` returns.
 ///
+/// A [`Column`](crate::table::Column) handle stands here too; it is the one input that knows the
+/// Rust type of its values, which the typed `and_where` and `set` hold the right side to.
+///
 /// Since v0.1.0.
 pub trait IntoReference {
+    /// The Rust type that values compared with this reference must fit: the value type of a
+    /// [`Column`](crate::table::Column), or [`Untyped`](crate::table::Untyped) for a string, an
+    /// expression, or a subquery, which take any operand.
+    ///
+    /// Since v0.1.0.
+    type Operand: ?Sized;
+
     /// Parses the reference into a node, or returns the error it carries.
     fn into_reference(self) -> Result<ExpressionNode>;
+
+    /// The reference where only a bare column name is valid (the target of a `set`); the same as
+    /// [`into_reference`](Self::into_reference) except for a column handle, which leaves out its
+    /// table.
+    #[doc(hidden)]
+    fn into_bare_reference(self) -> Result<ExpressionNode>
+    where
+        Self: Sized,
+    {
+        self.into_reference()
+    }
 }
 
 impl IntoReference for &str {
+    type Operand = Untyped;
+
     fn into_reference(self) -> Result<ExpressionNode> {
         parse_string_reference(self).map(ExpressionNode::Reference)
     }
 }
 
 impl IntoReference for String {
+    type Operand = Untyped;
+
     fn into_reference(self) -> Result<ExpressionNode> {
         self.as_str().into_reference()
     }
 }
 
 impl IntoReference for Expression {
+    type Operand = Untyped;
+
     fn into_reference(self) -> Result<ExpressionNode> {
         self.into_node()
     }
 }
 
 impl IntoReference for SelectQueryBuilder {
+    type Operand = Untyped;
+
     fn into_reference(self) -> Result<ExpressionNode> {
         self.into_node()
     }
@@ -166,10 +196,28 @@ tuple_arguments! {
 /// Used where Kysely takes one selection or an array of them (`select`, `group_by`, `returning`,
 /// `columns`).
 ///
+/// A [`Column`](crate::table::Column) handle is one name, and so is each handle of an array or a
+/// `Vec` of them (one value type). A tuple of names of any kinds is their concatenation, so
+/// `(Wizard::NAME, Wizard::HOUSE_ID)` mixes value types. Where a name is a reference (`select`,
+/// `returning`, `group_by`) a handle writes its table-qualified name, `"wizard"."name"`; where
+/// only a bare column name is valid (`columns`, a conflict target, an index or a constraint) it
+/// writes `"name"`. A table, schema, or column name that holds a `.` or ` as ` does not survive
+/// the string form of a qualified name: `compile()` returns the error, or reads it as an alias.
+///
 /// Since v0.1.0.
 pub trait IntoNames {
     /// The names, in order.
     fn into_names(self) -> Vec<String>;
+
+    /// The names where only a bare column name is valid; the same as
+    /// [`into_names`](Self::into_names) except for a column handle, which leaves out its table.
+    #[doc(hidden)]
+    fn into_bare_names(self) -> Vec<String>
+    where
+        Self: Sized,
+    {
+        self.into_names()
+    }
 }
 
 impl IntoNames for &str {
@@ -200,6 +248,37 @@ impl<S: AsRef<str>> IntoNames for &[S] {
     fn into_names(self) -> Vec<String> {
         self.iter().map(|name| name.as_ref().to_owned()).collect()
     }
+}
+
+macro_rules! tuple_names {
+    ($(($($name:ident),+))+) => {$(
+        impl<$($name: IntoNames),+> IntoNames for ($($name,)+) {
+            #[allow(non_snake_case)]
+            fn into_names(self) -> Vec<String> {
+                let ($($name,)+) = self;
+                let mut names = Vec::new();
+                $(names.extend($name.into_names());)+
+                names
+            }
+
+            #[allow(non_snake_case)]
+            fn into_bare_names(self) -> Vec<String> {
+                let ($($name,)+) = self;
+                let mut names = Vec::new();
+                $(names.extend($name.into_bare_names());)+
+                names
+            }
+        }
+    )+};
+}
+
+tuple_names! {
+    (A)
+    (A, B)
+    (A, B, C)
+    (A, B, C, D)
+    (A, B, C, D, E)
+    (A, B, C, D, E, F)
 }
 
 #[cfg(test)]

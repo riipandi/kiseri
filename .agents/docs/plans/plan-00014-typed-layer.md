@@ -1,12 +1,12 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-16T21:00:00+07:00
-updated: 2026-12-16T21:00:00+07:00
+updated: 2026-12-16T23:00:00+07:00
 phases:
     - id: 1
       title: Typed column handles and the typed where
-      status: pending
-      note: —
+      status: done
+      note: kiseri::table, IntoReference::Operand, the typed signatures; K105 to K108 and D72; coherence forced a per-type OperandFor table (see D72)
     - id: 2
       title: The Table derive
       status: pending
@@ -111,7 +111,7 @@ The boundary: the typed layer produces the same operation nodes as the string bu
     - `Vec<X>` and `[X; N]` for `in`;
     - `Expression`, `SelectQueryBuilder`, and another `Column<_, V>` as escape hatches.
   - **Where the same rule applies:** `and_where`, `and_where_ref`, `on_conflict`'s `and_where`, `set`, and the join shorthands. For the joins, `lhs` and `rhs` become `impl IntoReference`, and two typed handles must share `V`.
-  - **Risk.** Trait coherence between the blanket `X: Into<V>` and the escape-hatch implementations. If coherence blocks the design, the executor stops and reports with the smallest working alternative; it does not invent an API.
+  - **Outcome (Phase 1).** Coherence does block the blanket `X: Into<V>`: it overlaps with the `Untyped` impl and with the escape hatches (checked in a scratch crate). The smallest working alternative, in the tree, spells the accepted types per `V` in a macro table (`crates/kiseri/src/table.rs`); the public API is the one this decision lists. Recorded as K106 and D72.
   - **Rejected:**
     - Methods on the column (`Wizard::NAME.eq(..)`): owner pick T5.
     - A separate `and_where_typed`: T5.
@@ -140,7 +140,7 @@ The boundary: the typed layer produces the same operation nodes as the string bu
     - `codegen`: owner pick T3.
     - One file per table: more files to wire up for no gain at this size.
 - **P6. Kysely is the reference for intent, not for mechanics.**
-  - **Correspondence.** Kysely types queries through TypeScript generics over a database interface, `ColumnType<Select, Insert, Update>`, `Generated<T>`, and `Selectable`/`Insertable`/`Updateable`. Phase 1 confirms the exact file paths at the pinned commit (expected `src/util/column-type.ts`). Kysely ships no code generator; `kysely-codegen` is a separate project.
+  - **Correspondence.** Kysely types queries through TypeScript generics over a database interface, `ColumnType<Select, Insert, Update>`, `Generated<T>`, and `Selectable`/`Insertable`/`Updateable`. Confirmed at the pinned commit `5c32a230` (Phase 1): `src/util/column-type.ts` for the column types, `src/parser/binary-operation-parser.ts` and `src/parser/reference-parser.ts` for the operand types, and `src/parser/update-set-parser.ts` for the update types. Kysely ships no code generator; `kysely-codegen` is a separate project.
   - **Recording.** Every difference is a K-row: handles instead of inferred result types, the qualified references, the derive-generated `New`/`Patch` structs, and `schema:generate` living in the CLI.
 
 ## Shape and enforcement points

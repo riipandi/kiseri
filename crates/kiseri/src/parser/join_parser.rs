@@ -2,24 +2,20 @@
 //! and the `on`-less form.
 
 use super::binary_operation_parser::parse_referential_binary_operation;
-use super::reference_parser::parse_string_reference;
+use super::reference_parser::IntoReference;
 use super::table_parser::IntoTable;
 use crate::Result;
 use crate::operation_node::{ExpressionNode, JoinNode, JoinType, OnNode, Op};
 
-/// `join table on lhs = rhs`; both columns are references.
-pub(crate) fn parse_single_on_join(
+/// `join table on lhs = rhs`; both columns are references of one value type.
+pub(crate) fn parse_single_on_join<L: IntoReference>(
     join_type: JoinType,
     table: impl IntoTable,
-    lhs: &str,
-    rhs: &str,
+    lhs: L,
+    rhs: impl IntoReference<Operand = L::Operand>,
 ) -> Result<JoinNode> {
     let table = table.into_table()?;
-    let on = parse_referential_binary_operation(
-        ExpressionNode::Reference(parse_string_reference(lhs)?),
-        Op::Eq,
-        ExpressionNode::Reference(parse_string_reference(rhs)?),
-    );
+    let on = parse_referential_binary_operation(lhs.into_reference()?, Op::Eq, rhs.into_reference()?);
     Ok(JoinNode {
         join_type,
         table,

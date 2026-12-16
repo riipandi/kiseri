@@ -46,6 +46,7 @@ mod query_log;
 mod raw_builder;
 mod row;
 pub mod schema;
+pub mod table;
 mod transaction;
 mod value;
 

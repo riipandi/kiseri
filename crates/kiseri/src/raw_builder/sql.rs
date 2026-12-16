@@ -77,7 +77,7 @@ pub fn raw(sql: impl IntoRawSql) -> Expression {
 ///
 /// Since v0.1.0.
 pub fn id(names: impl IntoNames) -> Expression {
-    let names = names.into_names();
+    let names = names.into_bare_names();
     let mut fragments = vec![String::from("."); names.len() + 1];
     fragments[0].clear();
     if let Some(last) = fragments.last_mut() {

@@ -7,6 +7,7 @@ use super::value_parser::IntoOperand;
 use crate::operation_node::{
     AndNode, BinaryOperationNode, ExpressionNode, Op, OperatorNode, OrNode, ParensNode, ValueNode,
 };
+use crate::table::OperandFor;
 use crate::{Error, Result, Value};
 
 /// An operator argument: an [`Op`] or its SQL spelling. An unknown spelling is an
@@ -27,6 +28,18 @@ pub(crate) fn parse_value_comparison(
     )))
 }
 
+/// [`parse_value_comparison`] with `right` held to the value type of `left`.
+pub(crate) fn parse_typed_value_comparison<L: IntoReference>(
+    left: L,
+    operator: impl TryInto<Op, Error: Into<Error>>,
+    right: impl OperandFor<L::Operand>,
+) -> Result<ExpressionNode> {
+    let (left, operator, right) = (left.into_reference()?, parse_op(operator)?, right.into_operand_for()?);
+    Ok(ExpressionNode::BinaryOperation(parse_value_binary_operation(
+        left, operator, right,
+    )))
+}
+
 /// `left operator right` with `right` read as a column or an expression.
 pub(crate) fn parse_referential_comparison(
     left: impl IntoReference,
@@ -37,6 +50,15 @@ pub(crate) fn parse_referential_comparison(
     Ok(ExpressionNode::BinaryOperation(parse_referential_binary_operation(
         left, operator, right,
     )))
+}
+
+/// [`parse_referential_comparison`] with both sides of one value type.
+pub(crate) fn parse_typed_referential_comparison<L: IntoReference>(
+    left: L,
+    operator: impl TryInto<Op, Error: Into<Error>>,
+    right: impl IntoReference<Operand = L::Operand>,
+) -> Result<ExpressionNode> {
+    parse_referential_comparison(left, operator, right)
 }
 
 /// Joins conditions with `and` or `or`, in parentheses when there is more than one. An empty
