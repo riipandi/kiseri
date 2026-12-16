@@ -16,7 +16,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 | Findings from reading upstream code (Kysely, SQLx, other prior art) | `research/` |
 | A public item | its rustdoc, and the docsite page that shows it |
 | A user-visible change (API, emitted SQL, CLI) | an entry on the release notes page, `docsite/docs/0.x/en/releases.md` ("Release notes" below) |
-| Any user-visible change (a feature, a fix, a status change) | the pages of `docsite/docs/` that describe it, in the same change, with every Rust snippet run before it lands |
+| Any user-visible change (a feature, a fix, a status change) | the pages of `docsite/docs/` that describe it, in both languages (`en/` and `id/`) in the same change, with every Rust snippet run before it lands; an Indonesian code block is byte-identical to the English one, and `docsite/scripts/check-locales.mjs` fails on a page in one language only |
 | A change that removes or adds a known limit (a feature that lands, a trade-off that changes, a new gap found) | `docsite/docs/0.x/en/guide/limitations.md`, in the same commit; the page is the one list of what kiseri cannot do, and the release notes only record what changed |
 | A CLI command, flag, or config key | `docsite/docs/` (the Rspress site, published to GitHub Pages) and the command's `--help` |
 | Product purpose, users, principles | `PRODUCT.md` |
@@ -26,7 +26,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 
 ## Release notes
 
-`docsite/docs/0.x/en/releases.md` is the only record of user-visible changes. A change a user can see adds its entry in the same commit. The folder is the default docs version (`shape.md`, "docsite"); a new default version moves the page and the path in `release.yml`.
+`docsite/docs/0.x/en/releases.md` is the only record of user-visible changes (the Indonesian `id/releases.md` only links to it). A change a user can see adds its entry in the same commit. The folder is the default docs version and language (`shape.md`, "docsite"); a new default version moves the page and the path in `release.yml`.
 
 - **Order.** `## Unreleased` comes first, then the releases from newest to oldest. A release heading is `## vX.Y.Z`, followed by the date in italics on its own line (`_Dec 20, 2026_`). The release workflow reads the section under the tag's heading as the GitHub Release body, so nothing that belongs to a release goes outside its section.
 - **Summary.** Each release opens with one or two plain sentences on what changed for a user, then `Highlights`: three to six one-line bullets, each naming something a user can now do and linking to its guide page. `Unreleased` gets its summary when it is cut.
@@ -36,6 +36,15 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 - **Length.** A release with more than about fifteen entries wraps its areas in `<details><summary>All changes (N)</summary>`, so the summary and highlights stay on screen; keep N equal to the number of entries.
 - **Links.** A link to a guide page is a site path (`/guide/drivers`), which the docsite resolves for the version; the release workflow turns it into an absolute URL for the GitHub Release.
 - **Tone.** Plain words, no marketing, no "we". The same rules as the rest of the human docs apply (the `clarity` skill, sample data from Harry Potter and Dan Brown).
+
+## Docsite languages
+
+The docsite is English (default) and Indonesian (D73). The owner's picks of 2026-12-16 and the plan's decisions are in `architecture.md`; the working rules:
+
+- Every page exists in both `docs/0.x/en/` and `docs/0.x/id/` with the same path; the Indonesian release notes page is a short note that links to the English one.
+- Indonesian prose is natural Indonesian (the `clarity` skill, `references/indonesian.md`): sentence case, "kamu" for the reader, no em dash. Code, identifiers, and the technical terms of a Rust developer stay English (query builder, migration, driver, dialect, plugin, stream, row, placeholder, schema, runtime, commit); "transaction" is "transaksi". "Kiseri" keeps its capital K.
+- A code block is byte-identical in both languages, comments included. A heading that another page links to keeps its English slug in the Indonesian page (`## Heading {#english-slug}`).
+- The landing text is two modules (`theme/home-copy/en.ts`, `id.ts`) and the short theme strings are in `docsite/i18n.json`; a theme link goes through `useLocalePath()`.
 
 ## Dependencies
 

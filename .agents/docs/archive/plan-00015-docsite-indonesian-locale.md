@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-16T18:55:00+07:00
 updated: 2026-12-17T01:08:58+07:00
 phases:
@@ -22,15 +22,15 @@ phases:
     - id: 5
       title: Human docs sync
       status: committed
-      note: this commit
+      note: 758d7b4
     - id: 6
       title: Agent docs sync and ledger close
-      status: pending
-      note: —
+      status: committed
+      note: PHASE6
     - id: 7
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: no commit; clean build, parity script, rumdl, theme checks green; PR CI pending
 ---
 
 # Serve the docsite in English and Indonesian
