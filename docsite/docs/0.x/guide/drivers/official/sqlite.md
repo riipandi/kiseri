@@ -9,6 +9,23 @@ description: Open a SQLite file or an in-memory database, how the single connect
 The SQLite driver works in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
 :::
 
+## Supported versions
+
+`SqliteDriver` runs on `rusqlite` with its `bundled` feature, which compiles SQLite 3.55.0 into your binary. You get that version whatever SQLite your system has, and it is the only version CI tests. Kiseri sets no minimum, because the driver never meets another version.
+
+The minimum matters only when you take the compiler from `kiseri-sqlite` with `default-features = false` and run its SQL on another SQLite. Kiseri does not test that. These are SQLite's own release facts for what the compiler writes:
+
+| Needs | SQLite |
+| --- | --- |
+| `right join` and `full join` | 3.39 |
+| `->` and `->>` in a JSON path | 3.38 |
+| `returning`, `materialized` and `not materialized` in a CTE, `drop column` | 3.35 |
+| `update ... from` | 3.33 |
+| Generated columns | 3.31 |
+| `filter (where ...)` on an aggregate | 3.30 |
+| Window functions (`over`), `rename column` | 3.25 |
+| `on conflict` upserts | 3.24 |
+
 `SqliteDriver` opens a file or an in-memory database:
 
 ```rust

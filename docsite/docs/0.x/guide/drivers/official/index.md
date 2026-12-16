@@ -12,6 +12,7 @@ Each official driver is a crate that holds a database's dialect and its driver. 
 | Crate | `kiseri-sqlite` | `kiseri-postgres` |
 | Built on | `rusqlite`, with bundled SQLite | `tokio-postgres`, with a pool of its own |
 | Status | Works | Works |
+| Database version | Bundled SQLite 3.55.0, the only one tested ([details](/guide/drivers/official/sqlite#supported-versions)) | Postgres 17 or newer, tested on 17, 18, and 19 ([details](/guide/drivers/official/postgres#supported-versions)) |
 | Open it with | `SqliteDriver::open(path)` or `SqliteDriver::in_memory()` | `PostgresDriver::connect(url)` or `PostgresDriver::builder(url)` |
 | Async runtime | None needed: the connection lives on a thread of its own, and any executor works | You choose a `Runtime`: tokio (the default feature), smol, or your own |
 | Connections | One, shared by every caller | A pool, four per CPU by default |

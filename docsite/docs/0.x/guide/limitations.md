@@ -14,6 +14,17 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 - **Names can change before v0.1.0.** Read the [release notes](/releases) before you update the checkout.
 - **Rust 1.100 or later** is required.
 
+## Supported database versions
+
+| Database | Minimum version | What CI tests | Why |
+| --- | --- | --- | --- |
+| PostgreSQL | 17 | 17, 18, and 19 | `merge_into` with `returning`, `when_not_matched_by_source`, and `merge_action()` need 17. See [Postgres versions](/guide/drivers/official/postgres#supported-versions) |
+| SQLite | None set. The driver bundles 3.55.0 | 3.55.0, the bundled build | `rusqlite` builds SQLite into your binary, so the system library does not matter. A few clauses need a newer SQLite if you compile with another driver. See [SQLite versions](/guide/drivers/official/sqlite#supported-versions) |
+| Turso | None set | Nothing: the crate has no API yet | See [Turso and libSQL](/guide/drivers/official/turso#supported-versions) |
+| libSQL | None set | Nothing: the crate has no API yet | Same page: no engine or server version is chosen |
+
+A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
+
 ## Databases
 
 - **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet, and there is no MySQL or MSSQL dialect.
@@ -27,7 +38,6 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 - **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder/raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli/sql), or send it through `rusqlite` or `tokio-postgres` directly.
 - **A common table expression holds a select.** An insert, update, or delete inside a `with` is not built yet. See [Common table expressions](/guide/query-builder/select#common-table-expressions).
 - **`merge_into` is narrower than Kysely's.** It has no `then_update` or `then_insert` that take a builder, no `modifyEnd`, and no SQL Server clauses. `then_update_set` and `then_insert_values` take a closure instead of an object. See [Merge into](/guide/query-builder/writes#merge-into).
-- **Postgres 17 or newer.** Every `merge_into` feature (`when_not_matched_by_source`, `returning`, and `merge_action()` among them) works on every supported version. Versions below 17 are unsupported and untested; the builder still writes the same SQL, and an older server refuses what it does not know when the query runs. The CI tests run on Postgres 17, 18, and 19. See [Supported versions](/guide/drivers/official/postgres#supported-versions).
 - **Row locks have no `of` list.** `for_update` and its siblings lock every table in the query. See [Distinct on and row locks](/guide/query-builder/select#distinct-on-and-row-locks).
 - **JSON paths have no standalone form.** `ref_json` reads a column, and there is no builder for a bare path such as the argument of `json_set`. The path forms (`ArrowPath`, `ArrowTextPath`) run on SQLite only. See [JSON columns](/guide/query-builder/expressions#json-columns).
 - **Plugins are synchronous, and four ship.** `WithSchema`, `CamelCase`, `ParseJsonResults` (feature `json`), and `DeduplicateJoins`; there is no `HandleEmptyInLists` (the compiler already writes `1 = 0` and `1 = 1`), `ImmediateValue`, or `SafeNullComparison`. `ParseJsonResults` has no options, `CamelCase` has no override for its two mappers, and nothing checks that a plugin returns the same kind of root node it was given. See [Plugins](/guide/plugins).

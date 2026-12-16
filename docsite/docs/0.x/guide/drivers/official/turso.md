@@ -16,4 +16,8 @@ Neither driver has an API yet, so nothing here can be used.
 
 Turso and libSQL come after SQLite and Postgres are complete. They will take the SQLite dialect from `kiseri-sqlite` without its driver: build the crate with `default-features = false` and you get the SQLite compiler, adapter, and introspector with no C library. The new crates add the driver for their own client library.
 
+## Supported versions
+
+No minimum is set, and nothing is tested. `kiseri-turso` and `kiseri-libsql` do not depend on `turso` or `libsql` yet, so no engine version is chosen. For libSQL against a remote Turso Cloud database, no server version is required or checked either. The versions will be stated here, and in the [table of supported versions](/guide/limitations#supported-database-versions), when the drivers have an API.
+
 Until then, [Limitations](/guide/limitations) lists what this means for you. If you need a driver for another database or client library now, [Building your driver](/guide/drivers/building) shows how to write one.
