@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-16T21:00:00+07:00
-updated: 2026-12-17T03:00:00+07:00
+updated: 2026-12-16T21:54:43+07:00
 phases:
     - id: 1
       title: Typed column handles and the typed where
@@ -25,12 +25,12 @@ phases:
       note: examples/sqlite-typed-queries, the Typed queries guide (index and writes), cli/schema.md, configuration, limitations, roadmap, releases, homepage status, and the four comparison pages; every snippet run in a scratch crate
     - id: 6
       title: Agent docs sync and ledger close
-      status: pending
-      note: —
+      status: done
+      note: D72 (T1 to T15, P1 to P6), D3, D12, K1, K105 to K109 and K111; shape, rust, crates/AGENTS, index, roadmap; plan and handover-00011 archived, handover-00012 written
     - id: 7
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: matrix, rust-verify-harden, security-review over origin/main..HEAD, CI green on Postgres 17, 18, 19; see handover-00012
 ---
 
 # The typed layer: column handles, a Table derive, and schema:generate

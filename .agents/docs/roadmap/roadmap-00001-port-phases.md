@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-16T21:00:00+07:00
+updated: 2026-12-16T21:54:43+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -18,7 +18,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `archive/plan-00003-schema-and-migrations.md` | 2026-12-13 |
 | Phase 3 | CLI | landed (plan-00004, 678eeec) | `archive/plan-00004-cli-commands.md` | 2026-12-14 |
 | Phase 4 | Surface parity | landed (plan-00012, PR #41) | `archive/plan-00012-surface-parity.md` | 2026-12-16 |
-| Phase 5 | Typed layer | in progress (plan-00014, phases 1 to 3 of 7 done; ships in v0.1.0) | `plans/plan-00014-typed-layer.md` | 2026-12-16 |
+| Phase 5 | Typed layer | landed (plan-00014, PR #50; ships in v0.1.0) | `archive/plan-00014-typed-layer.md` | 2026-12-16 |
 | RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
 | RI-2 | A dropped stream emits `cancelled` | landed (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-16 |
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
@@ -61,9 +61,9 @@ Aliased expressions and subqueries as tables, join callbacks (`inner_join_on` an
 
 ## Phase 5: typed layer
 
-- status: in progress (plan-00014, phases 1 and 2 of 7 done) · updated 2026-12-16
+- status: landed (plan-00014, PR #50; the differences from Kysely are K105 to K109 and K111, and D72) · updated 2026-12-16
 
-`#[derive(Table)]` typed column handles over the existing builders, producing the same nodes, with typed inserts and updates, then `kiseri schema:generate` from the introspector (owner picks T1 to T8 in plan-00014).
+`#[derive(Table)]` typed column handles over the existing builders, producing the same nodes, with typed inserts and updates (`New<Name>`, `<Name>Patch`, `set_from`), and `kiseri schema:generate` from the introspector (owner picks T1 to T15 in plan-00014). Not built, by the owner's choice: a type-state builder that infers the result type, and handles for aliased tables (K108).
 
 ## Parked from Phase 1
 
