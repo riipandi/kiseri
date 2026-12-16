@@ -20,6 +20,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
+| `plans/plan-00014-typed-layer.md` | awaiting-approval (2026-12-16): roadmap Phase 5, the typed layer: `#[derive(Table)]` with typed column handles (`Wizard::NAME`) over the existing builders, a typed `and_where`, `New<Name>` and `<Name>Patch` for inserts and `set_from`, and `kiseri schema:generate` from the introspector; owner picks T1 to T8 decided 2026-12-16, ships in v0.1.0. |
 | `archive/plan-00013-parked-roadmap-items.md` | done (2026-12-16, final validation green): the parked roadmap items RI-2 (a dropped stream emits a `cancelled` event, D22, K104) and RI-6 (Rust seeds: `Seed`, `seeds!`, `kiseri_cli::run(migrations, seeds)`, D71); picks Q1 to Q3 decided 2026-12-15, RI-7 (Windows) deferred. |
 | `archive/plan-00012-surface-parity.md` | done (2026-12-16, final validation green): roadmap Phase 4, Kysely's everyday surface (aliased expressions, join callbacks, functions and windows, case, set operations, CTEs, on conflict, JSON, plugins, merge, transaction settings) in twelve phases on one pull request (#41); owner picks Q1 to Q9 decided 2026-12-15, RI-1 and RI-5 folded in; recorded as K74 to K103 and D69. |
 | `archive/plan-00007-open-issue-items.md` | done (2026-12-15; phase 4 moved to plan-00008): settled the open items of issues 1, 2, and 4 (unary minus spacing, decode error text, dead SQLite worker cancel threads, `DatabaseMetadataOptions::migration_table`, hot-path timings with `just bench`); final validation green. |
