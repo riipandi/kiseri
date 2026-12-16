@@ -38,6 +38,7 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
             | Clause::ParenthesizedSetOperand
             | Clause::OnConstraint
             | Clause::DistinctOn
+            | Clause::MergeInto
             | Clause::RowLock => Err(clause.unsupported_by("SQLite")),
             _ => Ok(()),
         }

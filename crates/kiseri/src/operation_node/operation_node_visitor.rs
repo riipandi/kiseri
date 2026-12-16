@@ -8,13 +8,13 @@ use super::{
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
     HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
-    JsonReferenceNode, JsonTraversal, LimitNode, OffsetNode, OnConflictNode, OnNode, Op, OperatorNode, OrNode,
-    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
-    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
-    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
-    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
-    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
-    WhereNode, WithNode,
+    JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, OffsetNode,
+    OnConflictNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
+    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
+    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
+    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
+    SetOperationNode, TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode,
+    ValueNode, ValuesItemNode, ValuesNode, WhenNode, WhereNode, WithNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -32,6 +32,7 @@ pub trait OperationNodeVisitor {
             RootNode::Insert(n) => self.visit_insert_query(n),
             RootNode::Update(n) => self.visit_update_query(n),
             RootNode::Delete(n) => self.visit_delete_query(n),
+            RootNode::Merge(n) => self.visit_merge_query(n),
             RootNode::Raw(n) => self.visit_raw(n),
             RootNode::CreateTable(n) => self.visit_create_table(n),
             RootNode::AlterTable(n) => self.visit_alter_table(n),
@@ -139,6 +140,44 @@ pub trait OperationNodeVisitor {
         }
         if let Some(n) = &node.returning {
             self.visit_returning(n);
+        }
+    }
+
+    /// Visits the children of the `MergeQueryNode`.
+    fn visit_merge_query(&mut self, node: &MergeQueryNode) {
+        if let Some(n) = &node.with {
+            self.visit_with(n);
+        }
+        self.visit_expression(&node.into);
+        self.visit_join(&node.using);
+        for n in &node.whens {
+            self.visit_merge_when(n);
+        }
+        if let Some(n) = &node.returning {
+            self.visit_returning(n);
+        }
+    }
+
+    /// Visits the children of the `MergeWhenNode`.
+    fn visit_merge_when(&mut self, node: &MergeWhenNode) {
+        if let Some(n) = &node.condition {
+            self.visit_expression(n);
+        }
+        match &node.action {
+            MergeAction::Delete | MergeAction::DoNothing => {}
+            MergeAction::Update(updates) => {
+                for n in updates {
+                    self.visit_column_update(n);
+                }
+            }
+            MergeAction::Insert { columns, values } => {
+                for n in columns {
+                    self.visit_column(n);
+                }
+                for n in values {
+                    self.visit_expression(n);
+                }
+            }
         }
     }
 

@@ -28,7 +28,7 @@ Every select, insert, update, and delete builder has the same set. They take `&s
 
 ## Write results
 
-`execute_result` returns an `InsertResult`, `UpdateResult`, or `DeleteResult`:
+`execute_result` returns an `InsertResult`, `UpdateResult`, `DeleteResult`, or (for a [merge](/guide/query-builder#merge-into)) `MergeResult`:
 
 ```rust
 let houses = db

@@ -1,5 +1,5 @@
-//! Mirrors Kysely's `insert-result.ts`, `update-result.ts`, and `delete-result.ts`: the summary a
-//! write returns when it has no `returning` clause.
+//! Mirrors Kysely's `insert-result.ts`, `update-result.ts`, `delete-result.ts`, and `merge-result.ts`:
+//! the summary a write returns when it has no `returning` clause.
 
 /// The summary of an `insert`.
 ///
@@ -28,4 +28,13 @@ pub struct UpdateResult {
 pub struct DeleteResult {
     /// The number of rows deleted; 0 when the driver cannot say.
     pub num_deleted_rows: u64,
+}
+
+/// The summary of a `merge`.
+///
+/// Since v0.1.0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MergeResult {
+    /// The number of rows the merge inserted, updated, or deleted; 0 when the driver cannot say.
+    pub num_changed_rows: u64,
 }

@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (123)</summary>
+<summary>All changes (128)</summary>
 
 **General**
 
@@ -97,6 +97,11 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `kiseri_postgres::helpers` and `kiseri_sqlite::helpers` with `json_array_from`, `json_object_from`, and `json_build_object`, so one query reads a parent row with its children as JSON. The SQLite helpers need named selections and return `Error::InvalidReference` for `select_all`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `Expression::to_operation_node`, which returns the node an expression holds. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add the JSON nodes `JsonReferenceNode`, `JsonPathNode`, `JsonPathLegNode`, and `JsonOperatorChainNode`, the `DefaultQueryCompiler::sanitize_json_path_member` hook, and `Clause::JsonPath`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `merge_into` on `db` and `trx`, for Postgres: `using` or `using_on`, then `when_matched`, `when_not_matched`, and `when_not_matched_by_source` (each with `_and`, `_and_ref`, and `_and_expr`), then `then_delete`, `then_do_nothing`, `then_update_set`, or `then_insert_values`. `execute_result` returns a `MergeResult`. SQLite refuses `merge` with `Error::UnsupportedClause`. See [Merge into](/guide/query-builder#merge-into). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::InvalidMerge` for a merge with no `when`, an `update set` with no assignment, or an `insert` with no value. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `returning_expr` on the insert, update, delete, and merge builders, which takes aliased expressions as `select_expr` does. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add the nodes `MergeQueryNode`, `MergeWhenNode`, `MergeMatch`, and `MergeAction`, `RootNode::Merge`, `JoinType::Using`, and `Clause::MergeInto`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Make `WithSchema` and `CamelCase` rewrite a merge query. ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Schema and migrations**
 

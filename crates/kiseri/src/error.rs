@@ -109,6 +109,12 @@ pub enum Error {
         /// What is wrong.
         message: String,
     },
+    /// A `merge` query is incomplete: it has no `when`, or a `when` sets or inserts nothing.
+    #[error("invalid merge: {message}")]
+    InvalidMerge {
+        /// What is wrong.
+        message: String,
+    },
     /// The dialect's database cannot run a clause the query uses, such as a lateral join on SQLite.
     #[error("{dialect} cannot run {clause}")]
     UnsupportedClause {

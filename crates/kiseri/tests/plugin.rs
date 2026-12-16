@@ -1,13 +1,13 @@
-//! Kysely's plugin tests, for SQLite and Postgres: `with-schema.test.ts` (`ported 16 / skipped 12
-//! of 28`), `deduplicate-joins.test.ts` (4 of 4), and `camel-case.test.ts` (`ported 4 / skipped
-//! 5 of 9`), plus tests of our own for the registration order, `without_plugins`, and the options.
+//! Kysely's plugin tests, for SQLite and Postgres: `with-schema.test.ts` (`ported 17 / skipped 11
+//! of 28`), `deduplicate-joins.test.ts` (4 of 4), and `camel-case.test.ts` (`ported 5 / skipped
+//! 4 of 9`), plus tests of our own for the registration order, `without_plugins`, and the options.
 //!
 //! Skipped from `with-schema.test.ts`: the nested `json_agg` and `to_json` case (the two functions
-//! are covered by one test), the eight `of` table cases (the row locks take no `of` list), `merge`
-//! (waits for `merge_into`), and `create view` and `drop view` (no view builders). Skipped from
+//! are covered by one test), the eight `of` table cases (the row locks take no `of` list), and
+//! `create view` and `drop view` (no view builders). Skipped from
 //! `camel-case.test.ts`: the cases that read a live database (the table's creation, the select in
 //! a transaction, the two nested-object cases; the executor tests in `execute.rs` cover the
-//! result side) and `merge`.
+//! result side).
 //!
 //! `with-schema.test.ts` marks SQLite `NOT_SUPPORTED` because the schema `mammals` does not exist
 //! there; the plugin writes the same text on both dialects, so the cases run on both.
@@ -327,6 +327,24 @@ fn with_schema_quotes_the_schema() {
     );
 }
 
+#[test]
+fn with_schema_adds_the_schema_to_a_merge() {
+    test_sql_postgres(
+        |db| {
+            db.with_schema("hogwarts")
+                .merge_into("owl as target")
+                .using("owl_staging as source", "source.id", "target.id")
+                .when_matched()
+                .then_delete()
+                .compile()
+        },
+        expected(
+            r#"merge into "hogwarts"."owl" as "target" using "hogwarts"."owl_staging" as "source" on "source"."id" = "target"."id" when matched then delete"#,
+            params![],
+        ),
+    );
+}
+
 // DeduplicateJoins
 
 #[test]
@@ -514,6 +532,28 @@ fn camel_case_converts_a_delete_using_query() {
         expected(
             r#"delete from "spell_book" as "c" using "spell_book" where "spell_book"."spell_name" = $1"#,
             params!["Lumos"],
+        ),
+    );
+}
+
+#[test]
+fn camel_case_converts_a_merge_query() {
+    test_sql_postgres(
+        |db| {
+            db.with_plugin(CamelCase::new())
+                .merge_into("spellBook")
+                .using("spellBook as otherSpellBook", "spellBook.spellName", "otherSpellBook.spellName")
+                .when_matched()
+                .then_update_set(|set| set.set_expr("spellName", |eb| eb.ref_("otherSpellBook.spellName")))
+                .compile()
+        },
+        expected(
+            concat!(
+                r#"merge into "spell_book" using "spell_book" as "other_spell_book" "#,
+                r#"on "spell_book"."spell_name" = "other_spell_book"."spell_name" "#,
+                r#"when matched then update set "spell_name" = "other_spell_book"."spell_name""#,
+            ),
+            params![],
         ),
     );
 }

@@ -891,3 +891,95 @@ async fn a_json_column_is_traversed_by_operator_chains_and_refuses_paths() {
         "{error:?}"
     );
 }
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn merge_into_updates_deletes_and_inserts_in_one_statement() {
+    let fixture = Fixture::new().await;
+    let db = &fixture.db;
+
+    let result = db
+        .merge_into("spell")
+        .using("wizard", "spell.wizard_id", "wizard.id")
+        .when_matched_and("wizard.house_id", "=", 2)
+        .then_delete()
+        .when_matched()
+        .then_update_set(|set| set.set_expr("name", |eb| eb.ref_("wizard.first_name")))
+        .when_not_matched()
+        .then_insert_values(|set| {
+            set.set("name", "Lumos")
+                .set_expr("wizard_id", |eb| eb.ref_("wizard.id"))
+                .set("mana", 1)
+                .set("power", 1)
+        })
+        .execute_result()
+        .await
+        .unwrap();
+    // Draco's spell is deleted, Harry's and Hermione's are renamed, Luna and Cedric get one each.
+    assert_eq!(result.num_changed_rows, 5);
+
+    let names = db
+        .select_from("spell")
+        .select("name")
+        .order_by("wizard_id")
+        .execute()
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get::<String>("name").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["Harry", "Hermione", "Lumos", "Lumos"]);
+}
+
+/// `merge_action()` and `when not matched by source` need Postgres 17; the test database runs 18.
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn merge_into_returns_the_action_of_each_row() {
+    let fixture = Fixture::new().await;
+    let db = &fixture.db;
+
+    let rows = db
+        .merge_into("spell")
+        .using_on("wizard", |on| {
+            on.on_ref("spell.wizard_id", "=", "wizard.id")
+                .on("wizard.house_id", "=", 1)
+        })
+        .when_matched()
+        .then_update_set(|set| set.set("mana", 0))
+        .when_not_matched_by_source()
+        .then_delete()
+        .returning_expr(|eb| [eb.fn_().call("merge_action", ()).as_("action")])
+        .returning("spell.name")
+        .execute()
+        .await
+        .unwrap();
+    let mut actions = rows
+        .iter()
+        .map(|row| (row.get::<String>("action").unwrap(), row.get::<String>("name").unwrap()))
+        .collect::<Vec<_>>();
+    actions.sort();
+    assert_eq!(
+        actions,
+        [
+            ("DELETE".to_owned(), "Sectumsempra".to_owned()),
+            ("UPDATE".to_owned(), "Expecto Patronum".to_owned()),
+            ("UPDATE".to_owned(), "Wingardium Leviosa".to_owned()),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn a_merge_the_database_refuses_returns_its_error() {
+    let fixture = Fixture::new().await;
+    // `power` has a check constraint; a merge that breaks it fails like any write.
+    let result = fixture
+        .db
+        .merge_into("spell")
+        .using("wizard", "spell.wizard_id", "wizard.id")
+        .when_matched()
+        .then_update_set(|set| set.set("power", -1))
+        .execute_result()
+        .await;
+    assert!(matches!(result, Err(Error::Database(_))), "{result:?}");
+}

@@ -36,4 +36,6 @@ pub enum JoinType {
     LateralLeftJoin,
     /// `cross join lateral`.
     LateralCrossJoin,
+    /// `using`, the source of a `merge`.
+    Using,
 }

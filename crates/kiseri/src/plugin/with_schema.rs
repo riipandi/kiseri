@@ -5,9 +5,9 @@ use std::collections::HashSet;
 use super::Plugin;
 use crate::operation_node::{
     AggregateFunctionNode, DeleteQueryNode, ExpressionNode, FunctionNode, IdentifierNode, InsertQueryNode,
-    OperationNodeTransformer, ReferencesNode, RootNode, SchemableIdentifierNode, SelectQueryNode, TableNode,
-    UpdateQueryNode, WithNode, delete_query_children, insert_query_children, select_query_children,
-    update_query_children,
+    MergeQueryNode, OperationNodeTransformer, ReferencesNode, RootNode, SchemableIdentifierNode, SelectQueryNode,
+    TableNode, UpdateQueryNode, WithNode, delete_query_children, insert_query_children, merge_query_children,
+    select_query_children, update_query_children,
 };
 use crate::query_id::QueryId;
 
@@ -226,6 +226,16 @@ impl OperationNodeTransformer for WithSchemaTransformer<'_> {
         }
         let scope = self.enter(cte_names(node.with.as_ref()), tables);
         let node = delete_query_children(self, node);
+        self.leave(scope);
+        node
+    }
+
+    fn transform_merge_query(&mut self, node: MergeQueryNode) -> MergeQueryNode {
+        let mut tables = Vec::new();
+        table_expression(&node.into, &mut tables);
+        table_expression(&node.using.table, &mut tables);
+        let scope = self.enter(cte_names(node.with.as_ref()), tables);
+        let node = merge_query_children(self, node);
         self.leave(scope);
         node
     }

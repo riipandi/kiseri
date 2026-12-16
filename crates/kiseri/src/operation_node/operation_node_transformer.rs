@@ -8,13 +8,13 @@ use super::{
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
     HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
-    JsonReferenceNode, JsonTraversal, LimitNode, OffsetNode, OnConflictNode, OnNode, Op, OperatorNode, OrNode,
-    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
-    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
-    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
-    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
-    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
-    WhereNode, WithNode,
+    JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, OffsetNode,
+    OnConflictNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
+    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
+    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
+    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
+    SetOperationNode, TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode,
+    ValueNode, ValuesItemNode, ValuesNode, WhenNode, WhereNode, WithNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -32,6 +32,7 @@ pub trait OperationNodeTransformer {
             RootNode::Insert(n) => RootNode::Insert(Box::new(self.transform_insert_query(*n))),
             RootNode::Update(n) => RootNode::Update(Box::new(self.transform_update_query(*n))),
             RootNode::Delete(n) => RootNode::Delete(Box::new(self.transform_delete_query(*n))),
+            RootNode::Merge(n) => RootNode::Merge(Box::new(self.transform_merge_query(*n))),
             RootNode::Raw(n) => RootNode::Raw(self.transform_raw(n)),
             RootNode::CreateTable(n) => RootNode::CreateTable(Box::new(self.transform_create_table(*n))),
             RootNode::AlterTable(n) => RootNode::AlterTable(Box::new(self.transform_alter_table(*n))),
@@ -92,6 +93,29 @@ pub trait OperationNodeTransformer {
     /// Rebuilds the `UpdateQueryNode` from its transformed children.
     fn transform_update_query(&mut self, node: UpdateQueryNode) -> UpdateQueryNode {
         update_query_children(self, node)
+    }
+
+    /// Rebuilds the `MergeQueryNode` from its transformed children.
+    fn transform_merge_query(&mut self, node: MergeQueryNode) -> MergeQueryNode {
+        merge_query_children(self, node)
+    }
+
+    /// Rebuilds the `MergeWhenNode` from its transformed children.
+    fn transform_merge_when(&mut self, node: MergeWhenNode) -> MergeWhenNode {
+        MergeWhenNode {
+            matched: node.matched,
+            condition: node.condition.map(|n| self.transform_expression(n)),
+            action: match node.action {
+                MergeAction::Update(updates) => {
+                    MergeAction::Update(updates.into_iter().map(|n| self.transform_column_update(n)).collect())
+                }
+                MergeAction::Insert { columns, values } => MergeAction::Insert {
+                    columns: columns.into_iter().map(|n| self.transform_column(n)).collect(),
+                    values: values.into_iter().map(|n| self.transform_expression(n)).collect(),
+                },
+                other => other,
+            },
+        }
     }
 
     /// Rebuilds the `DeleteQueryNode` from its transformed children.
@@ -888,6 +912,21 @@ pub(crate) fn update_query_children<T: OperationNodeTransformer + ?Sized>(
         joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
         where_: node.where_.map(|n| t.transform_where(n)),
         updates: node.updates.into_iter().map(|n| t.transform_column_update(n)).collect(),
+        returning: node.returning.map(|n| t.transform_returning(n)),
+    }
+}
+
+/// The default body of `transform_merge_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn merge_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: MergeQueryNode,
+) -> MergeQueryNode {
+    MergeQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        into: t.transform_expression(node.into),
+        using: t.transform_join(node.using),
+        whens: node.whens.into_iter().map(|n| t.transform_merge_when(n)).collect(),
         returning: node.returning.map(|n| t.transform_returning(n)),
     }
 }

@@ -4,7 +4,8 @@ use crate::operation_node::{CommonTableExpressionNode, WithNode};
 use crate::parser::table_parser::IntoTable;
 use crate::parser::with_parser::parse_common_table_expression_name;
 use crate::query_builder::{
-    DeleteQueryBuilder, FunctionModule, InsertQueryBuilder, QueryContext, SelectQueryBuilder, UpdateQueryBuilder,
+    DeleteQueryBuilder, FunctionModule, InsertQueryBuilder, MergeQueryBuilder, QueryContext, SelectQueryBuilder,
+    UpdateQueryBuilder,
 };
 use crate::{AliasedExpression, Error, ExpressionBuilder};
 use std::sync::Arc;
@@ -267,6 +268,14 @@ impl QueryCreator {
     /// Since v0.1.0.
     pub fn delete_from(&self, table: &str) -> DeleteQueryBuilder {
         DeleteQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
+    }
+
+    /// Starts a `merge into` query on `table`, which may carry an alias. Postgres only: on SQLite
+    /// `compile()` returns [`Error::UnsupportedClause`]. See [`MergeQueryBuilder`].
+    ///
+    /// Since v0.1.0.
+    pub fn merge_into(&self, table: &str) -> MergeQueryBuilder {
+        MergeQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
     /// Starts a schema statement: `create_table`, `alter_table`, `drop_table`, `create_index`, or

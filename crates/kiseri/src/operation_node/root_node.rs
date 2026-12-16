@@ -2,7 +2,7 @@
 
 use super::{
     AlterTableNode, CreateIndexNode, CreateTableNode, DeleteQueryNode, DropIndexNode, DropTableNode, InsertQueryNode,
-    RawNode, SelectQueryNode, UpdateQueryNode,
+    MergeQueryNode, RawNode, SelectQueryNode, UpdateQueryNode,
 };
 
 /// The top node of a query, what the compiler turns into SQL.
@@ -18,6 +18,8 @@ pub enum RootNode {
     Update(Box<UpdateQueryNode>),
     /// A `delete` query.
     Delete(Box<DeleteQueryNode>),
+    /// A `merge` query.
+    Merge(Box<MergeQueryNode>),
     /// Raw SQL.
     Raw(RawNode),
     /// A `create table` statement.

@@ -10,6 +10,7 @@ mod function_module;
 mod insert_query_builder;
 mod join_builder;
 mod json_path_builder;
+mod merge_query_builder;
 mod on_conflict_builder;
 mod over_builder;
 mod results;
@@ -25,9 +26,13 @@ pub use function_module::FunctionModule;
 pub use insert_query_builder::InsertQueryBuilder;
 pub use join_builder::JoinBuilder;
 pub use json_path_builder::{JsonOp, JsonPathBuilder};
+pub use merge_query_builder::{
+    MatchedThenableMergeQueryBuilder, MergeQueryBuilder, MergeSetBuilder, NotMatchedThenableMergeQueryBuilder,
+    WheneableMergeQueryBuilder,
+};
 pub use on_conflict_builder::OnConflictBuilder;
 pub use over_builder::OverBuilder;
-pub use results::{DeleteResult, InsertResult, UpdateResult};
+pub use results::{DeleteResult, InsertResult, MergeResult, UpdateResult};
 pub use select_query_builder::SelectQueryBuilder;
 pub use update_query_builder::UpdateQueryBuilder;
 
@@ -273,7 +278,7 @@ macro_rules! join_methods {
     };
 }
 
-/// Adds `returning` and `returning_all` to a builder with `node.returning` and `error` fields.
+/// Adds `returning`, `returning_all`, and `returning_expr` to a builder with `node.returning` and `error` fields.
 macro_rules! returning_methods {
     ($builder:ident) => {
         impl $builder {
@@ -295,6 +300,25 @@ macro_rules! returning_methods {
             /// Since v0.1.0.
             pub fn returning_all(mut self) -> Self {
                 self.add_returning(vec![$crate::parser::select_parser::parse_select_all()]);
+                self
+            }
+
+            /// Adds the aliased expressions the closure returns to the `returning` clause, as
+            /// [`select_expr`](crate::query_builder::SelectQueryBuilder::select_expr) does for a
+            /// `select`. Calls to `returning` and `returning_expr` mix in any order.
+            ///
+            /// Since v0.1.0.
+            pub fn returning_expr<I>(mut self, build: impl FnOnce(&$crate::ExpressionBuilder) -> I) -> Self
+            where
+                I: IntoIterator<Item = $crate::AliasedExpression>,
+            {
+                for item in build(&$crate::ExpressionBuilder::new(self.context.clone())) {
+                    if let Some(alias) = $crate::query_builder::keep(&mut self.error, item.into_alias_node()) {
+                        self.add_returning(vec![$crate::operation_node::SelectionNode {
+                            selection: $crate::operation_node::SelectionNodeChild::Alias(alias),
+                        }]);
+                    }
+                }
                 self
             }
 

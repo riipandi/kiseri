@@ -47,6 +47,8 @@ pub enum Clause {
     /// `for update`, `for share`, `for no key update`, `for key share`, `nowait`, and
     /// `skip locked`.
     RowLock,
+    /// `merge into`.
+    MergeInto,
     /// A JSON path string after `->` or `->>`, as in `"profile"->>'$."auth"'`.
     JsonPath,
 }
@@ -71,6 +73,7 @@ impl Clause {
             Self::DistinctOn => "`distinct on`",
             Self::RowLock => "a row lock (`for update`, `for share`, `skip locked`, ...)",
             Self::JsonPath => "a JSON path (`->$` or `->>$`)",
+            Self::MergeInto => "`merge into`",
         }
     }
 
@@ -279,6 +282,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             RootNode::Insert(n) => self.insert_query(n, parent),
             RootNode::Update(n) => self.update_query(n, parent),
             RootNode::Delete(n) => self.delete_query(n, parent),
+            RootNode::Merge(n) => self.merge_query(n),
             RootNode::Raw(n) => self.raw(n),
             RootNode::CreateTable(n) => self.create_table(n),
             RootNode::AlterTable(n) => self.alter_table(n),
@@ -740,6 +744,62 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         if wrap {
             self.append(")");
+        }
+        Ok(())
+    }
+
+    fn merge_query(&mut self, node: &MergeQueryNode) -> Result<()> {
+        self.hooks.check_clause(Clause::MergeInto)?;
+        if node.whens.is_empty() {
+            return Err(Error::InvalidMerge {
+                message: "a merge needs at least one `when`".to_owned(),
+            });
+        }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
+        }
+        self.append("merge into ");
+        self.expression(&node.into)?;
+        self.append(" ");
+        self.join(&node.using)?;
+        for when in &node.whens {
+            self.append(match when.matched {
+                MergeMatch::Matched => " when matched",
+                MergeMatch::NotMatched => " when not matched",
+                MergeMatch::NotMatchedBySource => " when not matched by source",
+            });
+            if let Some(condition) = &when.condition {
+                self.append(" and ");
+                self.expression(condition)?;
+            }
+            self.append(" then ");
+            match &when.action {
+                MergeAction::Delete => self.append("delete"),
+                MergeAction::DoNothing => self.append("do nothing"),
+                MergeAction::Update(updates) => {
+                    self.append("update set ");
+                    self.list(updates, ", ", |s, n| {
+                        s.expression(&n.column)?;
+                        s.append(" = ");
+                        s.expression(&n.value)
+                    })?;
+                }
+                MergeAction::Insert { columns, values } => {
+                    self.append("insert (");
+                    self.list(columns, ", ", |s, c| {
+                        s.identifier(&c.column);
+                        Ok(())
+                    })?;
+                    self.append(") values (");
+                    self.list(values, ", ", |s, v| s.expression(v))?;
+                    self.append(")");
+                }
+            }
+        }
+        if let Some(n) = &node.returning {
+            self.append(" ");
+            self.returning(n)?;
         }
         Ok(())
     }
@@ -1225,6 +1285,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             JoinType::LateralInnerJoin => "inner join lateral",
             JoinType::LateralLeftJoin => "left join lateral",
             JoinType::LateralCrossJoin => "cross join lateral",
+            JoinType::Using => "using",
         });
         self.append(" ");
         self.expression(&node.table)?;

@@ -734,6 +734,67 @@ select distinct on ("house_id") "house_id", "first_name" from "wizard" order by 
 select "name" from "spell" where "id" = $1 for update skip locked
 ```
 
+## Merge into
+
+`merge_into(table)` compares a target table with a source and acts on each row by how it matched. `using` names the source and the `on` condition (`using_on` takes a closure for more than one condition). Each `when_matched`, `when_not_matched`, or `when_not_matched_by_source` starts a branch, and the `then_*` method that follows ends it, so a branch always has an action. A branch with no action does not exist in the types, and a merge with no branch at all is an `InvalidMerge` error from `compile()`.
+
+`then_delete` and `then_do_nothing` take no argument. `then_update_set` and `then_insert_values` take a closure that adds `set(column, value)` or `set_expr(column, |eb| ..)`. A column here is a plain name, because Postgres refuses `"owl"."name"` on the left of `set`. Each `when_*` method has `_and`, `_and_ref`, and `_and_expr` forms that add a condition, as `and_where` does. `returning` and `returning_expr` read the rows the merge changed, and `execute_result` returns a `MergeResult` with `num_changed_rows`.
+
+Only Postgres has `merge`, so the SQLite compiler returns `UnsupportedClause`. `when_not_matched_by_source` and the function `merge_action()` need Postgres 17, and `then_do_nothing` needs 15:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .merge_into("owl")
+    .using_on("wizard", |on| {
+        on.on_ref("owl.wizard_id", "=", "wizard.id")
+            .on("wizard.house_id", "=", 1)
+    })
+    .when_matched_and("owl.species", "=", "barn owl")
+    .then_delete()
+    .when_matched()
+    .then_update_set(|set| set.set_expr("name", |eb| eb.ref_("wizard.first_name")))
+    .when_not_matched()
+    .then_insert_values(|set| {
+        set.set("species", "snowy owl")
+            .set_expr("name", |eb| eb.ref_("wizard.first_name"))
+            .set_expr("wizard_id", |eb| eb.ref_("wizard.id"))
+    })
+    .returning("owl.name")
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+merge into "owl" using "wizard" on "owl"."wizard_id" = "wizard"."id" and "wizard"."house_id" = $1 when matched and "owl"."species" = $2 then delete when matched then update set "name" = "wizard"."first_name" when not matched then insert ("species", "name", "wizard_id") values ($3, "wizard"."first_name", "wizard"."id") returning "owl"."name"
+[I64(1), Text("barn owl"), Text("snowy owl")]
+```
+
+`returning_expr` takes aliased expressions, as `select_expr` does, and the insert, update, and delete builders have it too:
+
+```rust
+let query = db
+    .merge_into("owl")
+    .using("wizard", "owl.wizard_id", "wizard.id")
+    .when_not_matched_by_source()
+    .then_delete()
+    .returning_expr(|eb| [eb.fn_().call("merge_action", ()).as_("action")])
+    .returning("owl.name")
+    .compile()?;
+println!("{}", query.sql);
+```
+
+```text
+merge into "owl" using "wizard" on "owl"."wizard_id" = "wizard"."id" when not matched by source then delete returning merge_action() as "action", "owl"."name"
+```
+
+The builder has no `then_update` or `then_insert` that take an update or insert builder, no `modifyEnd`, and none of the SQL Server clauses (`top`, `output`).
+
 ## JSON columns
 
 `eb.ref_json(column, op)` reads into a JSON column, and `key` and `at` add the steps. `JsonOp` picks the operator:

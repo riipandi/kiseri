@@ -48,6 +48,7 @@ mod json_path_leg_node;
 mod json_path_node;
 mod json_reference_node;
 mod limit_node;
+mod merge_query_node;
 mod offset_node;
 mod on_conflict_node;
 mod on_node;
@@ -132,12 +133,13 @@ pub use json_path_leg_node::{JsonPathLegKind, JsonPathLegNode};
 pub use json_path_node::JsonPathNode;
 pub use json_reference_node::{JsonReferenceNode, JsonTraversal};
 pub use limit_node::LimitNode;
+pub use merge_query_node::{MergeAction, MergeMatch, MergeQueryNode, MergeWhenNode};
 pub use offset_node::OffsetNode;
 pub use on_conflict_node::OnConflictNode;
 pub use on_node::OnNode;
 pub use operation_node_transformer::OperationNodeTransformer;
 pub(crate) use operation_node_transformer::{
-    delete_query_children, insert_query_children, select_query_children, update_query_children,
+    delete_query_children, insert_query_children, merge_query_children, select_query_children, update_query_children,
 };
 pub use operation_node_visitor::OperationNodeVisitor;
 pub use operator_node::{Op, OperatorNode};
