@@ -6,7 +6,8 @@ use kiseri::query_compiler::{Clause, DefaultQueryCompiler};
 /// Compiles to SQLite SQL: `?` placeholders and `"` identifiers. It refuses what SQLite has no
 /// syntax for: lateral joins, `between symmetric`, `using` in a `delete`, `within group`, a
 /// table wildcard as a function argument (`count("wizard".*)`), `intersect all`, `except all`,
-/// and a parenthesized operand of a set operation.
+/// a parenthesized operand of a set operation, `on conflict on constraint`, `distinct on`, and the
+/// row locks (`for update`, `skip locked`, ...).
 ///
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, Default)]
@@ -34,7 +35,10 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
             | Clause::TableWildcardArgument
             | Clause::IntersectAll
             | Clause::ExceptAll
-            | Clause::ParenthesizedSetOperand => Err(clause.unsupported_by("SQLite")),
+            | Clause::ParenthesizedSetOperand
+            | Clause::OnConstraint
+            | Clause::DistinctOn
+            | Clause::RowLock => Err(clause.unsupported_by("SQLite")),
             _ => Ok(()),
         }
     }

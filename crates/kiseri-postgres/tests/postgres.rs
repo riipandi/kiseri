@@ -681,3 +681,77 @@ async fn intersect_all_except_all_and_parenthesized_operands_run() {
         .unwrap();
     assert_eq!(ids(rows), [1, 2, 3, 4, 5, 6]);
 }
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn distinct_on_row_locks_and_on_constraint_run() {
+    let fixture = Fixture::with_seed(2, Duration::from_secs(1), kiseri_conformance::seed::POSTGRES).await;
+    let db = &fixture.db;
+
+    let rows = db
+        .select_from("wizard")
+        .select(["house_id", "first_name"])
+        .distinct_on(["house_id"])
+        .order_by("house_id")
+        .order_by("id")
+        .execute()
+        .await
+        .unwrap();
+    let names: Vec<String> = rows.iter().map(|row| row.get("first_name").unwrap()).collect();
+    assert_eq!(names, ["Harry", "Draco", "Cedric", "Luna"]);
+
+    // Every row lock, and `nowait` and `skip locked` after a strength, run inside a transaction.
+    let trx = db.start_transaction().execute().await.unwrap();
+    let locks: [fn(kiseri::query_builder::SelectQueryBuilder) -> kiseri::query_builder::SelectQueryBuilder; 6] = [
+        |q| q.for_update(),
+        |q| q.for_share(),
+        |q| q.for_no_key_update(),
+        |q| q.for_key_share(),
+        |q| q.for_update().no_wait(),
+        |q| q.for_update().skip_locked(),
+    ];
+    for lock in locks {
+        let rows = lock(trx.select_from("house").select("id").and_where("id", "=", 1))
+            .execute()
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+    }
+    trx.rollback().await.unwrap();
+
+    let result = db
+        .insert_into("house")
+        .values([("name", "Gryffindor".into())])
+        .on_conflict(|oc| oc.constraint("house_name_key").do_nothing())
+        .execute_result()
+        .await
+        .unwrap();
+    assert_eq!(result.num_inserted_or_updated_rows, Some(0));
+    let row = db
+        .insert_into("house")
+        .values([("name", "Gryffindor".into()), ("founder", "Godric".into())])
+        .on_conflict(|oc| oc.constraint("house_name_key").set("founder", "Godric"))
+        .returning("founder")
+        .execute_take_first_or_throw()
+        .await
+        .unwrap();
+    assert_eq!(row.get::<String>("founder").unwrap(), "Godric");
+
+    let error = db
+        .insert_into("house")
+        .values([("name", "Ravenclaw".into())])
+        .or_ignore()
+        .execute()
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            kiseri::Error::UnsupportedClause {
+                dialect: "Postgres",
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}

@@ -1,8 +1,8 @@
 //! Mirrors Kysely's `operation-node/select-query-node.ts`.
 
 use super::{
-    FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode, SelectModifierNode, SelectionNode,
-    SetOperationNode, WhereNode, WithNode,
+    ExpressionNode, FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode,
+    SelectModifierNode, SelectionNode, SetOperationNode, WhereNode, WithNode,
 };
 
 /// A `select` query.
@@ -14,6 +14,8 @@ pub struct SelectQueryNode {
     pub with: Option<WithNode>,
     /// The `from` clause.
     pub from: Option<FromNode>,
+    /// The expressions of `distinct on (..)`; empty when the query has none.
+    pub distinct_on: Vec<ExpressionNode>,
     /// The keywords between `select` and the selection, in the order written.
     pub front_modifiers: Vec<SelectModifierNode>,
     /// The selected columns; empty until the builder adds one.
@@ -35,4 +37,6 @@ pub struct SelectQueryNode {
     pub offset: Option<OffsetNode>,
     /// The `having` clause.
     pub having: Option<HavingNode>,
+    /// The keywords after `offset`, such as `for update` and `skip locked`, in the order written.
+    pub end_modifiers: Vec<SelectModifierNode>,
 }

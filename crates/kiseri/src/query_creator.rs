@@ -234,6 +234,27 @@ impl QueryCreator {
         InsertQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
+    /// Starts a `replace into` query on `table`, SQLite's `insert or replace into` in one word. It
+    /// is an insert in every other way, and Postgres has no `replace`, so `compile()` fails there
+    /// with [`Error::UnsupportedClause`].
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_sqlite::SqliteDialect;
+    /// # let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let query = db
+    ///     .replace_into("house")
+    ///     .values([("name", "Ravenclaw".into())])
+    ///     .compile()?;
+    /// assert_eq!(query.sql, r#"replace into "house" ("name") values (?)"#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn replace_into(&self, table: &str) -> InsertQueryBuilder {
+        self.insert_into(table).replace()
+    }
+
     /// Starts an `update` query on `table`.
     ///
     /// Since v0.1.0.

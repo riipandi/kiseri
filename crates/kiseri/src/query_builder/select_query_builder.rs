@@ -9,7 +9,7 @@ use crate::operation_node::{
 use crate::parser::binary_operation_parser::{and_condition, parse_referential_comparison, parse_value_comparison};
 use crate::parser::join_parser::parse_onless_join;
 use crate::parser::order_by_parser::IntoOrderBy;
-use crate::parser::reference_parser::{IntoNames, IntoReference, parse_string_reference};
+use crate::parser::reference_parser::{IntoArguments, IntoNames, IntoReference, parse_string_reference};
 use crate::parser::select_parser::{parse_select_all, parse_select_all_from};
 use crate::parser::set_operation_parser::IntoSetOperands;
 use crate::parser::table_parser::IntoTable;
@@ -67,6 +67,7 @@ impl SelectQueryBuilder {
             node: SelectQueryNode {
                 with: None,
                 from,
+                distinct_on: Vec::new(),
                 front_modifiers: Vec::new(),
                 selections: Vec::new(),
                 joins: Vec::new(),
@@ -77,6 +78,7 @@ impl SelectQueryBuilder {
                 limit: None,
                 offset: None,
                 having: None,
+                end_modifiers: Vec::new(),
             },
             error,
             query_id: QueryId::new(),
@@ -181,6 +183,112 @@ impl SelectQueryBuilder {
         self.node.front_modifiers.push(SelectModifierNode {
             modifier: SelectModifier::Distinct,
         });
+        self
+    }
+
+    /// Makes the query `select distinct on (..)`, which keeps the first row of each group of rows
+    /// with the same values for the given expressions. The argument is an array, a `Vec`, or a
+    /// tuple of references, as in [`IntoArguments`]: `["gender"]`; an empty list adds nothing.
+    /// Order by the same expressions first to choose which row is first. SQLite has no
+    /// `distinct on`, so `compile()` fails there with [`Error::UnsupportedClause`].
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select(["house_id", "first_name"])
+    ///     .distinct_on(["house_id"])
+    ///     .order_by("house_id")
+    ///     .order_by("year")
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"select distinct on ("house_id") "house_id", "first_name" from "wizard" order by "house_id", "year""#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn distinct_on(mut self, selections: impl IntoArguments) -> Self {
+        if let Some(nodes) = keep(&mut self.error, selections.into_arguments()) {
+            self.node.distinct_on.extend(nodes);
+        }
+        self
+    }
+
+    /// Adds `for update` to the end of the query, which locks the selected rows against other
+    /// writers until the transaction ends. The six row locks write their keyword in the order
+    /// that Postgres reads (a lock strength, then `nowait` or `skip locked`) whatever order they
+    /// are called in, and are Postgres only: `compile()` fails on SQLite with
+    /// [`Error::UnsupportedClause`]. Postgres's `of table` list is not built.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select_all()
+    ///     .and_where("house_id", "=", 1)
+    ///     .skip_locked()
+    ///     .for_update()
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"select * from "wizard" where "house_id" = $1 for update skip locked"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn for_update(self) -> Self {
+        self.push_end_modifier(SelectModifier::ForUpdate)
+    }
+
+    /// Adds `for no key update`, a weaker `for update` that lets other transactions lock the same
+    /// rows `for key share`. See [`for_update`](Self::for_update).
+    ///
+    /// Since v0.1.0.
+    pub fn for_no_key_update(self) -> Self {
+        self.push_end_modifier(SelectModifier::ForNoKeyUpdate)
+    }
+
+    /// Adds `for share`, which locks the selected rows against writers and lets other readers
+    /// lock them too. See [`for_update`](Self::for_update).
+    ///
+    /// Since v0.1.0.
+    pub fn for_share(self) -> Self {
+        self.push_end_modifier(SelectModifier::ForShare)
+    }
+
+    /// Adds `for key share`, the weakest lock, which only blocks changes to the key. See
+    /// [`for_update`](Self::for_update).
+    ///
+    /// Since v0.1.0.
+    pub fn for_key_share(self) -> Self {
+        self.push_end_modifier(SelectModifier::ForKeyShare)
+    }
+
+    /// Adds `skip locked`, which leaves out the rows another transaction has locked. See
+    /// [`for_update`](Self::for_update).
+    ///
+    /// Since v0.1.0.
+    pub fn skip_locked(self) -> Self {
+        self.push_end_modifier(SelectModifier::SkipLocked)
+    }
+
+    /// Adds `nowait`, which fails at once when a row is locked instead of waiting. See
+    /// [`for_update`](Self::for_update).
+    ///
+    /// Since v0.1.0.
+    pub fn no_wait(self) -> Self {
+        self.push_end_modifier(SelectModifier::NoWait)
+    }
+
+    fn push_end_modifier(mut self, modifier: SelectModifier) -> Self {
+        self.node.end_modifiers.push(SelectModifierNode { modifier });
         self
     }
 

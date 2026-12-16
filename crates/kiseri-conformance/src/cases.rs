@@ -232,6 +232,73 @@ pub async fn insert_from_a_select_copies_rows(f: &Fixture) {
     assert_eq!(copied, [("Harry".to_owned(), Some(5)), ("Hermione".to_owned(), Some(5))]);
 }
 
+pub async fn upserts_insert_update_or_skip(f: &Fixture) {
+    let founder = |name: &'static str| {
+        let db = f.db.clone();
+        async move {
+            db.select_from("house")
+                .select("founder")
+                .and_where("name", "=", name)
+                .execute_take_first()
+                .await
+                .unwrap()
+                .map(|row| row.get::<Option<String>>("founder").unwrap())
+        }
+    };
+
+    // A conflict updates from the row that was not inserted.
+    f.db.insert_into("house")
+        .values([("name", "Gryffindor".into()), ("founder", "Godric".into())])
+        .on_conflict(|oc| {
+            oc.column("name")
+                .do_update_set()
+                .set_expr("founder", |eb| eb.ref_("excluded.founder"))
+        })
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Gryffindor").await, Some(Some("Godric".to_owned())));
+
+    // The update's own condition can keep the row as it is.
+    f.db.insert_into("house")
+        .values([("name", "Gryffindor".into()), ("founder", "Salazar".into())])
+        .on_conflict(|oc| {
+            oc.column("name")
+                .set_expr("founder", |eb| eb.ref_("excluded.founder"))
+                .and_where("excluded.founder", "!=", "Salazar")
+        })
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Gryffindor").await, Some(Some("Godric".to_owned())));
+
+    // `do nothing` skips the conflicting row, and a new row goes in.
+    f.db.insert_into("house")
+        .values([("name", "Slytherin".into()), ("founder", "Draco".into())])
+        .on_conflict(|oc| oc.column("name").do_nothing())
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Slytherin").await, Some(Some("Salazar Slytherin".to_owned())));
+    f.db.insert_into("house")
+        .values([("name", "Durmstrang".into()), ("founder", "Nerida".into())])
+        .on_conflict(|oc| oc.columns(["name"]).do_nothing())
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(founder("Durmstrang").await, Some(Some("Nerida".to_owned())));
+
+    // An `on conflict` with no action never reaches the database.
+    let error =
+        f.db.insert_into("house")
+            .values([("name", "Gryffindor".into())])
+            .on_conflict(|oc| oc.column("name"))
+            .execute()
+            .await
+            .unwrap_err();
+    assert!(matches!(error, Error::InvalidOnConflict { .. }), "{error:?}");
+}
+
 pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")

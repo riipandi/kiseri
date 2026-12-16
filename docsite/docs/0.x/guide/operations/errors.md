@@ -28,6 +28,7 @@ The builder methods never fail. A mistake in the input is kept and returned by `
 | `InvalidJoin { message }` | A join callback that adds no condition, or a join in an `update` with no `from` or in a `delete` with no `using` |
 | `InvalidFunctionName { name }` | A function name that is not `name` or `schema.name` made of letters, digits, and underscores |
 | `InvalidCase { message }` | A hand-built `case` node with no `when`, or a `when` with no `then` (the builders cannot make one) |
+| `InvalidOnConflict { message }` | An `on_conflict` with two kinds of target, no action, both `do_nothing` and an update, or `do_update_set` with no assignment |
 | `UnsupportedClause { clause, dialect }` | The database cannot run a clause the query uses, such as a lateral join on SQLite |
 
 A query that compiles can still fail to run or to decode:

@@ -107,6 +107,7 @@ fn raw(fragments: &[&str], parameters: Vec<ExpressionNode>) -> RawNode {
 fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
     SelectQueryNode {
         with: None,
+        distinct_on: vec![],
         from: Some(FromNode {
             froms: vec![table_expr(table_name)],
         }),
@@ -120,6 +121,7 @@ fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
         limit: None,
         offset: None,
         having: None,
+        end_modifiers: vec![],
     }
 }
 
@@ -140,6 +142,9 @@ fn insert(into: &str, columns: &[&str], values: Option<ValuesNode>, default_valu
         columns: columns.iter().map(|c| column(c)).collect(),
         values,
         expression: None,
+        on_conflict: None,
+        or_action: None,
+        replace: false,
         returning: None,
         default_values,
     }

@@ -7,13 +7,13 @@ use super::{
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
-    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode,
-    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
-    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
-    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
-    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
-    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
-    WhereNode, WithNode,
+    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnConflictNode, OnNode, Op,
+    OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode,
+    PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode,
+    RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode,
+    SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode,
+    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
+    ValuesNode, WhenNode, WhereNode, WithNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -77,6 +77,9 @@ pub trait OperationNodeVisitor {
         if let Some(n) = &node.from {
             self.visit_from(n);
         }
+        for n in &node.distinct_on {
+            self.visit_expression(n);
+        }
         for n in &node.front_modifiers {
             self.visit_select_modifier(n);
         }
@@ -107,6 +110,9 @@ pub trait OperationNodeVisitor {
         for n in &node.set_operations {
             self.visit_set_operation(n);
         }
+        for n in &node.end_modifiers {
+            self.visit_select_modifier(n);
+        }
     }
 
     /// Visits the children of the `InsertQueryNode`.
@@ -125,6 +131,9 @@ pub trait OperationNodeVisitor {
         }
         if let Some(n) = &node.expression {
             self.visit_expression(n);
+        }
+        if let Some(n) = &node.on_conflict {
+            self.visit_on_conflict(n);
         }
         if let Some(n) = &node.returning {
             self.visit_returning(n);
@@ -386,6 +395,28 @@ pub trait OperationNodeVisitor {
     /// Visits the children of the `SetOperationNode`.
     fn visit_set_operation(&mut self, node: &SetOperationNode) {
         self.visit_expression(&node.expression);
+    }
+
+    /// Visits the children of the `OnConflictNode`.
+    fn visit_on_conflict(&mut self, node: &OnConflictNode) {
+        for n in &node.columns {
+            self.visit_column(n);
+        }
+        if let Some(n) = &node.constraint {
+            self.visit_identifier(n);
+        }
+        if let Some(n) = &node.index_expression {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.index_where {
+            self.visit_where(n);
+        }
+        for n in node.updates.iter().flatten() {
+            self.visit_column_update(n);
+        }
+        if let Some(n) = &node.update_where {
+            self.visit_where(n);
+        }
     }
 
     /// Visits the children of the `FromNode`.

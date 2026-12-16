@@ -644,6 +644,96 @@ with recursive "counting"("n") as (select 1 as "n" union all select "n" + $1 as 
 
 The name is quoted as an identifier, never written as SQL. A malformed one (an empty name, a column list that is not closed, an empty column) is an `InvalidReference` error from `compile()`. A common table expression holds a select; an insert, update, or delete inside one is not built yet.
 
+## Upserts
+
+`on_conflict` takes a closure over an `OnConflictBuilder`. Pick the target with `column`, `columns`, `constraint`, or `expression`, then one action: `do_nothing()`, or `do_update_set()` with `set` and `set_expr` for the assignments. `eb.ref_("excluded.founder")` reads the row that was not inserted. `and_where` before an action filters the conflict target's index; after `set` it filters the update:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .insert_into("house")
+    .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+    .on_conflict(|oc| {
+        oc.column("name")
+            .do_update_set()
+            .set_expr("founder", |eb| eb.ref_("excluded.founder"))
+            .and_where("house.founder", "!=", "Godric Gryffindor")
+    })
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+insert into "house" ("name", "founder") values ($1, $2) on conflict ("name") do update set "founder" = "excluded"."founder" where "house"."founder" != $3
+[Text("Gryffindor"), Text("Godric Gryffindor"), Text("Godric Gryffindor")]
+```
+
+A shape the database cannot run is an `InvalidOnConflict` error from `compile()`: two kinds of target, no action, both actions, or `do_update_set` with no assignment. `constraint("house_name_key")` writes `on conflict on constraint "house_name_key"`, which Postgres runs and SQLite refuses with `UnsupportedClause`. On SQLite, an `insert .. select .. from ..` followed by `on conflict` needs `where true` after the query, as SQLite reads the `on` as part of a join.
+
+SQLite also has its own insert actions. `or_abort`, `or_fail`, `or_ignore`, `or_replace`, and `or_rollback` on an insert write `insert or ignore into ...`, and `replace_into` on `db` writes `replace into`. Postgres refuses them with `UnsupportedClause`:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_sqlite::SqliteDialect;
+
+let db = Kiseri::new(SqliteDialect::compile_only());
+
+let ignore = db
+    .insert_into("house")
+    .values([("name", "Hufflepuff".into())])
+    .or_ignore()
+    .compile()?;
+let replace = db
+    .replace_into("house")
+    .values([("id", 1.into()), ("name", "Gryffindor".into())])
+    .compile()?;
+println!("{}", ignore.sql);
+println!("{}", replace.sql);
+```
+
+```text
+insert or ignore into "house" ("name") values (?)
+replace into "house" ("id", "name") values (?, ?)
+```
+
+## Distinct on and row locks
+
+`distinct_on` keeps the first row of each group, as Postgres reads the `order by`. The row locks `for_update`, `for_share`, `for_no_key_update`, and `for_key_share` lock the rows a select returns, and `skip_locked` or `no_wait` says what to do with a locked one. The lock strength is written before `nowait` or `skip locked`, whatever order you call them in. The `of table` list is not built: a lock covers every table in the query. SQLite has neither feature, so its compiler refuses them with `UnsupportedClause`:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let first = db
+    .select_from("wizard")
+    .select(["house_id", "first_name"])
+    .distinct_on(["house_id"])
+    .order_by("house_id")
+    .order_by("year")
+    .compile()?;
+let locked = db
+    .select_from("spell")
+    .select("name")
+    .and_where("id", "=", 1)
+    .for_update()
+    .skip_locked()
+    .compile()?;
+println!("{}", first.sql);
+println!("{}", locked.sql);
+```
+
+```text
+select distinct on ("house_id") "house_id", "first_name" from "wizard" order by "house_id", "year"
+select "name" from "spell" where "id" = $1 for update skip locked
+```
+
 ## Raw SQL
 
 Raw SQL stays available behind a name that says it is raw. `sql::raw` puts text into the query as written, so it accepts only a string literal. A `String` does not compile. Text built at runtime needs an explicit `AssertSqlSafe`, which is your promise that it holds no input from a user:

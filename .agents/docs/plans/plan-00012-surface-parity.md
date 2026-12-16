@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-16T01:00:00+07:00
+updated: 2026-12-16T03:00:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -21,7 +21,8 @@ phases:
       note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds union, union_all, intersect, intersect_all, except, and except_all on the select builder (operands through the new IntoSetOperands trait: a query, an expression, an array or Vec, or a closure over the expression builder), From<SelectQueryBuilder> for Expression, QueryCreator::with, with_recursive, with_materialized, and with_not_materialized (a creator that carries the with clause, which select, insert, update, and delete start with), InsertQueryBuilder::expression, the nodes SetOperationNode, WithNode, CommonTableExpressionNode, and CommonTableExpressionNameNode, and Clause::IntersectAll, ExceptAll, and ParenthesizedSetOperand (SQLite refuses all three, checked with sqlite3 3.54; materialized runs on SQLite); K87 to K89. Ported 11 set-operation (plus 2 own), 8 with (plus 6 own), and 1 insert case; 3 conformance cases (97 now), 1 Postgres-only and 1 SQLite-only test. A CTE body is a select (insert, update, or delete bodies are skipped); a closure operand needs its parameter typed (open question to the owner)."
     - id: 5
       title: On conflict, SQLite insert actions, distinct on, and row locks
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds InsertQueryBuilder::on_conflict with one public OnConflictBuilder (column, columns, constraint, expression, do_nothing, do_update_set with set and set_expr, and_where, and_where_ref, and_where_expr), or_abort, or_fail, or_ignore, or_replace, or_rollback, QueryCreator::replace_into, SelectQueryBuilder::distinct_on, for_update, for_share, for_no_key_update, for_key_share, skip_locked, no_wait, the nodes OnConflictNode and OrActionNode, six SelectModifier variants, Error::InvalidOnConflict, and Clause::OnConstraint, InsertOrAction, ReplaceInto, DistinctOn, and RowLock (SQLite refuses OnConstraint, DistinctOn, and RowLock; the Postgres compiler now overrides check_clause and refuses InsertOrAction and ReplaceInto); K90 to K92. Ported 6 insert and 8 select cases (plus own), 1 conformance case (98 now), 1 Postgres-only and 1 SQLite-only test. OnConflictBuilder is one builder (not Kysely's typed states) so compile() reports a missing action; do_update_set() is a marker followed by set or set_expr; the row locks have no of list (open questions to the owner)."
     - id: 6
       title: JSON paths and JSON helpers
       status: pending

@@ -93,3 +93,84 @@ fn intersect_all_except_all_and_parenthesized_operands_are_refused_before_the_da
         assert!(matches!(error, Error::UnsupportedClause { dialect: "SQLite", .. }), "{error:?}");
     }
 }
+
+#[test]
+fn insert_or_actions_and_replace_into_run() {
+    let (_driver, db) = seeded();
+
+    let result = block_on(
+        db.insert_into("house")
+            .values([("name", "Gryffindor".into()), ("founder", "Godric".into())])
+            .or_ignore()
+            .execute_result(),
+    )
+    .unwrap();
+    assert_eq!(result.num_inserted_or_updated_rows, Some(0));
+
+    block_on(
+        db.insert_into("house")
+            .values([
+                ("id", 1.into()),
+                ("name", "Gryffindor".into()),
+                ("founder", "Godric".into()),
+            ])
+            .or_replace()
+            .execute(),
+    )
+    .unwrap();
+    block_on(
+        db.replace_into("house")
+            .values([
+                ("id", 4.into()),
+                ("name", "Ravenclaw".into()),
+                ("founder", "Rowena".into()),
+            ])
+            .execute(),
+    )
+    .unwrap();
+    let rows = block_on(
+        db.select_from("house")
+            .select("founder")
+            .and_where("id", "in", [1, 4])
+            .order_by("id")
+            .execute(),
+    )
+    .unwrap();
+    let founders: Vec<String> = rows.iter().map(|row| row.get("founder").unwrap()).collect();
+    assert_eq!(founders, ["Godric", "Rowena"]);
+
+    let error = block_on(
+        db.insert_into("house")
+            .values([("name", "Gryffindor".into())])
+            .or_abort()
+            .execute(),
+    )
+    .unwrap_err();
+    assert!(matches!(error, Error::Database(_)), "{error:?}");
+}
+
+#[test]
+fn distinct_on_row_locks_and_on_constraint_are_refused_before_the_database_sees_them() {
+    let (_driver, db) = seeded();
+
+    let results = [
+        block_on(
+            db.select_from("wizard")
+                .select("id")
+                .distinct_on(["house_id"])
+                .execute(),
+        ),
+        block_on(db.select_from("wizard").select("id").for_update().execute()),
+        block_on(db.select_from("wizard").select("id").skip_locked().execute()),
+        block_on(
+            db.insert_into("house")
+                .values([("name", "Gryffindor".into())])
+                .on_conflict(|oc| oc.constraint("house_name_key").do_nothing())
+                .execute(),
+        ),
+    ];
+    for result in results {
+        let error = result.unwrap_err();
+        assert!(matches!(error, Error::UnsupportedClause { dialect: "SQLite", .. }), "{error:?}");
+    }
+}

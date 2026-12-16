@@ -1,4 +1,4 @@
-//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 17 / skipped 26 of 43`.
+//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 24 / skipped 19 of 43`.
 //!
 //! Skipped, with the feature each waits for:
 //!
@@ -7,11 +7,8 @@
 //!   using a raw expression"
 //! - a `from` list of tables or expressions: "should select columns from multiple tables in a
 //!   from clause", "should select columns from multiple expressions in a from clause"
-//! - locking clauses: "should select a row for update", "... for update of", "... for update
-//!   with skip locked", "... for update of with skip locked", "... with skipLocked called before
-//!   forUpdate", `should support "${sql}"`
-//! - `distinct on`: "should select with distinct on", "... that uses a selection alias", "...
-//!   that uses a RawBuilder expression"
+//! - `of` tables in a locking clause: "should select a row for update of", "... for update of
+//!   with skip locked"
 //! - `modify_front` and `modify_end`: "modifyFront should add arbitrary SQL to the front of the
 //!   query", "modifyEnd should add arbitrary SQL to the end of the query"
 //! - `limit` and `offset` take integers only: "should create a select query with literal limit
@@ -25,8 +22,8 @@
 #[macro_use]
 mod common;
 
-use common::{expected, test_sql, test_sql_postgres};
-use kiseri::sql;
+use common::{expected, test_sql, test_sql_postgres, test_sql_sqlite_error};
+use kiseri::{Error, sql};
 
 #[test]
 fn should_select_all_columns() {
@@ -390,5 +387,156 @@ fn should_use_an_aggregate_function_in_a_select_call() {
         },
         expected(text, params![]),
         expected(text, params![]),
+    );
+}
+
+fn unsupported(error: &Error) -> bool {
+    matches!(error, Error::UnsupportedClause { dialect: "SQLite", .. })
+}
+
+#[test]
+fn should_select_a_row_for_update() {
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select("last_name")
+            .and_where("first_name", "=", "Hermione")
+            .for_update()
+            .compile()
+    };
+    test_sql_postgres(
+        build,
+        expected(
+            r#"select "last_name" from "wizard" where "first_name" = $1 for update"#,
+            params!["Hermione"],
+        ),
+    );
+    test_sql_sqlite_error(build, unsupported);
+}
+
+#[test]
+fn should_select_a_row_for_update_with_skip_locked() {
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select("last_name")
+            .and_where("first_name", "=", "Hermione")
+            .for_update()
+            .skip_locked()
+            .compile()
+    };
+    test_sql_postgres(
+        build,
+        expected(
+            r#"select "last_name" from "wizard" where "first_name" = $1 for update skip locked"#,
+            params!["Hermione"],
+        ),
+    );
+    test_sql_sqlite_error(build, unsupported);
+}
+
+#[test]
+fn should_select_a_row_for_update_with_skip_locked_called_before_for_update() {
+    test_sql_postgres(
+        |db| {
+            db.select_from("wizard")
+                .select("last_name")
+                .and_where("first_name", "=", "Hermione")
+                .skip_locked()
+                .for_update()
+                .compile()
+        },
+        expected(
+            r#"select "last_name" from "wizard" where "first_name" = $1 for update skip locked"#,
+            params!["Hermione"],
+        ),
+    );
+}
+
+#[test]
+fn should_support_each_row_lock() {
+    type Lock = fn(kiseri::query_builder::SelectQueryBuilder) -> kiseri::query_builder::SelectQueryBuilder;
+    let locks: [(&str, Lock); 6] = [
+        ("for update", |q| q.for_update()),
+        ("for share", |q| q.for_share()),
+        ("for no key update", |q| q.for_no_key_update()),
+        ("for key share", |q| q.for_key_share()),
+        ("for update nowait", |q| q.for_update().no_wait()),
+        ("for update skip locked", |q| q.for_update().skip_locked()),
+    ];
+    for (sql, lock) in locks {
+        let build = |db: &kiseri::Kiseri| lock(db.select_from("wizard").select_all()).compile();
+        test_sql_postgres(build, expected(format!(r#"select * from "wizard" {sql}"#), params![]));
+        test_sql_sqlite_error(build, unsupported);
+    }
+}
+
+#[test]
+fn should_select_with_distinct_on() {
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select("first_name")
+            .distinct_on(["house_id"])
+            .order_by("house_id")
+            .order_by("last_name")
+            .compile()
+    };
+    test_sql_postgres(
+        build,
+        expected(
+            r#"select distinct on ("house_id") "first_name" from "wizard" order by "house_id", "last_name""#,
+            params![],
+        ),
+    );
+    test_sql_sqlite_error(build, unsupported);
+}
+
+#[test]
+fn should_select_with_distinct_on_that_uses_a_selection_alias() {
+    test_sql_postgres(
+        |db| {
+            db.select_from("wizard")
+                .select(["house_id as h", "first_name"])
+                .distinct_on(["h"])
+                .order_by("h")
+                .order_by("last_name")
+                .compile()
+        },
+        expected(
+            r#"select distinct on ("h") "house_id" as "h", "first_name" from "wizard" order by "h", "last_name""#,
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_select_with_distinct_on_that_uses_a_raw_expression() {
+    test_sql_postgres(
+        |db| {
+            db.select_from("wizard")
+                .select(["first_name", "last_name"])
+                .distinct_on([sql::raw("house_id::text")])
+                .compile()
+        },
+        expected(
+            r#"select distinct on (house_id::text) "first_name", "last_name" from "wizard""#,
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn distinct_on_comes_before_distinct_and_an_empty_list_adds_nothing() {
+    test_sql_postgres(
+        |db| {
+            db.select_from("wizard")
+                .select("first_name")
+                .distinct()
+                .distinct_on(["house_id", "year"])
+                .distinct_on(Vec::<&str>::new())
+                .compile()
+        },
+        expected(
+            r#"select distinct on ("house_id", "year") distinct "first_name" from "wizard""#,
+            params![],
+        ),
     );
 }

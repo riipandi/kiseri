@@ -36,6 +36,17 @@ pub enum Clause {
     ExceptAll,
     /// A parenthesized query as the operand of a set operation.
     ParenthesizedSetOperand,
+    /// `on conflict on constraint "name"`.
+    OnConstraint,
+    /// `insert or <action> into`.
+    InsertOrAction,
+    /// `replace into`.
+    ReplaceInto,
+    /// `select distinct on (..)`.
+    DistinctOn,
+    /// `for update`, `for share`, `for no key update`, `for key share`, `nowait`, and
+    /// `skip locked`.
+    RowLock,
 }
 
 impl Clause {
@@ -52,6 +63,11 @@ impl Clause {
             Self::IntersectAll => "`intersect all`",
             Self::ExceptAll => "`except all`",
             Self::ParenthesizedSetOperand => "a parenthesized query as the operand of a set operation",
+            Self::OnConstraint => "`on conflict on constraint`",
+            Self::InsertOrAction => "`insert or <action>`",
+            Self::ReplaceInto => "`replace into`",
+            Self::DistinctOn => "`distinct on`",
+            Self::RowLock => "a row lock (`for update`, `for share`, `skip locked`, ...)",
         }
     }
 
@@ -449,10 +465,15 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
         }
         self.append("select ");
+        if !node.distinct_on.is_empty() {
+            self.hooks.check_clause(Clause::DistinctOn)?;
+            self.append("distinct on (");
+            self.list(&node.distinct_on, ", ", |s, n| s.expression(n))?;
+            self.append(") ");
+        }
         for modifier in &node.front_modifiers {
-            self.append(match modifier.modifier {
-                SelectModifier::Distinct => "distinct ",
-            });
+            self.select_modifier(modifier.modifier)?;
+            self.append(" ");
         }
         self.list(&node.selections, ", ", |s, n| s.selection(n))?;
         if let Some(from) = &node.from {
@@ -491,8 +512,86 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" offset ");
             self.expression(&n.offset)?;
         }
+        // Lock strengths come before `nowait` and `skip locked`, whatever order they were called in.
+        let mut end_modifiers: Vec<_> = node.end_modifiers.iter().map(|n| n.modifier).collect();
+        end_modifiers.sort_by_key(|m| matches!(m, SelectModifier::NoWait | SelectModifier::SkipLocked));
+        for modifier in end_modifiers {
+            self.append(" ");
+            self.select_modifier(modifier)?;
+        }
         if wrap {
             self.append(")");
+        }
+        Ok(())
+    }
+
+    fn select_modifier(&mut self, modifier: SelectModifier) -> Result<()> {
+        if !matches!(modifier, SelectModifier::Distinct) {
+            self.hooks.check_clause(Clause::RowLock)?;
+        }
+        self.append(match modifier {
+            SelectModifier::Distinct => "distinct",
+            SelectModifier::ForUpdate => "for update",
+            SelectModifier::ForNoKeyUpdate => "for no key update",
+            SelectModifier::ForShare => "for share",
+            SelectModifier::ForKeyShare => "for key share",
+            SelectModifier::NoWait => "nowait",
+            SelectModifier::SkipLocked => "skip locked",
+        });
+        Ok(())
+    }
+
+    fn on_conflict(&mut self, node: &OnConflictNode) -> Result<()> {
+        let invalid = |message: &str| Error::InvalidOnConflict {
+            message: message.to_owned(),
+        };
+        let targets = usize::from(!node.columns.is_empty())
+            + usize::from(node.constraint.is_some())
+            + usize::from(node.index_expression.is_some());
+        if targets > 1 {
+            return Err(invalid(
+                "the target is one of columns, a constraint, or an expression, not several",
+            ));
+        }
+        match (&node.updates, node.do_nothing) {
+            (None, false) => return Err(invalid("an `on conflict` needs `do_nothing` or `do_update_set`")),
+            (Some(_), true) => return Err(invalid("`do_nothing` and `do_update_set` exclude each other")),
+            (Some(updates), false) if updates.is_empty() => {
+                return Err(invalid("`do_update_set` needs at least one `set`"));
+            }
+            _ => {}
+        }
+        self.append("on conflict");
+        if !node.columns.is_empty() {
+            self.append(" (");
+            self.column_names(&node.columns);
+            self.append(")");
+        } else if let Some(constraint) = &node.constraint {
+            self.hooks.check_clause(Clause::OnConstraint)?;
+            self.append(" on constraint ");
+            self.identifier(constraint);
+        } else if let Some(expression) = &node.index_expression {
+            self.append(" (");
+            self.expression(expression)?;
+            self.append(")");
+        }
+        if let Some(n) = &node.index_where {
+            self.append(" ");
+            self.where_(n)?;
+        }
+        if node.do_nothing {
+            self.append(" do nothing");
+        } else if let Some(updates) = &node.updates {
+            self.append(" do update set ");
+            self.list(updates, ", ", |s, n| {
+                s.expression(&n.column)?;
+                s.append(" = ");
+                s.expression(&n.value)
+            })?;
+            if let Some(n) = &node.update_where {
+                self.append(" ");
+                self.where_(n)?;
+            }
         }
         Ok(())
     }
@@ -512,7 +611,17 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.with(n)?;
             self.append(" ");
         }
-        self.append("insert");
+        if node.replace {
+            self.hooks.check_clause(Clause::ReplaceInto)?;
+            self.append("replace");
+        } else {
+            self.append("insert");
+        }
+        if let Some(or_action) = &node.or_action {
+            self.hooks.check_clause(Clause::InsertOrAction)?;
+            self.append(" or ");
+            self.append(or_action.action.as_str());
+        }
         if let Some(into) = &node.into {
             self.append(" into ");
             self.table(into);
@@ -548,6 +657,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         if node.default_values {
             self.append(" default values");
+        }
+        if let Some(n) = &node.on_conflict {
+            self.append(" ");
+            self.on_conflict(n)?;
         }
         if let Some(n) = &node.returning {
             self.append(" ");

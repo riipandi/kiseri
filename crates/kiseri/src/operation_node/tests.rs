@@ -53,6 +53,7 @@ fn value(value: impl Into<Value>) -> ExpressionNode {
 fn wizard_and_house() -> RootNode {
     RootNode::Select(Box::new(SelectQueryNode {
         with: None,
+        distinct_on: vec![],
         from: Some(FromNode {
             froms: vec![aliased("wizard", "w")],
         }),
@@ -96,6 +97,7 @@ fn wizard_and_house() -> RootNode {
         limit: None,
         offset: None,
         having: None,
+        end_modifiers: vec![],
     }))
 }
 
@@ -364,6 +366,7 @@ fn visitor_and_transformer_reach_a_case_and_the_function_in_it() {
 fn insert_from_a_recursive_cte() -> RootNode {
     let select = |from: &str| SelectQueryNode {
         with: None,
+        distinct_on: vec![],
         from: Some(FromNode {
             froms: vec![ExpressionNode::Table(table(from))],
         }),
@@ -379,6 +382,7 @@ fn insert_from_a_recursive_cte() -> RootNode {
         limit: None,
         offset: None,
         having: None,
+        end_modifiers: vec![],
     };
     let body = SelectQueryNode {
         set_operations: vec![SetOperationNode {
@@ -404,6 +408,9 @@ fn insert_from_a_recursive_cte() -> RootNode {
         columns: vec![ColumnNode { column: ident("name") }],
         values: None,
         expression: Some(ExpressionNode::SelectQuery(Box::new(select("ancestors")))),
+        on_conflict: None,
+        or_action: None,
+        replace: false,
         returning: None,
         default_values: false,
     }))
@@ -451,4 +458,113 @@ fn visitor_and_transformer_reach_the_with_clause_the_set_operations_and_the_inse
     };
     assert_eq!(from.froms[0], ExpressionNode::Table(table("FOUNDER")));
     assert!(matches!(insert.expression, Some(ExpressionNode::SelectQuery(_))));
+}
+
+/// ```sql
+/// insert or ignore into "house" ("name") values (?)
+///   on conflict ("name") where "name" = ? do update set "founder" = ? where "founder" is null
+/// ```
+fn upsert() -> RootNode {
+    let on_conflict = OnConflictNode {
+        columns: vec![ColumnNode { column: ident("name") }],
+        constraint: Some(ident("house_name_key")),
+        index_expression: Some(ExpressionNode::Reference(column_of("h", "lower_name"))),
+        index_where: Some(WhereNode {
+            where_: compare(column_of("h", "name"), Op::Eq, value("Gryffindor")),
+        }),
+        updates: Some(vec![ColumnUpdateNode {
+            column: ExpressionNode::Column(ColumnNode {
+                column: ident("founder"),
+            }),
+            value: value("Godric"),
+        }]),
+        update_where: Some(WhereNode {
+            where_: compare(column_of("excluded", "founder"), Op::NotEq, value("Salazar")),
+        }),
+        do_nothing: false,
+    };
+    RootNode::Insert(Box::new(InsertQueryNode {
+        with: None,
+        into: Some(table("house")),
+        columns: vec![ColumnNode { column: ident("name") }],
+        values: None,
+        expression: None,
+        on_conflict: Some(on_conflict),
+        or_action: Some(OrActionNode {
+            action: OrAction::Ignore,
+        }),
+        replace: false,
+        returning: None,
+        default_values: false,
+    }))
+}
+
+#[test]
+fn visitor_and_transformer_reach_every_part_of_an_on_conflict() {
+    let mut counter = Counter::default();
+    counter.visit_root(&upsert());
+    assert_eq!(
+        counter.identifiers,
+        [
+            "house",
+            "name", // the insert
+            "name",
+            "house_name_key",
+            "lower_name",
+            "h", // target
+            "name",
+            "h",       // index where
+            "founder", // update
+            "founder",
+            "excluded", // update where
+        ]
+    );
+    assert_eq!(
+        counter.values,
+        [
+            Value::Text("Gryffindor".into()),
+            Value::Text("Godric".into()),
+            Value::Text("Salazar".into())
+        ]
+    );
+
+    let RootNode::Insert(insert) = Shout.transform_root(upsert()) else {
+        panic!("an insert stays one");
+    };
+    let on_conflict = insert.on_conflict.expect("the clause is kept");
+    assert_eq!(on_conflict.columns[0].column.name, "NAME");
+    assert_eq!(on_conflict.constraint.unwrap().name, "HOUSE_NAME_KEY");
+    assert_eq!(on_conflict.updates.unwrap().len(), 1);
+    assert!(on_conflict.update_where.is_some() && on_conflict.index_where.is_some());
+    assert_eq!(
+        insert.or_action,
+        Some(OrActionNode {
+            action: OrAction::Ignore
+        })
+    );
+}
+
+#[test]
+fn visitor_and_transformer_reach_distinct_on_and_end_modifiers() {
+    let RootNode::Select(mut select) = wizard_and_house() else {
+        panic!("a select");
+    };
+    select.distinct_on = vec![ExpressionNode::Reference(column_of("w", "house_id"))];
+    select.end_modifiers = vec![SelectModifierNode {
+        modifier: SelectModifier::ForUpdate,
+    }];
+    let tree = RootNode::Select(select);
+
+    let mut counter = Counter::default();
+    counter.visit_root(&tree);
+    assert_eq!(&counter.identifiers[..4], ["wizard", "w", "house_id", "w"]);
+
+    let RootNode::Select(select) = Shout.transform_root(tree) else {
+        panic!("a select stays one");
+    };
+    let ExpressionNode::Reference(reference) = &select.distinct_on[0] else {
+        panic!("the distinct on stays a reference");
+    };
+    assert_eq!(reference.table.as_ref().unwrap().table.identifier.name, "W");
+    assert_eq!(select.end_modifiers[0].modifier, SelectModifier::ForUpdate);
 }

@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (112)</summary>
+<summary>All changes (116)</summary>
 
 **General**
 
@@ -86,6 +86,10 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `union`, `union_all`, `intersect`, `intersect_all`, `except`, and `except_all` on the select builder. An operand is a query, an array or `Vec` of them, or a closure that returns either (`IntoSetOperands`); `eb.parens` writes the parentheses of an operand. SQLite refuses `intersect all`, `except all`, and a parenthesized operand with `Error::UnsupportedClause`. See [Set operations](/guide/query-builder#set-operations). ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `with`, `with_recursive`, `with_materialized`, and `with_not_materialized` on `db` and `trx`: a common table expression, with an optional column list in the name (`"counting(n)"`), for select, insert, update, and delete. Any `with_recursive` makes the whole clause `with recursive`. See [Common table expressions](/guide/query-builder#common-table-expressions). ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `InsertQueryBuilder::expression`, which inserts the rows of a query: `insert_into("t").columns(..).expression(select)`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `on_conflict` on the insert builder, with an `OnConflictBuilder` closure: a target (`column`, `columns`, `constraint`, `expression`), then `do_nothing()` or `do_update_set()` with `set` and `set_expr`, and `and_where` for the target's index and the update. See [Upserts](/guide/query-builder#upserts). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Error::InvalidOnConflict` for an `on conflict` with two targets, no action, both actions, or `do update` with no assignment. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `or_abort`, `or_fail`, `or_ignore`, `or_replace`, and `or_rollback` on the insert builder and `replace_into` on `db`, for SQLite. Postgres refuses them with `Error::UnsupportedClause`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `distinct_on` and the row locks `for_update`, `for_share`, `for_no_key_update`, `for_key_share`, `skip_locked`, and `no_wait` on the select builder, for Postgres. SQLite refuses them, and so it does `on conflict on constraint`, with `Error::UnsupportedClause`. See [Distinct on and row locks](/guide/query-builder#distinct-on-and-row-locks). ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Schema and migrations**
 

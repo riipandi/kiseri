@@ -171,6 +171,7 @@ fn create_table_as_a_query_has_no_column_list_and_no_parentheses() {
     let mut node = create_table("hufflepuff", vec![definition("ignored", "integer")]);
     node.select_query = Some(ExpressionNode::SelectQuery(Box::new(SelectQueryNode {
         with: None,
+        distinct_on: vec![],
         from: Some(FromNode {
             froms: vec![ExpressionNode::Table(table("wizard"))],
         }),
@@ -186,6 +187,7 @@ fn create_table_as_a_query_has_no_column_list_and_no_parentheses() {
         limit: None,
         offset: None,
         having: None,
+        end_modifiers: vec![],
     })));
     check_same(
         RootNode::CreateTable(Box::new(node)),

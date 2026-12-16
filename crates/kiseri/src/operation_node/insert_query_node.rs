@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `operation-node/insert-query-node.ts`.
 
-use super::{ColumnNode, ExpressionNode, ReturningNode, TableNode, ValuesNode, WithNode};
+use super::{ColumnNode, ExpressionNode, OnConflictNode, OrActionNode, ReturningNode, TableNode, ValuesNode, WithNode};
 
 /// An `insert` query.
 ///
@@ -17,6 +17,12 @@ pub struct InsertQueryNode {
     pub values: Option<ValuesNode>,
     /// The query whose rows are inserted, in place of `values`.
     pub expression: Option<ExpressionNode>,
+    /// The `on conflict` clause.
+    pub on_conflict: Option<OnConflictNode>,
+    /// The `or <action>` of `insert or <action>`.
+    pub or_action: Option<OrActionNode>,
+    /// Whether the statement is `replace into` in place of `insert into`.
+    pub replace: bool,
     /// The `returning` clause.
     pub returning: Option<ReturningNode>,
     /// Whether the query is `insert ... default values`.

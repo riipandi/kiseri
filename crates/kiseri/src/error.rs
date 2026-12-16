@@ -102,6 +102,13 @@ pub enum Error {
         /// What is wrong.
         message: String,
     },
+    /// An `on conflict` clause is incomplete or ambiguous: it has no action, both actions, an
+    /// update with no assignment, or more than one kind of target.
+    #[error("invalid on conflict: {message}")]
+    InvalidOnConflict {
+        /// What is wrong.
+        message: String,
+    },
     /// The dialect's database cannot run a clause the query uses, such as a lateral join on SQLite.
     #[error("{dialect} cannot run {clause}")]
     UnsupportedClause {

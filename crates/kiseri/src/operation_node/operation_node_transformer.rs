@@ -7,13 +7,13 @@ use super::{
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
-    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode,
-    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
-    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
-    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
-    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
-    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
-    WhereNode, WithNode,
+    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnConflictNode, OnNode, Op,
+    OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode,
+    PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode,
+    RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode,
+    SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode,
+    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
+    ValuesNode, WhenNode, WhereNode, WithNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -80,6 +80,11 @@ pub trait OperationNodeTransformer {
         SelectQueryNode {
             with: node.with.map(|n| self.transform_with(n)),
             from: node.from.map(|n| self.transform_from(n)),
+            distinct_on: node
+                .distinct_on
+                .into_iter()
+                .map(|n| self.transform_expression(n))
+                .collect(),
             front_modifiers: node
                 .front_modifiers
                 .into_iter()
@@ -102,6 +107,11 @@ pub trait OperationNodeTransformer {
             limit: node.limit.map(|n| self.transform_limit(n)),
             offset: node.offset.map(|n| self.transform_offset(n)),
             having: node.having.map(|n| self.transform_having(n)),
+            end_modifiers: node
+                .end_modifiers
+                .into_iter()
+                .map(|n| self.transform_select_modifier(n))
+                .collect(),
         }
     }
 
@@ -113,6 +123,9 @@ pub trait OperationNodeTransformer {
             columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
             values: node.values.map(|n| self.transform_values(n)),
             expression: node.expression.map(|n| self.transform_expression(n)),
+            on_conflict: node.on_conflict.map(|n| self.transform_on_conflict(n)),
+            or_action: node.or_action,
+            replace: node.replace,
             returning: node.returning.map(|n| self.transform_returning(n)),
             default_values: node.default_values,
         }
@@ -412,6 +425,21 @@ pub trait OperationNodeTransformer {
             operator: node.operator,
             expression: self.transform_expression(node.expression),
             all: node.all,
+        }
+    }
+
+    /// Rebuilds the `OnConflictNode` from its transformed children.
+    fn transform_on_conflict(&mut self, node: OnConflictNode) -> OnConflictNode {
+        OnConflictNode {
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+            constraint: node.constraint.map(|n| self.transform_identifier(n)),
+            index_expression: node.index_expression.map(|n| self.transform_expression(n)),
+            index_where: node.index_where.map(|n| self.transform_where(n)),
+            updates: node
+                .updates
+                .map(|updates| updates.into_iter().map(|n| self.transform_column_update(n)).collect()),
+            update_where: node.update_where.map(|n| self.transform_where(n)),
+            do_nothing: node.do_nothing,
         }
     }
 

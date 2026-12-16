@@ -34,6 +34,7 @@ macro_rules! conformance_tests {
                 recursive_and_materialized_ctes_run,
                 set_operations_combine_ordered_and_limited_queries,
                 insert_from_a_select_copies_rows,
+                upserts_insert_update_or_skip,
                 select_groups_having_distinct_and_in_lists,
                 a_null_condition_matches_null_rows,
                 take_first_variants,

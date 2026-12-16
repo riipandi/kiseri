@@ -72,6 +72,17 @@ pub(crate) fn test_sql_sqlite_error(
     }
 }
 
+/// For a case that Postgres refuses and Kysely runs on SQLite only.
+pub(crate) fn test_sql_postgres_error(
+    build: impl Fn(&Kiseri) -> Result<CompiledQuery>,
+    expected: impl Fn(&kiseri::Error) -> bool,
+) {
+    match build(&Kiseri::new(PostgresDialect::compile_only())) {
+        Ok(query) => panic!("postgres: expected an error, compiled {:?}", query.sql),
+        Err(actual) => assert!(expected(&actual), "postgres: unexpected error {actual:?}"),
+    }
+}
+
 /// Both dialects fail with an error that `expected` accepts.
 pub(crate) fn test_error(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, expected: impl Fn(&kiseri::Error) -> bool) {
     for (dialect, db) in [
