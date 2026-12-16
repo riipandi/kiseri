@@ -152,7 +152,7 @@ Everything here is in the repository and not published yet. You can build querie
 
 **Postgres**
 
-- Require Postgres 17 or newer. CI runs the Postgres suite on 17 and 18, and the window is the current major and at most three back, never below 17. See [Supported versions](/guide/drivers/official/postgres#supported-versions).
+- Require Postgres 17 or newer. CI runs the Postgres suite on 17, 18, and 19, and the window is the current major and at most three back, never below 17. See [Supported versions](/guide/drivers/official/postgres#supported-versions).
 - Add `PostgresDriver::connect(url)` (a pooled, TLS-free connection on tokio) and `PostgresDriver::builder(url)`, which run Kiseri queries on PostgreSQL. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add parameter binding by the type the server reports (`i64` to `int2`, `int4`, or `int8`, and `f64` to `float4`, `float8`, or `numeric`), and binary decoding of rows by column type. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `DatabaseErrorKind` mapping by SQLSTATE, and `PostgresError` for the rest. Its text leaves out the server's `DETAIL` and `HINT`, which name the row's values; `db_error()` still returns them. ([#8](https://github.com/riipandi/kiseri/pull/8))

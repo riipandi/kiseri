@@ -850,7 +850,7 @@ Rejected: one `inner_join` that takes `impl IntoJoinCondition` (breaks every cal
 
 ### D70. Kiseri supports Postgres 17 and newer, and CI tests the supported window (owner, 2026-12-16)
 
-- **The policy.** The supported window is the current stable Postgres major and at most three majors back, and never below 17. With 18 current, 17 and 18 are supported. The floor moves up with the window; it never moves down.
+- **The policy.** The supported window is the current stable Postgres major and at most three majors back, and never below 17. With 19 current, the window would reach back to 16, so the floor keeps it at 17, 18, and 19. The floor moves up with the window; it never moves down.
 - **Why 17.** `merge` with `returning`, `when not matched by source`, and `merge_action()` need 17 (K102), so a floor of 17 makes every builder feature work on every supported version. A bounded window also bounds the CI cost: one Postgres job per supported major.
 - **CI.** The `postgres` job in `ci-rust.yml` is a matrix over the supported majors (`postgres:${{ matrix.postgres }}`, job name `Postgres integration (<major>)`, `fail-fast: false`). A new major adds an entry; a major that leaves the window drops one. The workflow comment and `shape.md` repeat the window.
 - **Docs.** The policy is on the Postgres driver page ("Supported versions"), in `installation.md`, `limitations.md`, and the release notes. Versions below the floor are unsupported and untested; the builder still writes the SQL and the server refuses what it does not know.

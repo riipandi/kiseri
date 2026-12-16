@@ -13,7 +13,7 @@ The Postgres driver works in the repository. Nothing is released yet, and names 
 
 ## Supported versions
 
-Kiseri supports Postgres 17 and newer, and CI runs its Postgres suite on 17 and 18. The window is the current stable major and at most three majors back, and never below 17, so it moves up when a new major comes out. An older server may work for plain queries, but it is not tested, and `merge_into` with `returning` fails on it.
+Kiseri supports Postgres 17 and newer, and CI runs its Postgres suite on 17, 18, and 19. The window is the current stable major and at most three majors back, and never below 17, so it moves up when a new major comes out. An older server may work for plain queries, but it is not tested, and `merge_into` with `returning` fails on it.
 
 ## Connect
 

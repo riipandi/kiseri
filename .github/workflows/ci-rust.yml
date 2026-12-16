@@ -92,7 +92,7 @@ jobs:
       fail-fast: false
       matrix:
         # The supported window: Postgres 17 and newer, the current major and at most three back.
-        postgres: ["17", "18"]
+        postgres: ["17", "18", "19"]
     services:
       postgres:
         image: postgres:${{ matrix.postgres }}
