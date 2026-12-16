@@ -20,7 +20,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 4 | Surface parity | landed (plan-00012, PR #41) | `archive/plan-00012-surface-parity.md` | 2026-12-16 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
-| RI-2 | A dropped stream emits `cancelled` | planned (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-12 |
+| RI-2 | A dropped stream emits `cancelled` | landed (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-16 |
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
 | RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
 | RI-5 | `Display` for `QueryId` | landed (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-12 |
@@ -77,11 +77,9 @@ Each entry was an open decision in `architecture.md`; the owner deferred it on 2
 
 ### RI-2: A dropped stream emits `cancelled`
 
-- status: planned (plan-00013 phase 1, 2026-12-15) · updated 2026-12-15
+- status: landed (plan-00013 phase 1, owner 2026-12-15) · updated 2026-12-16
 
-A stream dropped before its end emits no event (`drive`, `crates/kiseri/src/executor.rs:391`). The cost of an event with `outcome = "cancelled"` is instrumentation in a `Drop` path.
-
-**Unlock:** a request from a logging user. **First move:** emit from the stream's drop guard with the rows read so far.
+A stream dropped before its end emits one event with `outcome = "cancelled"`, at `DEBUG`, the rows read so far, and the time until the drop. `drive` owns a `StreamLog` guard (`crates/kiseri/src/query_log.rs`), whose `Drop` emits the event when the stream did not end or fail first (D22, K104).
 
 ### RI-3: `PostgresDriver::connect_with`
 

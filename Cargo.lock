@@ -709,6 +709,7 @@ dependencies = [
  "jiff",
  "kiseri",
  "serde_json",
+ "tracing",
  "uuid",
 ]
 

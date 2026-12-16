@@ -1,11 +1,11 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-15T20:00:00+07:00
-updated: 2026-12-15T20:30:00+07:00
+updated: 2026-12-16T16:00:00+07:00
 phases:
     - id: 1
       title: A dropped stream emits a cancelled event
-      status: pending
+      status: done
     - id: 2
       title: Rust seeds
       status: pending
@@ -67,7 +67,21 @@ RI-7 (Windows) stays parked: the owner deferred it on 2026-12-15 (Q3). RI-1 and 
 - **Q3:** Windows is deferred. RI-7 stays parked with its unlock (a Windows user or a Windows CI target). Rejected for now: a CI job, a release archive, a manual run.
 - **Q4:** does not apply, since there is no Windows job.
 
-Execution waits for the owner's go-ahead, which names the phases it covers.
+## Approval
+
+The owner approved the plan on 2026-12-16 and covered phases 1 to 5, to run in order on `feat/parked-roadmap-items`: the picks Q1 to Q3 stand as written, and `QueryCreator::fn_()` is kept. The work ships in v0.1.0. The pull request is opened as a draft after phase 1 and is merged only on the owner's word.
+
+## Findings against the tree at `0082440` (2026-12-16)
+
+The plan was written against `0ced43f`; plan-00012 and D69, D70 landed since, so the next free numbers are K104 and D71.
+
+- Every cited line number has moved (`executor.rs`, `query_log.rs`, `seed.rs`, `migration.rs`, `lib.rs`); the shapes the plan names are all still there.
+- D22 carried a sentence that `QueryId` has no `Display`; RI-5 landed, so the sentence was already stale.
+- plan-00012 phase 7 has landed, so "RI-2's guard is written so the plugin hook can wrap `drive`" is moot: `drive` already runs `transform_result` per chunk, and the guard is `StreamLog` (`query_log.rs`).
+- R2 says a Rust seed exports `fn seed(db) -> BoxFuture`. A migration file exports `pub async fn up(db: &QueryCreator) -> Result<()>` and the macro boxes it, so a seed file exports `pub async fn seed(db: &QueryCreator) -> Result<()>` and `seeds!` boxes it (the `Seed::rust` function pointer has the boxed shape).
+- A dropped stream's level is not in the plan: `DEBUG`, since nothing failed (recorded in D22).
+
+Phase 1 also needed `tracing` as a dependency of `kiseri-conformance` (publish = false, already an approved crate), so the three event cases run on SQLite and Postgres through the shared suite.
 
 ## Execution rules
 

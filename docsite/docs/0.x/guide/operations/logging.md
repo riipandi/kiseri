@@ -78,9 +78,29 @@ ERROR kiseri::query: sql="insert into \"house\" (\"name\") values (?)" duration_
 | `outcome` | `ok`, or the kind of the error (see below) |
 | `parameters` | The bound values, only when you ask for them (see below) |
 
-`outcome` is one of `ok`, `unique_violation`, `foreign_key_violation`, `not_null_violation`, `check_violation`, `database_error` (any other error the database reports), `cancelled`, `connection_busy`, `transaction_aborted`, `transaction_committed`, `driver_error`, or `error` (anything else, such as a row that fails to decode). A query that does not compile never reaches the database, so it has no event. They match the variants of [`Error`](/guide/operations/errors).
+`outcome` is one of `ok`, `unique_violation`, `foreign_key_violation`, `not_null_violation`, `check_violation`, `database_error` (any other error the database reports), `cancelled` (the database cancelled the query, or you dropped a [stream](/guide/running-queries/streams) before its end), `connection_busy`, `transaction_aborted`, `transaction_committed`, `driver_error`, or `error` (anything else, such as a row that fails to decode). A query that does not compile never reaches the database, so it has no event. They match the variants of [`Error`](/guide/operations/errors).
 
 The error message is never logged. A database can repeat the values of a failed statement in its message, and the message is the one place those values would leak into a log you did not mean to fill with them.
+
+## Streams
+
+A [stream](/guide/running-queries/streams) emits one event, when it ends or fails, with the rows of the whole read. Its duration includes the time your code spends between chunks.
+
+A stream you drop before its end emits one event too, with `outcome="cancelled"` at `DEBUG` (you chose to stop, so nothing failed), the rows the driver had given up until then, and the time until the drop. This reads one chunk of two rows from a table of three and drops the stream (`StreamExt` is from `futures-util`, as on the [streams page](/guide/running-queries/streams)):
+
+```rust
+use futures_util::StreamExt;
+
+let mut rows = db.select_from("wizard").select(["first_name"]).order_by("id").stream(2);
+let first = rows.next().await;
+drop(rows);
+```
+
+```text
+DEBUG kiseri::query: sql="select \"first_name\" from \"wizard\" order by \"id\"" duration_ms=0.156375 rows=2 query_id=3 outcome="cancelled"
+```
+
+`rows` counts whole chunks, since the driver gives up a chunk at a time: dropping this stream after its first row still reports two. A stream that already failed reports its error, even if you drop it before taking the error.
 
 ## Parameter values
 
@@ -106,5 +126,5 @@ The setting belongs to the instance it was set on and to what you make from it: 
 
 - `begin`, `commit`, and `rollback` of a [transaction](/guide/transactions). A savepoint command runs as a query, so it is logged.
 - A failure to get a connection, such as `ConnectionBusy`. The event needs a query that ran.
-- A [stream](/guide/running-queries/streams) emits one event when it ends or fails, with the rows of the whole read. Its duration includes the time your code spends between chunks. A stream that you drop before its end emits no event.
+- A stream you drop before its first poll, because it has not started a query yet.
 - A query that you cancel by dropping its future. See [Cancellation](/guide/operations/cancellation).
