@@ -26,7 +26,7 @@ phases:
     - id: 6
       title: Agent docs sync and ledger close
       status: committed
-      note: PHASE6
+      note: afbf575
     - id: 7
       title: Final validation
       status: done
