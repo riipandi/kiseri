@@ -214,6 +214,9 @@ pub enum SeedCommand {
     Create {
         /// Snake case name of the seed
         name: String,
+        /// Write a Rust seed instead of a SQL one
+        #[arg(long)]
+        rust: bool,
     },
 
     /// Run the seeds in name order.
@@ -289,6 +292,7 @@ mod tests {
             &["migration:status"],
             &["migration:fix"],
             &["seed:create", "sort_houses"],
+            &["seed:create", "sort_houses", "--rust"],
             &["seed:run", "--only", "sort_houses"],
             &["database:create"],
             &["database:drop", "--force"],

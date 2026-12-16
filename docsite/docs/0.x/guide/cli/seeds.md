@@ -11,7 +11,7 @@ The seed commands work in the repository on SQLite and Postgres. Nothing is rele
 
 ## seed:create
 
-`kiseri seed:create <name>` writes `<name>.sql` in the seeds folder, creating the folder if needed. The name is snake case, as for a migration. A seed has no version prefix, because seeds run in name order. The file starts with two comment lines and is never overwritten.
+`kiseri seed:create <name> [--rust]` writes `<name>.sql` in the seeds folder, creating the folder if needed. The name is snake case, as for a migration. A seed has no version prefix, because seeds run in name order. The file starts with two comment lines and is never overwritten. `--rust` writes a `.rs` file in place of a `.sql` file; see [Rust seeds](#rust-seeds).
 
 ## seed:run
 
@@ -31,7 +31,7 @@ Every seed is read and split before the first one runs, so a file that does not 
 
 ## Rust seeds
 
-A seed that needs more than statements (rows built in a loop, a lookup before an insert) can be a Rust file in the seeds folder, beside the SQL ones. It defines one function, `seed`, and runs in a transaction of its own like a SQL seed:
+A seed that needs more than statements (rows built in a loop, a lookup before an insert) can be a Rust file in the seeds folder, beside the SQL ones. It defines one function, `seed`, and runs in a transaction of its own like a SQL seed. `kiseri seed:create b_first_years --rust` writes the file with an empty `seed`, and you fill it in:
 
 ```rust
 // seeds/b_first_years.rs
@@ -90,4 +90,4 @@ seeded  b_first_years  (0 ms)
 
 A Rust seed that fails prints `failed  <name>  (rolled back)` and the error, and the seeds after it do not run. `seeds!` reports a Rust file without a `pub async fn seed(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, an unreadable file, and a `.sql` and an `.rs` file of one name as compile errors that name the file.
 
-An application can run its seeds without the CLI: `seeds!` returns a `Vec<kiseri::migration::Seed>`, and `seed.run(&db).await` runs one in its transaction. `Seed::validate` checks that a SQL seed parses before anything runs. `kiseri seed:create` writes SQL files only; a Rust seed is a file you write.
+An application can run its seeds without the CLI: `seeds!` returns a `Vec<kiseri::migration::Seed>`, and `seed.run(&db).await` runs one in its transaction. `Seed::validate` checks that a SQL seed parses before anything runs.

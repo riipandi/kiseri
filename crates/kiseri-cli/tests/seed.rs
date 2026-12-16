@@ -50,6 +50,25 @@ fn create_writes_a_named_file_and_never_overwrites_it() {
 }
 
 #[test]
+fn create_with_rust_writes_a_rust_seed_and_never_overwrites_it() {
+    let project = Project::sqlite("seed_create_rust");
+    let created = project.kiseri(&["seed:create", "sort_houses", "--rust"]).ok();
+    assert!(created.stdout.contains("seeds/sort_houses.rs"), "{}", created.stdout);
+    assert_eq!(project.list("seeds"), ["sort_houses.rs"]);
+    assert!(
+        project
+            .read("seeds/sort_houses.rs")
+            .contains("pub async fn seed(db: &QueryCreator) -> Result<()> {")
+    );
+
+    project.write("seeds/sort_houses.rs", "// mine\n");
+    let again = project.kiseri(&["seed:create", "sort_houses", "--rust"]).failed();
+    assert!(again.stderr.contains("already exists"), "{}", again.stderr);
+    assert_eq!(project.read("seeds/sort_houses.rs"), "// mine\n");
+    project.kiseri(&["seed:create", "Sort Houses", "--rust"]).failed();
+}
+
+#[test]
 fn create_uses_the_configured_folder() {
     let project = Project::sqlite("seed_create_dir");
     project.write(

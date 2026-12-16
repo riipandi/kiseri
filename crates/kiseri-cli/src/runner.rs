@@ -361,7 +361,8 @@ mod tests {
         assert!(
             needed(
                 &Cmd::Seed(SeedCommand::Create {
-                    name: "sort_houses".to_owned()
+                    name: "sort_houses".to_owned(),
+                    rust: false
                 }),
                 &migrations,
                 &seeds
