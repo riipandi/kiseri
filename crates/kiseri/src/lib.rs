@@ -60,6 +60,7 @@ pub use parser::data_type_parser::IntoDataType;
 pub use parser::insert_values_parser::IntoRows;
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
 pub use parser::reference_parser::{IntoArguments, IntoNames, IntoReference};
+pub use parser::set_operation_parser::IntoSetOperands;
 pub use parser::table_parser::IntoTable;
 pub use parser::value_parser::IntoOperand;
 pub use query_compiler::{Clause, CompiledQuery, DefaultQueryCompiler, QueryCompiler};

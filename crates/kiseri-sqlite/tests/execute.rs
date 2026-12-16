@@ -72,3 +72,24 @@ fn within_group_and_a_table_wildcard_are_refused_before_the_database_sees_them()
     .unwrap_err();
     assert!(matches!(error, Error::UnsupportedClause { dialect: "SQLite", .. }), "{error:?}");
 }
+
+#[test]
+fn intersect_all_except_all_and_parenthesized_operands_are_refused_before_the_database_sees_them() {
+    let (_driver, db) = seeded();
+
+    let operand = || db.select_from("house").select("id");
+    let errors = [
+        block_on(db.select_from("wizard").select("id").intersect_all(operand()).execute()),
+        block_on(db.select_from("wizard").select("id").except_all(operand()).execute()),
+        block_on(
+            db.select_from("wizard")
+                .select("id")
+                .union(|eb: &kiseri::ExpressionBuilder| eb.parens(eb.select_from("house").select("id")))
+                .execute(),
+        ),
+    ];
+    for result in errors {
+        let error = result.unwrap_err();
+        assert!(matches!(error, Error::UnsupportedClause { dialect: "SQLite", .. }), "{error:?}");
+    }
+}

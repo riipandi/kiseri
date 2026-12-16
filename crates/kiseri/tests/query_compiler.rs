@@ -106,6 +106,7 @@ fn raw(fragments: &[&str], parameters: Vec<ExpressionNode>) -> RawNode {
 
 fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
     SelectQueryNode {
+        with: None,
         from: Some(FromNode {
             froms: vec![table_expr(table_name)],
         }),
@@ -113,6 +114,7 @@ fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
         selections,
         joins: vec![],
         group_by: None,
+        set_operations: vec![],
         order_by: None,
         where_: None,
         limit: None,
@@ -133,9 +135,11 @@ fn select_where(condition: ExpressionNode) -> RootNode {
 
 fn insert(into: &str, columns: &[&str], values: Option<ValuesNode>, default_values: bool) -> InsertQueryNode {
     InsertQueryNode {
+        with: None,
         into: Some(table(into)),
         columns: columns.iter().map(|c| column(c)).collect(),
         values,
+        expression: None,
         returning: None,
         default_values,
     }
@@ -333,6 +337,7 @@ fn hostile_identifier_stays_one_quoted_identifier() {
 fn hostile_alias_and_column_update_names_are_escaped() {
     let hostile = r#"a" or "1"="1"#;
     let node = UpdateQueryNode {
+        with: None,
         table: Some(aliased("wizard", hostile)),
         from: None,
         joins: vec![],
@@ -630,6 +635,7 @@ fn insert_default_values() {
 #[test]
 fn update_with_where_and_returning() {
     let node = UpdateQueryNode {
+        with: None,
         table: Some(table_expr("wizard")),
         from: None,
         joins: vec![],
@@ -657,6 +663,7 @@ fn update_with_where_and_returning() {
 #[test]
 fn delete_with_where_and_returning() {
     let node = DeleteQueryNode {
+        with: None,
         from: FromNode {
             froms: vec![table_expr("spell")],
         },
@@ -793,6 +800,7 @@ fn insert_without_values_or_default_values_is_an_error() {
 #[test]
 fn update_without_column_updates_is_an_error() {
     let node = UpdateQueryNode {
+        with: None,
         table: Some(table_expr("wizard")),
         from: None,
         joins: vec![],
@@ -858,6 +866,7 @@ fn a_dialect_refuses_a_clause_through_the_check_hook() {
     }
     let delete = |using: Option<UsingNode>| {
         RootNode::Delete(Box::new(DeleteQueryNode {
+            with: None,
             from: FromNode {
                 froms: vec![table_expr("wizard")],
             },

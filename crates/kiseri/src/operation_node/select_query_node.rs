@@ -2,7 +2,7 @@
 
 use super::{
     FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode, SelectModifierNode, SelectionNode,
-    WhereNode,
+    SetOperationNode, WhereNode, WithNode,
 };
 
 /// A `select` query.
@@ -10,6 +10,8 @@ use super::{
 /// Since v0.1.0.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectQueryNode {
+    /// The `with` clause.
+    pub with: Option<WithNode>,
     /// The `from` clause.
     pub from: Option<FromNode>,
     /// The keywords between `select` and the selection, in the order written.
@@ -20,6 +22,9 @@ pub struct SelectQueryNode {
     pub joins: Vec<JoinNode>,
     /// The `group by` clause.
     pub group_by: Option<GroupByNode>,
+    /// The set operations that follow `having`, in the order written; the `order by`, `limit`, and
+    /// `offset` clauses apply to the combined result.
+    pub set_operations: Vec<SetOperationNode>,
     /// The `order by` clause.
     pub order_by: Option<OrderByNode>,
     /// The `where` clause.

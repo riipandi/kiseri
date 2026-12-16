@@ -1,7 +1,7 @@
 //! Mirrors Kysely's `query-builder/delete-query-builder.ts`.
 
 use super::{DeleteResult, QueryContext, execute_methods, join_methods, keep, returning_methods, where_methods};
-use crate::operation_node::{DeleteQueryNode, FromNode, RootNode, UsingNode};
+use crate::operation_node::{DeleteQueryNode, FromNode, RootNode, UsingNode, WithNode};
 use crate::parser::table_parser::{IntoTable, parse_aliased_table};
 use crate::query_id::QueryId;
 use crate::{CompiledQuery, Error, Result};
@@ -40,6 +40,7 @@ impl DeleteQueryBuilder {
         Self {
             context,
             node: DeleteQueryNode {
+                with: None,
                 from: FromNode { froms },
                 using: None,
                 joins: Vec::new(),
@@ -49,6 +50,14 @@ impl DeleteQueryBuilder {
             error,
             query_id: QueryId::new(),
         }
+    }
+
+    /// Starts the query with the `with` clause its creator carries.
+    pub(crate) fn with_clause(mut self, with: Option<WithNode>, error: Option<Error>) -> Self {
+        self.node.with = with;
+        // The clause comes first in the SQL, so its error comes first too.
+        self.error = error.or(self.error);
+        self
     }
 
     /// Adds a table to the `using` clause, whose columns the `where` can read:

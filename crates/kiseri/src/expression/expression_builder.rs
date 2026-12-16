@@ -149,8 +149,8 @@ impl ExpressionBuilder {
     /// ```
     ///
     /// Since v0.1.0.
-    pub fn parens(&self, expression: Expression) -> Expression {
-        Expression::from_result(expression.into_node().map(|node| match node {
+    pub fn parens(&self, expression: impl Into<Expression>) -> Expression {
+        Expression::from_result(expression.into().into_node().map(|node| match node {
             node @ ExpressionNode::Parens(_) => node,
             node => ExpressionNode::Parens(ParensNode { node: Box::new(node) }),
         }))

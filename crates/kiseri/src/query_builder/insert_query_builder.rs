@@ -1,12 +1,12 @@
 //! Mirrors Kysely's `query-builder/insert-query-builder.ts`.
 
-use super::{InsertResult, QueryContext, execute_methods, returning_methods};
-use crate::operation_node::{InsertQueryNode, RootNode};
+use super::{InsertResult, QueryContext, execute_methods, keep, returning_methods};
+use crate::operation_node::{InsertQueryNode, RootNode, WithNode};
 use crate::parser::insert_values_parser::{IntoRows, parse_insert_expression};
 use crate::parser::reference_parser::{IntoNames, parse_column_name};
 use crate::parser::table_parser::parse_table;
 use crate::query_id::QueryId;
-use crate::{CompiledQuery, Error, Result};
+use crate::{CompiledQuery, Error, Expression, Result};
 
 /// Builds an `insert` query.
 ///
@@ -46,15 +46,25 @@ impl InsertQueryBuilder {
         Self {
             context,
             node: InsertQueryNode {
+                with: None,
                 into,
                 columns: Vec::new(),
                 values: None,
+                expression: None,
                 returning: None,
                 default_values: false,
             },
             error,
             query_id: QueryId::new(),
         }
+    }
+
+    /// Starts the query with the `with` clause its creator carries.
+    pub(crate) fn with_clause(mut self, with: Option<WithNode>, error: Option<Error>) -> Self {
+        self.node.with = with;
+        // The clause comes first in the SQL, so its error comes first too.
+        self.error = error.or(self.error);
+        self
     }
 
     /// Sets the columns that the values fill, as `insert into t (a, b)`.
@@ -99,6 +109,37 @@ impl InsertQueryBuilder {
         let (columns, values) = parse_insert_expression(rows.into_rows());
         self.node.columns = columns;
         self.node.values = Some(values);
+        self.node.expression = None;
+        self
+    }
+
+    /// Inserts the rows of a query, as `insert into t (a, b) select ..`; name the columns with
+    /// [`columns`](Self::columns). The operand is a subquery, or any
+    /// [`Expression`](crate::Expression). It replaces the rows of [`values`](Self::values), and
+    /// `values` replaces it.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .insert_into("wizard")
+    ///     .columns(["first_name", "last_name"])
+    ///     .expression(db.select_from("alumnus").select(["first_name", "last_name"]).and_where("year", "<", 1990))
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"insert into "wizard" ("first_name", "last_name") select "first_name", "last_name" from "alumnus" where "year" < $1"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn expression(mut self, query: impl Into<Expression>) -> Self {
+        if let Some(expression) = keep(&mut self.error, query.into().into_node()) {
+            self.node.expression = Some(expression);
+            self.node.values = None;
+        }
         self
     }
 

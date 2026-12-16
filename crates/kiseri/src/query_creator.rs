@@ -1,10 +1,12 @@
 //! Mirrors Kysely's `query-creator.ts`: the methods that start a query.
 
+use crate::operation_node::{CommonTableExpressionNode, WithNode};
 use crate::parser::table_parser::IntoTable;
+use crate::parser::with_parser::parse_common_table_expression_name;
 use crate::query_builder::{
     DeleteQueryBuilder, FunctionModule, InsertQueryBuilder, QueryContext, SelectQueryBuilder, UpdateQueryBuilder,
 };
-use crate::{AliasedExpression, ExpressionBuilder};
+use crate::{AliasedExpression, Error, ExpressionBuilder};
 use std::sync::Arc;
 
 use crate::introspection::Introspection;
@@ -19,11 +21,132 @@ use crate::schema::SchemaModule;
 #[derive(Clone)]
 pub struct QueryCreator {
     context: QueryContext,
+    with: Option<WithNode>,
+    error: Option<Error>,
 }
 
 impl QueryCreator {
     pub(crate) fn new(context: QueryContext) -> Self {
-        Self { context }
+        Self {
+            context,
+            with: None,
+            error: None,
+        }
+    }
+
+    /// Adds a common table expression, `with "name" as (query)`, to the queries this creator
+    /// starts: `select_from`, `select_no_from`, `insert_into`, `update_table`, and `delete_from`.
+    /// `name` is the table name, optionally followed by its columns in parentheses
+    /// (`"ancestors(name, parent)"`); a malformed one is returned by `compile()`. The query is a
+    /// select; call `with` again for another expression, which can read the ones before it.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .with(
+    ///         "gryffindor",
+    ///         db.select_from("wizard").select(["id", "first_name"]).and_where("house_id", "=", 1),
+    ///     )
+    ///     .select_from("gryffindor")
+    ///     .select_all()
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"with "gryffindor" as (select "id", "first_name" from "wizard" where "house_id" = $1) select * from "gryffindor""#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn with(&self, name: &str, query: SelectQueryBuilder) -> QueryCreator {
+        self.with_expression(name, query, None, false)
+    }
+
+    /// Adds a common table expression and makes the clause `with recursive`, so the query can
+    /// read the table it defines. Any call to `with_recursive` makes the whole clause recursive,
+    /// the earlier and later expressions too.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .with_recursive(
+    ///         "line(id, mentor_id)",
+    ///         db.select_from("wizard")
+    ///             .select(["id", "mentor_id"])
+    ///             .and_where("first_name", "=", "Harry")
+    ///             .union_all(
+    ///                 db.select_from("wizard")
+    ///                     .inner_join("line", "wizard.id", "line.mentor_id")
+    ///                     .select(["wizard.id", "wizard.mentor_id"]),
+    ///             ),
+    ///     )
+    ///     .select_from("line")
+    ///     .select("id")
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     concat!(
+    ///         r#"with recursive "line"("id", "mentor_id") as (select "id", "mentor_id" from "wizard" "#,
+    ///         r#"where "first_name" = $1 union all select "wizard"."id", "wizard"."mentor_id" from "wizard" "#,
+    ///         r#"inner join "line" on "wizard"."id" = "line"."mentor_id") select "id" from "line""#,
+    ///     )
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn with_recursive(&self, name: &str, query: SelectQueryBuilder) -> QueryCreator {
+        self.with_expression(name, query, None, true)
+    }
+
+    /// Adds a common table expression written `as materialized`, which asks the database to
+    /// compute it once. SQLite reads it from version 3.35.
+    ///
+    /// Since v0.1.0.
+    pub fn with_materialized(&self, name: &str, query: SelectQueryBuilder) -> QueryCreator {
+        self.with_expression(name, query, Some(true), false)
+    }
+
+    /// Adds a common table expression written `as not materialized`, which asks the database to
+    /// fold it into the query that reads it.
+    ///
+    /// Since v0.1.0.
+    pub fn with_not_materialized(&self, name: &str, query: SelectQueryBuilder) -> QueryCreator {
+        self.with_expression(name, query, Some(false), false)
+    }
+
+    fn with_expression(
+        &self,
+        name: &str,
+        query: SelectQueryBuilder,
+        materialized: Option<bool>,
+        recursive: bool,
+    ) -> QueryCreator {
+        let mut next = self.clone();
+        let expression = parse_common_table_expression_name(name)
+            .and_then(|name| query.into_node().map(|expression| (name, expression)));
+        match expression {
+            Ok((name, expression)) => {
+                let with = next.with.get_or_insert(WithNode {
+                    expressions: Vec::new(),
+                    recursive: false,
+                });
+                with.recursive |= recursive;
+                with.expressions.push(CommonTableExpressionNode {
+                    name,
+                    materialized,
+                    expression,
+                });
+            }
+            Err(error) => {
+                next.error.get_or_insert(error);
+            }
+        }
+        next
     }
 
     /// Starts a `select` query on `table`: a name, or a subquery with its alias.
@@ -42,7 +165,7 @@ impl QueryCreator {
     ///
     /// Since v0.1.0.
     pub fn select_from(&self, table: impl IntoTable) -> SelectQueryBuilder {
-        SelectQueryBuilder::new(self.context.clone(), table)
+        SelectQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
     /// Starts a `select` query with no `from` clause, selecting the aliased expressions the
@@ -73,7 +196,9 @@ impl QueryCreator {
     where
         I: IntoIterator<Item = AliasedExpression>,
     {
-        SelectQueryBuilder::new_no_from(self.context.clone()).select_expr(build)
+        SelectQueryBuilder::new_no_from(self.context.clone())
+            .with_clause(self.with.clone(), self.error.clone())
+            .select_expr(build)
     }
 
     /// Starts a function call outside an expression closure, as Kysely's `db.fn`: a sort key such
@@ -106,21 +231,21 @@ impl QueryCreator {
     ///
     /// Since v0.1.0.
     pub fn insert_into(&self, table: &str) -> InsertQueryBuilder {
-        InsertQueryBuilder::new(self.context.clone(), table)
+        InsertQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
     /// Starts an `update` query on `table`.
     ///
     /// Since v0.1.0.
     pub fn update_table(&self, table: &str) -> UpdateQueryBuilder {
-        UpdateQueryBuilder::new(self.context.clone(), table)
+        UpdateQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
     /// Starts a `delete` query on `table`.
     ///
     /// Since v0.1.0.
     pub fn delete_from(&self, table: &str) -> DeleteQueryBuilder {
-        DeleteQueryBuilder::new(self.context.clone(), table)
+        DeleteQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
     /// Starts a schema statement: `create_table`, `alter_table`, `drop_table`, `create_index`, or

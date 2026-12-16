@@ -102,6 +102,136 @@ pub async fn select_orders_descending_and_pages(f: &Fixture) {
     assert_eq!(rows[1].get::<String>("house_name").unwrap(), "Ravenclaw");
 }
 
+pub async fn recursive_and_materialized_ctes_run(f: &Fixture) {
+    let rows =
+        f.db.with_recursive(
+            "counting(n)",
+            f.db.select_no_from(|eb| [eb.lit(1).as_("n")]).union_all(
+                f.db.select_from("counting")
+                    .select_expr(|eb| [eb.cmp("n", "+", 1).as_("n")])
+                    .and_where("n", "<", 5),
+            ),
+        )
+        .select_from("counting")
+        .select("n")
+        .order_by(("n", "desc"))
+        .execute()
+        .await
+        .unwrap();
+    let counted: Vec<i64> = rows.iter().map(|row| row.get("n").unwrap()).collect();
+    assert_eq!(counted, [5, 4, 3, 2, 1]);
+
+    let rows =
+        f.db.with_materialized(
+            "gryffindors",
+            f.db.select_from("wizard")
+                .select(["id", "first_name"])
+                .and_where("house_id", "=", 1),
+        )
+        .with_not_materialized(
+            "others",
+            f.db.select_from("wizard")
+                .select(["id", "first_name"])
+                .and_where("house_id", "!=", 1),
+        )
+        .select_from("gryffindors")
+        .select("first_name")
+        .union(f.db.select_from("others").select("first_name").and_where("id", "<", 4))
+        .order_by("first_name")
+        .execute()
+        .await
+        .unwrap();
+    let names: Vec<String> = rows.iter().map(|row| row.get("first_name").unwrap()).collect();
+    assert_eq!(names, ["Albus", "Draco", "Harry", "Hermione"]);
+}
+
+pub async fn set_operations_combine_ordered_and_limited_queries(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("first_name as name")
+            .and_where("house_id", "=", 1)
+            .union(f.db.select_from("house").select("name"))
+            .order_by(("name", "asc"))
+            .limit(4)
+            .offset(1)
+            .execute()
+            .await
+            .unwrap();
+    let names: Vec<String> = rows.iter().map(|row| row.get("name").unwrap()).collect();
+    assert_eq!(names, ["Gryffindor", "Harry", "Hermione", "Hufflepuff"]);
+
+    let ids = |rows: Vec<Row>| rows.iter().map(|row| row.get::<i64>("id").unwrap()).collect::<Vec<_>>();
+    let rows =
+        f.db.select_from("house")
+            .select("id")
+            .except(
+                f.db.select_from("wizard")
+                    .select("house_id as id")
+                    .and_where("year", ">", 5),
+            )
+            .order_by("id")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(ids(rows), [1, 2, 4]);
+
+    let rows =
+        f.db.select_from("wizard")
+            .select("house_id as id")
+            .intersect(f.db.select_from("house").select("id").and_where("id", ">", 2))
+            .union_all(f.db.select_from("house").select("id").and_where("id", "=", 1))
+            .order_by(("id", "desc"))
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(ids(rows), [4, 3, 1]);
+}
+
+pub async fn insert_from_a_select_copies_rows(f: &Fixture) {
+    let result =
+        f.db.with(
+            "gryffindors",
+            f.db.select_from("wizard")
+                .select(["first_name", "year"])
+                .and_where("house_id", "=", 1),
+        )
+        .insert_into("artifact")
+        .columns(["label", "count"])
+        .expression(f.db.select_from("gryffindors").select(["first_name", "year"]))
+        .execute_result()
+        .await
+        .unwrap();
+    assert_eq!(result.num_inserted_or_updated_rows, Some(3));
+
+    let rows =
+        f.db.insert_into("artifact")
+            .columns("label")
+            .expression(
+                f.db.select_from("spell")
+                    .select("name")
+                    .and_where("incantation", "!=", None::<String>),
+            )
+            .returning("label")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 2);
+
+    let rows =
+        f.db.select_from("artifact")
+            .select(["label", "count"])
+            .and_where("count", "!=", None::<i64>)
+            .order_by("label")
+            .execute()
+            .await
+            .unwrap();
+    let copied: Vec<(String, Option<i64>)> = rows
+        .iter()
+        .map(|row| (row.get("label").unwrap(), row.get("count").unwrap()))
+        .collect();
+    assert_eq!(copied, [("Harry".to_owned(), Some(5)), ("Hermione".to_owned(), Some(5))]);
+}
+
 pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {
     let rows =
         f.db.select_from("wizard")

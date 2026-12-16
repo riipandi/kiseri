@@ -1,4 +1,4 @@
-//! Kysely's `insert.test.ts`, for SQLite and Postgres: `ported 7 / skipped 16 of 23`.
+//! Kysely's `insert.test.ts`, for SQLite and Postgres: `ported 8 / skipped 15 of 23`.
 //!
 //! A TypeScript `undefined` value has no Rust form: the key is left out of the row, which is the
 //! same insert. A row that leaves out a column another row names writes `default` on Postgres
@@ -8,8 +8,7 @@
 //!
 //! - expressions as values (subqueries, raw SQL): "should insert one row with complex values",
 //!   "should insert one row with expressions"
-//! - `expression` (`insert ... select`) and `values` tables: "should insert the result of a select
-//!   query", "should insert the result of a values expression"
+//! - `values` tables: "should insert the result of a values expression"
 //! - `undefined` values, which a Rust row cannot hold: "undefined values should be ignored" (the
 //!   same call as "should insert one row")
 //! - SQLite conflict modifiers: `should insert or ${action}`
@@ -212,6 +211,86 @@ fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_r
                 r#"values (?, ?, ?, null), (?, null, ?, ?)"#,
             ),
             params!["Neville", "Pandora", 3, "Luna", 3, "Lovegood"],
+        ),
+    );
+}
+
+#[test]
+fn should_insert_the_result_of_a_select_query() {
+    test_sql(
+        |db| {
+            db.insert_into("alumnus")
+                .columns(["first_name", "status"])
+                .expression(
+                    db.select_from("wizard")
+                        .select("first_name")
+                        .select_expr(|eb| [eb.val("graduated").as_("status")]),
+                )
+                .compile()
+        },
+        expected(
+            r#"insert into "alumnus" ("first_name", "status") select "first_name", $1 as "status" from "wizard""#,
+            params!["graduated"],
+        ),
+        expected(
+            r#"insert into "alumnus" ("first_name", "status") select "first_name", ? as "status" from "wizard""#,
+            params!["graduated"],
+        ),
+    );
+}
+
+#[test]
+fn expression_and_values_replace_each_other() {
+    test_sql(
+        |db| {
+            db.insert_into("alumnus")
+                .columns("first_name")
+                .values([("first_name", "Cedric".into())])
+                .expression(db.select_from("wizard").select("first_name"))
+                .compile()
+        },
+        expected(
+            r#"insert into "alumnus" ("first_name") select "first_name" from "wizard""#,
+            params![],
+        ),
+        expected(
+            r#"insert into "alumnus" ("first_name") select "first_name" from "wizard""#,
+            params![],
+        ),
+    );
+    test_sql(
+        |db| {
+            db.insert_into("alumnus")
+                .expression(db.select_from("wizard").select("first_name"))
+                .values([("first_name", "Cedric".into())])
+                .compile()
+        },
+        expected(r#"insert into "alumnus" ("first_name") values ($1)"#, params!["Cedric"]),
+        expected(r#"insert into "alumnus" ("first_name") values (?)"#, params!["Cedric"]),
+    );
+}
+
+#[test]
+fn an_insert_from_a_select_returns_rows_and_binds_in_order() {
+    test_sql(
+        |db| {
+            db.insert_into("alumnus")
+                .columns("first_name")
+                .expression(
+                    db.select_from("wizard")
+                        .select("first_name")
+                        .and_where("house_id", "=", 1),
+                )
+                .returning("id")
+                .compile()
+        },
+        expected(
+            r#"insert into "alumnus" ("first_name") select "first_name" from "wizard" where "house_id" = $1 returning "id""#,
+            params![1],
+        ),
+        expected(
+            r#"insert into "alumnus" ("first_name") select "first_name" from "wizard" where "house_id" = ? returning "id""#,
+            params![1],
         ),
     );
 }

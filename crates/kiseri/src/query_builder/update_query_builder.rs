@@ -1,7 +1,7 @@
 //! Mirrors Kysely's `query-builder/update-query-builder.ts`.
 
 use super::{QueryContext, UpdateResult, execute_methods, join_methods, keep, returning_methods, where_methods};
-use crate::operation_node::{FromNode, RootNode, UpdateQueryNode};
+use crate::operation_node::{FromNode, RootNode, UpdateQueryNode, WithNode};
 use crate::parser::reference_parser::IntoReference;
 use crate::parser::table_parser::{IntoTable, parse_aliased_table};
 use crate::parser::update_set_parser::parse_update;
@@ -43,6 +43,7 @@ impl UpdateQueryBuilder {
         Self {
             context,
             node: UpdateQueryNode {
+                with: None,
                 table,
                 from: None,
                 joins: Vec::new(),
@@ -53,6 +54,14 @@ impl UpdateQueryBuilder {
             error,
             query_id: QueryId::new(),
         }
+    }
+
+    /// Starts the query with the `with` clause its creator carries.
+    pub(crate) fn with_clause(mut self, with: Option<WithNode>, error: Option<Error>) -> Self {
+        self.node.with = with;
+        // The clause comes first in the SQL, so its error comes first too.
+        self.error = error.or(self.error);
+        self
     }
 
     /// Adds the assignment `column = value`. `value` is a value, an optional value, an

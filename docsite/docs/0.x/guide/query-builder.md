@@ -106,6 +106,33 @@ delete from "spell" where "wizard_id" = $1
 
 Select queries also take `select_all`, `distinct`, `group_by`, `having`, `limit`, and `offset`, and the [joins](#joins).
 
+To insert the rows of a query, name the columns and give `expression` a select. It replaces `values`, and `values` replaces it. Selecting a value that is not a column goes through `select_expr` with `eb.val(..)`; a [common table expression](#common-table-expressions) can feed it too:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .with(
+        "gryffindors",
+        db.select_from("wizard").select("first_name").and_where("house_id", "=", 1),
+    )
+    .insert_into("alumnus")
+    .columns("first_name")
+    .expression(db.select_from("gryffindors").select("first_name"))
+    .returning("id")
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+with "gryffindors" as (select "first_name" from "wizard" where "house_id" = $1) insert into "alumnus" ("first_name") select "first_name" from "gryffindors" returning "id"
+[I64(1)]
+```
+
 ## Joins
 
 `inner_join`, `left_join`, `right_join`, and `full_join` take a table and two columns to compare, and `cross_join` takes a table. For more than one condition, `inner_join_on`, `left_join_on`, `right_join_on`, and `full_join_on` take a closure instead. Its `JoinBuilder` has `on(lhs, op, rhs)` for a value, `on_ref(lhs, op, rhs)` for a column, `on_expr(|eb| ..)` for an expression built like an `and_where_expr`, and `on_true()`. Each call is joined to the earlier ones with `and`:
@@ -498,6 +525,124 @@ select count(case "house_id" when $1 then 1 end) as "gryffindors" from "wizard"
 ```
 
 Aggregates with `filter(where ..)`, windows, and `order by` inside a call run on both databases. SQLite has no `within group (order by ..)` and no table wildcard argument such as `count("wizard".*)` (`count_all_from`), so `compile()` returns `Error::UnsupportedClause` there. Postgres runs them.
+
+## Set operations
+
+`union`, `union_all`, `intersect`, `intersect_all`, `except`, and `except_all` combine a select with another query. They are written after the `having` clause, so an `order_by`, `limit`, or `offset` that follows applies to the combined result, not to the first query:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from("wizard")
+    .select("first_name as name")
+    .union(db.select_from("house").select("name"))
+    .except(db.select_from("spell").select("name"))
+    .order_by("name")
+    .limit(5)
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "first_name" as "name" from "wizard" union select "name" from "house" except select "name" from "spell" order by "name" limit $1
+[I64(5)]
+```
+
+The operand is a query. A call takes one, an array or `Vec` of them (one operation each), or a closure that gets the `ExpressionBuilder` and returns either. A query with its own `order by` and `limit` needs parentheses around it, and `eb.parens` writes them. The closure's parameter needs its type, as in the second snippet:
+
+```rust
+use kiseri::{ExpressionBuilder, Kiseri};
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .select_from("house")
+    .select("name")
+    .union(|eb: &ExpressionBuilder| {
+        eb.parens(eb.select_from("spell").select("name").order_by("name").limit(2))
+    })
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "name" from "house" union (select "name" from "spell" order by "name" limit $1)
+[I64(2)]
+```
+
+SQLite has no `intersect all` or `except all`, and it does not accept a parenthesized operand, so `compile()` returns `Error::UnsupportedClause` for them there instead of sending SQL that the database would reject.
+
+## Common table expressions
+
+`with` on `db` (or `trx`) adds a common table expression and returns a creator that carries the clause, so the `select_from`, `select_no_from`, `insert_into`, `update_table`, and `delete_from` that follow start with it. The name is a table name, and it can carry its columns in parentheses. The query is a select. Call `with` again for the next expression, which can read the ones before it. `with_materialized` and `with_not_materialized` write `as materialized` and `as not materialized`; both databases accept them (SQLite from version 3.35):
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .with(
+        "gryffindors",
+        db.select_from("wizard")
+            .select(["id", "first_name"])
+            .and_where("house_id", "=", 1),
+    )
+    .with_materialized(
+        "seniors(id)",
+        db.select_from("wizard").select("id").and_where("year", ">", 4),
+    )
+    .select_from("gryffindors")
+    .inner_join("seniors", "seniors.id", "gryffindors.id")
+    .select("gryffindors.first_name")
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+with "gryffindors" as (select "id", "first_name" from "wizard" where "house_id" = $1), "seniors"("id") as materialized (select "id" from "wizard" where "year" > $2) select "gryffindors"."first_name" from "gryffindors" inner join "seniors" on "seniors"."id" = "gryffindors"."id"
+[I64(1), I64(4)]
+```
+
+`with_recursive` lets the query read the table it defines. Any call to `with_recursive` writes `with recursive` for the whole clause, which differs from Kysely, where only the first call decides:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::PostgresDialect;
+
+let db = Kiseri::new(PostgresDialect::compile_only());
+
+let query = db
+    .with_recursive(
+        "counting(n)",
+        db.select_no_from(|eb| [eb.lit(1).as_("n")]).union_all(
+            db.select_from("counting")
+                .select_expr(|eb| [eb.cmp("n", "+", 1).as_("n")])
+                .and_where("n", "<", 5),
+        ),
+    )
+    .select_from("counting")
+    .select("n")
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+with recursive "counting"("n") as (select 1 as "n" union all select "n" + $1 as "n" from "counting" where "n" < $2) select "n" from "counting"
+[I64(1), I64(5)]
+```
+
+The name is quoted as an identifier, never written as SQL. A malformed one (an empty name, a column list that is not closed, an empty column) is an `InvalidReference` error from `compile()`. A common table expression holds a select; an insert, update, or delete inside one is not built yet.
 
 ## Raw SQL
 

@@ -3,16 +3,17 @@
 use super::{
     AddColumnNode, AddConstraintNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
     AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
-    CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, ConstraintNode, CreateIndexNode,
-    CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode, DeleteQueryNode, DropColumnNode,
-    DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode,
-    GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode,
-    OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
-    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
-    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
-    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
-    TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode,
-    ValuesItemNode, ValuesNode, WhenNode, WhereNode,
+    CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, CommonTableExpressionNameNode,
+    CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
+    DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
+    ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
+    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode,
+    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
+    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
+    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
+    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
+    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
+    WhereNode, WithNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -77,6 +78,7 @@ pub trait OperationNodeTransformer {
     /// Rebuilds the `SelectQueryNode` from its transformed children.
     fn transform_select_query(&mut self, node: SelectQueryNode) -> SelectQueryNode {
         SelectQueryNode {
+            with: node.with.map(|n| self.transform_with(n)),
             from: node.from.map(|n| self.transform_from(n)),
             front_modifiers: node
                 .front_modifiers
@@ -90,6 +92,11 @@ pub trait OperationNodeTransformer {
                 .collect(),
             joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
             group_by: node.group_by.map(|n| self.transform_group_by(n)),
+            set_operations: node
+                .set_operations
+                .into_iter()
+                .map(|n| self.transform_set_operation(n))
+                .collect(),
             order_by: node.order_by.map(|n| self.transform_order_by(n)),
             where_: node.where_.map(|n| self.transform_where(n)),
             limit: node.limit.map(|n| self.transform_limit(n)),
@@ -101,9 +108,11 @@ pub trait OperationNodeTransformer {
     /// Rebuilds the `InsertQueryNode` from its transformed children.
     fn transform_insert_query(&mut self, node: InsertQueryNode) -> InsertQueryNode {
         InsertQueryNode {
+            with: node.with.map(|n| self.transform_with(n)),
             into: node.into.map(|n| self.transform_table(n)),
             columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
             values: node.values.map(|n| self.transform_values(n)),
+            expression: node.expression.map(|n| self.transform_expression(n)),
             returning: node.returning.map(|n| self.transform_returning(n)),
             default_values: node.default_values,
         }
@@ -112,6 +121,7 @@ pub trait OperationNodeTransformer {
     /// Rebuilds the `UpdateQueryNode` from its transformed children.
     fn transform_update_query(&mut self, node: UpdateQueryNode) -> UpdateQueryNode {
         UpdateQueryNode {
+            with: node.with.map(|n| self.transform_with(n)),
             table: node.table.map(|n| self.transform_expression(n)),
             from: node.from.map(|n| self.transform_from(n)),
             joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
@@ -128,6 +138,7 @@ pub trait OperationNodeTransformer {
     /// Rebuilds the `DeleteQueryNode` from its transformed children.
     fn transform_delete_query(&mut self, node: DeleteQueryNode) -> DeleteQueryNode {
         DeleteQueryNode {
+            with: node.with.map(|n| self.transform_with(n)),
             from: self.transform_from(node.from),
             using: node.using.map(|n| self.transform_using(n)),
             joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
@@ -360,6 +371,47 @@ pub trait OperationNodeTransformer {
     fn transform_parens(&mut self, node: ParensNode) -> ParensNode {
         ParensNode {
             node: Box::new(self.transform_expression(*node.node)),
+        }
+    }
+
+    /// Rebuilds the `WithNode` from its transformed children.
+    fn transform_with(&mut self, node: WithNode) -> WithNode {
+        WithNode {
+            expressions: node
+                .expressions
+                .into_iter()
+                .map(|n| self.transform_common_table_expression(n))
+                .collect(),
+            recursive: node.recursive,
+        }
+    }
+
+    /// Rebuilds the `CommonTableExpressionNode` from its transformed children.
+    fn transform_common_table_expression(&mut self, node: CommonTableExpressionNode) -> CommonTableExpressionNode {
+        CommonTableExpressionNode {
+            name: self.transform_common_table_expression_name(node.name),
+            materialized: node.materialized,
+            expression: self.transform_expression(node.expression),
+        }
+    }
+
+    /// Rebuilds the `CommonTableExpressionNameNode` from its transformed children.
+    fn transform_common_table_expression_name(
+        &mut self,
+        node: CommonTableExpressionNameNode,
+    ) -> CommonTableExpressionNameNode {
+        CommonTableExpressionNameNode {
+            table: self.transform_table(node.table),
+            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
+        }
+    }
+
+    /// Rebuilds the `SetOperationNode` from its transformed children.
+    fn transform_set_operation(&mut self, node: SetOperationNode) -> SetOperationNode {
+        SetOperationNode {
+            operator: node.operator,
+            expression: self.transform_expression(node.expression),
+            all: node.all,
         }
     }
 

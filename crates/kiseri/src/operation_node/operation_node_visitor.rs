@@ -3,16 +3,17 @@
 use super::{
     AddColumnNode, AddConstraintNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
     AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
-    CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, ConstraintNode, CreateIndexNode,
-    CreateTableNode, DataTypeNode, DefaultInsertValueNode, DefaultValueNode, DeleteQueryNode, DropColumnNode,
-    DropConstraintNode, DropIndexNode, DropTableNode, ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode,
-    GeneratedNode, GroupByItemNode, GroupByNode, HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode,
-    OffsetNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
-    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
-    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
-    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
-    TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode,
-    ValuesItemNode, ValuesNode, WhenNode, WhereNode,
+    CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, CommonTableExpressionNameNode,
+    CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
+    DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
+    ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
+    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnNode, Op, OperatorNode, OrNode,
+    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
+    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
+    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
+    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
+    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
+    WhereNode, WithNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -70,6 +71,9 @@ pub trait OperationNodeVisitor {
 
     /// Visits the children of the `SelectQueryNode`.
     fn visit_select_query(&mut self, node: &SelectQueryNode) {
+        if let Some(n) = &node.with {
+            self.visit_with(n);
+        }
         if let Some(n) = &node.from {
             self.visit_from(n);
         }
@@ -100,10 +104,16 @@ pub trait OperationNodeVisitor {
         if let Some(n) = &node.having {
             self.visit_having(n);
         }
+        for n in &node.set_operations {
+            self.visit_set_operation(n);
+        }
     }
 
     /// Visits the children of the `InsertQueryNode`.
     fn visit_insert_query(&mut self, node: &InsertQueryNode) {
+        if let Some(n) = &node.with {
+            self.visit_with(n);
+        }
         if let Some(n) = &node.into {
             self.visit_table(n);
         }
@@ -113,6 +123,9 @@ pub trait OperationNodeVisitor {
         if let Some(n) = &node.values {
             self.visit_values(n);
         }
+        if let Some(n) = &node.expression {
+            self.visit_expression(n);
+        }
         if let Some(n) = &node.returning {
             self.visit_returning(n);
         }
@@ -120,6 +133,9 @@ pub trait OperationNodeVisitor {
 
     /// Visits the children of the `UpdateQueryNode`.
     fn visit_update_query(&mut self, node: &UpdateQueryNode) {
+        if let Some(n) = &node.with {
+            self.visit_with(n);
+        }
         if let Some(n) = &node.table {
             self.visit_expression(n);
         }
@@ -142,6 +158,9 @@ pub trait OperationNodeVisitor {
 
     /// Visits the children of the `DeleteQueryNode`.
     fn visit_delete_query(&mut self, node: &DeleteQueryNode) {
+        if let Some(n) = &node.with {
+            self.visit_with(n);
+        }
         self.visit_from(&node.from);
         if let Some(n) = &node.using {
             self.visit_using(n);
@@ -341,6 +360,32 @@ pub trait OperationNodeVisitor {
     /// Visits the children of the `ParensNode`.
     fn visit_parens(&mut self, node: &ParensNode) {
         self.visit_expression(&node.node);
+    }
+
+    /// Visits the children of the `WithNode`.
+    fn visit_with(&mut self, node: &WithNode) {
+        for n in &node.expressions {
+            self.visit_common_table_expression(n);
+        }
+    }
+
+    /// Visits the children of the `CommonTableExpressionNode`.
+    fn visit_common_table_expression(&mut self, node: &CommonTableExpressionNode) {
+        self.visit_common_table_expression_name(&node.name);
+        self.visit_expression(&node.expression);
+    }
+
+    /// Visits the children of the `CommonTableExpressionNameNode`.
+    fn visit_common_table_expression_name(&mut self, node: &CommonTableExpressionNameNode) {
+        self.visit_table(&node.table);
+        for n in &node.columns {
+            self.visit_column(n);
+        }
+    }
+
+    /// Visits the children of the `SetOperationNode`.
+    fn visit_set_operation(&mut self, node: &SetOperationNode) {
+        self.visit_expression(&node.expression);
     }
 
     /// Visits the children of the `FromNode`.

@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (109)</summary>
+<summary>All changes (112)</summary>
 
 **General**
 
@@ -83,6 +83,9 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `AggregateFunctionBuilder`, with `distinct`, `order_by`, `within_group_order_by`, `filter_where`, `filter_where_ref`, `filter_where_expr`, `over`, and `as_`. It also works as a `having` or `order_by` key and as the left side of a comparison. SQLite refuses `within_group_order_by` and `count_all_from` with `Error::UnsupportedClause`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `eb.case()` and `eb.case_value(column)`, with `when`, `when_ref`, `when_expr`, `then`, `then_ref`, `then_expr`, `else_`, `else_ref`, `else_expr`, `end`, and `end_case`. A number, a boolean, and null in `then` and `else_` are written into the SQL; text is bound. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `Error::InvalidFunctionName`: a function name is written as it is, so `compile()` accepts only `name` or `schema.name` made of letters, digits, and underscores. Add `Error::InvalidCase` for a hand-built case with no `when` or a `when` with no `then`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `union`, `union_all`, `intersect`, `intersect_all`, `except`, and `except_all` on the select builder. An operand is a query, an array or `Vec` of them, or a closure that returns either (`IntoSetOperands`); `eb.parens` writes the parentheses of an operand. SQLite refuses `intersect all`, `except all`, and a parenthesized operand with `Error::UnsupportedClause`. See [Set operations](/guide/query-builder#set-operations). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `with`, `with_recursive`, `with_materialized`, and `with_not_materialized` on `db` and `trx`: a common table expression, with an optional column list in the name (`"counting(n)"`), for select, insert, update, and delete. Any `with_recursive` makes the whole clause `with recursive`. See [Common table expressions](/guide/query-builder#common-table-expressions). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `InsertQueryBuilder::expression`, which inserts the rows of a query: `insert_into("t").columns(..).expression(select)`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Schema and migrations**
 

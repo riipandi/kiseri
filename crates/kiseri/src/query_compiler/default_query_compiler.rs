@@ -30,6 +30,12 @@ pub enum Clause {
     WithinGroup,
     /// A table wildcard as a function argument, as in `count("wizard".*)`.
     TableWildcardArgument,
+    /// `intersect all`.
+    IntersectAll,
+    /// `except all`.
+    ExceptAll,
+    /// A parenthesized query as the operand of a set operation.
+    ParenthesizedSetOperand,
 }
 
 impl Clause {
@@ -43,6 +49,9 @@ impl Clause {
             Self::DeleteUsing => "`using` in a delete",
             Self::WithinGroup => "`within group`",
             Self::TableWildcardArgument => "a table wildcard (`table.*`) as a function argument",
+            Self::IntersectAll => "`intersect all`",
+            Self::ExceptAll => "`except all`",
+            Self::ParenthesizedSetOperand => "a parenthesized query as the operand of a set operation",
         }
     }
 
@@ -435,6 +444,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if wrap {
             self.append("(");
         }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
+        }
         self.append("select ");
         for modifier in &node.front_modifiers {
             self.append(match modifier.modifier {
@@ -462,6 +475,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" having ");
             self.expression(&n.having)?;
         }
+        for n in &node.set_operations {
+            self.append(" ");
+            self.set_operation(n)?;
+        }
         if let Some(n) = &node.order_by {
             self.append(" order by ");
             self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
@@ -481,7 +498,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn insert_query(&mut self, node: &InsertQueryNode, parent: Parent) -> Result<()> {
-        if !node.default_values && node.values.as_ref().is_none_or(|v| v.values.is_empty()) {
+        let has_rows = node.values.as_ref().is_some_and(|v| !v.values.is_empty()) || node.expression.is_some();
+        if !node.default_values && !has_rows {
             return Err(Error::EmptyInsert {
                 table: node.into.as_ref().map(|t| schemable_name(&t.table)).unwrap_or_default(),
             });
@@ -489,6 +507,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
+        }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
         }
         self.append("insert");
         if let Some(into) = &node.into {
@@ -518,6 +540,12 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 }
             })?;
         }
+        if let Some(expression) = &node.expression {
+            self.append(" ");
+            // The query of `insert ... select` takes no parentheses.
+            self.parent = Parent::Parens;
+            self.expression(expression)?;
+        }
         if node.default_values {
             self.append(" default values");
         }
@@ -540,6 +568,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
+        }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
         }
         self.append("update ");
         if let Some(table) = &node.table {
@@ -582,6 +614,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
+        }
+        if let Some(n) = &node.with {
+            self.with(n)?;
+            self.append(" ");
         }
         self.append("delete ");
         self.from(&node.from)?;
@@ -978,6 +1014,50 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" cascade");
         }
         Ok(())
+    }
+
+    fn with(&mut self, node: &WithNode) -> Result<()> {
+        self.append("with ");
+        if node.recursive {
+            self.append("recursive ");
+        }
+        self.list(&node.expressions, ", ", |s, n| {
+            s.table(&n.name.table);
+            if !n.name.columns.is_empty() {
+                s.append("(");
+                s.column_names(&n.name.columns);
+                s.append(")");
+            }
+            s.append(" as ");
+            match n.materialized {
+                Some(true) => s.append("materialized "),
+                Some(false) => s.append("not materialized "),
+                None => {}
+            }
+            s.expression(&n.expression)
+        })
+    }
+
+    fn set_operation(&mut self, node: &SetOperationNode) -> Result<()> {
+        self.append(match node.operator {
+            SetOperator::Union => "union ",
+            SetOperator::Intersect => "intersect ",
+            SetOperator::Except => "except ",
+        });
+        if node.all {
+            match node.operator {
+                SetOperator::Intersect => self.hooks.check_clause(Clause::IntersectAll)?,
+                SetOperator::Except => self.hooks.check_clause(Clause::ExceptAll)?,
+                SetOperator::Union => {}
+            }
+            self.append("all ");
+        }
+        if matches!(node.expression, ExpressionNode::Parens(_)) {
+            self.hooks.check_clause(Clause::ParenthesizedSetOperand)?;
+        }
+        // A query on the right of a set operation takes no parentheses of its own.
+        self.parent = Parent::Parens;
+        self.expression(&node.expression)
     }
 
     fn from(&mut self, node: &FromNode) -> Result<()> {

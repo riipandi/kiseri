@@ -637,3 +637,47 @@ async fn aggregates_take_within_group_and_a_table_wildcard() {
     assert_eq!(row.get::<i64>("wizards").unwrap(), 6);
     assert_eq!(row.get::<String>("names").unwrap(), "Hermione,Harry,Albus");
 }
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn intersect_all_except_all_and_parenthesized_operands_run() {
+    let fixture = Fixture::with_seed(2, Duration::from_secs(1), kiseri_conformance::seed::POSTGRES).await;
+    let db = &fixture.db;
+
+    let ids = |rows: Vec<kiseri::Row>| rows.iter().map(|row| row.get::<i32>("id").unwrap()).collect::<Vec<_>>();
+    let rows = db
+        .select_from("wizard")
+        .select("house_id as id")
+        .intersect_all(
+            db.select_from("wizard")
+                .select("house_id as id")
+                .and_where("year", "=", 5),
+        )
+        .order_by("id")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(ids(rows), [1, 1, 2]);
+
+    let rows = db
+        .select_from("wizard")
+        .select("house_id as id")
+        .except_all(db.select_from("house").select("id").and_where("id", "=", 1))
+        .order_by("id")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(ids(rows), [1, 1, 2, 3, 4]);
+
+    let rows = db
+        .select_from("house")
+        .select("id")
+        .union(|eb: &kiseri::ExpressionBuilder| {
+            eb.parens(eb.select_from("wizard").select("id").order_by(("id", "desc")).limit(2))
+        })
+        .order_by("id")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(ids(rows), [1, 2, 3, 4, 5, 6]);
+}

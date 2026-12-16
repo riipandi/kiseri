@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-15T23:30:00+07:00
+updated: 2026-12-16T01:00:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -17,7 +17,8 @@ phases:
       note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds ExpressionBuilder::fn_ and QueryCreator::fn_ (FunctionModule: call, agg, count, sum, avg, min, max, count_all, count_all_from, coalesce), AggregateFunctionBuilder (distinct, order_by, within_group_order_by, filter_where, filter_where_ref, filter_where_expr, over, as_), OverBuilder, IntoArguments, eb.case and eb.case_value with typed states (CaseBuilder, CaseThenBuilder, CaseWhenBuilder, CaseEndBuilder, SearchedCase, SimpleCase), the FunctionNode, AggregateFunctionNode, OverNode, PartitionByNode, PartitionByItemNode, CaseNode, and WhenNode nodes, Error::InvalidFunctionName and Error::InvalidCase, and Clause::WithinGroup and Clause::TableWildcardArgument (SQLite refuses both); K82 to K86. The function name is checked in the compiler. Ported 19 aggregate-function, 9 case, 3 coalesce, 2 having, 3 select, 3 where, and 1 order-by case; 3 conformance cases (94 now), 1 Postgres-only and 2 SQLite-only tests. QueryCreator::fn_ is an addition the plan did not name (Kysely's db.fn); open question to the owner."
     - id: 4
       title: Set operations, CTEs, and insert from a select
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds union, union_all, intersect, intersect_all, except, and except_all on the select builder (operands through the new IntoSetOperands trait: a query, an expression, an array or Vec, or a closure over the expression builder), From<SelectQueryBuilder> for Expression, QueryCreator::with, with_recursive, with_materialized, and with_not_materialized (a creator that carries the with clause, which select, insert, update, and delete start with), InsertQueryBuilder::expression, the nodes SetOperationNode, WithNode, CommonTableExpressionNode, and CommonTableExpressionNameNode, and Clause::IntersectAll, ExceptAll, and ParenthesizedSetOperand (SQLite refuses all three, checked with sqlite3 3.54; materialized runs on SQLite); K87 to K89. Ported 11 set-operation (plus 2 own), 8 with (plus 6 own), and 1 insert case; 3 conformance cases (97 now), 1 Postgres-only and 1 SQLite-only test. A CTE body is a select (insert, update, or delete bodies are skipped); a closure operand needs its parameter typed (open question to the owner)."
     - id: 5
       title: On conflict, SQLite insert actions, distinct on, and row locks
       status: pending

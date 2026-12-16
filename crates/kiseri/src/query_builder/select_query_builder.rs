@@ -3,13 +3,15 @@
 use super::{JoinBuilder, QueryContext, execute_methods, join_methods, keep, parse_selections, where_methods};
 use crate::operation_node::{
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, JoinType, LimitNode, OffsetNode, OrderByNode,
-    RootNode, SelectModifier, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
+    RootNode, SelectModifier, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode,
+    SetOperator, WithNode,
 };
 use crate::parser::binary_operation_parser::{and_condition, parse_referential_comparison, parse_value_comparison};
 use crate::parser::join_parser::parse_onless_join;
 use crate::parser::order_by_parser::IntoOrderBy;
 use crate::parser::reference_parser::{IntoNames, IntoReference, parse_string_reference};
 use crate::parser::select_parser::{parse_select_all, parse_select_all_from};
+use crate::parser::set_operation_parser::IntoSetOperands;
 use crate::parser::table_parser::IntoTable;
 use crate::parser::value_parser::{IntoOperand, parse_value};
 use crate::query_id::QueryId;
@@ -63,11 +65,13 @@ impl SelectQueryBuilder {
         Self {
             context,
             node: SelectQueryNode {
+                with: None,
                 from,
                 front_modifiers: Vec::new(),
                 selections: Vec::new(),
                 joins: Vec::new(),
                 group_by: None,
+                set_operations: Vec::new(),
                 order_by: None,
                 where_: None,
                 limit: None,
@@ -77,6 +81,14 @@ impl SelectQueryBuilder {
             error,
             query_id: QueryId::new(),
         }
+    }
+
+    /// Starts the query with the `with` clause its creator carries.
+    pub(crate) fn with_clause(mut self, with: Option<WithNode>, error: Option<Error>) -> Self {
+        self.node.with = with;
+        // The clause comes first in the SQL, so its error comes first too.
+        self.error = error.or(self.error);
+        self
     }
 
     /// Adds columns to the selection: one name or a list, each `column`, `table.column`, or either
@@ -328,6 +340,88 @@ impl SelectQueryBuilder {
         self
     }
 
+    /// Combines the query with another by `union`, which drops duplicate rows. The operands are
+    /// subqueries, as [`IntoSetOperands`] says: one, an array or `Vec` of them (one `union` each),
+    /// or a closure over an [`ExpressionBuilder`] that returns either, as in
+    /// `union(|eb: &ExpressionBuilder| eb.parens(eb.select_from(..)))` (the closure's parameter
+    /// needs its type). A later `order_by`, `limit`, and `offset`
+    /// apply to the combined result.
+    ///
+    /// ```
+    /// # use kiseri::Kiseri;
+    /// # use kiseri_postgres::PostgresDialect;
+    /// # let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let query = db
+    ///     .select_from("wizard")
+    ///     .select("first_name as name")
+    ///     .union(db.select_from("house").select("name"))
+    ///     .order_by("name")
+    ///     .limit(5)
+    ///     .compile()?;
+    /// assert_eq!(
+    ///     query.sql,
+    ///     r#"select "first_name" as "name" from "wizard" union select "name" from "house" order by "name" limit $1"#
+    /// );
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn union(self, operands: impl IntoSetOperands) -> Self {
+        self.push_set_operation(SetOperator::Union, false, operands)
+    }
+
+    /// Combines the query with another by `union all`, which keeps duplicate rows, like
+    /// [`union`](Self::union).
+    ///
+    /// Since v0.1.0.
+    pub fn union_all(self, operands: impl IntoSetOperands) -> Self {
+        self.push_set_operation(SetOperator::Union, true, operands)
+    }
+
+    /// Combines the query with another by `intersect`, like [`union`](Self::union).
+    ///
+    /// Since v0.1.0.
+    pub fn intersect(self, operands: impl IntoSetOperands) -> Self {
+        self.push_set_operation(SetOperator::Intersect, false, operands)
+    }
+
+    /// Combines the query with another by `intersect all`, like [`union`](Self::union). SQLite has
+    /// no `intersect all`, so `compile()` fails there with [`Error::UnsupportedClause`].
+    ///
+    /// Since v0.1.0.
+    pub fn intersect_all(self, operands: impl IntoSetOperands) -> Self {
+        self.push_set_operation(SetOperator::Intersect, true, operands)
+    }
+
+    /// Combines the query with another by `except`, like [`union`](Self::union).
+    ///
+    /// Since v0.1.0.
+    pub fn except(self, operands: impl IntoSetOperands) -> Self {
+        self.push_set_operation(SetOperator::Except, false, operands)
+    }
+
+    /// Combines the query with another by `except all`, like [`union`](Self::union). SQLite has no
+    /// `except all`, so `compile()` fails there with [`Error::UnsupportedClause`].
+    ///
+    /// Since v0.1.0.
+    pub fn except_all(self, operands: impl IntoSetOperands) -> Self {
+        self.push_set_operation(SetOperator::Except, true, operands)
+    }
+
+    fn push_set_operation(mut self, operator: SetOperator, all: bool, operands: impl IntoSetOperands) -> Self {
+        let eb = ExpressionBuilder::new(self.context.clone());
+        if let Some(expressions) = keep(&mut self.error, operands.into_set_operands(&eb)) {
+            self.node
+                .set_operations
+                .extend(expressions.into_iter().map(|expression| SetOperationNode {
+                    operator,
+                    expression,
+                    all,
+                }));
+        }
+        self
+    }
+
     /// Sets the row limit, bound as a parameter.
     ///
     /// Since v0.1.0.
@@ -382,6 +476,12 @@ impl SelectQueryBuilder {
             Some(error) => Err(error),
             None => Ok(ExpressionNode::SelectQuery(Box::new(self.node))),
         }
+    }
+}
+
+impl From<SelectQueryBuilder> for Expression {
+    fn from(builder: SelectQueryBuilder) -> Self {
+        Expression::from_result(builder.into_node())
     }
 }
 

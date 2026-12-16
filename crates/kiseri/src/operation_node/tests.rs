@@ -52,6 +52,7 @@ fn value(value: impl Into<Value>) -> ExpressionNode {
 /// ```
 fn wizard_and_house() -> RootNode {
     RootNode::Select(Box::new(SelectQueryNode {
+        with: None,
         from: Some(FromNode {
             froms: vec![aliased("wizard", "w")],
         }),
@@ -79,6 +80,7 @@ fn wizard_and_house() -> RootNode {
             }),
         }],
         group_by: None,
+        set_operations: vec![],
         order_by: Some(OrderByNode {
             items: vec![OrderByItemNode {
                 order_by: ExpressionNode::Reference(column_of("w", "last_name")),
@@ -353,4 +355,100 @@ fn visitor_and_transformer_reach_a_case_and_the_function_in_it() {
     };
     assert_eq!(function.func, "upper");
     assert!(node.else_.is_some());
+}
+
+/// ```sql
+/// with "ancestors"("name") as (select "name" from "mentor" union all select "name" from "founder")
+/// insert into "alumnus" ("name") select "name" from "ancestors"
+/// ```
+fn insert_from_a_recursive_cte() -> RootNode {
+    let select = |from: &str| SelectQueryNode {
+        with: None,
+        from: Some(FromNode {
+            froms: vec![ExpressionNode::Table(table(from))],
+        }),
+        front_modifiers: vec![],
+        selections: vec![SelectionNode {
+            selection: SelectionNodeChild::Column(ColumnNode { column: ident("name") }),
+        }],
+        joins: vec![],
+        group_by: None,
+        set_operations: vec![],
+        order_by: None,
+        where_: None,
+        limit: None,
+        offset: None,
+        having: None,
+    };
+    let body = SelectQueryNode {
+        set_operations: vec![SetOperationNode {
+            operator: SetOperator::Union,
+            expression: ExpressionNode::SelectQuery(Box::new(select("founder"))),
+            all: true,
+        }],
+        ..select("mentor")
+    };
+    RootNode::Insert(Box::new(InsertQueryNode {
+        with: Some(WithNode {
+            expressions: vec![CommonTableExpressionNode {
+                name: CommonTableExpressionNameNode {
+                    table: table("ancestors"),
+                    columns: vec![ColumnNode { column: ident("name") }],
+                },
+                materialized: Some(true),
+                expression: ExpressionNode::SelectQuery(Box::new(body)),
+            }],
+            recursive: true,
+        }),
+        into: Some(table("alumnus")),
+        columns: vec![ColumnNode { column: ident("name") }],
+        values: None,
+        expression: Some(ExpressionNode::SelectQuery(Box::new(select("ancestors")))),
+        returning: None,
+        default_values: false,
+    }))
+}
+
+#[test]
+fn visitor_and_transformer_reach_the_with_clause_the_set_operations_and_the_insert_query() {
+    let mut counter = Counter::default();
+    counter.visit_root(&insert_from_a_recursive_cte());
+    assert_eq!(
+        counter.identifiers,
+        // The with clause (name, columns, query, set operation), then the insert's own parts.
+        [
+            "ancestors",
+            "name",
+            "mentor",
+            "name",
+            "founder",
+            "name",
+            "alumnus",
+            "name",
+            "ancestors",
+            "name"
+        ]
+    );
+
+    let RootNode::Insert(insert) = Shout.transform_root(insert_from_a_recursive_cte()) else {
+        panic!("an insert stays one");
+    };
+    let with = insert.with.expect("the with clause is kept");
+    assert!(with.recursive);
+    let cte = &with.expressions[0];
+    assert_eq!(cte.name.table.table.identifier.name, "ANCESTORS");
+    assert_eq!(cte.name.columns[0].column.name, "NAME");
+    assert_eq!(cte.materialized, Some(true));
+    let ExpressionNode::SelectQuery(body) = &cte.expression else {
+        panic!("the body stays a select");
+    };
+    let ExpressionNode::SelectQuery(operand) = &body.set_operations[0].expression else {
+        panic!("the operand stays a select");
+    };
+    assert!(body.set_operations[0].all);
+    let Some(from) = &operand.from else {
+        panic!("the operand keeps its from");
+    };
+    assert_eq!(from.froms[0], ExpressionNode::Table(table("FOUNDER")));
+    assert!(matches!(insert.expression, Some(ExpressionNode::SelectQuery(_))));
 }
