@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-16T14:02:15+07:00
+updated: 2026-12-16T14:04:59+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -49,7 +49,9 @@ phases:
 
     - id: 11
       title: Agent docs sync and ledger close
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41). architecture.md: K1 to K103 are contiguous (checked), the owner-accepted gaps are marked in K93 (no db.ref_json), K95 (the root-node kind is not checked), K98 and K99 (partial plugin options), K100 (then_update, then_insert, modifyEnd, top, output), and K103 (returning_expr stays public); D69 records S1 to S6, Q1 to Q9, and the accepted gaps; D6 shows transaction().execute. index.md: K1 to K103, D1 to D69, the plan row, the roadmap row. shape.md: counts checked against the runs (100 conformance cases in 34, 16, 15, 6, 4, and 25; 35 SQLite-only and 57 Postgres-only tests). rust.md: SQL safety lists the function-name and JSON-member gates and the clause refusal. roadmap-00001: Phase 4 landed; RI-1 and RI-5 were already landed. The plan moves to archive/ and the handover is written in phase 12, which closes the ledger."
+
     - id: 12
       title: Final validation
       status: pending

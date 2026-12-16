@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-15T02:15:23+07:00
+updated: 2026-12-16T14:50:00+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
@@ -37,6 +37,8 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 - A value always becomes a bound parameter; only `sql`-style raw helpers put caller text into SQL, and their names and docs say so.
 - An identifier always passes through the dialect's quoting and escaping (`"` doubled for both SQLite and Postgres).
 - The compiler emits SQL text and a parameter list together; a test asserts both.
+- Two more kinds of text reach the SQL beyond a value and an identifier, each with one gate in the compiler: a function name is checked against `name` or `schema.name` of letters, digits, and underscores (`Error::InvalidFunctionName`); a JSON path member is escaped through `sanitize_json_path_member`, which every dialect keeps (`'`, `"`, and `\`). A schema from `WithSchema` and a CTE name are identifiers. A new node that writes caller text takes the same route or an `AssertSqlSafe` gate.
+- A clause a database cannot run is a `Clause` the dialect's `check_clause` refuses with `Error::UnsupportedClause` from `compile()`; a new clause that only one database runs adds a `Clause` variant and the refusal, not SQL the other database would reject (K81).
 - A migration file's text is trusted developer input: the Migrator wraps each statement in `AssertSqlSafe` at one place (`crates/kiseri/src/migration/migrator.rs:617`), and the file text never carries a value from a caller. Keep that the only such site; a new path that runs migration text goes through it. A column data type from a string is checked against a list, so a typo cannot reach SQL (D51).
 - `sql::raw` takes `impl IntoRawSql`, implemented for `&'static str` and `AssertSqlSafe<T>` only (`crates/kiseri/src/raw_builder/sql.rs:42`); a `compile_fail` doc test proves a `String` is rejected (`crates/kiseri/src/raw_builder/sql.rs:66`). Keep that test when the helpers change, and give any new helper that inlines caller text the same gate. `RawNode` fields are private; `RawNode::new` and `Op::custom` take `impl IntoRawSql`, with `compile_fail` doc tests (`crates/kiseri/src/operation_node/raw_node.rs:12`, `crates/kiseri/src/operation_node/operator_node.rs:56`).
 

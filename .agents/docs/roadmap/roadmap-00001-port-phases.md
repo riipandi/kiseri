@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-16T09:30:00+07:00
+updated: 2026-12-16T14:40:00+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -17,7 +17,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 1 | Execution | landed (plan-00002, cc04af3) | `archive/plan-00002-query-execution.md` | 2026-12-13 |
 | Phase 2 | Schema and migrations | landed (plan-00003, 2d12635) | `archive/plan-00003-schema-and-migrations.md` | 2026-12-13 |
 | Phase 3 | CLI | landed (plan-00004, 678eeec) | `archive/plan-00004-cli-commands.md` | 2026-12-14 |
-| Phase 4 | Surface parity | in progress (plan-00012; phases 1 to 3 committed 2026-12-15) | `plans/plan-00012-surface-parity.md` | 2026-12-15 |
+| Phase 4 | Surface parity | landed (plan-00012, PR #41) | `plans/plan-00012-surface-parity.md` | 2026-12-16 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
 | RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
 | RI-2 | A dropped stream emits `cancelled` | planned (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-12 |
@@ -55,9 +55,9 @@ The command set in `architecture.md` D12, `kiseri.toml` (D30) with per-app disco
 
 ## Phase 4: surface parity
 
-- status: in progress (plan-00012, phases 1 to 3 committed 2026-12-15) · updated 2026-12-15
+- status: landed (plan-00012, PR #41; the differences from Kysely are K74 to K103 and D69) · updated 2026-12-16
 
-The join callback form (`inner_join` and friends taking a closure over a `JoinBuilder` with `on`, `on_ref`, `on_expr`; name to settle with the owner), CTEs, set operations, `on_conflict`, `case`, `fn` and window functions, JSON helpers, the plugins (WithSchema, HandleEmptyInLists, ParseJSONResults, DeduplicateJoins, CamelCase), then `merge_into`.
+Aliased expressions and subqueries as tables, join callbacks (`inner_join_on` and its siblings over a `JoinBuilder`), lateral joins, `update ... from`, `delete ... using`, functions, aggregates, window functions, `case`, set operations, CTEs, insert from a select, `on_conflict`, SQLite's insert actions, `distinct_on`, row locks, JSON paths and helpers, the plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`; `HandleEmptyInLists` is skipped, K97), and `merge_into` on Postgres. RI-1 and RI-5 landed with it. Not built, by the owner's choice: `then_update` and `then_insert` with a builder, `modifyEnd`, `top`, `output` (K100), and the plugin options Kysely has beyond the four of `CamelCase` (K98, K99).
 
 ## Phase 5: typed layer
 
