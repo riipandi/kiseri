@@ -272,11 +272,11 @@ mod tests {
     use super::*;
 
     fn parse(text: &str) -> ParsedSql {
-        parse_sql("000001_create_wizard_table.sql", text).expect("the file parses")
+        parse_sql("00000001_create_wizard_table.sql", text).expect("the file parses")
     }
 
     fn error(text: &str) -> (usize, String) {
-        match parse_sql("000001_create_wizard_table.sql", text) {
+        match parse_sql("00000001_create_wizard_table.sql", text) {
             Err(MigrationError::Parse { line, message, .. }) => (line, message),
             other => panic!("expected a parse error, got {other:?}"),
         }

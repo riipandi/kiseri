@@ -146,8 +146,24 @@ fn read_entries(root: &Path, span: Span) -> Result<Vec<Entry>> {
             ),
         ));
     }
+    let first_timestamp = entries.iter().find(|entry| entry.version >= TIMESTAMP_FLOOR);
+    let first_sequential = entries.iter().find(|entry| entry.version < TIMESTAMP_FLOOR);
+    if let (Some(timestamp), Some(sequential)) = (first_timestamp, first_sequential) {
+        return Err(Error::new(
+            span,
+            format!(
+                "migration file `{}`: a migration set uses sequence numbers or timestamps, not both (`{}` is a sequence number); \
+                 rename one kind, or run `kiseri migration:fix` to renumber the timestamp files into the sequence",
+                timestamp.file, sequential.file
+            ),
+        ));
+    }
     Ok(entries)
 }
+
+/// The first version written as a UTC `YYYYMMDDHHMMSS` timestamp; the same floor as the runtime
+/// check in `kiseri::migration`.
+const TIMESTAMP_FLOOR: u64 = 10_000_000_000_000;
 
 /// The version of a file named `<version>_<name>.sql` or `.rs`. The same rules as
 /// `kiseri::migration`'s file-name parser, which this crate cannot call: it depends on no Kiseri
@@ -262,14 +278,14 @@ mod tests {
 
     #[test]
     fn version_rules_match_the_runtime_parser() {
-        assert_eq!(parse_version("000001_create_wizard_table.sql"), Ok(1));
+        assert_eq!(parse_version("00000001_create_wizard_table.sql"), Ok(1));
         assert_eq!(parse_version("20261213120000_add_owl.rs"), Ok(20261213120000));
         for file in [
             "create_wizard.sql",
-            "000001.sql",
-            "000001_.sql",
+            "00000001.sql",
+            "00000001_.sql",
             "_create.sql",
-            "000000_create.sql",
+            "00000000_create.sql",
             "1a_create.sql",
             "99999999999999999999999_create.sql",
             "-1_create.sql",
@@ -281,21 +297,35 @@ mod tests {
     #[test]
     fn expands_sql_and_rust_files_in_version_order() {
         let dir = Scratch::new("order");
-        dir.file("000002_seed_houses.rs", &format!("{UP}pub async fn down(db: &kiseri::QueryCreator) -> kiseri::Result<()> {{ Ok(()) }}\npub const TRANSACTION: bool = false;\n"));
-        dir.file("000001_create_wizard_table.sql", "-- +kiseri-up\nselect 1;\n");
+        dir.file("00000002_seed_houses.rs", &format!("{UP}pub async fn down(db: &kiseri::QueryCreator) -> kiseri::Result<()> {{ Ok(()) }}\npub const TRANSACTION: bool = false;\n"));
+        dir.file("00000001_create_wizard_table.sql", "-- +kiseri-up\nselect 1;\n");
         dir.file("README.md", "ignored");
         let tokens = dir.expand().unwrap();
         let list = &tokens[tokens.find("vec !").unwrap()..];
-        assert!(list.find("000001_create_wizard_table.sql").unwrap() < list.find("000002_seed_houses.rs").unwrap());
+        assert!(list.find("00000001_create_wizard_table.sql").unwrap() < list.find("00000002_seed_houses.rs").unwrap());
         assert!(tokens.contains("Migration :: sql"));
         assert!(tokens.contains(". down (__kiseri_down_1)"));
         assert!(tokens.contains(". transaction (__kiseri_migration_1 :: TRANSACTION)"));
     }
 
     #[test]
+    fn a_mix_of_sequence_numbers_and_timestamps_is_an_error() {
+        let dir = Scratch::new("mixed");
+        dir.file("00000001_create_wizard.sql", "-- +kiseri-up\nselect 1;\n");
+        dir.file("20261213120000_add_owl.sql", "-- +kiseri-up\nselect 1;\n");
+        let error = dir.expand().unwrap_err().to_string();
+        assert!(
+            error.contains("20261213120000_add_owl.sql")
+                && error.contains("00000001_create_wizard.sql")
+                && error.contains("not both"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn a_rust_file_without_down_or_transaction_adds_neither() {
         let dir = Scratch::new("plain");
-        dir.file("000001_seed_houses.rs", UP);
+        dir.file("00000001_seed_houses.rs", UP);
         let tokens = dir.expand().unwrap();
         assert!(!tokens.contains("__kiseri_down_0"));
         assert!(!tokens.contains(". transaction"));
@@ -312,11 +342,11 @@ mod tests {
     #[test]
     fn a_duplicate_version_names_both_files() {
         let dir = Scratch::new("duplicate");
-        dir.file("000001_create_wizard.sql", "-- +kiseri-up\nselect 1;\n");
+        dir.file("00000001_create_wizard.sql", "-- +kiseri-up\nselect 1;\n");
         dir.file("1_create_house.rs", UP);
         let error = dir.error();
         assert!(
-            error.contains("000001_create_wizard.sql") && error.contains("1_create_house.rs"),
+            error.contains("00000001_create_wizard.sql") && error.contains("1_create_house.rs"),
             "{error}"
         );
     }
@@ -324,33 +354,33 @@ mod tests {
     #[test]
     fn a_rust_file_must_define_a_public_async_up() {
         let missing = Scratch::new("no-up");
-        missing.file("000001_seed.rs", "pub async fn down(db: &kiseri::QueryCreator) {}\n");
+        missing.file("00000001_seed.rs", "pub async fn down(db: &kiseri::QueryCreator) {}\n");
         assert!(missing.error().contains("defines no `pub async fn up"));
 
         let private = Scratch::new("private-up");
-        private.file("000001_seed.rs", "async fn up(db: &kiseri::QueryCreator) {}\n");
+        private.file("00000001_seed.rs", "async fn up(db: &kiseri::QueryCreator) {}\n");
         assert!(private.error().contains("`up` must be `pub async fn up"));
 
         let blocking = Scratch::new("sync-up");
-        blocking.file("000001_seed.rs", "pub fn up(db: &kiseri::QueryCreator) {}\n");
+        blocking.file("00000001_seed.rs", "pub fn up(db: &kiseri::QueryCreator) {}\n");
         assert!(blocking.error().contains("`up` must be `pub async fn up"));
     }
 
     #[test]
     fn transaction_must_be_a_public_bool_literal() {
         let dir = Scratch::new("transaction");
-        dir.file("000001_seed.rs", &format!("{UP}const TRANSACTION: bool = false;\n"));
+        dir.file("00000001_seed.rs", &format!("{UP}const TRANSACTION: bool = false;\n"));
         assert!(dir.error().contains("`TRANSACTION` must be"));
-        dir.file("000001_seed.rs", &format!("{UP}pub const TRANSACTION: bool = !true;\n"));
+        dir.file("00000001_seed.rs", &format!("{UP}pub const TRANSACTION: bool = !true;\n"));
         assert!(dir.error().contains("`TRANSACTION` must be"));
     }
 
     #[test]
     fn a_rust_file_that_does_not_parse_names_the_file() {
         let dir = Scratch::new("syntax");
-        dir.file("000001_seed.rs", "pub async fn up( {\n");
+        dir.file("00000001_seed.rs", "pub async fn up( {\n");
         let error = dir.error();
-        assert!(error.contains("000001_seed.rs") && error.contains("cannot parse"), "{error}");
+        assert!(error.contains("00000001_seed.rs") && error.contains("cannot parse"), "{error}");
     }
 
     #[test]

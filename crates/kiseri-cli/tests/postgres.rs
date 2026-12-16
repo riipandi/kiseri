@@ -16,20 +16,20 @@ fn project(name: &str) -> (Project, ScratchDatabase) {
 #[ignore = "needs DATABASE_URL (just test-pg)"]
 fn run_and_status_record_each_migration() {
     let (project, database) = project("pg_run");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
 
     let run = project.kiseri(&["migration:run"]).ok();
-    assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
-    assert!(run.stdout.contains("migrated  000002_create_house_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000001_create_wizard_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000002_create_house_table"), "{}", run.stdout);
     assert_eq!(database.tables(), ["house", "kiseri_migration", "wizard"]);
     assert_eq!(project.kiseri(&["migration:run"]).ok().lines(), ["nothing to migrate"]);
 
-    project.write("migrations/000003_create_spell_table.sql", CREATE_SPELL);
+    project.write("migrations/00000003_create_spell_table.sql", CREATE_SPELL);
     let status = project.kiseri(&["migration:status"]).ok();
     let columns = |line: &str| line.split_whitespace().take(3).map(str::to_owned).collect::<Vec<_>>();
-    assert_eq!(columns(status.lines()[1]), ["000001_create_wizard_table", "applied", "1"]);
-    assert_eq!(columns(status.lines()[3]), ["000003_create_spell_table", "pending", "-"]);
+    assert_eq!(columns(status.lines()[1]), ["00000001_create_wizard_table", "applied", "1"]);
+    assert_eq!(columns(status.lines()[3]), ["00000003_create_spell_table", "pending", "-"]);
 }
 
 #[test]
@@ -37,9 +37,9 @@ fn run_and_status_record_each_migration() {
 fn the_rollback_forms_and_reset_undo_migrations() {
     let (project, database) = project("pg_rollback");
     for (file, sql) in [
-        ("000001_create_wizard_table.sql", CREATE_WIZARD),
-        ("000002_create_house_table.sql", CREATE_HOUSE),
-        ("000003_create_spell_table.sql", CREATE_SPELL),
+        ("00000001_create_wizard_table.sql", CREATE_WIZARD),
+        ("00000002_create_house_table.sql", CREATE_HOUSE),
+        ("00000003_create_spell_table.sql", CREATE_SPELL),
     ] {
         project.write(&format!("migrations/{file}"), sql);
         project.kiseri(&["migration:run"]).ok();
@@ -47,7 +47,7 @@ fn the_rollback_forms_and_reset_undo_migrations() {
 
     let batch = project.kiseri(&["migration:rollback"]).ok();
     assert!(
-        batch.stdout.contains("rolled back  000003_create_spell_table"),
+        batch.stdout.contains("rolled back  00000003_create_spell_table"),
         "{}",
         batch.stdout
     );
@@ -55,7 +55,7 @@ fn the_rollback_forms_and_reset_undo_migrations() {
 
     project.kiseri(&["migration:run"]).ok();
     let to = project
-        .kiseri(&["migration:rollback", "--to", "000001_create_wizard_table"])
+        .kiseri(&["migration:rollback", "--to", "00000001_create_wizard_table"])
         .ok();
     assert_eq!(to.lines().len(), 2, "{:?}", to.lines());
     assert_eq!(database.tables(), ["kiseri_migration", "wizard"]);
@@ -73,17 +73,17 @@ fn the_rollback_forms_and_reset_undo_migrations() {
 #[ignore = "needs DATABASE_URL (just test-pg)"]
 fn out_of_order_and_changed_files_fail_until_allowed() {
     let (project, database) = project("pg_checks");
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
 
     let run = project.kiseri(&["migration:run"]).failed();
-    assert!(run.stderr.contains("000001_create_wizard_table"), "{}", run.stderr);
+    assert!(run.stderr.contains("00000001_create_wizard_table"), "{}", run.stderr);
     project.kiseri(&["migration:run", "--allow-unordered"]).ok();
     assert_eq!(database.tables(), ["house", "kiseri_migration", "wizard"]);
 
     project.write(
-        "migrations/000002_create_house_table.sql",
+        "migrations/00000002_create_house_table.sql",
         &format!("{CREATE_HOUSE}-- reviewed\n"),
     );
     assert!(project.kiseri(&["migration:run"]).failed().stderr.contains("checksum"));
@@ -94,12 +94,14 @@ fn out_of_order_and_changed_files_fail_until_allowed() {
 #[ignore = "needs DATABASE_URL (just test-pg)"]
 fn fix_flags_a_renamed_migration_that_already_ran() {
     let (project, _database) = project("pg_fix");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write("migrations/20261213120000_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
 
+    let run = project.kiseri(&["migration:run", "--allow-unordered"]).failed();
+    assert!(run.stderr.contains("not both"), "{}", run.stderr);
     let run = project.kiseri(&["migration:fix"]).ok();
-    assert!(run.stdout.contains("000002_create_house_table.sql"), "{}", run.stdout);
+    assert!(run.stdout.contains("00000002_create_house_table.sql"), "{}", run.stdout);
     assert!(
         run.stderr.contains("20261213120000_create_house_table already ran"),
         "{}",
@@ -113,7 +115,7 @@ fn database_create_and_drop_quote_the_name() {
     // A name that is only safe when it is quoted as one identifier.
     let database = ScratchDatabase::reserve("pg_quote", " \"great hall\"; drop table wizard; --");
     let project = Project::with_url("pg-quote", &database.url);
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
 
     let created = project.kiseri(&["database:create"]).ok();
     assert!(created.stdout.starts_with("created database "), "{}", created.stdout);
@@ -143,9 +145,9 @@ fn database_create_and_drop_quote_the_name() {
 #[ignore = "needs DATABASE_URL (just test-pg)"]
 fn database_reset_drops_creates_and_migrates() {
     let (project, database) = project("pg_reset");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
     database.execute("create table azkaban (id integer)");
 
@@ -171,7 +173,7 @@ fn database_drop_refuses_the_maintenance_database() {
 #[ignore = "needs DATABASE_URL (just test-pg)"]
 fn fresh_drops_the_tables_and_views_of_the_current_schema_only() {
     let (project, database) = project("pg_fresh");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
     database.execute("create table house (id integer primary key)");
     database.execute("create table prefect (id integer primary key, house_id integer references house (id))");
@@ -180,7 +182,7 @@ fn fresh_drops_the_tables_and_views_of_the_current_schema_only() {
     database.execute("create view prefect_house as select house_id from prefect");
     database.execute("create schema azkaban");
     database.execute("create table azkaban.prisoner (id integer)");
-    project.write("migrations/000002_create_spell_table.sql", CREATE_SPELL);
+    project.write("migrations/00000002_create_spell_table.sql", CREATE_SPELL);
 
     let run = project.kiseri(&["migration:fresh"]).ok();
     for dropped in ["prefect_house", "prefect", "house", "wizard", "kiseri_migration"] {
@@ -190,7 +192,7 @@ fn fresh_drops_the_tables_and_views_of_the_current_schema_only() {
             run.stdout
         );
     }
-    assert!(run.stdout.contains("migrated  000002_create_spell_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000002_create_spell_table"), "{}", run.stdout);
     assert_eq!(database.tables(), ["kiseri_migration", "spell", "wizard"]);
     // Another schema is not the current one: its table stays.
     assert_eq!(database.tables_in("azkaban"), ["prisoner"]);
@@ -280,7 +282,7 @@ fn sql_decodes_timestamps_dates_uuids_and_json() {
 fn seeds_run_in_order_roll_back_a_failure_and_keep_a_function_body_whole() {
     let (project, _database) = project("pg_seed");
     project.write(
-        "migrations/000001_create_wizard_table.sql",
+        "migrations/00000001_create_wizard_table.sql",
         CREATE_WIZARD
             .replace("integer primary key", "serial primary key")
             .as_str(),
@@ -325,7 +327,7 @@ fn seeds_run_in_order_roll_back_a_failure_and_keep_a_function_body_whole() {
 #[ignore = "needs DATABASE_URL (just test-pg)"]
 fn run_and_fresh_with_seed_chain_the_seeds() {
     let (project, _database) = project("pg_seed_flag");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write(
         "seeds/a_first.sql",
         "insert into wizard (id, first_name) values (1, 'Harry');\n",

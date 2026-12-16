@@ -8,8 +8,8 @@ use common::{CREATE_HOUSE, CREATE_WIZARD, Project};
 
 fn migrated(name: &str) -> Project {
     let project = Project::sqlite(name);
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
     project
 }
@@ -154,7 +154,7 @@ fn sql_only_seeds_stay_with_the_binary_whatever_the_migrations_hold() {
         "kiseri.toml",
         "database_url = \"sqlite:hogwarts.db\"\n[migrations]\nrunner = \"sh -c 'exit 9' --\"\n",
     );
-    project.write("migrations/000003_add_owl.rs", "pub async fn up() {}\n");
+    project.write("migrations/00000003_add_owl.rs", "pub async fn up() {}\n");
     project.write("seeds/a_first.sql", "insert into wizard (first_name) values ('Harry');\n");
     project.kiseri(&["seed:run"]).ok();
     assert_eq!(wizards(&project), ["Harry"]);
@@ -197,19 +197,19 @@ fn a_missing_seeds_folder_is_an_error_that_names_it() {
 #[test]
 fn run_and_fresh_seed_after_the_migrations() {
     let project = Project::sqlite("seed_flag");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write("seeds/a_first.sql", "insert into wizard (first_name) values ('Harry');\n");
 
     let run = project.kiseri(&["migration:run", "--seed"]).ok();
     let lines = run.lines();
-    assert!(lines[0].starts_with("migrated  000001_create_wizard_table"), "{lines:?}");
+    assert!(lines[0].starts_with("migrated  00000001_create_wizard_table"), "{lines:?}");
     assert!(lines[1].starts_with("seeded  a_first"), "{lines:?}");
     assert_eq!(wizards(&project), ["Harry"]);
 
     // fresh drops the table, so the row is gone until the seed puts it back.
     let fresh = project.kiseri(&["migration:fresh", "--seed"]).ok();
     assert!(
-        fresh.stdout.contains("migrated  000001_create_wizard_table"),
+        fresh.stdout.contains("migrated  00000001_create_wizard_table"),
         "{}",
         fresh.stdout
     );
@@ -223,7 +223,7 @@ fn run_and_fresh_seed_after_the_migrations() {
 #[test]
 fn a_bad_seed_stops_run_seed_and_fresh_seed_before_anything_changes() {
     let project = Project::sqlite("seed_flag_bad");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write("seeds/b_broken.sql", "insert into wizard (first_name) values ('Ron')\n");
     let run = project.kiseri(&["migration:run", "--seed"]).failed();
     assert!(run.stderr.contains("b_broken.sql:1: unfinished statement"), "{}", run.stderr);
@@ -238,7 +238,7 @@ fn a_bad_seed_stops_run_seed_and_fresh_seed_before_anything_changes() {
 #[test]
 fn a_rust_seed_without_a_runner_stops_the_seed_flags_before_anything_changes() {
     let project = Project::sqlite("seed_flag_rust");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.write("seeds/b_rust.rs", "pub async fn seed() {}\n");
     let run = project.kiseri(&["migration:run", "--seed"]).failed();
     assert!(run.stderr.contains("`runner` under `[migrations]`"), "{}", run.stderr);

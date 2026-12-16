@@ -60,7 +60,7 @@ fn plan(dir: &Path) -> Result<Vec<Rename>, CliError> {
     let renames: Vec<Rename> = (next..)
         .zip(stamped)
         .map(|(version, file)| {
-            let to = format!("{version:06}_{}", file.rest);
+            let to = format!("{version:08}_{}", file.rest);
             Rename {
                 from: file.file.clone(),
                 old_name: file.name().to_owned(),
@@ -117,8 +117,8 @@ mod tests {
         let dir = folder(
             "order",
             &[
-                "000001_create_wizard_table.sql",
-                "000002_create_house_table.sql",
+                "00000001_create_wizard_table.sql",
+                "00000002_create_house_table.sql",
                 "20261214090000_add_wand.sql",
                 "20261213120000_add_owl.rs",
                 "notes.txt",
@@ -129,25 +129,25 @@ mod tests {
         assert_eq!(
             pairs,
             [
-                ("20261213120000_add_owl.rs", "000003_add_owl.rs"),
-                ("20261214090000_add_wand.sql", "000004_add_wand.sql"),
+                ("20261213120000_add_owl.rs", "00000003_add_owl.rs"),
+                ("20261214090000_add_wand.sql", "00000004_add_wand.sql"),
             ]
         );
         assert_eq!(renames[0].old_name, "20261213120000_add_owl");
-        assert_eq!(renames[0].new_name, "000003_add_owl");
+        assert_eq!(renames[0].new_name, "00000003_add_owl");
         fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn a_folder_of_timestamps_starts_the_sequence_at_one() {
         let dir = folder("start", &["20261213120000_add_owl.sql"]);
-        assert_eq!(plan(&dir).unwrap()[0].to, "000001_add_owl.sql");
+        assert_eq!(plan(&dir).unwrap()[0].to, "00000001_add_owl.sql");
         fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn nothing_to_fix_without_timestamps() {
-        let dir = folder("none", &["000001_create_wizard_table.sql"]);
+        let dir = folder("none", &["00000001_create_wizard_table.sql"]);
         assert!(plan(&dir).unwrap().is_empty());
         fs::remove_dir_all(dir).unwrap();
     }

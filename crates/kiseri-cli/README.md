@@ -16,7 +16,7 @@ Every channel installs the same binary, `kiseri`.
 
 ## Commands
 
-Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FILE>`, `-C <DIR>`, and `--database-url <URL>`.
+Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FILE>`, `-D, --dir <DIR>`, `--env-file <FILE>`, and `--database-url <URL>`.
 
 | Command | What it does |
 | --- | --- |

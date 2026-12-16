@@ -39,9 +39,9 @@ fn the_folder_becomes_migrations_in_version_order() {
     assert_eq!(
         summary,
         [
-            ("000001_create_house_table", true, true),
-            ("000002_create_wizard_table", false, true),
-            ("000003_index_wizard_names", true, false),
+            ("00000001_create_house_table", true, true),
+            ("00000002_create_wizard_table", false, true),
+            ("00000003_index_wizard_names", true, false),
         ]
     );
 }
@@ -50,16 +50,16 @@ fn the_folder_becomes_migrations_in_version_order() {
 fn the_checksum_is_the_hash_of_the_file_text() {
     let migrations = kiseri::migrations!("tests/migrations");
     let expected = |text: &str| {
-        let migration = kiseri::migration::Migration::sql("000001_x.sql", text);
+        let migration = kiseri::migration::Migration::sql("00000001_x.sql", text);
         migration.checksum().to_owned()
     };
     // The same text through `Migration::sql` hashes the same as the embedded file does.
     assert_eq!(
         migrations[0].checksum(),
-        expected(include_str!("migrations/000001_create_house_table.sql"))
+        expected(include_str!("migrations/00000001_create_house_table.sql"))
     );
     // A Rust file is hashed over its source text, which `Migration::rust` takes the same way.
-    let rust = include_str!("migrations/000002_create_wizard_table.rs");
+    let rust = include_str!("migrations/00000002_create_wizard_table.rs");
     assert_eq!(migrations[1].checksum(), expected(rust));
     assert_eq!(migrations[1].checksum().len(), 64);
 }
@@ -82,7 +82,7 @@ fn the_embedded_migrations_run_up_and_roll_back() {
     let error = block_on(migrator.migrate_down(2)).unwrap_err();
     assert!(matches!(
         error,
-        Error::Migration(ref inner) if matches!(&**inner, MigrationError::Irreversible { migration } if migration == "000002_create_wizard_table")
+        Error::Migration(ref inner) if matches!(&**inner, MigrationError::Irreversible { migration } if migration == "00000002_create_wizard_table")
     ));
     assert_eq!(block_on(migrator.migrate_down(1)).unwrap().len(), 1);
 }

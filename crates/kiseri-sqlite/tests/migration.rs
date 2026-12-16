@@ -16,7 +16,7 @@ use common::block_on;
 fn creates_the_migration_table_with_the_recorded_columns() {
     let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory().unwrap()));
     let migration = Migration::sql(
-        "000001_create_house_table.sql",
+        "00000001_create_house_table.sql",
         "-- +kiseri-up\ncreate table house (id integer primary key, name text not null);\n",
     );
     block_on(Migrator::new(&db, [migration]).migrate_to_latest()).unwrap();

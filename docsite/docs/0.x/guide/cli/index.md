@@ -64,8 +64,8 @@ kiseri migration:create create_wizard_table
 ```
 
 ```text
-created /home/harry/hogwarts/migrations/000001_create_house_table.sql
-created /home/harry/hogwarts/migrations/000002_create_wizard_table.sql
+created /home/harry/hogwarts/migrations/00000001_create_house_table.sql
+created /home/harry/hogwarts/migrations/00000002_create_wizard_table.sql
 ```
 
 Each file is a template made from its name. Fill in both sections of each file:
@@ -102,11 +102,11 @@ kiseri migration:status
 ```
 
 ```text
-migrated  000001_create_house_table  (0 ms)
-migrated  000002_create_wizard_table  (0 ms)
+migrated  00000001_create_house_table  (0 ms)
+migrated  00000002_create_wizard_table  (0 ms)
 name                        state    batch  applied at
-000001_create_house_table   applied  1      2026-12-14 06:16:37
-000002_create_wizard_table  applied  1      2026-12-14 06:16:37
+00000001_create_house_table   applied  1      2026-12-14 06:16:37
+00000002_create_wizard_table  applied  1      2026-12-14 06:16:37
 ```
 
 Add a seed, run it, and query the result:
@@ -142,12 +142,13 @@ Luna        Lovegood   Ravenclaw
 
 ## Global flags
 
-Three flags work on every command, before or after its name.
+Four flags work on every command, before or after its name.
 
 | Flag | Meaning |
 | --- | --- |
 | `-c, --config <FILE>` | Use this config file instead of the nearest `kiseri.toml`. A relative path is relative to the working directory |
-| `-C <DIR>` | Run as if started in this directory |
+| `-D, --dir <DIR>` | Run as if started in this directory. A relative `-c` and `--env-file` are relative to it |
+| `--env-file <FILE>` | Load this file instead of the `.env` beside the config. Its values win over the process environment. A missing file is an error. See [the `.env` file](/guide/cli/configuration#naming-an-env-file) |
 | `--database-url <URL>` | Connect to this database, ahead of every other source of the URL |
 
 `kiseri --version` prints the version, and `kiseri help <command>` or `kiseri <command> --help` prints a command's flags.

@@ -50,7 +50,7 @@ type FailedHook = Arc<dyn Fn(&MigrationInfo, &Error) + Send + Sync>;
 ///
 /// # async fn run(db: Kiseri) -> kiseri::Result<()> {
 /// let migrations = [Migration::sql(
-///     "000001_create_wizard_table.sql",
+///     "00000001_create_wizard_table.sql",
 ///     "-- +kiseri-up\n\
 ///      create table wizard (id integer primary key, first_name text not null);\n\
 ///      -- +kiseri-down\n\

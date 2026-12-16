@@ -33,6 +33,7 @@ pub struct Context {
     settings: Settings,
     database_url: Option<String>,
     flag_url: Option<String>,
+    env_file: Option<PathBuf>,
     env: Env,
 }
 
@@ -46,18 +47,24 @@ struct Settings {
     runner: Option<Vec<String>>,
 }
 
-/// The process environment, then the `.env` beside the config. Never printed.
+/// The process environment and the env file (the `.env` beside the config, or the one `--env-file`
+/// names). The process wins over the `.env`; the file wins over the process when `--env-file` named
+/// it. Never printed.
 struct Env {
     process: HashMap<String, String>,
     dotenv: HashMap<String, String>,
+    file_wins: bool,
 }
 
 impl Env {
     fn get(&self, name: &str) -> Option<&str> {
-        self.process
-            .get(name)
-            .or_else(|| self.dotenv.get(name))
-            .map(String::as_str)
+        let (process, dotenv) = (self.process.get(name), self.dotenv.get(name));
+        if self.file_wins {
+            dotenv.or(process)
+        } else {
+            process.or(dotenv)
+        }
+        .map(String::as_str)
     }
 
     /// Replaces each `${NAME}` in `value` with the variable's value. A lone `$` stays as it is, since
@@ -89,11 +96,12 @@ impl Env {
 }
 
 impl Context {
-    /// Finds `kiseri.toml` and the `.env` beside it, as `kiseri` does: `-C` moves the working
+    /// Finds `kiseri.toml` and the `.env` beside it, as `kiseri` does: `--dir` moves the working
     /// directory, `-c` names the config file, and otherwise the nearest `kiseri.toml` at or above
     /// the working directory is used. Without one, every setting has its default and the working
-    /// directory stands in for the config directory. A malformed config or `.env` is an error; a
-    /// missing database URL is not, because only some commands connect.
+    /// directory stands in for the config directory. `--env-file` replaces the `.env` and wins over
+    /// the process environment; a missing one is an error. A malformed config or env file is an
+    /// error; a missing database URL is not, because only some commands connect.
     ///
     /// Since v0.1.0.
     pub fn resolve(global: &GlobalArgs) -> Result<Self, CliError> {
@@ -117,7 +125,7 @@ impl Context {
         process: HashMap<String, String>,
         load: bool,
     ) -> Result<Self, CliError> {
-        let working_dir = match &global.directory {
+        let working_dir = match &global.dir {
             Some(dir) => enter(&cwd.join(dir))?,
             None => cwd.to_path_buf(),
         };
@@ -146,12 +154,21 @@ impl Context {
             }
             None => Config::default(),
         };
-        let dotenv = if load {
-            read_dotenv(&config_dir.join(ENV_FILE))?
-        } else {
-            HashMap::new()
+        let env_file = global
+            .env_file
+            .as_ref()
+            .filter(|_| load)
+            .map(|file| working_dir.join(file));
+        let dotenv = match (&env_file, load) {
+            (Some(path), _) => read_env_file(path)?,
+            (None, true) => read_dotenv(&config_dir.join(ENV_FILE))?,
+            (None, false) => HashMap::new(),
         };
-        let env = Env { process, dotenv };
+        let env = Env {
+            process,
+            dotenv,
+            file_wins: env_file.is_some(),
+        };
 
         let expand_path = |key: &str, value: Option<&String>, default: &str| -> Result<PathBuf, CliError> {
             let value = match value {
@@ -190,11 +207,12 @@ impl Context {
             settings,
             database_url: config.database_url,
             flag_url: global.database_url.clone(),
+            env_file,
             env,
         })
     }
 
-    /// The directory commands run in: the working directory, or the one `-C` named.
+    /// The directory commands run in: the working directory, or the one `--dir` named.
     ///
     /// Since v0.1.0.
     pub fn working_dir(&self) -> &Path {
@@ -265,9 +283,15 @@ impl Context {
         self.settings.runner.as_deref()
     }
 
+    /// The env file `--env-file` named, as an absolute path, for the runner.
+    pub(crate) fn env_file(&self) -> Option<&Path> {
+        self.env_file.as_deref()
+    }
+
     /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
     /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
-    /// beside the config. The scheme picks the driver (`postgres://`, `postgresql://`,
+    /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
+    /// the environment. The scheme picks the driver (`postgres://`, `postgresql://`,
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`); a relative SQLite path resolves
     /// against the config directory. A driver this build compiled out fails and names its Cargo
     /// feature. Nothing printed from here shows a password.
@@ -324,6 +348,13 @@ fn enter(path: &Path) -> Result<PathBuf, CliError> {
     } else {
         Err(CliError::config(format!("{} is not a directory", path.display())))
     }
+}
+
+/// An env file the user named: unlike the default `.env`, it must exist.
+fn read_env_file(path: &Path) -> Result<HashMap<String, String>, CliError> {
+    let text = fs::read_to_string(path)
+        .map_err(|e| CliError::io(format!("cannot read the env file {}", path.display()), e))?;
+    dotenv::parse(&text).map_err(|e| CliError::config(format!("{}: {e}", path.display())))
 }
 
 fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {

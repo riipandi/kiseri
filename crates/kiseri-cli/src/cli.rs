@@ -17,8 +17,12 @@ pub struct GlobalArgs {
     pub config: Option<PathBuf>,
 
     /// Run as if started in this directory
-    #[arg(short = 'C', value_name = "DIR", global = true)]
-    pub directory: Option<PathBuf>,
+    #[arg(short = 'D', long, value_name = "DIR", global = true)]
+    pub dir: Option<PathBuf>,
+
+    /// Load this env file instead of the `.env` beside the config; its values win over the process environment
+    #[arg(long, value_name = "FILE", global = true)]
+    pub env_file: Option<PathBuf>,
 
     /// Connect to this database instead of `database_url` or `DATABASE_URL`
     #[arg(long, value_name = "URL", global = true)]
@@ -29,7 +33,8 @@ impl fmt::Debug for GlobalArgs {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("GlobalArgs")
             .field("config", &self.config)
-            .field("directory", &self.directory)
+            .field("dir", &self.dir)
+            .field("env_file", &self.env_file)
             .field("database_url", &self.database_url.as_deref().map(mask_url))
             .finish()
     }
@@ -314,7 +319,7 @@ mod tests {
             &["migration:create", "create_wizard_table", "--timestamp", "--rust"],
             &["migration:run", "--seed", "--allow-unordered", "--ignore-checksum"],
             &["migration:rollback", "--step", "2", "--ignore-checksum"],
-            &["migration:rollback", "--to", "000001_create_wizard_table"],
+            &["migration:rollback", "--to", "00000001_create_wizard_table"],
             &["migration:reset", "--force", "--ignore-checksum"],
             &["migration:fresh", "--seed", "--force"],
             &["migration:status"],
@@ -339,17 +344,33 @@ mod tests {
     #[test]
     fn global_flags_work_before_and_after_the_command() {
         let cli = parse(&[
-            "-C",
+            "-D",
             "hogwarts",
+            "--env-file",
+            ".env.local",
             "migration:status",
             "-c",
             "kiseri.toml",
             "--database-url",
             "sqlite::memory:",
         ]);
-        assert_eq!(cli.global.directory, Some(PathBuf::from("hogwarts")));
+        assert_eq!(cli.global.dir, Some(PathBuf::from("hogwarts")));
+        assert_eq!(cli.global.env_file, Some(PathBuf::from(".env.local")));
         assert_eq!(cli.global.config, Some(PathBuf::from("kiseri.toml")));
         assert_eq!(cli.global.database_url.as_deref(), Some("sqlite::memory:"));
+    }
+
+    #[test]
+    fn dir_has_a_long_form_and_the_old_short_flag_is_gone() {
+        assert_eq!(
+            parse(&["--dir=hogwarts", "migration:status"]).global.dir,
+            Some(PathBuf::from("hogwarts"))
+        );
+        assert_eq!(
+            parse(&["-Dhogwarts", "migration:status"]).global.dir,
+            Some(PathBuf::from("hogwarts"))
+        );
+        assert!(Cli::try_parse_from(["kiseri", "-C", "hogwarts", "migration:status"]).is_err());
     }
 
     #[test]

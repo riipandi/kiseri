@@ -85,7 +85,7 @@ pub fn main() -> ExitCode {
 ///
 /// fn main() -> ExitCode {
 ///     kiseri_cli::run(
-///         vec![Migration::rust("000001_create_wizard_table.rs", "fn up() {}", up)],
+///         vec![Migration::rust("00000001_create_wizard_table.rs", "fn up() {}", up)],
 ///         vec![Seed::rust("sort_wizards.rs", sort_wizards)],
 ///     )
 /// }
@@ -159,10 +159,10 @@ mod tests {
     #[test]
     fn a_cause_the_message_already_holds_is_not_repeated() {
         let migration = kiseri::migration::MigrationError::NotFound {
-            name: "000009_azkaban".to_owned(),
+            name: "00000009_azkaban".to_owned(),
         };
         let lines = error_lines(&CliError::Database(migration.into()));
-        assert_eq!(lines, ["error: migration error: no migration named `000009_azkaban`"]);
+        assert_eq!(lines, ["error: migration error: no migration named `00000009_azkaban`"]);
     }
 
     #[test]
