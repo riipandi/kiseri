@@ -116,61 +116,53 @@
     "en": "Footer",
     "id": "Footer"
   },
-  "footerGuide": {
-    "en": "Guide",
-    "id": "Panduan"
-  },
-  "footerExplore": {
-    "en": "Explore",
-    "id": "Jelajahi"
-  },
-  "footerProject": {
-    "en": "Project",
-    "id": "Proyek"
-  },
-  "footerIntroduction": {
-    "en": "Introduction",
-    "id": "Pengantar"
-  },
-  "footerInstallation": {
-    "en": "Installation",
-    "id": "Instalasi"
-  },
-  "footerQueryBuilder": {
-    "en": "Query builder",
-    "id": "Query builder"
-  },
-  "footerMigrations": {
-    "en": "Migrations",
-    "id": "Migration"
-  },
-  "footerCli": {
-    "en": "The Kiseri command",
-    "id": "Perintah Kiseri"
-  },
-  "footerLlms": {
-    "en": "Working with LLMs",
-    "id": "Bekerja dengan LLM"
-  },
-  "footerComparison": {
-    "en": "Comparison",
-    "id": "Perbandingan"
-  },
-  "footerReleases": {
-    "en": "Release notes",
-    "id": "Catatan rilis"
-  },
-  "footerRoadmap": {
-    "en": "Roadmap",
-    "id": "Roadmap"
-  },
-  "footerContributing": {
-    "en": "Contributing",
-    "id": "Berkontribusi"
-  },
   "footerGithub": {
     "en": "GitHub",
     "id": "GitHub"
+  },
+  "navPrimary": {
+    "en": "Main",
+    "id": "Utama"
+  },
+  "navLanguage": {
+    "en": "Language",
+    "id": "Bahasa"
+  },
+  "navVersion": {
+    "en": "Documentation version",
+    "id": "Versi dokumentasi"
+  },
+  "navGithub": {
+    "en": "Kiseri on GitHub",
+    "id": "Kiseri di GitHub"
+  },
+  "themeToggle": {
+    "en": "Toggle light and dark theme",
+    "id": "Ganti tema terang atau gelap"
+  },
+  "menuOpen": {
+    "en": "Open menu",
+    "id": "Buka menu"
+  },
+  "menuClose": {
+    "en": "Close menu",
+    "id": "Tutup menu"
+  },
+  "menuNavigate": {
+    "en": "Navigate",
+    "id": "Navigasi"
+  },
+  "menuAppearance": {
+    "en": "Appearance",
+    "id": "Tampilan"
+  },
+  "menuTheme": {
+    "en": "Theme",
+    "id": "Tema"
+  },
+  "menuLinks": {
+    "en": "Links",
+    "id": "Tautan"
   },
   "widthToggle": {
     "en": "Wide layout",

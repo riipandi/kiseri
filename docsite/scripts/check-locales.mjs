@@ -57,6 +57,19 @@ for (const version of fs.readdirSync(docsDir, { withFileTypes: true }).filter((e
     if (/\.json$/.test(file) && skeleton(JSON.parse(enText)) !== skeleton(JSON.parse(idText))) {
       fail(`${version.name}/${file}: entries differ beyond their labels`);
     }
+    // The sidebar and the footer's columns are built from the sections, so a header with nothing under it,
+    // two dividers in a row, or a trailing divider would render an empty section.
+    if (path.basename(file) === '_meta.json') {
+      const bare = (entry) => (typeof entry === 'string' ? 'page' : entry.type);
+      for (const [lang, text] of [['English', enText], ['Indonesian', idText]]) {
+        const types = JSON.parse(text).map(bare);
+        types.forEach((type, i) => {
+          const next = types[i + 1];
+          if (type === 'section-header' && (next === undefined || next === 'divider' || next === 'section-header')) fail(`${version.name}/${file} (${lang}): a section header with nothing under it`);
+          if (type === 'divider' && (next === undefined || next === 'divider')) fail(`${version.name}/${file} (${lang}): a divider with nothing after it`);
+        });
+      }
+    }
   }
 }
 

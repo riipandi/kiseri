@@ -40,51 +40,196 @@ html:root {
   }
 }
 
-/* Header */
+/* Header: the brand and the primary links on the left, the search and one group of tools on the right
+   (Nav.tsx). Below 769px the links and tools move into the menu button's panel. */
 header.rp-nav {
+  position: sticky;
+  top: var(--rp-banner-height, 0px);
+  left: 0;
+  z-index: var(--rp-z-index-nav);
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   height: var(--rp-nav-height);
   padding-inline: var(--k-gutter);
+  border-bottom: 1px solid var(--rp-c-divider-light);
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
 }
 
-header.rp-nav .rp-nav__left {
-  gap: 14px;
+.rp-nav__left,
+.rp-nav__right {
+  display: flex;
+  align-items: center;
+  height: 100%;
 }
 
-header.rp-nav .rp-nav__right {
-  gap: 4px;
-}
-
-header.rp-nav .rp-nav__title__link {
-  gap: 10px;
-  font-size: 1.0625rem;
-}
-
-header.rp-nav .rp-nav__title__logo {
+.rp-nav__left {
+  gap: 12px;
   min-width: 0;
-  margin-right: 0;
 }
 
-/* The theme toggle and GitHub sit in a group Rspress hides below 1281px, behind the hamburger. They are
-   small enough to stay inline from 1024px, so the group dissolves and its children join the row. */
-@media (min-width: 1024px) {
-  header.rp-nav .rp-nav__others {
-    display: contents;
-  }
-
-  header.rp-nav .rp-nav-menu__divider {
-    display: none;
-  }
-
-  header.rp-nav .rp-nav-hamburger__md {
-    display: none;
-  }
+.rp-nav__right {
+  gap: 12px;
 }
 
-/* Search */
+.rp-nav__title {
+  flex-shrink: 0;
+}
+
+.rp-nav__title__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.rp-nav__title__logo {
+  min-width: 0;
+}
+
+.rp-nav__title__logo-image {
+  display: block;
+}
+
+.rp-nav__title__logo-image--dark {
+  display: none;
+}
+
+/* Primary links: quiet until hovered, brand colored with a bar on the header's edge when current. */
+.k-nav__links {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  gap: 2px;
+  margin-left: 8px;
+}
+
+.k-nav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--rp-c-text-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.k-nav__link:hover {
+  color: var(--rp-c-text-0);
+}
+
+.k-nav__link[aria-current='page'] {
+  color: var(--rp-c-link);
+}
+
+.k-nav__link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--rp-c-brand);
+}
+
+/* Dropdowns (language, version): a button that opens a list of links. */
+.k-dropdown {
+  position: relative;
+}
+
+.k-dropdown__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.k-dropdown__chevron {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+}
+
+.k-dropdown__chevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.k-dropdown__button[aria-expanded='true'] .k-dropdown__chevron {
+  transform: rotate(180deg);
+}
+
+.k-dropdown__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 999;
+  min-width: 100%;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: var(--rp-radius-large);
+  background: var(--rp-c-bg);
+  box-shadow: var(--rp-shadow-2);
+}
+
+.k-lang .k-dropdown__list {
+  right: 0;
+  left: auto;
+}
+
+.k-dropdown__item {
+  display: block;
+  padding: 7px 12px;
+  border-radius: var(--rp-radius);
+  color: var(--rp-c-text-1);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+a.k-dropdown__item:hover {
+  background: var(--rp-c-bg-mute);
+}
+
+.k-dropdown__item--current {
+  color: var(--rp-c-link);
+  font-weight: 650;
+}
+
+/* Version: a quiet text pill in the UI font. */
+.k-version .k-dropdown__button {
+  height: 26px;
+  padding: 0 6px 0 10px;
+  border-radius: 999px;
+  background: var(--rp-c-bg-soft);
+  color: var(--rp-c-text-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.k-version .k-dropdown__button:hover,
+.k-version .k-dropdown__button[aria-expanded='true'] {
+  background: var(--rp-c-bg-mute);
+  color: var(--rp-c-text-0);
+}
+
+/* Search: a field from 1024px, an icon button below. The label stays for screen readers. */
 header.rp-nav .rp-search-button {
+  position: relative;
   min-width: 168px;
   height: 36px;
-  margin-right: 16px;
   padding: 0 8px 0 10px;
   border-radius: var(--rp-radius);
   background: var(--rp-c-bg-soft);
@@ -102,118 +247,111 @@ header.rp-nav .rp-search-button__hotkey {
   font-family: var(--rp-font-family-mono);
   font-size: 0.75rem;
   line-height: 1.5;
-}
-
-/* The hotkey label appears once the page knows the platform; it pops in rather than fading. */
-header.rp-nav .rp-search-button__hotkey {
+  /* The label appears once the page knows the platform; it pops in rather than fading. */
   transition: none;
 }
 
-/* Dropdowns sit 4px up while closed and settle on open. Only the transform's resting values are here;
-   motion.css animates the move. The center variant keeps its own horizontal offset. */
-.rp-hover-group--hidden {
-  transform: translateY(-4px);
+/* Rspress's icon-only variant is a div that a keyboard cannot reach; the button itself stands in for it. */
+header.rp-nav .rp-search-button--mobile {
+  display: none;
 }
 
-.rp-hover-group--center.rp-hover-group--hidden {
-  transform: translate(-50%, -4px);
+@media (max-width: 1023px) {
+  header.rp-nav .rp-search-button {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    width: 36px;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+
+  header.rp-nav .rp-search-button:hover {
+    border-color: transparent;
+    background: var(--rp-c-bg-mute);
+  }
+
+  header.rp-nav .rp-search-button__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  header.rp-nav .rp-search-button__hotkey {
+    display: none;
+  }
 }
 
-.rp-nav-menu__item:hover > .rp-hover-group--hidden,
-.rp-nav-hamburger:hover > .rp-hover-group--hidden {
-  transform: translateY(0);
+/* Tools: language, width, theme, GitHub, in one group after a hairline. */
+.k-nav__tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding-left: 12px;
+  border-left: 1px solid var(--rp-c-divider-light);
 }
 
-.rp-nav-menu__item:hover > .rp-hover-group--center.rp-hover-group--hidden,
-.rp-nav-hamburger:hover > .rp-hover-group--center.rp-hover-group--hidden {
-  transform: translate(-50%, 0);
+@media (max-width: 1023px) {
+  .k-nav__tools {
+    padding-left: 8px;
+  }
 }
 
-/* Links: quiet until current, then brand colored. */
-header.rp-nav .rp-nav-menu--right {
-  --rp-nav-menu-item-gap: 28px;
-  margin-right: 12px;
-}
-
-header.rp-nav .rp-nav-menu__item__container {
-  color: var(--rp-c-text-2);
-  font-size: 0.9375rem;
-}
-
-header.rp-nav .rp-nav-menu__item:hover .rp-nav-menu__item__container,
-header.rp-nav .rp-nav-menu__item--active .rp-nav-menu__item__container {
-  color: var(--rp-c-link);
-  font-size: 0.9375rem;
-}
-
-/* Version switcher: a chip beside the logo. */
-header.rp-nav .kiseri-version-switcher {
-  margin: 0;
-  height: auto;
-}
-
-header.rp-nav .kiseri-version-switcher .rp-nav-menu__item {
-  height: auto;
-}
-
-header.rp-nav .kiseri-version-switcher .rp-nav-menu__item__container {
-  height: 28px;
-  padding: 0 6px 0 10px;
-  border: 1px solid var(--rp-c-divider-light);
-  border-radius: var(--rp-radius);
-  color: var(--rp-c-text-1);
-  font-family: var(--rp-font-family-mono);
-  font-size: 0.8125rem;
-}
-
-header.rp-nav .kiseri-version-switcher .rp-nav-menu__item:hover .rp-nav-menu__item__container {
-  border-color: var(--rp-c-text-3);
-  color: var(--rp-c-text-0);
-  font-size: 0.8125rem;
-}
-
-/* Icon buttons: the width toggle, the theme switch, and GitHub share one 36px target. */
-header.rp-nav .rp-switch-appearance,
-header.rp-nav .rp-nav__others .rp-social-links,
-.k-width-toggle {
+/* One 36px target for every icon button; the language button is wider for its code. */
+button.rp-switch-appearance,
+.k-icon-button,
+.k-width-toggle,
+.k-lang .k-dropdown__button {
   display: grid;
   place-items: center;
-  width: 36px;
+  min-width: 36px;
   height: 36px;
   min-height: 0;
+  padding: 0;
+  border: 0;
   border-radius: var(--rp-radius);
+  background: none;
   color: var(--rp-c-text-2);
+  cursor: pointer;
 }
 
-header.rp-nav .rp-switch-appearance:hover,
-header.rp-nav .rp-nav__others .rp-social-links:hover,
-.k-width-toggle:hover {
-  background: var(--rp-c-bg-mute);
-  color: var(--rp-c-text-0);
-}
-
-header.rp-nav .rp-switch-appearance svg {
+button.rp-switch-appearance svg {
   width: 20px;
   height: 20px;
 }
 
-header.rp-nav .rp-nav__others .rp-social-links__item {
-  height: auto;
+.k-lang .k-dropdown__button {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.k-lang__code {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+button.rp-switch-appearance:hover,
+.k-icon-button:hover,
+.k-width-toggle:hover,
+.k-lang .k-dropdown__button:hover,
+.k-lang .k-dropdown__button[aria-expanded='true'] {
+  background: var(--rp-c-bg-mute);
+  color: var(--rp-c-text-0);
 }
 
 .k-width-toggle {
   display: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.k-width-toggle {
   position: relative;
 }
 
-/* Both icons share one cell and swap by opacity, so the swap can cross-fade. The state follows the
+/* Both width icons share one cell and swap by opacity, so the swap can cross-fade. The state follows the
    attribute the head script sets before first paint, not React state, so a stored wide layout never
    changes after load. */
 html[data-layout='wide'] .k-width-toggle {
@@ -236,32 +374,100 @@ html[data-layout='wide'] .k-width-toggle__contract {
   transform: none;
 }
 
-/* The toggle changes nothing below the width where the wide layout starts. It lands after the links
-   and before the theme switch. */
+/* The toggle changes nothing below the width where the wide layout starts. */
 @media (min-width: 1360px) {
   .k-width-toggle {
     display: grid;
   }
 }
 
-header.rp-nav .rp-nav-menu--right {
-  order: 1;
+/* Mobile: the logo, the search, and the menu button; the panel holds the rest in labeled groups. */
+.k-mobile-menu {
+  display: none;
 }
 
-.k-width-toggle {
-  order: 2;
+@media (max-width: 768px) {
+  .rp-nav__right {
+    gap: 4px;
+  }
+
+  header.rp-nav .rp-search-button {
+    min-width: 0;
+  }
+
+  .k-nav__links,
+  .k-version,
+  .k-nav__tools {
+    display: none;
+  }
+
+  .k-mobile-menu {
+    display: block;
+  }
 }
 
-header.rp-nav .rp-switch-appearance {
-  order: 3;
+html.k-menu-open {
+  overflow: hidden;
 }
 
-header.rp-nav .rp-nav__others .rp-social-links {
-  order: 4;
+.k-mobile-menu__panel {
+  position: fixed;
+  inset: var(--rp-nav-height) 0 0;
+  overflow-y: auto;
+  padding: 4px 20px 32px;
+  background: var(--rp-c-bg);
 }
 
-header.rp-nav .rp-nav-hamburger {
-  order: 5;
+.k-mobile-menu__panel[hidden] {
+  display: none;
+}
+
+.k-mobile-menu__panel h2 {
+  margin: 0;
+  padding: 20px 12px 6px;
+  border: 0;
+  color: var(--rp-c-text-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.k-mobile-menu__panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.k-mobile-menu__panel a,
+.k-mobile-menu__panel li > span,
+.k-mobile-menu__row {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--rp-radius);
+  color: var(--rp-c-text-1);
+  font-size: 1rem;
+}
+
+.k-mobile-menu__panel a:hover {
+  background: var(--rp-c-bg-mute);
+}
+
+.k-mobile-menu__panel [aria-current] {
+  background: var(--rp-c-brand-tint);
+  color: var(--rp-c-link);
+  font-weight: 650;
+}
+
+div.k-mobile-menu__row {
+  justify-content: space-between;
+}
+
+a.k-mobile-menu__row {
+  gap: 10px;
 }
 
 /* Docs layout */
@@ -312,7 +518,9 @@ html:root {
   }
 }
 
-/* Footer */
+/* Footer. The full footer (home, release notes) has the brand and one column per section of the guide; a page
+   with a sidebar gets a slim one, the brand and the header's links in one row. The legal line is its own
+   centered row in both. */
 .k-sitefooter {
   margin-top: var(--k-footer-gap);
   padding: 28px var(--k-gutter) 16px;
@@ -323,11 +531,11 @@ html:root {
   line-height: 1.4;
 }
 
-/* The brand takes one column and the three link columns share the rest, so no band of empty space opens up
+/* The brand takes one column and the section columns share the rest, so no band of empty space opens up
    between them at any width. */
 .k-sitefooter__main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 4fr);
   gap: 24px 48px;
 }
 
@@ -360,9 +568,22 @@ html:root {
   display: block;
 }
 
+.k-sitefooter__extra,
+.k-sitefooter__col ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.k-sitefooter__extra {
+  margin-top: 16px;
+}
+
 .k-sitefooter__cols {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px 24px;
 }
 
@@ -378,14 +599,6 @@ html:root {
   text-transform: uppercase;
 }
 
-.k-sitefooter__col ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .k-sitefooter a:not(.k-sitefooter__logo) {
   color: var(--rp-c-text-2);
 }
@@ -394,16 +607,40 @@ html:root {
   color: var(--rp-c-link);
 }
 
+/* Slim: one row, the brand on the left and the links on the right, and the legal line under it. */
+.k-sitefooter--slim {
+  padding-top: 20px;
+}
+
+.k-sitefooter--slim .k-sitefooter__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.k-sitefooter__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
 .k-sitefooter__legal {
   margin-top: 20px;
   padding-top: 14px;
   border-top: 1px solid var(--rp-c-divider-light);
   color: var(--rp-c-text-3);
   font-size: 0.8125rem;
+  text-align: center;
 }
 
-/* One line of legal text: it left-aligns with the brand and wraps inside the container, and `pretty` keeps
-   a short last word from standing alone on a narrow screen. */
+.k-sitefooter--slim .k-sitefooter__legal {
+  margin-top: 16px;
+}
+
+/* One centered paragraph, wrapped inside the container, with `pretty` so a short last word does not stand
+   alone on a narrow screen. */
 .k-sitefooter__legal p {
   margin: 0;
   text-wrap: pretty;
@@ -415,12 +652,14 @@ html:root {
   text-underline-offset: 3px;
 }
 
+@media (max-width: 1023px) {
+  .k-sitefooter__cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .k-sitefooter__main {
     grid-template-columns: 1fr;
-  }
-
-  .k-sitefooter__cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

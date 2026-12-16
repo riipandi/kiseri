@@ -1,4 +1,5 @@
 [
-  { "text": "Panduan", "link": "/guide/introduction", "activeMatch": "^/id/guide/" },
-  { "text": "Catatan rilis", "link": "/releases", "activeMatch": "^/id/releases" }
+  { "text": "Panduan", "link": "/guide/introduction", "activeMatch": "^/id/guide/(?!examples)" },
+  { "text": "Contoh", "link": "/guide/examples", "activeMatch": "^/id/guide/examples" },
+  { "text": "Rilis", "link": "/releases", "activeMatch": "^/id/releases" }
 ]

@@ -352,22 +352,10 @@ html .rp-doc a:not(pre, .rp-not-doc *) > code {
 }
 
 /* Navigation */
-.rp-nav {
-  border-bottom: 1px solid var(--rp-c-divider-light);
-}
-
-.rp-nav__title {
-  gap: 10px;
-}
-
 .rp-nav__title__logo-text,
 .rp-nav__title__text {
   font-weight: 650;
   letter-spacing: -0.02em;
-}
-
-.rp-nav-menu__item--active .rp-nav-menu__item__container {
-  color: var(--rp-c-link);
 }
 
 /* Sidebar: labelled groups split by dividers, muted rows, a guide line under each open

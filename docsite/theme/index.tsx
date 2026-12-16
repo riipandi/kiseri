@@ -8,10 +8,11 @@ import { useEffect } from 'react';
 import { Layout as BaseLayout } from '@rspress/core/theme-original';
 import { Home } from './Home';
 import { SiteFooter } from './SiteFooter';
-import { VersionSwitcher } from './VersionSwitcher';
-import { WidthToggle } from './WidthToggle';
 
 export * from '@rspress/core/theme-original';
+// Rspress's own `Layout` and its parts import these from the theme, so these replace theirs.
+export { Nav } from './Nav';
+export { SwitchAppearance } from './SwitchAppearance';
 
 // motion.css only runs under `html.k-motion`. Adding it two frames after mount keeps whatever state the page
 // loads in (a stored wide layout, the active sidebar row, a theme) from animating in.
@@ -27,5 +28,5 @@ export function Layout() {
     };
   }, []);
 
-  return <BaseLayout HomeLayout={Home} afterNavTitle={<VersionSwitcher />} afterNavMenu={<WidthToggle />} bottom={<SiteFooter />} />;
+  return <BaseLayout HomeLayout={Home} bottom={<SiteFooter />} />;
 }
