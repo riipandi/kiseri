@@ -22,6 +22,7 @@
   { "type": "divider" },
   { "type": "section-header", "label": "Project" },
   "limitations",
+  "faq",
   "roadmap",
   "plugins",
   "contributing"
