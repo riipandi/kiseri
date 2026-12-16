@@ -241,7 +241,7 @@ impl From<Error> for SpellError {
 #[test]
 fn a_transaction_commits_when_the_closure_returns_ok() {
     let (db, events) = fixture();
-    let value = block_on(db.transaction(async |trx| {
+    let value = block_on(db.transaction().execute(async |trx| {
         trx.select_from("wizard").select_all().execute().await?;
         trx.delete_from("spell").execute().await?;
         Ok::<_, Error>("Alohomora")
@@ -267,7 +267,7 @@ fn a_transaction_commits_when_the_closure_returns_ok() {
 #[test]
 fn a_transaction_rolls_back_when_the_closure_returns_err() {
     let (db, events) = fixture();
-    let result = block_on(db.transaction(async |trx| {
+    let result = block_on(db.transaction().execute(async |trx| {
         trx.delete_from("spell").execute().await?;
         Err::<(), _>(SpellError::Forbidden)
     }));
@@ -280,7 +280,7 @@ fn a_transaction_rolls_back_when_the_closure_returns_err() {
 #[test]
 fn a_failed_query_inside_the_closure_rolls_back_through_the_question_mark() {
     let (db, events) = fixture();
-    let result = block_on(db.transaction(async |trx| {
+    let result = block_on(db.transaction().execute(async |trx| {
         trx.delete_from("fail").execute().await?;
         Ok::<_, SpellError>(())
     }));
@@ -291,7 +291,11 @@ fn a_failed_query_inside_the_closure_rolls_back_through_the_question_mark() {
 #[test]
 fn a_builder_that_outlives_the_closure_fails_after_the_transaction_ended() {
     let (db, _events) = fixture();
-    let leaked = block_on(db.transaction(async |trx| Ok::<_, Error>(trx.select_from("wizard").select_all()))).unwrap();
+    let leaked = block_on(
+        db.transaction()
+            .execute(async |trx| Ok::<_, Error>(trx.select_from("wizard").select_all())),
+    )
+    .unwrap();
     assert!(matches!(block_on(leaked.execute()), Err(Error::TransactionCommitted)));
 }
 
@@ -308,6 +312,31 @@ fn a_controlled_transaction_passes_its_settings_to_begin() {
     block_on(trx.commit()).unwrap();
     let log = events.take();
     assert_eq!(log[1], r#"begin Some("serializable") Some("read only")"#);
+}
+
+#[test]
+fn a_closure_transaction_passes_its_settings_to_begin() {
+    let (db, events) = fixture();
+    block_on(
+        db.transaction()
+            .set_isolation_level(IsolationLevel::ReadUncommitted)
+            .set_access_mode(AccessMode::ReadOnly)
+            .execute(async |trx| trx.select_from("wizard").select_all().execute().await),
+    )
+    .unwrap();
+    assert_eq!(events.take()[1], r#"begin Some("read uncommitted") Some("read only")"#);
+
+    block_on(
+        db.transaction()
+            .set_isolation_level(IsolationLevel::Serializable)
+            .set_isolation_level(IsolationLevel::Snapshot)
+            .execute(async |_| Ok::<_, Error>(())),
+    )
+    .unwrap();
+    assert_eq!(events.take()[1], r#"begin Some("snapshot") None"#);
+
+    block_on(db.transaction().execute(async |_| Ok::<_, Error>(()))).unwrap();
+    assert_eq!(events.take()[1], "begin None None");
 }
 
 #[test]
@@ -418,7 +447,7 @@ fn a_dropped_controlled_transaction_ends_even_with_a_builder_alive() {
 fn a_dropped_transaction_future_rolls_back() {
     let (db, events) = fixture();
     {
-        let future = db.transaction(async |trx| {
+        let future = db.transaction().execute(async |trx| {
             trx.delete_from("spell").execute().await?;
             std::future::pending::<()>().await;
             Ok::<_, Error>(())

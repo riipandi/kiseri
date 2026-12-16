@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (128)</summary>
+<summary>All changes (129)</summary>
 
 **General**
 
@@ -42,7 +42,8 @@ Everything here is in the repository and not published yet. You can build querie
 - Add decoding of the JSON and jiff types from text, and of `Uuid` from text or 16 bytes, which is what SQLite returns. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `serde_json::Value`, `uuid::Uuid`, and the `jiff` date, time, and timestamp types as operands of `and_where`, `having`, `set`, and `sql::val`, bound as parameters with no `Value::from` wrapper. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `stream(chunk_size)` and `stream_as::<T>(chunk_size)` on the four builders. They return a `futures_core::Stream` of rows, read `chunk_size` at a time. ([#8](https://github.com/riipandi/kiseri/pull/8))
-- Add `Kiseri::transaction(async |trx| ...)`, which commits when the closure returns `Ok` and rolls back on `Err`. See [Transactions](/guide/transactions). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `Kiseri::transaction().execute(async |trx| ...)`, which commits when the closure returns `Ok` and rolls back on `Err`. See [Transactions](/guide/transactions). ([#8](https://github.com/riipandi/kiseri/pull/8))
+- Add `TransactionBuilder`, which `Kiseri::transaction()` returns, with `set_isolation_level` and `set_access_mode` before `execute`. SQLite ignores both. See [A transaction in a closure](/guide/transactions/closure#isolation-level-and-access-mode). ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `Kiseri::start_transaction()`, a builder (`set_isolation_level`, `set_access_mode`, `execute`) for a `ControlledTransaction` with `commit`, `rollback`, `savepoint`, `rollback_to_savepoint`, and `release_savepoint`. Savepoint names are quoted as identifiers. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Error::TransactionCommitted` for a committed transaction that is used again, and `Error::TransactionAborted` for a rolled-back or aborted one. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add `Kiseri::connection(async |conn| ...)`, which pins one connection for the closure. ([#8](https://github.com/riipandi/kiseri/pull/8))

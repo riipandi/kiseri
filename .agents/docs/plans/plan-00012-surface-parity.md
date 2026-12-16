@@ -39,7 +39,9 @@ phases:
 
     - id: 9
       title: Transaction settings on the closure form
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41). Kiseri::transaction() now takes no argument and returns a TransactionBuilder (set_isolation_level, set_access_mode, execute(callback)); the closure form transaction(callback) is removed, and every call site moved (tests, conformance cases, examples, the docsite pages, and the homepage snippet). New tests: the begin command carries the settings (core), one conformance case for the closure form (100 cases now), a Postgres test of each isolation level and access mode through show (current_setting) with the refused write and the refused snapshot level, and a SQLite test that every level and mode is ignored. RI-1 landed; no new K-row (the shape now matches Kysely's)."
+
     - id: 10
       title: Docsite sync
       status: pending

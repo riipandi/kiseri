@@ -63,6 +63,7 @@ macro_rules! conformance_tests {
                 a_failed_statement_can_be_undone_with_a_savepoint,
                 a_savepoint_name_cannot_carry_sql,
                 transaction_settings_follow_the_profile,
+                a_closure_transaction_follows_the_settings_profile,
                 a_dropped_uncommitted_transaction_is_rolled_back,
                 a_dropped_transaction_future_is_rolled_back,
                 a_committed_transaction_refuses_more_use,

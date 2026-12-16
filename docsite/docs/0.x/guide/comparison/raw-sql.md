@@ -189,7 +189,7 @@ Kiseri takes a closure. `Ok` commits, and `Err` rolls back, so there is no commi
 use kiseri::{Error, Kiseri};
 
 async fn sort_owls(db: &Kiseri) -> kiseri::Result<()> {
-    db.transaction(async |trx| {
+    db.transaction().execute(async |trx| {
         trx.insert_into("owl").values([("name", "Hedwig".into())]).execute_result().await?;
         trx.insert_into("owl").values([("name", "Errol".into())]).execute_result().await?;
         Ok::<_, Error>(())

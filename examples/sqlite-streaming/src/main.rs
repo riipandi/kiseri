@@ -32,16 +32,17 @@ async fn main() -> kiseri::Result<()> {
         .execute()
         .await?;
     // One transaction for the whole batch; 500 rows are 500 inserts.
-    db.transaction(async |trx| {
-        for number in 1..=500 {
-            trx.insert_into("spell")
-                .values([("name", Value::from(format!("Charm {number}")))])
-                .execute_result()
-                .await?;
-        }
-        Ok::<_, kiseri::Error>(())
-    })
-    .await?;
+    db.transaction()
+        .execute(async |trx| {
+            for number in 1..=500 {
+                trx.insert_into("spell")
+                    .values([("name", Value::from(format!("Charm {number}")))])
+                    .execute_result()
+                    .await?;
+            }
+            Ok::<_, kiseri::Error>(())
+        })
+        .await?;
 
     // The second argument is how many rows the driver reads per round trip. The stream holds the
     // connection until it ends or is dropped.

@@ -19,7 +19,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 3 | CLI | landed (plan-00004, 678eeec) | `archive/plan-00004-cli-commands.md` | 2026-12-14 |
 | Phase 4 | Surface parity | in progress (plan-00012; phases 1 to 3 committed 2026-12-15) | `plans/plan-00012-surface-parity.md` | 2026-12-15 |
 | Phase 5 | Typed layer | parked (unlock: Phase 1 ships and the untyped API settles) | — | 2026-12-11 |
-| RI-1 | `transaction_with` | planned (plan-00012 phase 9: `transaction()` becomes a builder) | `architecture.md` D47 | 2026-12-12 |
+| RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
 | RI-2 | A dropped stream emits `cancelled` | planned (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-12 |
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
 | RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
@@ -71,11 +71,9 @@ Each entry was an open decision in `architecture.md`; the owner deferred it on 2
 
 ### RI-1: `transaction_with`
 
-- status: planned (plan-00012 phase 9, owner 2026-12-15: `transaction()` returns a builder with `set_isolation_level`, `set_access_mode`, and `execute(callback)`) · updated 2026-12-15
+- status: landed (plan-00012 phase 9, owner 2026-12-15) · updated 2026-12-16
 
-`Kiseri::transaction` starts with the default settings (`crates/kiseri/src/transaction.rs:106`). Settings need `start_transaction().set_isolation_level(..).execute()` and an explicit `commit`. Kysely's `transaction()` returns a builder with `execute(callback)`.
-
-**Unlock:** a request for settings on the closure form. **First move:** a builder in front of the closure, or a second method; settle the name with the owner.
+`Kiseri::transaction()` returns a `TransactionBuilder` with `set_isolation_level`, `set_access_mode`, and `execute(callback)`, as Kysely's does (`crates/kiseri/src/transaction.rs`). The closure form `transaction(callback)` is gone. The callback keeps its commit-on-`Ok` and rollback-on-`Err` behavior. SQLite ignores both settings (D47).
 
 ### RI-2: A dropped stream emits `cancelled`
 

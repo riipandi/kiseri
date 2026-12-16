@@ -42,10 +42,36 @@ fn a_commit_after_sqlite_ended_the_transaction_returns_aborted() {
     let (driver, db) = seeded();
     block_on(run(&driver, &["create table owl (name text primary key on conflict rollback)"])).unwrap();
     block_on(db.insert_into("owl").values(spell("Hedwig")).execute()).unwrap();
-    let result = block_on(db.transaction(async |trx| {
+    let result = block_on(db.transaction().execute(async |trx| {
         // The closure swallows the error that ended the transaction.
         let _ = trx.insert_into("owl").values(spell("Hedwig")).execute().await;
         Ok::<_, Error>(())
     }));
     assert!(matches!(result, Err(Error::TransactionAborted)));
+}
+
+#[test]
+fn a_closure_transaction_accepts_every_level_and_mode_and_ignores_them() {
+    use kiseri::{AccessMode, IsolationLevel};
+
+    let (_driver, db) = seeded();
+    let levels = [
+        IsolationLevel::ReadUncommitted,
+        IsolationLevel::ReadCommitted,
+        IsolationLevel::RepeatableRead,
+        IsolationLevel::Serializable,
+        IsolationLevel::Snapshot,
+    ];
+    for (n, level) in levels.into_iter().enumerate() {
+        // Even a read-only transaction takes the write: SQLite has neither setting.
+        let name = format!("Lumos {n}");
+        block_on(
+            db.transaction()
+                .set_isolation_level(level)
+                .set_access_mode(AccessMode::ReadOnly)
+                .execute(async |trx| trx.insert_into("spell").values(spell(&name)).execute().await),
+        )
+        .unwrap();
+    }
+    assert_eq!(count(&db, "spell"), 3 + levels.len());
 }

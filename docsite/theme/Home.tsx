@@ -19,7 +19,7 @@ const trust = [
 
 // The number marks a line that a step in the text below the heading explains.
 const transactionExample = [
-  ['let id = db.transaction(async |trx| {'],
+  ['let id = db.transaction().execute(async |trx| {'],
   ['    let wizard = trx.insert_into("wizard")'],
   ['        .values([("first_name", "Harry".into()), ("last_name", "Potter".into())])'],
   ['        .returning("id")', 1],

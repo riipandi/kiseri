@@ -22,31 +22,33 @@ fn spell(name: &str) -> Vec<(&'static str, Value)> {
 
 pub async fn a_transaction_commits_on_ok_and_returns_the_value(f: &Fixture) {
     let id =
-        f.db.transaction(async |trx| {
-            let row = trx
-                .insert_into("spell")
-                .values(spell("Lumos"))
-                .returning("id")
-                .execute_take_first_or_throw()
-                .await?;
-            trx.insert_into("spell").values(spell("Nox")).execute().await?;
-            row.get::<i64>("id")
-        })
-        .await
-        .unwrap();
+        f.db.transaction()
+            .execute(async |trx| {
+                let row = trx
+                    .insert_into("spell")
+                    .values(spell("Lumos"))
+                    .returning("id")
+                    .execute_take_first_or_throw()
+                    .await?;
+                trx.insert_into("spell").values(spell("Nox")).execute().await?;
+                row.get::<i64>("id")
+            })
+            .await
+            .unwrap();
     assert_eq!(id, 4);
     assert_eq!(count(&f.db, "spell").await, 5);
 }
 
 pub async fn a_transaction_rolls_back_on_err_and_returns_the_error(f: &Fixture) {
     let result =
-        f.db.transaction(async |trx| {
-            trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-            // The second insert breaks the unique name.
-            trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-            Ok::<_, Error>(())
-        })
-        .await;
+        f.db.transaction()
+            .execute(async |trx| {
+                trx.insert_into("spell").values(spell("Lumos")).execute().await?;
+                // The second insert breaks the unique name.
+                trx.insert_into("spell").values(spell("Lumos")).execute().await?;
+                Ok::<_, Error>(())
+            })
+            .await;
     assert!(matches!(result, Err(Error::Database(_))));
     assert_eq!(count(&f.db, "spell").await, 3);
 }
@@ -63,11 +65,12 @@ pub async fn a_user_error_rolls_back_too(f: &Fixture) {
         }
     }
     let result =
-        f.db.transaction(async |trx| {
-            trx.insert_into("spell").values(spell("Crucio")).execute().await?;
-            Err::<(), _>(SpellError::Forbidden)
-        })
-        .await;
+        f.db.transaction()
+            .execute(async |trx| {
+                trx.insert_into("spell").values(spell("Crucio")).execute().await?;
+                Err::<(), _>(SpellError::Forbidden)
+            })
+            .await;
     assert!(matches!(result, Err(SpellError::Forbidden)));
     assert_eq!(count(&f.db, "spell").await, 3);
 }
@@ -165,6 +168,36 @@ pub async fn transaction_settings_follow_the_profile(f: &Fixture) {
     assert_eq!(count(&f.db, "spell").await, 4);
 }
 
+pub async fn a_closure_transaction_follows_the_settings_profile(f: &Fixture) {
+    let read_only =
+        f.db.transaction()
+            .set_isolation_level(IsolationLevel::Serializable)
+            .set_access_mode(AccessMode::ReadOnly)
+            .execute(async |trx| trx.insert_into("spell").values(spell("Lumos")).execute().await)
+            .await;
+    let snapshot =
+        f.db.transaction()
+            .set_isolation_level(IsolationLevel::Snapshot)
+            .execute(async |trx| trx.select_from("spell").select("id").execute().await)
+            .await;
+    if f.profile.transaction_settings {
+        // A read-only transaction refuses the write, and a level the database lacks fails the begin.
+        assert!(matches!(read_only, Err(Error::Database(_))));
+        assert!(matches!(snapshot, Err(Error::Database(_))));
+        assert_eq!(count(&f.db, "spell").await, 3);
+        f.db.transaction()
+            .set_isolation_level(IsolationLevel::RepeatableRead)
+            .set_access_mode(AccessMode::ReadWrite)
+            .execute(async |trx| trx.insert_into("spell").values(spell("Lumos")).execute().await)
+            .await
+            .unwrap();
+    } else {
+        read_only.unwrap();
+        snapshot.unwrap();
+    }
+    assert_eq!(count(&f.db, "spell").await, 4);
+}
+
 pub async fn a_dropped_uncommitted_transaction_is_rolled_back(f: &Fixture) {
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
@@ -182,7 +215,7 @@ pub async fn a_dropped_uncommitted_transaction_is_rolled_back(f: &Fixture) {
 pub async fn a_dropped_transaction_future_is_rolled_back(f: &Fixture) {
     let inserted = Cell::new(false);
     {
-        let future = f.db.transaction(async |trx| {
+        let future = f.db.transaction().execute(async |trx| {
             trx.insert_into("spell").values(spell("Lumos")).execute().await?;
             inserted.set(true);
             std::future::pending::<()>().await;
@@ -252,12 +285,13 @@ pub async fn a_failed_statement_aborts_the_transaction_where_the_database_says_s
 
 pub async fn a_closure_that_swallows_an_error_commits_only_where_the_transaction_survives(f: &Fixture) {
     let result =
-        f.db.transaction(async |trx| {
-            trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-            let _ = trx.insert_into("spell").values(spell("Patronus Charm")).execute().await;
-            Ok::<_, Error>(())
-        })
-        .await;
+        f.db.transaction()
+            .execute(async |trx| {
+                trx.insert_into("spell").values(spell("Lumos")).execute().await?;
+                let _ = trx.insert_into("spell").values(spell("Patronus Charm")).execute().await;
+                Ok::<_, Error>(())
+            })
+            .await;
     if f.profile.aborts_after_error {
         assert!(matches!(result, Err(Error::TransactionAborted)));
         assert_eq!(count(&f.db, "spell").await, 3);
@@ -270,14 +304,15 @@ pub async fn a_closure_that_swallows_an_error_commits_only_where_the_transaction
 pub async fn the_outer_db_inside_a_transaction_follows_the_connection_model(f: &Fixture) {
     let started = Instant::now();
     let outer =
-        f.db.transaction(async |trx| {
-            trx.insert_into("spell").values(spell("Lumos")).execute().await?;
-            // Kysely hangs here on SQLite; a single connection is held by the transaction.
-            let outer = f.db.select_from("spell").select_all().execute().await;
-            Ok::<_, Error>(outer)
-        })
-        .await
-        .unwrap();
+        f.db.transaction()
+            .execute(async |trx| {
+                trx.insert_into("spell").values(spell("Lumos")).execute().await?;
+                // Kysely hangs here on SQLite; a single connection is held by the transaction.
+                let outer = f.db.select_from("spell").select_all().execute().await;
+                Ok::<_, Error>(outer)
+            })
+            .await
+            .unwrap();
     if f.profile.single_connection {
         assert!(matches!(outer, Err(Error::ConnectionBusy)));
         assert!(started.elapsed() < Duration::from_secs(5));

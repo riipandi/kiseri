@@ -620,8 +620,11 @@ mod plugins {
     fn a_transaction_and_a_connection_keep_the_plugins() {
         let (db, log) = sqlite(wizards());
         let db = db.with_plugin(CamelCase::new());
-        let rows =
-            block_on(db.transaction(async |trx| trx.select_from("wizardHouse").select_all().execute().await)).unwrap();
+        let rows = block_on(
+            db.transaction()
+                .execute(async |trx| trx.select_from("wizardHouse").select_all().execute().await),
+        )
+        .unwrap();
         assert_eq!(rows[0].columns()[2], "houseId");
         let rows =
             block_on(db.connection(async |conn| conn.select_from("wizardHouse").select_all().execute().await)).unwrap();
@@ -822,7 +825,7 @@ mod logging {
     fn a_transaction_keeps_the_setting() {
         let db = sqlite(with_rows(vec![])).log_parameters(true);
         let events = capture(|| {
-            block_on(db.transaction(async |trx| {
+            block_on(db.transaction().execute(async |trx| {
                 trx.select_from("wizard")
                     .select_all()
                     .and_where("id", "=", 7)

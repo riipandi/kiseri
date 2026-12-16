@@ -154,14 +154,16 @@ async fn a_stale_statement_fails_a_transaction_once_and_then_works() -> Result<(
 
     let inside = fixture
         .db
-        .transaction(async |tx| tx.select_from("wizard").select_all().execute().await)
+        .transaction()
+        .execute(async |tx| tx.select_from("wizard").select_all().execute().await)
         .await;
     assert!(inside.is_err(), "the transaction is aborted by the stale statement");
 
     assert_eq!(query().execute().await?[0].columns().len(), 4);
     let again = fixture
         .db
-        .transaction(async |tx| tx.select_from("wizard").select_all().execute().await)
+        .transaction()
+        .execute(async |tx| tx.select_from("wizard").select_all().execute().await)
         .await?;
     assert_eq!(again.len(), 2);
     Ok(())

@@ -983,3 +983,75 @@ async fn a_merge_the_database_refuses_returns_its_error() {
         .await;
     assert!(matches!(result, Err(Error::Database(_))), "{result:?}");
 }
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn a_closure_transaction_reaches_the_database_with_its_isolation_level_and_access_mode() {
+    use kiseri::{AccessMode, IsolationLevel};
+
+    let fixture = Fixture::new().await;
+    let db = &fixture.db;
+    let show = async |trx: &mut kiseri::Transaction| {
+        let row = trx
+            .select_no_from(|eb| {
+                [
+                    eb.fn_()
+                        .call("current_setting", [eb.val("transaction_isolation")])
+                        .as_("isolation"),
+                    eb.fn_()
+                        .call("current_setting", [eb.val("transaction_read_only")])
+                        .as_("read_only"),
+                ]
+            })
+            .execute_take_first_or_throw()
+            .await?;
+        Ok::<_, Error>((row.get::<String>("isolation")?, row.get::<String>("read_only")?))
+    };
+
+    for (level, shown) in [
+        (IsolationLevel::ReadUncommitted, "read uncommitted"),
+        (IsolationLevel::ReadCommitted, "read committed"),
+        (IsolationLevel::RepeatableRead, "repeatable read"),
+        (IsolationLevel::Serializable, "serializable"),
+    ] {
+        let (isolation, _) = db.transaction().set_isolation_level(level).execute(show).await.unwrap();
+        assert_eq!(isolation, shown);
+    }
+    let (isolation, read_only) = db.transaction().execute(show).await.unwrap();
+    assert_eq!((isolation.as_str(), read_only.as_str()), ("read committed", "off"));
+
+    let (_, read_only) = db
+        .transaction()
+        .set_access_mode(AccessMode::ReadOnly)
+        .execute(show)
+        .await
+        .unwrap();
+    assert_eq!(read_only, "on");
+    let (_, read_only) = db
+        .transaction()
+        .set_access_mode(AccessMode::ReadWrite)
+        .execute(show)
+        .await
+        .unwrap();
+    assert_eq!(read_only, "off");
+
+    // A read-only transaction refuses a write, and Postgres has no `snapshot` level.
+    let write = db
+        .transaction()
+        .set_access_mode(AccessMode::ReadOnly)
+        .execute(async |trx| {
+            trx.insert_into("house")
+                .values([("id", 9.into()), ("name", "Beauxbatons".into())])
+                .execute()
+                .await
+        })
+        .await;
+    assert!(matches!(write, Err(Error::Database(_))), "{write:?}");
+    let snapshot = db
+        .transaction()
+        .set_isolation_level(IsolationLevel::Snapshot)
+        .execute(show)
+        .await;
+    assert!(matches!(snapshot, Err(Error::Database(_))), "{snapshot:?}");
+    assert_eq!(db.select_from("house").select("id").execute().await.unwrap().len(), 4);
+}

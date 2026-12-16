@@ -70,7 +70,9 @@ pub use query_creator::QueryCreator;
 pub use query_id::QueryId;
 pub use raw_builder::sql;
 pub use row::{FromRow, FromValue, Row, RowIndex};
-pub use transaction::{Connection, ControlledTransaction, ControlledTransactionBuilder, Transaction};
+pub use transaction::{
+    Connection, ControlledTransaction, ControlledTransactionBuilder, Transaction, TransactionBuilder,
+};
 pub use value::Value;
 
 /// Support for code that `#[derive(FromRow)]` generates; not part of the API.

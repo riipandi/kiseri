@@ -333,7 +333,8 @@ pub async fn plugins_rewrite_queries_and_rows(f: &Fixture) {
 
     // The plugins follow a transaction, and the original instance still has none.
     let renamed = camel
-        .transaction(async |trx| trx.select_from("wizard").select("firstName").limit(1).execute().await)
+        .transaction()
+        .execute(async |trx| trx.select_from("wizard").select("firstName").limit(1).execute().await)
         .await
         .unwrap();
     assert_eq!(renamed[0].columns(), ["firstName"]);

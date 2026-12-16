@@ -1,5 +1,5 @@
-//! Mirrors Kysely's `Transaction`, `ControlledTransaction`, and `ControlledTransactionBuilder` in
-//! `kysely.ts`, and its `connection()`.
+//! Mirrors Kysely's `Transaction`, `TransactionBuilder`, `ControlledTransaction`, and
+//! `ControlledTransactionBuilder` in `kysely.ts`, and its `connection()`.
 //!
 //! One guard owns the connection in every form, and a guard dropped before the transaction ends
 //! rolls it back: `Drop` cannot await, so the connection goes back to its driver, which rolls back
@@ -63,25 +63,17 @@ impl Deref for Connection {
 }
 
 impl crate::Kiseri {
-    /// Runs `callback` in a transaction: it commits when the callback returns `Ok` and rolls back
-    /// when it returns `Err`, and returns the callback's value or error. Errors from beginning or
-    /// committing convert into the callback's error type.
-    ///
-    /// The transaction holds one connection. On SQLite that is the only one, so a query on the
-    /// outer `Kiseri` inside the callback waits for it and returns
-    /// [`Error::ConnectionBusy`] after the driver's timeout (Kysely hangs forever there); on
-    /// Postgres it takes another pooled connection and is outside the transaction. A query whose
-    /// future is dropped mid-flight ends the transaction as aborted. Dropping the whole future
-    /// rolls back.
-    ///
-    /// The callback is an async closure, which Rust 1.85 and later accept:
+    /// Starts a transaction you run in a closure: set its isolation level and access mode on the
+    /// builder, then [`execute`](TransactionBuilder::execute) a closure on it. With no setting it
+    /// begins with the database's defaults.
     ///
     /// ```no_run
     /// # use kiseri::Kiseri;
     /// # use kiseri_sqlite::SqliteDialect;
     /// # async fn run(db: Kiseri) -> kiseri::Result<()> {
     /// let id = db
-    ///     .transaction(async |trx| {
+    ///     .transaction()
+    ///     .execute(async |trx| {
     ///         let harry = trx
     ///             .insert_into("wizard")
     ///             .values([("first_name", "Harry".into()), ("last_name", "Potter".into())])
@@ -98,31 +90,10 @@ impl crate::Kiseri {
     /// ```
     ///
     /// Since v0.1.0.
-    pub async fn transaction<F, T, E>(&self, callback: F) -> std::result::Result<T, E>
-    where
-        F: AsyncFnOnce(&mut Transaction) -> std::result::Result<T, E>,
-        E: From<Error>,
-    {
-        let pinned = Pinned::open(&self.context.driver, Some(TransactionSettings::default())).await?;
-        let _guard = PinnedGuard(Arc::clone(&pinned));
-        let mut transaction = Transaction {
-            creator: QueryCreator::new(self.context.pinned_to(&pinned)),
-        };
-        let strategy = self.context.cancel_strategy;
-        match callback(&mut transaction).await {
-            Ok(value) => match pinned.commit(strategy).await {
-                Ok(()) => Ok(value),
-                Err(error) => {
-                    if pinned.status() == Status::Active {
-                        let _ = pinned.rollback(strategy).await;
-                    }
-                    Err(error.into())
-                }
-            },
-            Err(error) => {
-                let _ = pinned.rollback(strategy).await;
-                Err(error)
-            }
+    pub fn transaction(&self) -> TransactionBuilder {
+        TransactionBuilder {
+            context: self.context.clone(),
+            settings: TransactionSettings::default(),
         }
     }
 
@@ -182,6 +153,88 @@ impl crate::Kiseri {
         let result = callback(&mut connection).await;
         pinned.close().await;
         result
+    }
+}
+
+/// Sets how a transaction in a closure starts (Kysely's `TransactionBuilder`). Made by
+/// [`Kiseri::transaction`](crate::Kiseri::transaction).
+///
+/// Since v0.1.0.
+pub struct TransactionBuilder {
+    context: QueryContext,
+    settings: TransactionSettings,
+}
+
+impl TransactionBuilder {
+    /// Sets the isolation level. SQLite ignores it.
+    ///
+    /// Since v0.1.0.
+    pub fn set_isolation_level(mut self, level: IsolationLevel) -> Self {
+        self.settings.isolation_level = Some(level);
+        self
+    }
+
+    /// Sets the access mode. SQLite ignores it.
+    ///
+    /// Since v0.1.0.
+    pub fn set_access_mode(mut self, mode: AccessMode) -> Self {
+        self.settings.access_mode = Some(mode);
+        self
+    }
+
+    /// Runs `callback` in a transaction: it commits when the callback returns `Ok` and rolls back
+    /// when it returns `Err`, and returns the callback's value or error. Errors from beginning or
+    /// committing convert into the callback's error type.
+    ///
+    /// The transaction holds one connection. On SQLite that is the only one, so a query on the
+    /// outer `Kiseri` inside the callback waits for it and returns
+    /// [`Error::ConnectionBusy`] after the driver's timeout (Kysely hangs forever there); on
+    /// Postgres it takes another pooled connection and is outside the transaction. A query whose
+    /// future is dropped mid-flight ends the transaction as aborted. Dropping the whole future
+    /// rolls back.
+    ///
+    /// The callback is an async closure, which Rust 1.85 and later accept:
+    ///
+    /// ```no_run
+    /// # use kiseri::{IsolationLevel, Kiseri};
+    /// # async fn run(db: Kiseri) -> kiseri::Result<()> {
+    /// let spells = db
+    ///     .transaction()
+    ///     .set_isolation_level(IsolationLevel::RepeatableRead)
+    ///     .execute(async |trx| trx.select_from("spell").select_all().execute().await)
+    ///     .await?;
+    /// # let _ = spells;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub async fn execute<F, T, E>(self, callback: F) -> std::result::Result<T, E>
+    where
+        F: AsyncFnOnce(&mut Transaction) -> std::result::Result<T, E>,
+        E: From<Error>,
+    {
+        let pinned = Pinned::open(&self.context.driver, Some(self.settings)).await?;
+        let _guard = PinnedGuard(Arc::clone(&pinned));
+        let mut transaction = Transaction {
+            creator: QueryCreator::new(self.context.pinned_to(&pinned)),
+        };
+        let strategy = self.context.cancel_strategy;
+        match callback(&mut transaction).await {
+            Ok(value) => match pinned.commit(strategy).await {
+                Ok(()) => Ok(value),
+                Err(error) => {
+                    if pinned.status() == Status::Active {
+                        let _ = pinned.rollback(strategy).await;
+                    }
+                    Err(error.into())
+                }
+            },
+            Err(error) => {
+                let _ = pinned.rollback(strategy).await;
+                Err(error)
+            }
+        }
     }
 }
 
