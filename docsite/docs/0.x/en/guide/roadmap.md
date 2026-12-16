@@ -14,4 +14,19 @@ The order is the order of work, and each step builds on the one before it. Steps
 5. **A wider query surface.** Done, unreleased. Joins with several conditions and lateral joins, functions, aggregates, window functions and `case`, set operations, common table expressions, `on_conflict`, JSON paths and helpers, `merge_into` on Postgres, and [plugins](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). See the [query builder](/guide/query-builder) and [limitations](/guide/limitations).
 6. **An optional typed layer.** Done, unreleased. `#[derive(Table)]` gives table and column handles that check a filter's value type and a join, `New` and `Patch` structs for inserts and updates, and `kiseri schema:generate` writes the structs from your database. The untyped builder stays complete on its own. See [typed queries](/guide/typed-queries) and [schema commands](/guide/cli/schema).
 
+## Database support
+
+v0.1.0 ships SQLite and Postgres. More databases follow, one release at a time:
+
+| Release | Databases |
+| --- | --- |
+| v0.2.0 | Turso, libSQL |
+| v0.3.0 | MySQL, MariaDB |
+| v0.4.0 | DuckDB |
+| v0.5.0 | MSSQL |
+| v0.6.0 | ClickHouse |
+| v0.7.0 | Neon |
+
+These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
+
 Follow progress in the [repository](https://github.com/riipandi/kiseri) and the [release notes](/releases).

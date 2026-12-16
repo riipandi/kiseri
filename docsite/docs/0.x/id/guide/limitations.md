@@ -20,14 +20,14 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | --- | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, dan 19 | `merge_into` dengan `returning`, `when_not_matched_by_source`, dan `merge_action()` butuh 17. Lihat [versi Postgres](/guide/drivers/official/postgres#supported-versions) |
 | SQLite | Tidak ditetapkan. Driver membundel 3.55.0 | 3.55.0, build bawaan | `rusqlite` membangun SQLite ke dalam binary-mu, jadi library sistem tidak berpengaruh. Beberapa clause butuh SQLite yang lebih baru kalau kamu mengompilasi dengan driver lain. Lihat [versi SQLite](/guide/drivers/official/sqlite#supported-versions) |
-| Turso | Tidak ditetapkan | Tidak ada: crate belum punya API | Lihat [Turso dan libSQL](/guide/drivers/official/turso#supported-versions) |
-| libSQL | Tidak ditetapkan | Tidak ada: crate belum punya API | Halaman yang sama: belum ada versi engine atau server yang dipilih |
+| Turso | Tidak ditetapkan | Tidak ada: crate belum punya API | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
+| libSQL | Tidak ditetapkan | Tidak ada: crate belum punya API | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite dan PostgreSQL.** Crate driver Turso dan libSQL belum punya API, dan tidak ada dialect MySQL atau MSSQL.
+- **Hanya SQLite dan PostgreSQL.** Crate driver Turso dan libSQL belum punya API (direncanakan untuk v0.2.0), dan MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Beberapa type Postgres tidak bisa di-decode.** Kolom dengan type yang tidak bisa dipegang `Value`, seperti array, interval, atau alamat jaringan, membuat row gagal dengan `Error::Decode`. Teks tidak bisa di-bind ke kolom `numeric`. Lihat [Decoding nilai](/guide/drivers/official/postgres#decoding-values).
 

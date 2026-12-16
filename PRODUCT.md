@@ -22,4 +22,4 @@ Kiseri is a runtime-agnostic, database-agnostic SQL query builder for Rust: you 
 
 - An ORM: relations, change tracking, and model lifecycles.
 - Compile-time checking of handwritten SQL strings (SQLx's `query!` already does this well).
-- Database servers other than SQLite, Turso, and Postgres until those three are complete.
+- Databases beyond SQLite and Postgres in v0.1.0. Turso and libSQL follow in v0.2.0, then MySQL and MariaDB (v0.3.0), DuckDB (v0.4.0), MSSQL (v0.5.0), ClickHouse (v0.6.0), and Neon (v0.7.0).

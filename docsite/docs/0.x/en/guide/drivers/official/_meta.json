@@ -1,5 +1,52 @@
 [
-  { "type": "file", "name": "sqlite", "label": "SQLite" },
-  { "type": "file", "name": "postgres", "label": "Postgres" },
-  { "type": "file", "name": "turso", "label": "Turso and libSQL" }
+  {
+    "type": "file",
+    "name": "sqlite",
+    "label": "SQLite"
+  },
+  {
+    "type": "file",
+    "name": "postgres",
+    "label": "Postgres"
+  },
+  {
+    "type": "file",
+    "name": "turso",
+    "label": "Turso"
+  },
+  {
+    "type": "file",
+    "name": "libsql",
+    "label": "libSQL"
+  },
+  {
+    "type": "file",
+    "name": "mysql",
+    "label": "MySQL"
+  },
+  {
+    "type": "file",
+    "name": "mariadb",
+    "label": "MariaDB"
+  },
+  {
+    "type": "file",
+    "name": "duckdb",
+    "label": "DuckDB"
+  },
+  {
+    "type": "file",
+    "name": "mssql",
+    "label": "MSSQL"
+  },
+  {
+    "type": "file",
+    "name": "clickhouse",
+    "label": "ClickHouse"
+  },
+  {
+    "type": "file",
+    "name": "neon",
+    "label": "Neon"
+  }
 ]

@@ -14,4 +14,19 @@ Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah 
 5. **Permukaan query yang lebih luas.** Selesai, belum dirilis. Join dengan beberapa kondisi dan lateral join, function, aggregate, window function dan `case`, set operation, common table expression, `on_conflict`, JSON path dan helper, `merge_into` di Postgres, dan [plugin](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). Lihat [query builder](/guide/query-builder) dan [batasan](/guide/limitations).
 6. **Lapisan bertype yang opsional.** Selesai, belum dirilis. `#[derive(Table)]` memberi handle tabel dan kolom yang memeriksa type nilai filter dan join, struct `New` dan `Patch` untuk insert dan update, dan `kiseri schema:generate` menulis struct dari databasemu. Query builder tanpa type tetap lengkap dengan sendirinya. Lihat [typed query](/guide/typed-queries) dan [perintah schema](/guide/cli/schema).
 
+## Dukungan database {#database-support}
+
+v0.1.0 mendukung SQLite dan Postgres. Database lain menyusul, satu rilis demi satu rilis:
+
+| Rilis | Database |
+| --- | --- |
+| v0.2.0 | Turso, libSQL |
+| v0.3.0 | MySQL, MariaDB |
+| v0.4.0 | DuckDB |
+| v0.5.0 | MSSQL |
+| v0.6.0 | ClickHouse |
+| v0.7.0 | Neon |
+
+Ini target, bukan janji: tiap driver diriset dulu sebelum dibangun, dan hasil risetnya bisa menggeser jadwalnya.
+
 Ikuti perkembangannya di [repositori](https://github.com/riipandi/kiseri) dan [catatan rilis](/releases).

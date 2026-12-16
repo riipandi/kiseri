@@ -13,8 +13,8 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)` or `Pos
 | --- | --- | --- | --- |
 | SQLite | `kiseri-sqlite` | `rusqlite`, with bundled SQLite | Works |
 | Postgres | `kiseri-postgres` | `tokio-postgres`, on tokio or smol or a runtime of yours | Works |
-| Turso (embedded) | `kiseri-turso` | `turso` | Planned: no API yet |
-| Turso Cloud (remote) | `kiseri-libsql` | `libsql` | Planned: no API yet |
+| Turso (embedded) | `kiseri-turso` | `turso` | Planned for v0.2.0: no API yet |
+| Turso Cloud (remote) | `kiseri-libsql` | `libsql` | Planned for v0.2.0: no API yet |
 
 :::warning Unreleased
 Both drivers work in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
@@ -27,7 +27,7 @@ Both drivers work in the repository. Nothing is released yet, and names can chan
 | [Official drivers](/guide/drivers/official) | You want to pick a driver, or compare the ones that ship with Kiseri |
 | [SQLite](/guide/drivers/official/sqlite) | You open a file or an in-memory database, and want to know how values are stored |
 | [Postgres](/guide/drivers/official/postgres) | You connect to a server, choose a runtime and pool settings, or turn on TLS |
-| [Turso and libSQL](/guide/drivers/official/turso) | You wonder when those two arrive |
+| [Turso](/guide/drivers/official/turso) and [libSQL](/guide/drivers/official/libsql) | You wonder when those two arrive |
 | [Building your driver](/guide/drivers/building) | You write a driver and a dialect for a database that has none |
 
 ## Compile-only use without the driver

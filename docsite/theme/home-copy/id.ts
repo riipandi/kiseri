@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Netral soal database',
-        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite dan Postgres sudah jalan; Turso dan libSQL menyusul.',
+        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite dan Postgres sudah jalan; Turso dan libSQL menyusul di v0.2.0.',
         links: [{ text: 'Satu query, dua dialect', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {
@@ -90,7 +90,7 @@ export const copy = {
       { tag: 'Jalan', live: true, text: 'Schema builder dan migration', href: '/guide/migrations' },
       { tag: 'Jalan', live: true, text: 'Typed query: table handle, struct insert dan update, serta schema:generate', href: '/guide/typed-queries' },
       { tag: 'Jalan', live: true, text: 'Perintah kiseri', href: '/guide/cli' },
-      { tag: 'Direncanakan', live: false, text: 'Driver Turso dan libSQL', href: '/guide/roadmap' },
+      { tag: 'Direncanakan', live: false, text: 'Driver Turso dan libSQL, v0.2.0', href: '/guide/roadmap' },
       { tag: 'Batasan', live: false, text: 'Apa yang belum bisa dilakukan Kiseri, dan kompromi yang sengaja diambil', href: '/guide/limitations' },
     ],
     stepsTitle: 'Jalankan contoh dalam semenit',
