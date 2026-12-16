@@ -1,9 +1,15 @@
-import { useFrontmatter, useI18n, usePage, withBase } from '@rspress/core/runtime';
+import { useI18n, withBase } from '@rspress/core/runtime';
+import type { CSSProperties } from 'react';
 import { Link } from '@rspress/core/theme-original';
 import { useLocalePath } from './localePath';
-import { useSiteNav } from './siteNav';
+import { useHasSidebar, useSiteNav, type NavSection } from './siteNav';
 
 const repo = 'https://github.com/riipandi/kiseri';
+
+// A section with this many links or more flows into two columns over two tracks, so its height matches the
+// others. The links are still the sidebar's; only the layout depends on how many there are.
+const LONG_SECTION = 7;
+const isLong = (section: NavSection) => section.links.length >= LONG_SECTION;
 
 function Brand({ tagline }: { tagline?: boolean }) {
   const t = useI18n();
@@ -38,10 +44,8 @@ function Legal() {
 // and get the columns, one per section of the guide's sidebar. Both read their links from `useSiteNav`.
 export function SiteFooter() {
   const t = useI18n();
-  const { page } = usePage();
-  const { frontmatter } = useFrontmatter();
   const { primary, sections, extra, github } = useSiteNav();
-  const slim = page.pageType === 'doc' && frontmatter?.sidebar !== false;
+  const slim = useHasSidebar();
   const githubLink = github ? (
     <a href={github} target="_blank" rel="noopener noreferrer">
       {t('footerGithub')}
@@ -81,9 +85,9 @@ export function SiteFooter() {
             {githubLink ? <li>{githubLink}</li> : null}
           </ul>
         </div>
-        <nav className="k-sitefooter__cols" aria-label={t('footerNav')}>
+        <nav className="k-sitefooter__cols" aria-label={t('footerNav')} style={{ '--k-cols': sections.length + sections.filter(isLong).length } as CSSProperties}>
           {sections.map((section) => (
-            <div key={section.title} className="k-sitefooter__col">
+            <div key={section.title} className={isLong(section) ? 'k-sitefooter__col k-sitefooter__col--long' : 'k-sitefooter__col'}>
               <h2>{section.title}</h2>
               <ul>
                 {section.links.map((item) => (

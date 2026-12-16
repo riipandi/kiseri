@@ -1,13 +1,13 @@
 import { matchNavbar, useI18n, useLocation } from '@rspress/core/runtime';
 import { IconClose, IconSmallMenu, Link, SvgWrapper } from '@rspress/core/theme-original';
 import { useEffect, useId, useRef, useState } from 'react';
+import { ThemeOptions } from './DisplaySettings';
 import { GithubLink } from './GithubLink';
 import { useLangItems } from './LangSwitcher';
 import { useSiteNav } from './siteNav';
-import { SwitchAppearance } from './SwitchAppearance';
 
 // Below 769px the header keeps the logo, the search, and this button. The panel groups what the wide header
-// shows inline (the links, the language, the theme, GitHub), each group under a label. It closes on
+// shows inline (the links, the language, the theme, GitHub; the layout choice is for wide screens only), each group under a label. It closes on
 // navigation, on Escape (focus returns to the button), when focus leaves it, and when the window grows past the
 // breakpoint.
 export function MobileMenu() {
@@ -84,10 +84,9 @@ export function MobileMenu() {
           </section>
         ) : null}
         <section aria-labelledby={`${panelId}-look`}>
-          <h2 id={`${panelId}-look`}>{t('menuAppearance')}</h2>
-          <div className="k-mobile-menu__row">
-            <span>{t('menuTheme')}</span>
-            <SwitchAppearance />
+          <h2 id={`${panelId}-look`}>{t('displayTheme')}</h2>
+          <div role="group" aria-labelledby={`${panelId}-look`} className="k-mobile-menu__choices">
+            <ThemeOptions variant="toggle" />
           </div>
         </section>
         <section aria-labelledby={`${panelId}-links`}>

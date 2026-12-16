@@ -1,9 +1,16 @@
 import { defineConfig } from '@rspress/core';
 import { transformerCompatibleMetaHighlight } from '@rspress/core/shiki-transformers';
 import { releaseSections } from './release-sections';
+import { englishOnlyPages } from './english-only';
+import englishOnly from './english-only.json' with { type: 'json' };
 
 const origin = 'https://riipandi.github.io';
 const base = '/kiseri/';
+const version = { default: '0.x', versions: ['0.x'] };
+const locales = [
+  { lang: 'en', label: 'English' },
+  { lang: 'id', label: 'Bahasa Indonesia' },
+];
 const description =
   'A runtime-agnostic, database-agnostic SQL query builder for Rust. You build queries with method chains, Kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.';
 const descriptionId =
@@ -13,7 +20,7 @@ export default defineConfig({
   builderConfig: {
     html: {
       // Sets the stored width layout (compact or wide) before the first paint, so the page never flashes
-      // between the two. Injected through the bundler so the dev server runs it too. theme/WidthToggle.tsx
+      // between the two. Injected through the bundler so the dev server runs it too. theme/DisplaySettings.tsx
       // owns the key and the attribute.
       tags: [
         {
@@ -31,12 +38,10 @@ export default defineConfig({
   // The site is served under the repository name on GitHub Pages; the origin makes the sitemap absolute.
   siteOrigin: origin,
   base,
-  multiVersion: { default: '0.x', versions: ['0.x'] },
+  multiVersion: version,
   lang: 'en',
-  locales: [
-    { lang: 'en', label: 'English', description },
-    { lang: 'id', label: 'Bahasa Indonesia', description: descriptionId },
-  ],
+  locales: locales.map((locale) => ({ ...locale, description: locale.lang === 'en' ? description : descriptionId })),
+  plugins: [englishOnlyPages({ files: englishOnly, lang: 'en', locales: locales.map((l) => l.lang), versions: version.versions, defaultVersion: version.default })],
   // A URL opens the language it names; the language switcher is the only way to change it.
   route: { localeRedirect: 'never' },
   icon: '/favicon.svg',

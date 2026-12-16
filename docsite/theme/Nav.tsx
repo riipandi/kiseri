@@ -1,18 +1,17 @@
 import { matchNavbar, useI18n, useLocation } from '@rspress/core/runtime';
 import { Link, NavTitle, Search } from '@rspress/core/theme-original';
+import { DisplaySettings } from './DisplaySettings';
 import { GithubLink } from './GithubLink';
 import { LangSwitcher } from './LangSwitcher';
 import { MobileMenu } from './MobileMenu';
 import { useSiteNav } from './siteNav';
-import { SwitchAppearance } from './SwitchAppearance';
 import { VersionSwitcher } from './VersionSwitcher';
-import { WidthToggle } from './WidthToggle';
 
 // The header, in the order a reader uses it: the brand and the primary links on the left, then the search
-// and one group of tools (language, width, theme, GitHub). It replaces Rspress's `Nav`, which puts the
+// and one group of tools (language, display settings, GitHub). It replaces Rspress's `Nav`, which puts the
 // language and the links on the right in one row, hides the tools under a hover menu below 1281px, and
-// cannot be reached by keyboard in places. The slots Rspress passes (before and after the title and the
-// menu) are not used: the structure here is fixed. `.rp-nav` keeps Rspress's sticky bar and its variables.
+// draws a theme switch that is an unnamed `div`. The slots Rspress passes (before and after the title and
+// the menu) are not used: the structure here is fixed. `.rp-nav` keeps Rspress's sticky bar and variables.
 export function Nav() {
   const t = useI18n();
   const { pathname } = useLocation();
@@ -35,8 +34,7 @@ export function Nav() {
         <Search />
         <div className="k-nav__tools">
           <LangSwitcher />
-          <WidthToggle />
-          <SwitchAppearance />
+          <DisplaySettings />
           <GithubLink className="k-icon-button" />
         </div>
         <MobileMenu />

@@ -136,9 +136,41 @@
     "en": "Kiseri on GitHub",
     "id": "Kiseri di GitHub"
   },
-  "themeToggle": {
-    "en": "Toggle light and dark theme",
-    "id": "Ganti tema terang atau gelap"
+  "displaySettings": {
+    "en": "Display settings",
+    "id": "Pengaturan tampilan"
+  },
+  "displayTheme": {
+    "en": "Theme",
+    "id": "Tema"
+  },
+  "themeLight": {
+    "en": "Light",
+    "id": "Terang"
+  },
+  "themeDark": {
+    "en": "Dark",
+    "id": "Gelap"
+  },
+  "themeSystem": {
+    "en": "System",
+    "id": "Sistem"
+  },
+  "displayLayout": {
+    "en": "Layout",
+    "id": "Tata letak"
+  },
+  "layoutNarrow": {
+    "en": "Narrow",
+    "id": "Sempit"
+  },
+  "layoutWide": {
+    "en": "Wide",
+    "id": "Lebar"
+  },
+  "untranslatedNotice": {
+    "en": "This page is not available in English, so it is shown in the language it was written in.",
+    "id": "Halaman ini belum tersedia dalam bahasa Indonesia, jadi ditampilkan dalam bahasa Inggris."
   },
   "menuOpen": {
     "en": "Open menu",
@@ -152,21 +184,9 @@
     "en": "Navigate",
     "id": "Navigasi"
   },
-  "menuAppearance": {
-    "en": "Appearance",
-    "id": "Tampilan"
-  },
-  "menuTheme": {
-    "en": "Theme",
-    "id": "Tema"
-  },
   "menuLinks": {
     "en": "Links",
     "id": "Tautan"
-  },
-  "widthToggle": {
-    "en": "Wide layout",
-    "id": "Tata letak lebar"
   },
   "flowTitle": {
     "en": "How a query runs",

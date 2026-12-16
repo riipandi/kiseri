@@ -28,7 +28,7 @@
   padding-inline: 0 var(--k-pad);
 }
 
-.rp-doc > .release {
+.rp-doc .release {
   display: grid;
   grid-template-columns: 10.5rem minmax(0, 1fr);
   column-gap: 3rem;
@@ -188,7 +188,7 @@
 }
 
 @media (width <= 768px) {
-  .rp-doc > .release {
+  .rp-doc .release {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 1.25rem;
     padding: 2rem 0;

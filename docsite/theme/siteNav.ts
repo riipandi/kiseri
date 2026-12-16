@@ -1,4 +1,4 @@
-import { useLocaleSiteData, useNav, useSite } from '@rspress/core/runtime';
+import { useFrontmatter, useLocaleSiteData, useNav, usePage, useSite } from '@rspress/core/runtime';
 
 export interface NavLink {
   text: string;
@@ -55,4 +55,12 @@ export function useSiteNav() {
     extra: nav.filter((item) => !linked.has(item.link)),
     github: typeof github === 'string' ? github : undefined,
   };
+}
+
+// A page with the docs sidebar: the guide pages. The release notes (`sidebar: false`), the home page, and the
+// 404 page are not. The wide layout and the slim footer apply to these pages only.
+export function useHasSidebar() {
+  const { page } = usePage();
+  const { frontmatter } = useFrontmatter();
+  return page.pageType === 'doc' && frontmatter?.sidebar !== false;
 }

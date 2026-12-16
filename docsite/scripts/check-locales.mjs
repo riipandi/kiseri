@@ -1,5 +1,7 @@
 // Fails when the English and Indonesian docs drift apart: a page in one language only, a code block
 // that differs, a sidebar entry that differs beyond its label, or home-copy modules with other shapes.
+// A page listed in `english-only.json` is the exception: it exists in English only, and the theme serves it under
+// the other language's route (`english-only.ts`), so the check fails if the other language has a copy of it.
 // No dependency; run from anywhere: `node docsite/scripts/check-locales.mjs`.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,18 +39,24 @@ const fences = (text) => {
 const skeleton = (value) =>
   JSON.stringify(value, (key, v) => (['label', 'text', 'activeMatch'].includes(key) ? undefined : v));
 
+const englishOnly = JSON.parse(fs.readFileSync(path.join(root, 'english-only.json'), 'utf8'));
+
 const docsDir = path.join(root, 'docs');
 for (const version of fs.readdirSync(docsDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
   const en = path.join(docsDir, version.name, 'en');
   const id = path.join(docsDir, version.name, 'id');
   const enFiles = fs.existsSync(en) ? walk(en) : [];
   const idFiles = fs.existsSync(id) ? walk(id) : [];
-  for (const file of enFiles) if (!idFiles.includes(file)) fail(`${version.name}: ${file} has no Indonesian page`);
+  for (const file of fs.existsSync(en) ? englishOnly : []) {
+    if (!enFiles.includes(file)) fail(`${version.name}: english-only.json lists ${file}, which has no English page`);
+    if (idFiles.includes(file)) fail(`${version.name}: ${file} is English only (english-only.json) but has an Indonesian copy; delete it, or take it off the list`);
+  }
+  for (const file of enFiles) if (!idFiles.includes(file) && !englishOnly.includes(file)) fail(`${version.name}: ${file} has no Indonesian page`);
   for (const file of idFiles) if (!enFiles.includes(file)) fail(`${version.name}: ${file} has no English page`);
   for (const file of enFiles.filter((f) => idFiles.includes(f))) {
     const enText = fs.readFileSync(path.join(en, file), 'utf8');
     const idText = fs.readFileSync(path.join(id, file), 'utf8');
-    if (/\.mdx?$/.test(file) && file !== 'releases.md') {
+    if (/\.mdx?$/.test(file)) {
       const a = fences(enText);
       const b = fences(idText);
       if (a.length !== b.length) fail(`${version.name}/${file}: ${a.length} code blocks in English, ${b.length} in Indonesian`);

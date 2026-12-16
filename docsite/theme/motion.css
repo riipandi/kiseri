@@ -21,32 +21,22 @@
     transition: border-color var(--k-dur) ease, background-color var(--k-dur) ease;
   }
 
-  html.k-motion header.rp-nav .rp-search-button:hover {
-    background-color: var(--rp-c-bg-mute);
-  }
-
   html.k-motion header.rp-nav .rp-search-button:focus-visible {
     border-color: var(--k-focus);
   }
 
   /* Icon buttons and the version pill: a hover background, and a small press on the icon buttons. */
-  html.k-motion .rp-switch-appearance,
   html.k-motion .k-icon-button,
-  html.k-motion .k-width-toggle,
+  html.k-motion .k-display .k-dropdown__button,
   html.k-motion .k-lang .k-dropdown__button,
   html.k-motion .k-version .k-dropdown__button {
     transition: background-color var(--k-dur) ease, color var(--k-dur) ease, transform var(--k-dur-fast) var(--k-ease-out);
   }
 
-  html.k-motion .rp-switch-appearance:active,
   html.k-motion .k-icon-button:active,
-  html.k-motion .k-width-toggle:active {
+  html.k-motion .k-display .k-dropdown__button:active,
+  html.k-motion .k-lang .k-dropdown__button:active {
     transform: scale(0.95);
-  }
-
-  /* The width toggle's two icons cross-fade, the incoming one growing in from slightly small. */
-  html.k-motion .k-width-toggle > svg {
-    transition: opacity var(--k-dur-slow) var(--k-ease-out), transform var(--k-dur-slow) var(--k-ease-out);
   }
 
   /* Dropdowns (language, version): the list fades in and settles 4px down; the chevron turns. */
@@ -58,8 +48,9 @@
     animation: k-dropdown-in var(--k-dur-slow) var(--k-ease-out) both;
   }
 
-  html.k-motion .k-dropdown__item {
-    transition: background-color var(--k-dur) ease;
+  html.k-motion .k-dropdown__item,
+  html.k-motion .k-choice {
+    transition: background-color var(--k-dur) ease, color var(--k-dur) ease;
   }
 
   html.k-motion .k-mobile-menu__panel:not([hidden]) {

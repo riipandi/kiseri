@@ -63,7 +63,7 @@ The docsite (`docsite/`, Rspress 2.2.0) is English only. After this plan, the la
 | L1 | Languages | English and Indonesian |
 | L2 | Default language | English, without a URL prefix |
 | O1 | Browser-language redirect | `route.localeRedirect: 'never'` (P2) |
-| O2 | Release notes in Indonesian | A short Indonesian page that links to the English release notes (P4) |
+| O2 | Release notes in Indonesian | A short Indonesian page that links to the English release notes (P4). Changed by the owner on 2026-12-17: `/id/releases` shows the full English page under an Indonesian notice (`docsite/english-only.json`) |
 | O3 | Coverage | Every page in this plan (P5) |
 
 The owner decided O1 to O3 on 2026-12-16 and gave the go-ahead for Phases 1 to 7 on 2026-12-17.
@@ -90,7 +90,7 @@ The owner decided O1 to O3 on 2026-12-16 and gave the go-ahead for Phases 1 to 7
     - Identifiers, commands, crate names, config keys, and error text the program prints.
     - The footer's copyright and license line (`theme/SiteFooter.tsx`), which stays the same legal text in both languages.
     - The Contributing page: `id/guide/contributing.mdx` renders the same English `CONTRIBUTING.md`, with one Indonesian sentence above it saying the guide is in English.
-  - **Release notes.** Decided as O2: `id/releases.md` is a short Indonesian page that links to the English release notes, which stay the single source `release.yml` reads.
+  - **Release notes.** Decided as O2: `id/releases.md` was a short Indonesian page that linked to the English release notes. Changed on 2026-12-17: there is no `id/releases.md`; `/id/releases` is the English file served under an Indonesian notice, still the single source `release.yml` reads.
   - **Wording.** Indonesian follows the `clarity` skill's `references/indonesian.md`. Terms a Rust developer reads as code stay English: query builder, driver, dialect, migration, seed, plugin, stream, row, placeholder, runtime. "Kiseri" keeps its capital K.
 - **P5. Coverage.** Decided as O3: every page at once, so the Indonesian switcher never leads to a 404 and the parity check holds from the first deploy.
 - **P6. Parity is checked in CI, not by memory.**
