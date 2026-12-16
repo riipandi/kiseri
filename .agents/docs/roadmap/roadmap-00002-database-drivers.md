@@ -1,0 +1,87 @@
+---
+status: living
+created: 2026-12-16T20:04:00+07:00
+updated: 2026-12-16T20:04:00+07:00
+references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, roadmap-00001-port-phases.md
+---
+
+# Roadmap: more database drivers
+
+> Databases the owner wants Kiseri to support after the ones it ships today (SQLite, Postgres) and the planned ones (Turso, libSQL, roadmap-00001). Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
+
+## Status
+
+| ID | Entry | Status | Where | Updated |
+| --- | --- | --- | --- | --- |
+| DR-1 | Neon | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
+| DR-2 | DuckDB | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
+| DR-3 | ClickHouse | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
+| DR-4 | MariaDB | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
+| DR-5 | MySQL | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
+| DR-6 | MSSQL | parked (unlock: research done and the owner picks it) | this file | 2026-12-16 |
+
+## What every entry builds on
+
+A database in Kiseri is a `Dialect` (compiler, adapter, introspector) and a `Driver`, in a crate of its own (`kiseri-sqlite`, `kiseri-postgres`). The Postgres driver already takes a TLS connector through the `tls` feature and `PostgresDriverBuilder::tls` (`crates/kiseri-postgres/Cargo.toml:46-49`, roadmap-00001 RI-4). A new crate, a new dependency, and a new dialect are each ask-first (`AGENTS.md`), so every entry below goes through a plan.
+
+## Postgres-compatible
+
+### DR-1: Neon
+
+- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+
+Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guides/rust>. Likely `kiseri-postgres` with its `tls` feature plus a docs page and a test against Neon, not a new crate (unverified).
+
+**Unlock:** research done and the owner picks it.
+**First move:** research which crates Neon's Rust guide uses, whether its pooled endpoint limits the prepared statements `kiseri-postgres` caches, and whether its serverless HTTP or WebSocket driver matters.
+
+## Embedded and analytical
+
+### DR-2: DuckDB
+
+- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+
+An embedded analytical database; the owner's reference is <https://duckdb.org/docs/2.0/clients/rust/overview>.
+
+**Unlock:** research done and the owner picks it.
+**First move:** research the `duckdb` crate (version, license, sync or async, how close it is to rusqlite, build cost), its SQL dialect against the SQLite and Postgres compilers, and whether a Kysely DuckDB dialect exists to follow.
+
+### DR-3: ClickHouse
+
+- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+
+A column-oriented analytical server; the owner's reference is <https://clickhouse.com/docs/integrations/language-clients/rust>.
+
+**Unlock:** research done and the owner picks it.
+**First move:** research the `clickhouse` crate (version, license, runtime, how it binds parameters and rows) and how far Kiseri's builder fits a database without transactions or `returning`.
+
+## MySQL family
+
+### DR-4: MariaDB
+
+- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+
+The owner's reference is <https://mariadb.com/docs/connectors/other/mariadb-rust-connector-guide>. Likely shares the MySQL driver (DR-5) with dialect differences (unverified).
+
+**Unlock:** research done and the owner picks it; probably after DR-5.
+**First move:** research which crate the guide uses and the dialect differences from MySQL that a compiler must handle.
+
+### DR-5: MySQL
+
+- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+
+The owner asked for research first, with SQLx as the reference (`research/sqlx.md` holds the existing SQLx notes). Kysely ships a MySQL dialect to follow for the compiler (`research/kysely.md` names the pinned commit).
+
+**Unlock:** research done and the owner picks it.
+**First move:** compare the Rust MySQL crates (SQLx's MySQL driver, `mysql_async`, others), using SQLx's source at a tagged version for placeholders, insert ids, affected rows, streaming, and transactions, and read Kysely's MySQL dialect.
+
+## SQL Server
+
+### DR-6: MSSQL
+
+- status: parked (unlock: research done and the owner picks it) · updated 2026-12-16
+
+The owner's references are the SQLx discussion <https://github.com/transact-rs/sqlx/discussions/1616>, <https://github.com/tiberius-rs/tiberius>, and <https://github.com/microsoft/mssql-rs>. The organisation names in the first two links are as the owner gave them; the research confirms where they resolve. Kysely ships an MSSQL dialect to follow for the compiler.
+
+**Unlock:** research done and the owner picks it.
+**First move:** research the maintenance, license, runtime coupling, and TLS of the candidate crates, and read Kysely's MSSQL dialect.
