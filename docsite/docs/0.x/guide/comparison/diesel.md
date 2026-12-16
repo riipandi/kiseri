@@ -20,7 +20,7 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 | Compile-time checking | None in the untyped builder. An optional typed layer is planned | The compiler checks queries and result types against your schema |
 | Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | `#[derive(MultiConnection)]` makes an enum of connections to different databases. Otherwise the backend is a type |
 | Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | `sql_query`, with values bound through `bind` |
-| The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. Plugins that rewrite it before it compiles are planned | Extended through traits, including third-party backends |
+| The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. [Plugins](/guide/plugins) rewrite it before it compiles | Extended through traits, including third-party backends |
 
 ## Running queries
 

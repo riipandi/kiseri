@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-16T05:00:00+07:00
+updated: 2026-12-16T09:30:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -29,7 +29,9 @@ phases:
       note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds ExpressionBuilder::ref_json(column, JsonOp), JsonOp (Arrow, ArrowText, ArrowPath, ArrowTextPath), JsonPathBuilder (key, at, at_from_end, as_; IntoReference, IntoOperand, From for Expression), Expression::to_operation_node (owner pick, mirrors Kysely's toOperationNode), the nodes JsonReferenceNode, JsonTraversal, JsonPathNode, JsonPathLegNode, JsonPathLegKind, and JsonOperatorChainNode, DefaultQueryCompiler::sanitize_json_path_member (escapes the quote, double quote, and backslash in every compiler), Clause::JsonPath (the Postgres compiler refuses the path forms), and kiseri_postgres::helpers and kiseri_sqlite::helpers (json_array_from, json_object_from, json_build_object); K93 and K94. Ported 16 json-traversal cases (plus own); no conformance case, because the helpers live in the dialect crates, so each driver has its own tests (6 more SQLite-only and 5 more Postgres-only). The SQLite json_array_from and json_object_from return Result<Expression>; keys are bound, not written; no standalone json path, no at(last), and no closure order_by (open questions to the owner)."
     - id: 7
       title: The plugin trait and the built-in plugins
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds kiseri::plugin with Plugin (transform_query and transform_result, both defaulting to the identity, synchronous, &self), WithSchema, CamelCase (upper_case, underscore_before_digits, underscore_between_uppercase_letters, maintain_nested_object_keys), DeduplicateJoins, and ParseJsonResults (feature json); Kiseri::with_plugin, with_schema, and without_plugins (each takes &self and returns a new instance); Display for QueryId (RI-5, roadmap entry landed); the crate-private select_query_children, insert_query_children, update_query_children, and delete_query_children in the transformer module; K95 to K99. Plugins run in QueryContext::compile and, for results, in QueryContext::run and each stream chunk; the introspector and the migrator's own table statements run with no plugins. Ported 16 with-schema, 4 deduplicate-joins, and 4 camel-case cases (plus 7 own), 9 executor tests, 1 conformance case (99 now), 1 SQLite-only test. Open questions to the owner: the root-node kind is not checked (an error needs a new Error variant); CamelCase and ParseJsonResults carry Kysely's options only in part."
+
     - id: 8
       title: Merge into (Postgres)
       status: pending

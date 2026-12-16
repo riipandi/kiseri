@@ -39,6 +39,11 @@ impl Row {
         Self { columns, values }
     }
 
+    /// Takes the shared column list and the values apart, so a plugin can rebuild the row.
+    pub(crate) fn into_parts(self) -> (Arc<[String]>, Vec<Value>) {
+        (self.columns, self.values)
+    }
+
     /// The column names.
     ///
     /// Since v0.1.0.

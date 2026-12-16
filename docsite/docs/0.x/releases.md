@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (120)</summary>
+<summary>All changes (123)</summary>
 
 **General**
 
@@ -60,6 +60,9 @@ Everything here is in the repository and not published yet. You can build querie
 - Breaking: implement `Dialect::create_introspector`, now a required method. On a `compile_only()` dialect, introspection fails with `Error::NoDriver`. ([#12](https://github.com/riipandi/kiseri/pull/12))
 - Add `acquire_migration_lock` and `release_migration_lock` to `DialectAdapter`. The default takes no lock. ([#12](https://github.com/riipandi/kiseri/pull/12))
 - Fix a decode error for `bool` or an integer type that showed the number it read. It now says `expected bool, found integer` or `the integer is out of range for i8`. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
+- Add `Plugin`, a trait with `transform_query` and `transform_result`, and `Kiseri::with_plugin`, `with_schema`, and `without_plugins`. Plugins run in the order installed, before a query compiles and after it runs, and a transaction keeps them. See [Plugins](/guide/plugins). ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add the plugins `WithSchema`, `CamelCase`, `DeduplicateJoins`, and `ParseJsonResults` (feature `json`) in `kiseri::plugin`. ([#41](https://github.com/riipandi/kiseri/pull/41))
+- Add `Display` for `QueryId`; the `tracing` event writes `query_id` through it. ([#41](https://github.com/riipandi/kiseri/pull/41))
 
 **Query builder**
 

@@ -3,6 +3,7 @@
 
 #![allow(missing_docs)]
 
+use kiseri::plugin::{CamelCase, DeduplicateJoins};
 use kiseri::sql;
 use kiseri::{DatabaseErrorKind, Error, FromRow, Kiseri, Row, Value};
 
@@ -297,6 +298,53 @@ pub async fn upserts_insert_update_or_skip(f: &Fixture) {
             .await
             .unwrap_err();
     assert!(matches!(error, Error::InvalidOnConflict { .. }), "{error:?}");
+}
+
+pub async fn plugins_rewrite_queries_and_rows(f: &Fixture) {
+    // The seed is snake_case; the plugin writes `houseId` as `house_id` and reads the column back.
+    let camel = f.db.with_plugin(CamelCase::new());
+    let rows = camel
+        .select_from("wizard")
+        .select(["firstName", "houseId"])
+        .and_where("houseId", "=", 1)
+        .order_by("id")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(rows[0].columns(), ["firstName", "houseId"]);
+    let names: Vec<String> = rows.iter().map(|row| row.get("firstName").unwrap()).collect();
+    assert_eq!(names, ["Harry", "Hermione", "Albus"]);
+
+    // A join added twice runs once, and a schema qualifies the table: the case's own schema on
+    // Postgres, SQLite's `main`.
+    let schema = f.schema.clone().unwrap_or_else(|| "main".to_owned());
+    let db = f.db.with_schema(&schema).with_plugin(DeduplicateJoins::new());
+    let rows = db
+        .select_from("wizard")
+        .inner_join("house", "house.id", "wizard.house_id")
+        .inner_join("house", "house.id", "wizard.house_id")
+        .select(["wizard.first_name", "house.name"])
+        .and_where("wizard.id", "=", 1)
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<String>("name").unwrap(), "Gryffindor");
+
+    // The plugins follow a transaction, and the original instance still has none.
+    let renamed = camel
+        .transaction(async |trx| trx.select_from("wizard").select("firstName").limit(1).execute().await)
+        .await
+        .unwrap();
+    assert_eq!(renamed[0].columns(), ["firstName"]);
+    let plain =
+        f.db.select_from("wizard")
+            .select("first_name")
+            .limit(1)
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(plain[0].columns(), ["first_name"]);
 }
 
 pub async fn select_groups_having_distinct_and_in_lists(f: &Fixture) {

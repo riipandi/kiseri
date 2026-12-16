@@ -38,6 +38,7 @@ use crate::introspection::DatabaseIntrospector;
 use crate::operation_node::{RootNode, SelectionNode};
 use crate::parser::reference_parser::IntoNames;
 use crate::parser::select_parser::parse_select_expression;
+use crate::plugin::Plugins;
 use crate::query_compiler::{CompiledQuery, QueryCompiler};
 use crate::query_id::QueryId;
 use crate::{Error, Result};
@@ -51,6 +52,8 @@ pub(crate) struct QueryContext {
     pub(crate) driver: Arc<dyn Driver>,
     pub(crate) introspector: Arc<dyn DatabaseIntrospector>,
     pub(crate) cancel_strategy: CancelStrategy,
+    /// The plugins of the instance, in registration order.
+    pub(crate) plugins: Plugins,
     /// The connection a transaction or a `connection` block holds; builders of the outer `Kiseri`
     /// have none and take one from the driver per query.
     pub(crate) pinned: Option<Arc<Pinned>>,
@@ -59,11 +62,13 @@ pub(crate) struct QueryContext {
 }
 
 impl QueryContext {
-    /// Returns the stored input error, or compiles `root`.
+    /// Returns the stored input error, or compiles `root` after the plugins have rewritten it.
     pub(crate) fn compile(&self, error: &Option<Error>, root: RootNode, query_id: QueryId) -> Result<CompiledQuery> {
         match error {
             Some(error) => Err(error.clone()),
-            None => self.compiler.compile_query(&root, query_id),
+            None => self
+                .compiler
+                .compile_query(&self.transform_query(root, query_id), query_id),
         }
     }
 }
@@ -309,7 +314,7 @@ macro_rules! execute_methods {
         impl $builder {
             async fn run(&self) -> $crate::Result<$crate::driver::QueryResult> {
                 let query = self.compile()?;
-                self.context.execute(&query).await
+                self.context.run(&query).await
             }
 
             /// Compiles and runs the query, and returns its rows: those of a `select`, or of a

@@ -20,7 +20,7 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 | Compile-time checking | None in the untyped builder. An optional typed layer is planned | `query!` macros check SQL against a development database or an offline cache |
 | Runtime dialect choice | Yes: `Kiseri::new` takes the dialect, so one chain compiles for SQLite or Postgres. The dialect holds the driver that runs it | The `Any` driver picks the database from the URL scheme. Otherwise each database has its own types |
 | Raw SQL | `sql::raw` takes a string literal. Dynamic text needs an explicit `AssertSqlSafe` | `&'static str` only. Dynamic text needs `AssertSqlSafe` |
-| The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. Plugins that rewrite it before it compiles are planned | No tree: `QueryBuilder` holds a `String` and its arguments |
+| The query as data | An operation-node tree that can be inspected and rewritten, and is kept on the compiled query. [Plugins](/guide/plugins) rewrite it before it compiles | No tree: `QueryBuilder` holds a `String` and its arguments |
 
 ## Running queries
 

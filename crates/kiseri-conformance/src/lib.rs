@@ -35,6 +35,7 @@ macro_rules! conformance_tests {
                 set_operations_combine_ordered_and_limited_queries,
                 insert_from_a_select_copies_rows,
                 upserts_insert_update_or_skip,
+                plugins_rewrite_queries_and_rows,
                 select_groups_having_distinct_and_in_lists,
                 a_null_condition_matches_null_rows,
                 take_first_variants,

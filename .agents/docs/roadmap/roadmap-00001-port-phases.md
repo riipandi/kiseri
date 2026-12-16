@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-15T20:00:00+07:00
+updated: 2026-12-16T09:30:00+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -23,7 +23,7 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | RI-2 | A dropped stream emits `cancelled` | planned (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-12 |
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
 | RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
-| RI-5 | `Display` for `QueryId` | planned (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-12 |
+| RI-5 | `Display` for `QueryId` | landed (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-12 |
 | RI-6 | Rust seeds | planned (plan-00013 phase 2) | `architecture.md` D64 | 2026-12-14 |
 | RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
 
@@ -99,11 +99,9 @@ The builder replaced both `connect_with` and `from_pool`. `connect(url)` keeps i
 
 ### RI-5: `Display` for `QueryId`
 
-- status: planned (plan-00012 phase 7, owner 2026-12-15) · updated 2026-12-15
+- status: landed (plan-00012 phase 7, owner 2026-12-15) · updated 2026-12-16
 
-`QueryId` has no `Display` (`crates/kiseri/src/query_id.rs:13`), so the `tracing` event writes the inner `u64` (`crates/kiseri/src/query_log.rs:73`).
-
-**Unlock:** a request for the id in a log line or an error. **First move:** a `Display` that prints the number.
+`QueryId` implements `Display` (`crates/kiseri/src/query_id.rs`), the number, and the `tracing` event writes `query_id` through it (`crates/kiseri/src/query_log.rs`).
 
 ## Parked from Phase 3
 

@@ -136,6 +136,9 @@ pub use offset_node::OffsetNode;
 pub use on_conflict_node::OnConflictNode;
 pub use on_node::OnNode;
 pub use operation_node_transformer::OperationNodeTransformer;
+pub(crate) use operation_node_transformer::{
+    delete_query_children, insert_query_children, select_query_children, update_query_children,
+};
 pub use operation_node_visitor::OperationNodeVisitor;
 pub use operator_node::{Op, OperatorNode};
 pub use or_action_node::{OrAction, OrActionNode};

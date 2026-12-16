@@ -407,6 +407,13 @@ impl QueryContext {
         Ok(result)
     }
 
+    /// Runs the query as [`execute`](Self::execute) does, then lets the plugins rewrite the
+    /// result. What the library runs for itself calls `execute`, which skips them.
+    pub(crate) async fn run(&self, query: &CompiledQuery) -> Result<QueryResult> {
+        let result = self.execute(query).await?;
+        Ok(self.transform_result(query.query_id, result))
+    }
+
     /// Streams the query's chunks. The stream holds its connection until it ends or is dropped,
     /// and a stream dropped before its end aborts the query.
     pub(crate) fn stream(&self, query: Result<CompiledQuery>, chunk_size: usize) -> Chunks {
@@ -476,6 +483,7 @@ async fn drive(context: QueryContext, query: Result<CompiledQuery>, chunk_size: 
             failed = item.is_err();
             #[cfg(feature = "tracing")]
             tally.add(&item);
+            let item = item.map(|chunk| context.transform_result(query.query_id, chunk));
             hand_over(&slot, item).await;
             if failed {
                 break;

@@ -238,6 +238,45 @@ fn json_helpers_read_children_as_nested_json() {
     );
 }
 
+/// The helpers return text on SQLite; the plugin reads it as nested values, and `CamelCase`
+/// then renames the keys inside.
+#[cfg(feature = "json")]
+#[test]
+fn parse_json_results_reads_the_helper_text_as_json() {
+    use kiseri::Value;
+    use kiseri::plugin::{CamelCase, ParseJsonResults};
+
+    let (_driver, db) = seeded();
+    let wizards = json_array_from(
+        db.select_from("wizard")
+            .select(["first_name", "house_id"])
+            .and_where_ref("wizard.house_id", "=", "house.id")
+            .order_by("wizard.id")
+            .limit(2),
+    )
+    .unwrap();
+    let query = |db: &kiseri::Kiseri| {
+        let query = db
+            .select_from("house")
+            .select_expr(|_| [wizards.clone().as_("wizardList")])
+            .and_where("house.id", "=", 1);
+        async move { query.execute_take_first_or_throw().await }
+    };
+
+    let text = block_on(query(&db)).unwrap();
+    assert!(matches!(text.get::<Value>("wizardList").unwrap(), Value::Text(_)));
+
+    let db = db.with_plugin(ParseJsonResults::new()).with_plugin(CamelCase::new());
+    let parsed = block_on(query(&db)).unwrap();
+    assert_eq!(
+        parsed.get::<Value>("wizardList").unwrap(),
+        Value::Json(serde_json::json!([
+            {"firstName": "Harry", "houseId": 1},
+            {"firstName": "Hermione", "houseId": 1},
+        ]))
+    );
+}
+
 #[test]
 fn a_json_column_is_traversed_by_operators_and_by_path() {
     let (driver, db) = seeded();

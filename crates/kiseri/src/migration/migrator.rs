@@ -296,7 +296,9 @@ impl Migrator {
     }
 
     async fn ensure_table(&self, creator: &QueryCreator) -> Result<()> {
-        creator
+        // The other statements on the table are written whole, so a plugin must not rewrite this
+        // one either.
+        QueryCreator::new(creator.context().without_plugins())
             .schema()
             .create_table(&self.table)
             .if_not_exists()

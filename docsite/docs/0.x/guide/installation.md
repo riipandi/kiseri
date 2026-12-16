@@ -31,7 +31,7 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 
 | Crate | What it is | In the repository |
 | --- | --- | --- |
-| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins are planned | Works |
+| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) | Works |
 | `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` | Works |
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice | Works |
 | `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |

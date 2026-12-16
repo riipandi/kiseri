@@ -36,6 +36,7 @@ mod kiseri;
 pub mod migration;
 pub mod operation_node;
 mod parser;
+pub mod plugin;
 pub mod query_builder;
 pub mod query_compiler;
 mod query_creator;

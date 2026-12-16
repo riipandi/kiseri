@@ -50,7 +50,7 @@ The connection goes back to the driver, or to the pinned slot for the next query
 
 ## Plugins
 
-Kysely lets a plugin rewrite the tree before step 2 and the result after step 5. Kiseri has no such hook yet: the diagram shows where they would go, dashed. Both steps are planned, and [Plugins](/guide/plugins) says what exists today.
+A plugin rewrites the tree before step 2 and the result after step 5, as in Kysely. The diagram shows both steps dashed because they run only when you install a plugin on the `Kiseri` instance. The plugins run in the order they were installed, and see the same query id. See [Plugins](/guide/plugins).
 
 ## What changes the flow
 

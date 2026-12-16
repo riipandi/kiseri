@@ -81,87 +81,22 @@ pub trait OperationNodeTransformer {
 
     /// Rebuilds the `SelectQueryNode` from its transformed children.
     fn transform_select_query(&mut self, node: SelectQueryNode) -> SelectQueryNode {
-        SelectQueryNode {
-            with: node.with.map(|n| self.transform_with(n)),
-            from: node.from.map(|n| self.transform_from(n)),
-            distinct_on: node
-                .distinct_on
-                .into_iter()
-                .map(|n| self.transform_expression(n))
-                .collect(),
-            front_modifiers: node
-                .front_modifiers
-                .into_iter()
-                .map(|n| self.transform_select_modifier(n))
-                .collect(),
-            selections: node
-                .selections
-                .into_iter()
-                .map(|n| self.transform_selection(n))
-                .collect(),
-            joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
-            group_by: node.group_by.map(|n| self.transform_group_by(n)),
-            set_operations: node
-                .set_operations
-                .into_iter()
-                .map(|n| self.transform_set_operation(n))
-                .collect(),
-            order_by: node.order_by.map(|n| self.transform_order_by(n)),
-            where_: node.where_.map(|n| self.transform_where(n)),
-            limit: node.limit.map(|n| self.transform_limit(n)),
-            offset: node.offset.map(|n| self.transform_offset(n)),
-            having: node.having.map(|n| self.transform_having(n)),
-            end_modifiers: node
-                .end_modifiers
-                .into_iter()
-                .map(|n| self.transform_select_modifier(n))
-                .collect(),
-        }
+        select_query_children(self, node)
     }
 
     /// Rebuilds the `InsertQueryNode` from its transformed children.
     fn transform_insert_query(&mut self, node: InsertQueryNode) -> InsertQueryNode {
-        InsertQueryNode {
-            with: node.with.map(|n| self.transform_with(n)),
-            into: node.into.map(|n| self.transform_table(n)),
-            columns: node.columns.into_iter().map(|n| self.transform_column(n)).collect(),
-            values: node.values.map(|n| self.transform_values(n)),
-            expression: node.expression.map(|n| self.transform_expression(n)),
-            on_conflict: node.on_conflict.map(|n| self.transform_on_conflict(n)),
-            or_action: node.or_action,
-            replace: node.replace,
-            returning: node.returning.map(|n| self.transform_returning(n)),
-            default_values: node.default_values,
-        }
+        insert_query_children(self, node)
     }
 
     /// Rebuilds the `UpdateQueryNode` from its transformed children.
     fn transform_update_query(&mut self, node: UpdateQueryNode) -> UpdateQueryNode {
-        UpdateQueryNode {
-            with: node.with.map(|n| self.transform_with(n)),
-            table: node.table.map(|n| self.transform_expression(n)),
-            from: node.from.map(|n| self.transform_from(n)),
-            joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
-            where_: node.where_.map(|n| self.transform_where(n)),
-            updates: node
-                .updates
-                .into_iter()
-                .map(|n| self.transform_column_update(n))
-                .collect(),
-            returning: node.returning.map(|n| self.transform_returning(n)),
-        }
+        update_query_children(self, node)
     }
 
     /// Rebuilds the `DeleteQueryNode` from its transformed children.
     fn transform_delete_query(&mut self, node: DeleteQueryNode) -> DeleteQueryNode {
-        DeleteQueryNode {
-            with: node.with.map(|n| self.transform_with(n)),
-            from: self.transform_from(node.from),
-            using: node.using.map(|n| self.transform_using(n)),
-            joins: node.joins.into_iter().map(|n| self.transform_join(n)).collect(),
-            where_: node.where_.map(|n| self.transform_where(n)),
-            returning: node.returning.map(|n| self.transform_returning(n)),
-        }
+        delete_query_children(self, node)
     }
 
     /// Rebuilds the `RawNode` from its transformed children.
@@ -877,5 +812,98 @@ pub trait OperationNodeTransformer {
             if_exists: node.if_exists,
             cascade: node.cascade,
         }
+    }
+}
+
+/// The default body of `transform_select_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn select_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: SelectQueryNode,
+) -> SelectQueryNode {
+    SelectQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        from: node.from.map(|n| t.transform_from(n)),
+        distinct_on: node
+            .distinct_on
+            .into_iter()
+            .map(|n| t.transform_expression(n))
+            .collect(),
+        front_modifiers: node
+            .front_modifiers
+            .into_iter()
+            .map(|n| t.transform_select_modifier(n))
+            .collect(),
+        selections: node.selections.into_iter().map(|n| t.transform_selection(n)).collect(),
+        joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
+        group_by: node.group_by.map(|n| t.transform_group_by(n)),
+        set_operations: node
+            .set_operations
+            .into_iter()
+            .map(|n| t.transform_set_operation(n))
+            .collect(),
+        order_by: node.order_by.map(|n| t.transform_order_by(n)),
+        where_: node.where_.map(|n| t.transform_where(n)),
+        limit: node.limit.map(|n| t.transform_limit(n)),
+        offset: node.offset.map(|n| t.transform_offset(n)),
+        having: node.having.map(|n| t.transform_having(n)),
+        end_modifiers: node
+            .end_modifiers
+            .into_iter()
+            .map(|n| t.transform_select_modifier(n))
+            .collect(),
+    }
+}
+
+/// The default body of `transform_insert_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn insert_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: InsertQueryNode,
+) -> InsertQueryNode {
+    InsertQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        into: node.into.map(|n| t.transform_table(n)),
+        columns: node.columns.into_iter().map(|n| t.transform_column(n)).collect(),
+        values: node.values.map(|n| t.transform_values(n)),
+        expression: node.expression.map(|n| t.transform_expression(n)),
+        on_conflict: node.on_conflict.map(|n| t.transform_on_conflict(n)),
+        or_action: node.or_action,
+        replace: node.replace,
+        returning: node.returning.map(|n| t.transform_returning(n)),
+        default_values: node.default_values,
+    }
+}
+
+/// The default body of `transform_update_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn update_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: UpdateQueryNode,
+) -> UpdateQueryNode {
+    UpdateQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        table: node.table.map(|n| t.transform_expression(n)),
+        from: node.from.map(|n| t.transform_from(n)),
+        joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
+        where_: node.where_.map(|n| t.transform_where(n)),
+        updates: node.updates.into_iter().map(|n| t.transform_column_update(n)).collect(),
+        returning: node.returning.map(|n| t.transform_returning(n)),
+    }
+}
+
+/// The default body of `transform_delete_query`: the node rebuilt from its transformed children. A
+/// crate-private function so a built-in plugin can post-process what the default builds.
+pub(crate) fn delete_query_children<T: OperationNodeTransformer + ?Sized>(
+    t: &mut T,
+    node: DeleteQueryNode,
+) -> DeleteQueryNode {
+    DeleteQueryNode {
+        with: node.with.map(|n| t.transform_with(n)),
+        from: t.transform_from(node.from),
+        using: node.using.map(|n| t.transform_using(n)),
+        joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
+        where_: node.where_.map(|n| t.transform_where(n)),
+        returning: node.returning.map(|n| t.transform_returning(n)),
     }
 }

@@ -1,5 +1,6 @@
 //! Mirrors Kysely's `util/query-id.ts`.
 
+use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -21,6 +22,15 @@ impl QueryId {
     }
 }
 
+/// Writes the id as its number, the same one the `tracing` event carries.
+///
+/// Since v0.1.0.
+impl fmt::Display for QueryId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 impl Default for QueryId {
     fn default() -> Self {
         Self::new()
@@ -34,5 +44,12 @@ mod tests {
     #[test]
     fn ids_are_distinct() {
         assert_ne!(QueryId::new(), QueryId::new());
+    }
+
+    #[test]
+    fn display_is_the_number() {
+        let id = QueryId(42);
+        assert_eq!(id.to_string(), "42");
+        assert_eq!(format!("{id:>4}"), "  42");
     }
 }

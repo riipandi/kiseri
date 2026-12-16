@@ -28,7 +28,7 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 - **A common table expression holds a select.** An insert, update, or delete inside a `with` is not built yet. See [Common table expressions](/guide/query-builder#common-table-expressions).
 - **Row locks have no `of` list.** `for_update` and its siblings lock every table in the query. See [Distinct on and row locks](/guide/query-builder#distinct-on-and-row-locks).
 - **JSON paths have no standalone form.** `ref_json` reads a column, and there is no builder for a bare path such as the argument of `json_set`. The path forms (`ArrowPath`, `ArrowTextPath`) run on SQLite only. See [JSON columns](/guide/query-builder#json-columns).
-- **Not built yet:** [plugins](/guide/plugins).
+- **Plugins are synchronous, and four ship.** `WithSchema`, `CamelCase`, `ParseJsonResults` (feature `json`), and `DeduplicateJoins`; there is no `HandleEmptyInLists` (the compiler already writes `1 = 0` and `1 = 1`), `ImmediateValue`, or `SafeNullComparison`. `ParseJsonResults` has no options, and nothing checks that a plugin returns the same kind of root node it was given. See [Plugins](/guide/plugins).
 
 ## Postgres driver
 

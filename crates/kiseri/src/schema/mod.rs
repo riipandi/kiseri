@@ -62,7 +62,7 @@ macro_rules! compile_methods {
             /// Since v0.1.0.
             pub async fn execute(&self) -> $crate::Result<()> {
                 let query = self.compile()?;
-                self.context.execute(&query).await?;
+                self.context.run(&query).await?;
                 Ok(())
             }
         }

@@ -1,9 +1,11 @@
-//! Mirrors Kysely's `kysely.ts`, without plugins; the schema builders are `QueryCreator::schema`
-//! and the transaction methods are in `transaction.rs`.
+//! Mirrors Kysely's `kysely.ts`; the schema builders are `QueryCreator::schema` and the
+//! transaction methods are in `transaction.rs`.
 
 use std::ops::Deref;
+use std::sync::Arc;
 
 use crate::dialect::Dialect;
+use crate::plugin::{Plugin, WithSchema};
 use crate::query_builder::QueryContext;
 use crate::query_creator::QueryCreator;
 
@@ -76,6 +78,7 @@ impl Kiseri {
             driver: dialect.create_driver(),
             introspector: dialect.create_introspector(),
             cancel_strategy: dialect.default_cancel_strategy(),
+            plugins: Arc::from(Vec::new()),
             pinned: None,
             #[cfg(feature = "tracing")]
             log_parameters: false,
@@ -99,6 +102,68 @@ impl Kiseri {
         self.context.log_parameters = enabled;
         self.creator = QueryCreator::new(self.context.clone());
         self
+    }
+
+    /// Returns an instance that also runs `plugin`, after the plugins this one has. The instance
+    /// this is called on is unchanged. A [`Plugin`] rewrites each query before it compiles, and
+    /// its result after it runs; see the [`plugin`](crate::plugin) module for the four that ship.
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri::plugin::CamelCase;
+    /// use kiseri_sqlite::SqliteDialect;
+    ///
+    /// let db = Kiseri::new(SqliteDialect::compile_only());
+    /// let camel = db.with_plugin(CamelCase::new());
+    ///
+    /// assert_eq!(db.select_from("spellBook").select_all().compile()?.sql, r#"select * from "spellBook""#);
+    /// assert_eq!(camel.select_from("spellBook").select_all().compile()?.sql, r#"select * from "spell_book""#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    #[must_use]
+    pub fn with_plugin(&self, plugin: impl Plugin + 'static) -> Self {
+        let mut plugins = self.context.plugins.to_vec();
+        plugins.push(Arc::new(plugin));
+        self.with_plugins(plugins)
+    }
+
+    /// Returns an instance that qualifies every table with `schema`, running the
+    /// [`WithSchema`] plugin before the plugins this one has. The instance this is called on is
+    /// unchanged.
+    ///
+    /// ```
+    /// use kiseri::Kiseri;
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only()).with_schema("hogwarts");
+    /// let query = db.select_from("wizard").select_all().compile()?;
+    /// assert_eq!(query.sql, r#"select * from "hogwarts"."wizard""#);
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    #[must_use]
+    pub fn with_schema(&self, schema: &str) -> Self {
+        let mut plugins: Vec<Arc<dyn Plugin>> = vec![Arc::new(WithSchema::new(schema))];
+        plugins.extend(self.context.plugins.iter().cloned());
+        self.with_plugins(plugins)
+    }
+
+    /// Returns an instance with no plugin. The instance this is called on is unchanged.
+    ///
+    /// Since v0.1.0.
+    #[must_use]
+    pub fn without_plugins(&self) -> Self {
+        self.with_plugins(Vec::new())
+    }
+
+    fn with_plugins(&self, plugins: Vec<Arc<dyn Plugin>>) -> Self {
+        let mut next = self.clone();
+        next.context.plugins = Arc::from(plugins);
+        next.creator = QueryCreator::new(next.context.clone());
+        next
     }
 }
 

@@ -278,11 +278,15 @@ impl QueryCreator {
     }
 
     /// Reads the database's schemas, tables, and columns. Inside a transaction,
-    /// `trx.introspection()` reads on its connection.
+    /// `trx.introspection()` reads on its connection. Plugins do not apply to what it reads, as in
+    /// Kysely: a `WithSchema` or `CamelCase` plugin would otherwise change the catalog queries.
     ///
     /// Since v0.1.0.
     pub fn introspection(&self) -> Introspection {
-        Introspection::new(Arc::clone(&self.context.introspector), self.clone())
+        Introspection::new(
+            Arc::clone(&self.context.introspector),
+            QueryCreator::new(self.context.without_plugins()),
+        )
     }
 
     pub(crate) fn context(&self) -> &QueryContext {
