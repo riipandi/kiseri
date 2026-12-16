@@ -1,35 +1,29 @@
-//! The `seed:` commands. A seed is a `.sql` file of statements that run in one transaction; the
-//! files run in name order and nothing records that they ran, so a seed is written to be safe to
-//! run again.
+//! The `seed:` commands. A seed is a `.sql` file of statements or, in a binary that embeds them,
+//! a Rust function; each runs in a transaction of its own, the files run in name order, and nothing
+//! records that they ran, so a seed is written to be safe to run again.
 
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 use std::time::Instant;
 
-use kiseri::migration::{MigrationError, split_statements};
-use kiseri::operation_node::RootNode;
+use kiseri::migration::{MigrationError, Seed};
+use kiseri::{Error, Kiseri};
 
 use crate::cli::SeedCommand;
 use crate::context::Context;
 use crate::error::CliError;
+use crate::migration::Source;
 use crate::migration::create::{validate_name, write_new};
-use crate::session::{Session, user_sql};
 
 const TEMPLATE: &str = "-- Statements run in one transaction, in file name order, every time `kiseri seed:run` runs.\n-- Write them to be safe to run again.\n";
 
-/// One seed file read and split: its name (the file name without `.sql`) and its statements.
-pub(crate) struct Seed {
-    name: String,
-    statements: Vec<RootNode>,
-}
-
-pub(crate) async fn execute(command: &SeedCommand, context: &Context) -> Result<(), CliError> {
+pub(crate) async fn execute(command: &SeedCommand, context: &Context, source: &Source) -> Result<(), CliError> {
     match command {
         SeedCommand::Create { name } => create(context, name),
         SeedCommand::Run { only } => {
-            let seeds = load(context.seeds_dir(), only.as_deref())?;
-            apply(&context.open()?, &seeds).await
+            let seeds = load(context, source, only.as_deref())?;
+            apply(&context.connect()?, &seeds).await
         }
     }
 }
@@ -44,12 +38,39 @@ fn create(context: &Context, name: &str) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Reads every seed of `dir` in name order, or only the one named `only`, and splits each into
-/// statements. Nothing touches the database, so a seed that does not parse stops the command
-/// before the first one runs. A Rust file is an error, even when `only` names another seed.
-pub(crate) fn load(dir: &Path, only: Option<&str>) -> Result<Vec<Seed>, CliError> {
+/// Reads the seeds to run, in name order, or only the one named `only`. A binary that embedded
+/// its seeds (`Source::Embedded`) gets that list; otherwise the `.sql` files of the seeds folder
+/// are read. Nothing touches the database, so a seed that does not parse stops the command before
+/// the first one runs.
+pub(crate) fn load(context: &Context, source: &Source, only: Option<&str>) -> Result<Vec<Seed>, CliError> {
+    let dir = context.seeds_dir();
+    let mut seeds = match source {
+        Source::Folder => read_dir(dir)?,
+        Source::Embedded { seeds, .. } => seeds.clone(),
+    };
+    seeds.sort_by(|a, b| a.file().cmp(b.file()));
+    if let Some(wanted) = only {
+        let wanted = wanted
+            .strip_suffix(".sql")
+            .or_else(|| wanted.strip_suffix(".rs"))
+            .unwrap_or(wanted);
+        seeds.retain(|seed| seed.name() == wanted);
+        if seeds.is_empty() {
+            return Err(CliError::Invalid(format!("no seed named `{wanted}` in {}", dir.display())));
+        }
+    }
+    for seed in &seeds {
+        seed.validate().map_err(|error| invalid(error, dir))?;
+    }
+    Ok(seeds)
+}
+
+/// Reads the `.sql` files of `dir`. A Rust file is an error, even when `--only` names another
+/// seed: the `kiseri` binary cannot load code, so Rust seeds reach a command through the
+/// runner's binary, which embeds them.
+fn read_dir(dir: &Path) -> Result<Vec<Seed>, CliError> {
     let read = |error| CliError::io(format!("cannot read the seeds folder {}", dir.display()), error);
-    let mut files = Vec::new();
+    let mut seeds = Vec::new();
     for entry in fs::read_dir(dir).map_err(read)? {
         let path = entry.map_err(read)?.path();
         let Some(file) = path.file_name().and_then(|name| name.to_str()) else {
@@ -60,55 +81,47 @@ pub(crate) fn load(dir: &Path, only: Option<&str>) -> Result<Vec<Seed>, CliError
         }
         if file.ends_with(".rs") {
             return Err(CliError::Invalid(format!(
-                "{}: Rust seeds are not supported; write the seed as a .sql file",
+                "{}: a Rust seed cannot be read at run time; embed the folder with `kiseri::seeds!` and run it through `kiseri_cli::run`",
                 path.display()
             )));
         }
-        if let Some(name) = file.strip_suffix(".sql") {
-            files.push((name.to_owned(), path.clone()));
-        }
-    }
-    files.sort();
-    if let Some(wanted) = only {
-        let wanted = wanted.strip_suffix(".sql").unwrap_or(wanted);
-        files.retain(|(name, _)| name == wanted);
-        if files.is_empty() {
-            return Err(CliError::Invalid(format!("no seed named `{wanted}` in {}", dir.display())));
-        }
-    }
-    files
-        .into_iter()
-        .map(|(name, path)| {
+        if file.ends_with(".sql") {
             let text = fs::read_to_string(&path)
                 .map_err(|error| CliError::io(format!("cannot read {}", path.display()), error))?;
-            let statements = split_statements(&text).map_err(|error| match error {
-                MigrationError::Parse { line, message, .. } => {
-                    CliError::Invalid(format!("{}:{line}: {message}", path.display()))
-                }
-                other => CliError::Database(other.into()),
-            })?;
-            Ok(Seed {
-                name,
-                statements: statements.iter().map(|statement| user_sql(statement)).collect(),
-            })
-        })
-        .collect()
+            seeds.push(Seed::sql(file, &text));
+        }
+    }
+    Ok(seeds)
+}
+
+/// A seed's own error as the CLI prints it: a parse error names the file in the seeds folder and
+/// the line.
+fn invalid(error: Error, dir: &Path) -> CliError {
+    match error {
+        Error::Migration(ref inner) => match &**inner {
+            MigrationError::Parse { file, line, message } => {
+                CliError::Invalid(format!("{}:{line}: {message}", dir.join(file).display()))
+            }
+            _ => CliError::Database(error),
+        },
+        _ => CliError::Database(error),
+    }
 }
 
 /// Runs each seed in its own transaction, in order, and stops at the first failure with that seed
 /// rolled back; the seeds before it stay.
-pub(crate) async fn apply(session: &Session, seeds: &[Seed]) -> Result<(), CliError> {
+pub(crate) async fn apply(db: &Kiseri, seeds: &[Seed]) -> Result<(), CliError> {
     if seeds.is_empty() {
         let _ = writeln!(io::stdout(), "no seeds to run");
         return Ok(());
     }
     for seed in seeds {
         let started = Instant::now();
-        if let Err(error) = session.run_in_transaction(&seed.statements).await {
-            let _ = writeln!(io::stderr(), "failed  {}  (rolled back)", seed.name);
-            return Err(error);
+        if let Err(error) = seed.run(db).await {
+            let _ = writeln!(io::stderr(), "failed  {}  (rolled back)", seed.name());
+            return Err(CliError::Database(error));
         }
-        let _ = writeln!(io::stdout(), "seeded  {}  ({} ms)", seed.name, started.elapsed().as_millis());
+        let _ = writeln!(io::stdout(), "seeded  {}  ({} ms)", seed.name(), started.elapsed().as_millis());
     }
     Ok(())
 }
@@ -125,11 +138,13 @@ mod tests {
     }
 
     fn names(seeds: &[Seed]) -> Vec<&str> {
-        seeds.iter().map(|seed| seed.name.as_str()).collect()
+        let mut names: Vec<_> = seeds.iter().map(Seed::name).collect();
+        names.sort_unstable();
+        names
     }
 
     #[test]
-    fn seeds_load_in_name_order_and_other_files_are_left_alone() {
+    fn the_folder_gives_its_sql_files_and_leaves_other_files_alone() {
         let dir = folder("order");
         for file in [
             "b_houses.sql",
@@ -141,42 +156,36 @@ mod tests {
             fs::write(dir.join(file), "select 1;\n").unwrap();
         }
         fs::create_dir(dir.join("nested.sql")).unwrap();
-        assert_eq!(names(&load(&dir, None).unwrap()), ["10_owls", "a_wizards", "b_houses"]);
-        assert_eq!(names(&load(&dir, Some("a_wizards")).unwrap()), ["a_wizards"]);
-        assert_eq!(names(&load(&dir, Some("a_wizards.sql")).unwrap()), ["a_wizards"]);
-        let missing = load(&dir, Some("quidditch")).err().unwrap();
-        assert!(missing.to_string().contains("no seed named `quidditch`"), "{missing}");
+        assert_eq!(names(&read_dir(&dir).unwrap()), ["10_owls", "a_wizards", "b_houses"]);
         fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn a_rust_file_is_an_error_that_names_the_limit() {
+    fn a_rust_file_is_an_error_that_says_how_to_embed_it() {
         let dir = folder("rust");
         fs::write(dir.join("a_houses.sql"), "select 1;\n").unwrap();
         fs::write(dir.join("b_wizards.rs"), "fn seed() {}\n").unwrap();
-        for only in [None, Some("a_houses")] {
-            let error = load(&dir, only).err().unwrap().to_string();
-            assert!(
-                error.contains("b_wizards.rs") && error.contains("Rust seeds are not supported"),
-                "{error}"
-            );
-        }
+        let error = read_dir(&dir).err().unwrap().to_string();
+        assert!(error.contains("b_wizards.rs") && error.contains("kiseri::seeds!"), "{error}");
         fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn a_seed_that_does_not_parse_names_its_file_and_line() {
         let dir = folder("parse");
-        fs::write(dir.join("a_houses.sql"), "select 1;\nselect 2\n").unwrap();
-        let error = load(&dir, None).err().unwrap().to_string();
-        assert!(error.contains("a_houses.sql:2: unfinished statement"), "{error}");
+        let seed = Seed::sql("a_houses.sql", "select 1;\nselect 2\n");
+        let error = invalid(seed.validate().unwrap_err(), &dir).to_string();
+        assert!(
+            error.contains("kiseri-cli-seed-parse") && error.contains("a_houses.sql:2: unfinished statement"),
+            "{error}"
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn a_missing_folder_is_an_error_that_names_it() {
         let dir = std::env::temp_dir().join("kiseri-cli-seed-missing-folder");
-        let error = load(&dir, None).err().unwrap().to_string();
+        let error = read_dir(&dir).err().unwrap().to_string();
         assert!(error.contains("cannot read the seeds folder"), "{error}");
     }
 }

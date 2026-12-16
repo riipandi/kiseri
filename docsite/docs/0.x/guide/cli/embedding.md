@@ -68,7 +68,7 @@ async fn main() -> ExitCode {
 
 `GlobalArgs` adds `-c`, `-C`, and `--database-url`. `Context::resolve` finds the config, the `.env`, and the URL exactly as `kiseri` does, and `context.connect()` opens the database for your own commands. `execute` runs a command with the same output and [confirmation](/guide/cli/database#the-confirmation-on-destructive-commands) as `kiseri`. `Command` also has `Database`, `Sql`, `Init`, and `Completions` variants if you want those too.
 
-`execute` reads the `.sql` files of the migrations folder, and it fails on an `.rs` file. A project with Rust migrations uses [`kiseri_cli::run`](/guide/cli/migrations#rust-migrations) instead, which embeds them.
+`execute` reads the `.sql` files of the migrations and seeds folders, and it fails on an `.rs` file. A project with Rust migrations or [Rust seeds](/guide/cli/seeds#rust-seeds) uses [`kiseri_cli::run`](/guide/cli/migrations#rust-migrations) instead, which embeds them.
 
 ## Cargo features
 

@@ -177,8 +177,8 @@ Three flags work on every command, before or after its name.
 - **No TLS to Postgres.** The CLI connects to Postgres in plain text. Traffic to a remote server, passwords included, is not encrypted, and a URL with `sslmode=require` fails with the driver's error. Use the CLI against a local server, through an SSH tunnel, or inside a private network.
 - **`migration:fresh` leaves some objects behind.** It drops the tables and views of the current schema. Types, sequences, functions, other schemas, and a materialized view that depends on none of the dropped tables stay. Use `database:reset` when you need all of them gone.
 - **`sqlite::memory:` with `--seed` uses a second database.** A seed runs on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file for `--seed`.
-- **Seeds are SQL only.** There is no Rust seed. A migration that fills a table in Rust works as a seed that runs once.
-- **The runner is untested on Windows.** Handing Rust migrations to `[migrations] runner` has been run only on macOS and Linux.
+- **A Rust seed needs your own binary.** The `kiseri` binary runs SQL seeds itself and hands Rust seeds to `[migrations] runner`, as it does Rust migrations ([Seeds](/guide/cli/seeds#rust-seeds)). `seed:create` writes SQL files only.
+- **The runner is untested on Windows.** Handing Rust migrations and seeds to `[migrations] runner` has been run only on macOS and Linux.
 - **Turso and libSQL are not supported.** Their driver crates have no API yet, so no URL scheme selects them.
 
 ## Where to go next

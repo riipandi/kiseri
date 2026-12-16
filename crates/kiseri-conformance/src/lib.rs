@@ -125,6 +125,8 @@ macro_rules! conformance_tests {
                 the_migration_table_name_is_configurable,
                 migrations_read_from_a_folder_run,
                 two_migrators_at_once_apply_each_migration_once,
+                sql_and_rust_seeds_commit_their_rows,
+                a_failing_seed_rolls_back_all_of_its_changes,
             ]
             // The value types run when the driver crate enables the feature that binds them.
             ["json": [json_round_trips]]

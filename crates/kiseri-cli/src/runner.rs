@@ -1,5 +1,5 @@
-//! Rust migrations: the `kiseri` binary cannot load code at run time, so a folder holding `.rs`
-//! files hands the command to the user's own binary, the `[migrations] runner`.
+//! Rust migrations and seeds: the `kiseri` binary cannot load code at run time, so a folder holding
+//! `.rs` files hands the command to the user's own binary, the `[migrations] runner`.
 
 use std::ffi::OsString;
 use std::fs;
@@ -7,7 +7,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::Command;
 
-use crate::cli::{Command as Cmd, DatabaseCommand, MigrationCommand};
+use crate::cli::{Command as Cmd, DatabaseCommand, MigrationCommand, SeedCommand};
 use crate::context::Context;
 use crate::error::CliError;
 use crate::url::mask_url;
@@ -16,10 +16,18 @@ use crate::url::mask_url;
 /// `runner = "kiseri"`) fails instead of starting processes without end.
 const ACTIVE: &str = "KISERI_RUNNER_ACTIVE";
 
-/// Whether `command` has to go to the runner: it works on the database through the migrations
-/// (`create` and `fix` only touch files, so they never delegate), and the folder holds a `.rs`
-/// file. A folder that cannot be read is left to the command, which reports it.
-pub(crate) fn needed(command: &Cmd, migrations_dir: &Path) -> bool {
+/// The folder that sends a command to the runner, with what it holds.
+pub(crate) struct Embedded<'a> {
+    /// `migrations` or `seeds`.
+    pub(crate) kind: &'static str,
+    pub(crate) dir: &'a Path,
+}
+
+/// Whether `command` has to go to the runner, and why. Two reasons: it works on the database
+/// through the migrations (`create` and `fix` only touch files, so they never delegate) and the
+/// migrations folder holds a `.rs` file, or it runs the seeds (`seed:run`, `--seed`) and the seeds
+/// folder holds one. A folder that cannot be read is left to the command, which reports it.
+pub(crate) fn needed<'a>(command: &Cmd, migrations_dir: &'a Path, seeds_dir: &'a Path) -> Option<Embedded<'a>> {
     let runs_migrations = matches!(
         command,
         Cmd::Migration(
@@ -30,7 +38,24 @@ pub(crate) fn needed(command: &Cmd, migrations_dir: &Path) -> bool {
                 | MigrationCommand::Status
         ) | Cmd::Database(DatabaseCommand::Reset { .. })
     );
-    runs_migrations && holds_rust_file(migrations_dir)
+    let runs_seeds = matches!(
+        command,
+        Cmd::Seed(SeedCommand::Run { .. })
+            | Cmd::Migration(MigrationCommand::Run { seed: true, .. } | MigrationCommand::Fresh { seed: true, .. })
+    );
+    if runs_migrations && holds_rust_file(migrations_dir) {
+        Some(Embedded {
+            kind: "migrations",
+            dir: migrations_dir,
+        })
+    } else if runs_seeds && holds_rust_file(seeds_dir) {
+        Some(Embedded {
+            kind: "seeds",
+            dir: seeds_dir,
+        })
+    } else {
+        None
+    }
 }
 
 fn holds_rust_file(dir: &Path) -> bool {
@@ -44,11 +69,12 @@ fn holds_rust_file(dir: &Path) -> bool {
 /// Runs the configured runner with the command line `args` of this process and returns its exit
 /// code. The runner starts in the config directory, so its own relative paths and its `kiseri.toml`
 /// lookup match this run's.
-pub(crate) fn delegate(context: &Context, args: &[OsString]) -> Result<u8, CliError> {
+pub(crate) fn delegate(context: &Context, args: &[OsString], why: &Embedded<'_>) -> Result<u8, CliError> {
     let Some(words) = context.runner() else {
         return Err(CliError::Runner(format!(
-            "{} holds Rust migrations, which the `kiseri` binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = \"cargo run --bin migrate --\"`",
-            context.migrations_dir().display()
+            "{} holds Rust {}, which the `kiseri` binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = \"cargo run --bin migrate --\"`",
+            why.dir.display(),
+            why.kind
         )));
     };
     if std::env::var_os(ACTIVE).is_some() {
@@ -275,28 +301,73 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
+        let none = dir.join("no-seeds");
         let status = Cmd::Migration(MigrationCommand::Status);
-        assert!(!needed(&status, &dir));
+        assert!(needed(&status, &dir, &none).is_none());
         fs::write(dir.join("000002_add_owl.rs"), "").unwrap();
-        assert!(needed(&status, &dir));
-        assert!(needed(
-            &Cmd::Migration(MigrationCommand::Reset {
-                force: true,
-                ignore_checksum: false
-            }),
-            &dir
-        ));
-        assert!(!needed(&Cmd::Migration(MigrationCommand::Fix), &dir));
-        assert!(!needed(
-            &Cmd::Migration(MigrationCommand::Create {
-                name: "add_owl".to_owned(),
-                timestamp: false,
-                rust: true
-            }),
-            &dir
-        ));
-        assert!(!needed(&Cmd::Init, &dir));
-        assert!(!needed(&status, &dir.join("missing")));
+        assert_eq!(needed(&status, &dir, &none).unwrap().kind, "migrations");
+        assert!(
+            needed(
+                &Cmd::Migration(MigrationCommand::Reset {
+                    force: true,
+                    ignore_checksum: false
+                }),
+                &dir,
+                &none
+            )
+            .is_some()
+        );
+        assert!(needed(&Cmd::Migration(MigrationCommand::Fix), &dir, &none).is_none());
+        assert!(
+            needed(
+                &Cmd::Migration(MigrationCommand::Create {
+                    name: "add_owl".to_owned(),
+                    timestamp: false,
+                    rust: true
+                }),
+                &dir,
+                &none
+            )
+            .is_none()
+        );
+        assert!(needed(&Cmd::Init, &dir, &none).is_none());
+        assert!(needed(&status, &dir.join("missing"), &none).is_none());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_commands_that_run_seeds_go_to_the_runner_when_the_seeds_hold_rust() {
+        let dir = std::env::temp_dir().join(format!("kiseri-cli-runner-seeds-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let (migrations, seeds) = (dir.join("migrations"), dir.join("seeds"));
+        fs::create_dir_all(&migrations).unwrap();
+        fs::create_dir_all(&seeds).unwrap();
+        fs::write(migrations.join("000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
+        fs::write(seeds.join("a_houses.sql"), "select 1;\n").unwrap();
+        let run_seeds = Cmd::Seed(SeedCommand::Run { only: None });
+        let migrate = |seed| {
+            Cmd::Migration(MigrationCommand::Run {
+                seed,
+                allow_unordered: false,
+                ignore_checksum: false,
+            })
+        };
+        assert!(needed(&run_seeds, &migrations, &seeds).is_none());
+        fs::write(seeds.join("b_wizards.rs"), "").unwrap();
+        let why = needed(&run_seeds, &migrations, &seeds).unwrap();
+        assert_eq!((why.kind, why.dir), ("seeds", seeds.as_path()));
+        assert!(needed(&migrate(true), &migrations, &seeds).is_some());
+        assert!(needed(&migrate(false), &migrations, &seeds).is_none(), "no --seed, no seeds");
+        assert!(
+            needed(
+                &Cmd::Seed(SeedCommand::Create {
+                    name: "sort_houses".to_owned()
+                }),
+                &migrations,
+                &seeds
+            )
+            .is_none()
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 }

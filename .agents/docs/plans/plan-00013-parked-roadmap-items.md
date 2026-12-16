@@ -8,7 +8,7 @@ phases:
       status: done
     - id: 2
       title: Rust seeds
-      status: pending
+      status: done
     - id: 3
       title: Docsite sync
       status: pending
@@ -80,6 +80,8 @@ The plan was written against `0ced43f`; plan-00012 and D69, D70 landed since, so
 - plan-00012 phase 7 has landed, so "RI-2's guard is written so the plugin hook can wrap `drive`" is moot: `drive` already runs `transform_result` per chunk, and the guard is `StreamLog` (`query_log.rs`).
 - R2 says a Rust seed exports `fn seed(db) -> BoxFuture`. A migration file exports `pub async fn up(db: &QueryCreator) -> Result<()>` and the macro boxes it, so a seed file exports `pub async fn seed(db: &QueryCreator) -> Result<()>` and `seeds!` boxes it (the `Seed::rust` function pointer has the boxed shape).
 - A dropped stream's level is not in the plan: `DEBUG`, since nothing failed (recorded in D22).
+- `Seed::rust(file_name, run)` takes no source text (nothing records a checksum), unlike `Migration::rust`; `Seed::validate` is the one public method the plan did not name, so `run` can check every seed before the first one runs (D71).
+- Rust seeds also made `run_in_transaction` of the CLI's `Session` dead; it is removed, and `Seed::run` is the only transaction path.
 
 Phase 1 also needed `tracing` as a dependency of `kiseri-conformance` (publish = false, already an approved crate), so the three event cases run on SQLite and Postgres through the shared suite.
 

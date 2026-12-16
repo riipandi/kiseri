@@ -63,7 +63,7 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
-| [`cli-migrate-runner`](https://github.com/riipandi/kiseri/blob/main/examples/cli-migrate-runner/src/main.rs) | A `migrate` binary that lets `kiseri migration:run` reach Rust migrations through a runner. | None | [The `kiseri` command](/guide/cli/migrations#rust-migrations) |
+| [`cli-migrate-runner`](https://github.com/riipandi/kiseri/blob/main/examples/cli-migrate-runner/src/main.rs) | A `migrate` binary that lets `kiseri migration:run` and `kiseri seed:run` reach Rust migrations and seeds through a runner. | None | [The `kiseri` command](/guide/cli/migrations#rust-migrations) |
 
 `cli-migrate-runner` is not a database walkthrough. It is the `migrate` binary that [Rust migrations through a runner](/guide/cli/migrations#rust-migrations) describe, and the CLI tests use it as their runner; run it with `cargo run -p example-cli-migrate-runner -- migration:status`.
 

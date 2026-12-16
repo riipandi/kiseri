@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use kiseri::dialect::Dialect;
-use kiseri::driver::TransactionSettings;
 use kiseri::driver::{Driver, QueryResult};
 use kiseri::operation_node::{
     ExpressionNode, IdentifierNode, RawNode, RootNode, SchemableIdentifierNode, TableNode, ValueNode,
@@ -53,32 +52,6 @@ impl Session {
         let result = connection.execute_query(&query).await;
         self.driver.release_connection(connection).await?;
         Ok(result?)
-    }
-
-    /// Runs `statements` in order inside one transaction: all of them take effect, or the first
-    /// failure rolls every one back and is returned. Every statement is compiled before the
-    /// transaction starts, so a statement that cannot compile changes nothing.
-    pub(crate) async fn run_in_transaction(&self, statements: &[RootNode]) -> Result<(), CliError> {
-        let queries = statements
-            .iter()
-            .map(|statement| self.compiler.compile_query(statement, QueryId::new()))
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut connection = self.driver.acquire_connection().await?;
-        let outcome = async {
-            connection.begin_transaction(TransactionSettings::default()).await?;
-            for query in &queries {
-                if let Err(error) = connection.execute_query(query).await {
-                    // The statement's own error is the one worth reporting; a rollback that
-                    // fails too leaves the connection to be dropped by the release below.
-                    let _ = connection.rollback_transaction().await;
-                    return Err(error);
-                }
-            }
-            connection.commit_transaction().await
-        }
-        .await;
-        self.driver.release_connection(connection).await?;
-        Ok(outcome?)
     }
 }
 

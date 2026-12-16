@@ -1,5 +1,6 @@
-//! Rust migrations: a folder with `.rs` files hands the `migration:` commands to the configured
-//! runner, here the `migrate` binary of `examples/cli-migrate-runner`, which calls `kiseri_cli::run` with embedded migrations.
+//! Rust migrations and seeds: a folder with `.rs` files hands the `migration:` and `seed:` commands
+//! to the configured runner, here the `migrate` binary of `examples/cli-migrate-runner`, which calls
+//! `kiseri_cli::run` with embedded migrations and seeds.
 
 #![cfg(feature = "sqlite")]
 #![cfg(unix)]
@@ -251,4 +252,96 @@ fn the_runner_gets_the_checksum_flag_of_rollback_and_reset() {
         assert!(run.stderr.contains("checksum"), "{command}: {}", run.stderr);
         project.kiseri(&[command, "--ignore-checksum"]).ok();
     }
+}
+
+/// A project like `rust_project`, whose seeds folder also holds a Rust file, so the seed commands go
+/// to the runner too. The runner embeds its own seeds, so the file's text does not matter.
+fn rust_seed_project(name: &str) -> Project {
+    let project = rust_project(name);
+    project.write("seeds/b_hermione.rs", "seed");
+    project
+}
+
+/// The first names in the table, in the order they were inserted.
+fn wizards(project: &Project) -> Vec<String> {
+    let run = project
+        .kiseri(&["sql", "select first_name from wizard order by id"])
+        .ok();
+    let lines = run.lines();
+    if lines == ["(0 rows)"] {
+        return Vec::new();
+    }
+    lines[2..lines.len() - 1]
+        .iter()
+        .map(|line| (*line).to_owned())
+        .collect()
+}
+
+#[test]
+fn the_runner_runs_sql_and_rust_seeds_in_name_order() {
+    let project = rust_seed_project("runner-seeds");
+    project.kiseri(&["migration:run"]).ok();
+    let run = project.kiseri(&["seed:run"]).ok();
+    let seeded: Vec<&str> = run
+        .lines()
+        .iter()
+        .map(|line| line.split_whitespace().nth(1).unwrap())
+        .collect();
+    assert_eq!(seeded, ["a_harry", "b_hermione"]);
+    assert_eq!(wizards(&project), ["Harry", "Hermione"]);
+
+    let only = project.kiseri(&["seed:run", "--only", "b_hermione"]).ok();
+    assert_eq!(only.lines().len(), 1, "{}", only.stdout);
+    assert_eq!(wizards(&project), ["Harry", "Hermione", "Hermione"]);
+    let missing = project.kiseri(&["seed:run", "--only", "quidditch"]).failed();
+    assert!(missing.stderr.contains("no seed named `quidditch`"), "{}", missing.stderr);
+}
+
+#[test]
+fn a_failing_rust_seed_is_rolled_back_and_stops_the_rest() {
+    let project = rust_seed_project("runner-seed-fails");
+    project.kiseri(&["migration:run"]).ok();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kiseri"));
+    command
+        .args(["seed:run"])
+        .current_dir(&project.dir)
+        .env("KISERI_EXAMPLE_FAIL_SEED", "1")
+        .env_remove("DATABASE_URL")
+        .stdin(std::process::Stdio::null());
+    let output = command.output().unwrap();
+    let (stdout, stderr) = (String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(stdout.contains("seeded  b_hermione"), "{stdout}");
+    assert!(stderr.contains("failed  c_draco  (rolled back)"), "{stderr}");
+    assert!(!stdout.contains("d_never_runs"), "{stdout}");
+    // Draco was inserted before the seed failed and went with the rollback.
+    assert_eq!(wizards(&project), ["Harry", "Hermione"]);
+}
+
+#[test]
+fn the_seed_flags_run_the_embedded_seeds_after_the_migrations() {
+    let project = rust_seed_project("runner-seed-flags");
+    let run = project.kiseri(&["migration:run", "--seed"]).ok();
+    let lines = run.lines();
+    assert!(lines[1].starts_with("migrated  000002_create_house_table"), "{lines:?}");
+    assert!(lines[2].starts_with("seeded  a_harry"), "{lines:?}");
+    assert_eq!(wizards(&project), ["Harry", "Hermione"]);
+
+    let fresh = project.kiseri(&["migration:fresh", "--seed", "--force"]).ok();
+    assert!(fresh.stdout.contains("seeded  b_hermione"), "{}", fresh.stdout);
+    assert_eq!(wizards(&project), ["Harry", "Hermione"]);
+}
+
+#[test]
+fn rust_seeds_with_sql_migrations_reach_the_runner_only_for_the_seed_commands() {
+    let project = rust_seed_project("runner-seed-only");
+    for file in ["000001_create_wizard_table.rs", "000002_create_house_table.rs"] {
+        std::fs::remove_file(project.dir.join("migrations").join(file)).unwrap();
+    }
+    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    // The runner (which embeds the Rust migrations) is not asked to migrate: the binary does it.
+    project.kiseri(&["migration:run"]).ok();
+    assert_eq!(project.tables(), ["kiseri_migration", "wizard"]);
+    project.kiseri(&["seed:run"]).ok();
+    assert_eq!(wizards(&project), ["Harry", "Hermione"]);
 }

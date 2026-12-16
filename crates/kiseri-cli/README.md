@@ -29,7 +29,7 @@ Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FIL
 | `kiseri migration:fresh` | Drop every table and view, then run every migration (`--seed`) |
 | `kiseri migration:status` | List every migration with its state |
 | `kiseri migration:fix` | Renumber timestamp migrations into the sequence |
-| `kiseri seed:create <name>`, `kiseri seed:run` | Write and run SQL seeds (`--only <name>`) |
+| `kiseri seed:create <name>`, `kiseri seed:run` | Write SQL seeds and run SQL and Rust seeds (`--only <name>`) |
 | `kiseri database:create`, `database:drop`, `database:reset` | Create, drop, or rebuild the database |
 | `kiseri sql "<query>"` | Run one statement; `--json` prints the rows as an array of objects |
 

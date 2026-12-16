@@ -19,7 +19,7 @@
 //!
 //! None is on by default. `json` adds `Value::Json` (`serde_json`), `uuid` adds `Value::Uuid`
 //! (`uuid`), and `jiff` adds `Value::Date`, `Value::Time`, `Value::DateTime`, and
-//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]` and `migrations!` from `kiseri-macros`; the
+//! `Value::Timestamp` (`jiff`). `macros` re-exports `#[derive(FromRow)]`, `migrations!`, and `seeds!` from `kiseri-macros`; the
 //! derive's `#[kiseri(json)]` field attribute also needs `json`, and the field's type implements
 //! `serde::Deserialize`. `tracing` emits one `tracing` event per executed query, on the
 //! `kiseri::query` target: `DEBUG` when it succeeds and `ERROR` when it fails, with the SQL, the
@@ -54,7 +54,7 @@ pub use error::{DatabaseError, DatabaseErrorKind, Error, Result};
 pub use expression::{AliasedExpression, Expression, ExpressionBuilder};
 pub use kiseri::Kiseri;
 #[cfg(feature = "macros")]
-pub use kiseri_macros::{FromRow, migrations};
+pub use kiseri_macros::{FromRow, migrations, seeds};
 pub use migration::Migrator;
 pub use operation_node::Op;
 pub use parser::data_type_parser::IntoDataType;
@@ -108,6 +108,36 @@ mod migrations_doctests {
     ///
     /// ```compile_fail
     /// let _ = kiseri::migrations!("tests/fixtures/migrations_no_up");
+    /// ```
+    fn fixtures() {}
+}
+
+/// Doc tests of `seeds!` over the folders in `tests/fixtures`: one that compiles, and three mistakes
+/// the macro reports at compile time.
+#[cfg(all(doctest, feature = "macros"))]
+mod seeds_doctests {
+    /// ```
+    /// let seeds = kiseri::seeds!("tests/fixtures/seeds_ok");
+    /// assert_eq!(seeds[0].name(), "a_houses");
+    /// assert_eq!(seeds[1].file(), "b_wizards.rs");
+    /// ```
+    ///
+    /// A Rust file without `seed`:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::seeds!("tests/fixtures/seeds_no_seed");
+    /// ```
+    ///
+    /// A `.sql` and an `.rs` file of one name:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::seeds!("tests/fixtures/seeds_duplicate");
+    /// ```
+    ///
+    /// A folder that does not exist:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::seeds!("tests/fixtures/seeds_missing");
     /// ```
     fn fixtures() {}
 }
