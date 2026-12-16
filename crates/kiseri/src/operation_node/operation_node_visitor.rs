@@ -7,13 +7,14 @@ use super::{
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
-    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnConflictNode, OnNode, Op,
-    OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode,
-    PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode,
-    RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode,
-    SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode,
-    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
-    ValuesNode, WhenNode, WhereNode, WithNode,
+    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
+    JsonReferenceNode, JsonTraversal, LimitNode, OffsetNode, OnConflictNode, OnNode, Op, OperatorNode, OrNode,
+    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
+    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
+    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
+    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
+    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
+    WhereNode, WithNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -66,6 +67,7 @@ pub trait OperationNodeVisitor {
             ExpressionNode::AggregateFunction(n) => self.visit_aggregate_function(n),
             ExpressionNode::Case(n) => self.visit_case(n),
             ExpressionNode::OrderByItem(n) => self.visit_order_by_item(n),
+            ExpressionNode::JsonReference(n) => self.visit_json_reference(n),
         }
     }
 
@@ -289,6 +291,36 @@ pub trait OperationNodeVisitor {
     fn visit_or(&mut self, node: &OrNode) {
         self.visit_expression(&node.left);
         self.visit_expression(&node.right);
+    }
+
+    /// Visits the children of the `JsonReferenceNode`.
+    fn visit_json_reference(&mut self, node: &JsonReferenceNode) {
+        self.visit_reference(&node.reference);
+        match &node.traversal {
+            JsonTraversal::Path(n) => self.visit_json_path(n),
+            JsonTraversal::OperatorChain(n) => self.visit_json_operator_chain(n),
+        }
+    }
+
+    /// Visits the children of the `JsonPathNode`.
+    fn visit_json_path(&mut self, node: &JsonPathNode) {
+        if let Some(n) = &node.in_operator {
+            self.visit_operator(n);
+        }
+        for n in &node.path_legs {
+            self.visit_json_path_leg(n);
+        }
+    }
+
+    /// Visits the `JsonPathLegNode`, which has no children.
+    fn visit_json_path_leg(&mut self, _node: &JsonPathLegNode) {}
+
+    /// Visits the children of the `JsonOperatorChainNode`.
+    fn visit_json_operator_chain(&mut self, node: &JsonOperatorChainNode) {
+        self.visit_operator(&node.operator);
+        for n in &node.values {
+            self.visit_value(n);
+        }
     }
 
     /// Visits the children of the `CastNode`.

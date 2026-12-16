@@ -859,6 +859,44 @@ fn hooks_are_overridable() {
 }
 
 #[test]
+fn a_json_path_member_cannot_end_the_string_or_the_literal() {
+    struct Plain;
+    impl DefaultQueryCompiler for Plain {}
+    let path = |member: &str| {
+        let mut node = select("wizard", vec![select_column("id")]);
+        node.selections = vec![SelectionNode {
+            selection: SelectionNodeChild::Alias(AliasNode {
+                node: Box::new(ExpressionNode::JsonReference(Box::new(JsonReferenceNode {
+                    reference: reference("wizard", "profile"),
+                    traversal: JsonTraversal::Path(JsonPathNode {
+                        in_operator: Some(OperatorNode {
+                            operator: Op::ArrowText,
+                        }),
+                        path_legs: vec![JsonPathLegNode {
+                            kind: JsonPathLegKind::Member,
+                            value: member.into(),
+                        }],
+                    }),
+                }))),
+                alias: ident("x"),
+            }),
+        }];
+        compile_with(&Plain, &RootNode::Select(Box::new(node)))
+            .expect("compiles")
+            .sql
+    };
+    assert_eq!(
+        path(r#"a"b'c\d"#),
+        r#"select "wizard"."profile"->>'$."a\"b''c\\d"' as "x" from "wizard""#
+    );
+    // A trailing `\` would otherwise turn the quote after it into an escaped one.
+    assert_eq!(
+        path(r"\' or 1 = 1 --"),
+        r#"select "wizard"."profile"->>'$."\\'' or 1 = 1 --"' as "x" from "wizard""#
+    );
+}
+
+#[test]
 fn a_dialect_refuses_a_clause_through_the_check_hook() {
     struct NoDeleteUsing;
     impl DefaultQueryCompiler for NoDeleteUsing {

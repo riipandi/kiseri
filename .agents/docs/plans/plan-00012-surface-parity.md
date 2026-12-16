@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-15T16:00:00+07:00
-updated: 2026-12-16T03:00:00+07:00
+updated: 2026-12-16T05:00:00+07:00
 phases:
     - id: 1
       title: Aliased expressions in the select list and subqueries as tables
@@ -25,7 +25,8 @@ phases:
       note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds InsertQueryBuilder::on_conflict with one public OnConflictBuilder (column, columns, constraint, expression, do_nothing, do_update_set with set and set_expr, and_where, and_where_ref, and_where_expr), or_abort, or_fail, or_ignore, or_replace, or_rollback, QueryCreator::replace_into, SelectQueryBuilder::distinct_on, for_update, for_share, for_no_key_update, for_key_share, skip_locked, no_wait, the nodes OnConflictNode and OrActionNode, six SelectModifier variants, Error::InvalidOnConflict, and Clause::OnConstraint, InsertOrAction, ReplaceInto, DistinctOn, and RowLock (SQLite refuses OnConstraint, DistinctOn, and RowLock; the Postgres compiler now overrides check_clause and refuses InsertOrAction and ReplaceInto); K90 to K92. Ported 6 insert and 8 select cases (plus own), 1 conformance case (98 now), 1 Postgres-only and 1 SQLite-only test. OnConflictBuilder is one builder (not Kysely's typed states) so compile() reports a missing action; do_update_set() is a marker followed by set or set_expr; the row locks have no of list (open questions to the owner)."
     - id: 6
       title: JSON paths and JSON helpers
-      status: pending
+      status: committed
+      note: "Landed as one commit on feat/surface-parity (PR #41; the hash is in the PR). Adds ExpressionBuilder::ref_json(column, JsonOp), JsonOp (Arrow, ArrowText, ArrowPath, ArrowTextPath), JsonPathBuilder (key, at, at_from_end, as_; IntoReference, IntoOperand, From for Expression), Expression::to_operation_node (owner pick, mirrors Kysely's toOperationNode), the nodes JsonReferenceNode, JsonTraversal, JsonPathNode, JsonPathLegNode, JsonPathLegKind, and JsonOperatorChainNode, DefaultQueryCompiler::sanitize_json_path_member (escapes the quote, double quote, and backslash in every compiler), Clause::JsonPath (the Postgres compiler refuses the path forms), and kiseri_postgres::helpers and kiseri_sqlite::helpers (json_array_from, json_object_from, json_build_object); K93 and K94. Ported 16 json-traversal cases (plus own); no conformance case, because the helpers live in the dialect crates, so each driver has its own tests (6 more SQLite-only and 5 more Postgres-only). The SQLite json_array_from and json_object_from return Result<Expression>; keys are bound, not written; no standalone json path, no at(last), and no closure order_by (open questions to the owner)."
     - id: 7
       title: The plugin trait and the built-in plugins
       status: pending
@@ -226,7 +227,7 @@ The owner picked these through the questionnaire on 2026-12-15 (Q9 and RI-5 the 
    Tests: `insert.test.ts:401`, `:449`, `:531`, `:631`, `:335`; `select.test.ts:800`; a conformance upsert on both databases. Commit: `feat(core): on conflict, SQLite insert actions, distinct on, and row locks`.
 
 6. **JSON paths and JSON helpers.** This phase adds:
-   - `eb.ref_json(column)`, which returns a path builder with `key`, `at`, and the operator picked by `arrow()` / `arrow2()` (operator chain) or `path()` / `path_text()` (the `$` path, SQLite only, Q4). The names are settled in the phase with the owner if any feels wrong.
+   - `eb.ref_json(column, JsonOp)`, which returns a path builder with `key`, `at`, and `at_from_end`; `JsonOp` is `Arrow`, `ArrowText`, `ArrowPath`, or `ArrowTextPath` (`->`, `->>`, `->$`, `->>$`; the `$` path forms are SQLite only, so Postgres refuses them with `Clause::JsonPath`, Q4). The owner picked the operator-first shape on 2026-12-16.
    - `json_array_from`, `json_object_from`, and `json_build_object` as functions in `kiseri_postgres::helpers` and `kiseri_sqlite::helpers`. The SQLite versions read the subquery's selections and fail on `select_all`, as Kysely does.
 
    Tests: `json-traversal.test.ts:41`, `:99`, `:317`, `:423`, `:481`, `:614`, and a conformance case that reads nested rows through each dialect's helper. Commit: `feat(core): JSON paths and JSON helpers`.

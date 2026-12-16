@@ -38,6 +38,23 @@ impl Expression {
         AliasedExpression::new(self.node, alias)
     }
 
+    /// The expression's node, or the first input error it holds: Kysely's `toOperationNode`. A
+    /// helper in a dialect crate reads a query's selections through it.
+    ///
+    /// ```
+    /// use kiseri::operation_node::ExpressionNode;
+    /// use kiseri::sql;
+    ///
+    /// let node = sql::raw("now()").to_operation_node()?;
+    /// assert!(matches!(node, ExpressionNode::Raw(_)));
+    /// # Ok::<(), kiseri::Error>(())
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub fn to_operation_node(&self) -> Result<ExpressionNode> {
+        self.node.clone()
+    }
+
     pub(crate) fn new(node: ExpressionNode) -> Self {
         Self { node: Ok(node) }
     }

@@ -755,3 +755,139 @@ async fn distinct_on_row_locks_and_on_constraint_run() {
         "{error:?}"
     );
 }
+
+#[cfg(feature = "json")]
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn json_helpers_read_children_as_nested_json() {
+    use kiseri::sql;
+    use kiseri_postgres::helpers::{json_array_from, json_build_object, json_object_from};
+
+    let fixture = Fixture::with_seed(2, Duration::from_secs(1), kiseri_conformance::seed::POSTGRES).await;
+    let db = &fixture.db;
+
+    let row = db
+        .select_from("house")
+        .select_expr(|_| {
+            [
+                json_array_from(
+                    db.select_from("wizard")
+                        .select(["first_name", "year"])
+                        .and_where_ref("wizard.house_id", "=", "house.id")
+                        .order_by("wizard.id"),
+                )
+                .as_("wizards"),
+                json_array_from(
+                    db.select_from("wizard")
+                        .select("first_name")
+                        .and_where_ref("wizard.house_id", "=", "house.id")
+                        .and_where("wizard.year", ">", 100),
+                )
+                .as_("nobody"),
+                json_object_from(
+                    db.select_from("wizard")
+                        .select_all()
+                        .and_where_ref("wizard.house_id", "=", "house.id")
+                        .order_by("wizard.id")
+                        .limit(1),
+                )
+                .as_("first_wizard"),
+                json_build_object([
+                    ("house", sql::ref_("house.name")),
+                    ("founder", sql::ref_("house.founder")),
+                ])
+                .as_("card"),
+            ]
+        })
+        .and_where("house.id", "=", 1)
+        .execute_take_first_or_throw()
+        .await
+        .unwrap();
+
+    let json = |column: &str| row.get::<serde_json::Value>(column).unwrap();
+    assert_eq!(
+        json("wizards"),
+        serde_json::json!([
+            {"first_name": "Harry", "year": 5},
+            {"first_name": "Hermione", "year": 5},
+            {"first_name": "Albus", "year": null},
+        ])
+    );
+    assert_eq!(json("nobody"), serde_json::json!([]));
+    assert_eq!(json("first_wizard")["first_name"], "Harry");
+    assert_eq!(
+        json("card"),
+        serde_json::json!({"house": "Gryffindor", "founder": "Godric Gryffindor"})
+    );
+}
+
+#[cfg(feature = "json")]
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn a_json_column_is_traversed_by_operator_chains_and_refuses_paths() {
+    use kiseri::JsonOp;
+
+    let fixture = Fixture::with_seed(2, Duration::from_secs(1), kiseri_conformance::seed::POSTGRES).await;
+    let db = &fixture.db;
+    let document = serde_json::json!({"owner": {"name": "Harry", "wands": ["holly", "elder"], "it's": "a \\ quote\""}});
+    db.insert_into("artifact")
+        .values([("doc", Value::Json(document))])
+        .execute()
+        .await
+        .unwrap();
+
+    let row = db
+        .select_from("artifact")
+        .select_expr(|eb| {
+            [
+                eb.ref_json("doc", JsonOp::ArrowText)
+                    .key("owner")
+                    .key("name")
+                    .as_("name"),
+                eb.ref_json("doc", JsonOp::ArrowText)
+                    .key("owner")
+                    .key("wands")
+                    .at(1)
+                    .as_("wand"),
+                eb.ref_json("doc", JsonOp::ArrowText)
+                    .key("owner")
+                    .key("wands")
+                    .at(-1)
+                    .as_("last_wand"),
+                eb.ref_json("doc", JsonOp::ArrowText)
+                    .key("owner")
+                    .key("it's")
+                    .as_("quote"),
+                eb.ref_json("doc", JsonOp::Arrow).key("owner").key("wands").as_("wands"),
+            ]
+        })
+        .and_where_expr(|eb| eb.cmp(eb.ref_json("doc", JsonOp::ArrowText).key("owner").key("name"), "=", "Harry"))
+        .execute_take_first_or_throw()
+        .await
+        .unwrap();
+    assert_eq!(row.get::<String>("name").unwrap(), "Harry");
+    assert_eq!(row.get::<String>("wand").unwrap(), "elder");
+    assert_eq!(row.get::<String>("last_wand").unwrap(), "elder");
+    assert_eq!(row.get::<String>("quote").unwrap(), "a \\ quote\"");
+    assert_eq!(
+        row.get::<serde_json::Value>("wands").unwrap(),
+        serde_json::json!(["holly", "elder"])
+    );
+
+    let error = db
+        .select_from("artifact")
+        .select_expr(|eb| [eb.ref_json("doc", JsonOp::ArrowTextPath).key("owner").as_("owner")])
+        .execute()
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            Error::UnsupportedClause {
+                dialect: "Postgres",
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}

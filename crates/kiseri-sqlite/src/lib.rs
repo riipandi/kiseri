@@ -38,6 +38,8 @@ mod sync;
 #[cfg(feature = "driver")]
 mod worker;
 
+pub mod helpers;
+
 pub use dialect::{SqliteAdapter, SqliteDialect, SqliteIntrospector, SqliteQueryCompiler};
 #[cfg(feature = "driver")]
 pub use driver::SqliteDriver;

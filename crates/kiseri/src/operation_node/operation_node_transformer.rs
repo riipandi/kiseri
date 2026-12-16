@@ -7,13 +7,14 @@ use super::{
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
-    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, LimitNode, OffsetNode, OnConflictNode, OnNode, Op,
-    OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode,
-    PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode,
-    RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode,
-    SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode,
-    UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode,
-    ValuesNode, WhenNode, WhereNode, WithNode,
+    HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
+    JsonReferenceNode, JsonTraversal, LimitNode, OffsetNode, OnConflictNode, OnNode, Op, OperatorNode, OrNode,
+    OrderByItemNode, OrderByNode, OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode,
+    PrimitiveValueListNode, RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode,
+    RenameConstraintNode, ReturningNode, RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode,
+    SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode,
+    UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode,
+    WhereNode, WithNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -72,6 +73,9 @@ pub trait OperationNodeTransformer {
             }
             ExpressionNode::Case(n) => ExpressionNode::Case(Box::new(self.transform_case(*n))),
             ExpressionNode::OrderByItem(n) => ExpressionNode::OrderByItem(Box::new(self.transform_order_by_item(*n))),
+            ExpressionNode::JsonReference(n) => {
+                ExpressionNode::JsonReference(Box::new(self.transform_json_reference(*n)))
+            }
         }
     }
 
@@ -296,6 +300,42 @@ pub trait OperationNodeTransformer {
         OrNode {
             left: Box::new(self.transform_expression(*node.left)),
             right: Box::new(self.transform_expression(*node.right)),
+        }
+    }
+
+    /// Rebuilds the `JsonReferenceNode` from its transformed children.
+    fn transform_json_reference(&mut self, node: JsonReferenceNode) -> JsonReferenceNode {
+        JsonReferenceNode {
+            reference: self.transform_reference(node.reference),
+            traversal: match node.traversal {
+                JsonTraversal::Path(n) => JsonTraversal::Path(self.transform_json_path(n)),
+                JsonTraversal::OperatorChain(n) => JsonTraversal::OperatorChain(self.transform_json_operator_chain(n)),
+            },
+        }
+    }
+
+    /// Rebuilds the `JsonPathNode` from its transformed children.
+    fn transform_json_path(&mut self, node: JsonPathNode) -> JsonPathNode {
+        JsonPathNode {
+            in_operator: node.in_operator.map(|n| self.transform_operator(n)),
+            path_legs: node
+                .path_legs
+                .into_iter()
+                .map(|n| self.transform_json_path_leg(n))
+                .collect(),
+        }
+    }
+
+    /// Returns the `JsonPathLegNode` as it is, since it has no children.
+    fn transform_json_path_leg(&mut self, node: JsonPathLegNode) -> JsonPathLegNode {
+        node
+    }
+
+    /// Rebuilds the `JsonOperatorChainNode` from its transformed children.
+    fn transform_json_operator_chain(&mut self, node: JsonOperatorChainNode) -> JsonOperatorChainNode {
+        JsonOperatorChainNode {
+            operator: self.transform_operator(node.operator),
+            values: node.values.into_iter().map(|n| self.transform_value(n)).collect(),
         }
     }
 

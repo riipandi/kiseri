@@ -2,8 +2,9 @@
 
 use super::{
     AggregateFunctionNode, AliasNode, AndNode, BinaryOperationNode, CaseNode, CastNode, ColumnNode, DataTypeNode,
-    DefaultInsertValueNode, FunctionNode, IdentifierNode, OrNode, OrderByItemNode, ParensNode, PrimitiveValueListNode,
-    RawNode, ReferenceNode, SelectAllNode, SelectQueryNode, TableNode, UnaryOperationNode, ValueListNode, ValueNode,
+    DefaultInsertValueNode, FunctionNode, IdentifierNode, JsonReferenceNode, OrNode, OrderByItemNode, ParensNode,
+    PrimitiveValueListNode, RawNode, ReferenceNode, SelectAllNode, SelectQueryNode, TableNode, UnaryOperationNode,
+    ValueListNode, ValueNode,
 };
 
 /// Any node that can stand where Kysely accepts an operation node inside a query: a condition, operand, table, or value.
@@ -57,4 +58,6 @@ pub enum ExpressionNode {
     Case(Box<CaseNode>),
     /// A sort key with its direction, as in an index column.
     OrderByItem(Box<OrderByItemNode>),
+    /// A JSON column read through a path or an operator chain.
+    JsonReference(Box<JsonReferenceNode>),
 }

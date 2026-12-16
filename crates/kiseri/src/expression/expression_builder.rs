@@ -11,7 +11,9 @@ use crate::parser::data_type_parser::IntoDataType;
 use crate::parser::reference_parser::{IntoReference, parse_string_reference};
 use crate::parser::table_parser::IntoTable;
 use crate::parser::value_parser::{IntoOperand, parse_safe_immediate_value};
-use crate::query_builder::{CaseBuilder, FunctionModule, QueryContext, SearchedCase, SelectQueryBuilder, SimpleCase};
+use crate::query_builder::{
+    CaseBuilder, FunctionModule, JsonOp, JsonPathBuilder, QueryContext, SearchedCase, SelectQueryBuilder, SimpleCase,
+};
 use crate::{Error, Expression, Result, Value};
 
 /// Builds conditions and values for the closures of `and_where_expr`, `having_expr`, and friends.
@@ -113,6 +115,14 @@ impl ExpressionBuilder {
     /// Since v0.1.0.
     pub fn ref_(&self, reference: &str) -> Expression {
         Expression::from_result(parse_string_reference(reference).map(ExpressionNode::Reference))
+    }
+
+    /// A JSON column and the steps into it: `eb.ref_json("profile", JsonOp::ArrowText).key("auth")`.
+    /// Kysely's `eb.ref(column, operator)`; see [`JsonOp`](crate::JsonOp) for the four operators.
+    ///
+    /// Since v0.1.0.
+    pub fn ref_json(&self, column: &str, op: JsonOp) -> JsonPathBuilder {
+        JsonPathBuilder::new(column, op)
     }
 
     /// A value bound as a parameter.

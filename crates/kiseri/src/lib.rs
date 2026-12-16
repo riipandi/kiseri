@@ -63,6 +63,7 @@ pub use parser::reference_parser::{IntoArguments, IntoNames, IntoReference};
 pub use parser::set_operation_parser::IntoSetOperands;
 pub use parser::table_parser::IntoTable;
 pub use parser::value_parser::IntoOperand;
+pub use query_builder::JsonOp;
 pub use query_compiler::{Clause, CompiledQuery, DefaultQueryCompiler, QueryCompiler};
 pub use query_creator::QueryCreator;
 pub use query_id::QueryId;

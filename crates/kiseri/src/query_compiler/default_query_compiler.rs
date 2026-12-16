@@ -47,6 +47,8 @@ pub enum Clause {
     /// `for update`, `for share`, `for no key update`, `for key share`, `nowait`, and
     /// `skip locked`.
     RowLock,
+    /// A JSON path string after `->` or `->>`, as in `"profile"->>'$."auth"'`.
+    JsonPath,
 }
 
 impl Clause {
@@ -68,6 +70,7 @@ impl Clause {
             Self::ReplaceInto => "`replace into`",
             Self::DistinctOn => "`distinct on`",
             Self::RowLock => "a row lock (`for update`, `for share`, `skip locked`, ...)",
+            Self::JsonPath => "a JSON path (`->$` or `->>$`)",
         }
     }
 
@@ -130,6 +133,23 @@ pub trait DefaultQueryCompiler {
     /// Escapes text for a single-quoted string literal by doubling each `'`.
     fn sanitize_string_literal(&self, value: &str) -> String {
         value.replace('\'', "''")
+    }
+
+    /// Escapes a member name that goes between the double quotes of a JSON path in a string
+    /// literal (`'$."name"'`): `'` is doubled, and `"` and `\` get a backslash. Escaping `\` keeps
+    /// a member from ending the JSON string, and from turning the `'` that follows it into an
+    /// escaped quote in a database that reads `\` in string literals.
+    fn sanitize_json_path_member(&self, value: &str) -> String {
+        let mut sanitized = String::with_capacity(value.len());
+        for c in value.chars() {
+            match c {
+                '\\' => sanitized.push_str("\\\\"),
+                '\'' => sanitized.push_str("''"),
+                '"' => sanitized.push_str("\\\""),
+                c => sanitized.push(c),
+            }
+        }
+        sanitized
     }
 
     /// Writes `value` as a quoted string literal, escaped through
@@ -347,6 +367,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             ExpressionNode::AggregateFunction(n) => self.aggregate_function(n),
             ExpressionNode::Case(n) => self.case(n),
             ExpressionNode::OrderByItem(n) => self.order_by_item(n),
+            ExpressionNode::JsonReference(n) => self.json_reference(n),
         }
     }
 
@@ -1253,6 +1274,47 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         match &node.column {
             ReferenceColumn::Column(n) => self.identifier(&n.column),
             ReferenceColumn::SelectAll(_) => self.append("*"),
+        }
+        Ok(())
+    }
+
+    fn json_reference(&mut self, node: &JsonReferenceNode) -> Result<()> {
+        self.reference(&node.reference)?;
+        match &node.traversal {
+            JsonTraversal::Path(path) => {
+                self.hooks.check_clause(Clause::JsonPath)?;
+                if let Some(operator) = &path.in_operator {
+                    self.operator(operator)?;
+                }
+                self.append("'$");
+                for leg in &path.path_legs {
+                    match leg.kind {
+                        JsonPathLegKind::ArrayLocation => {
+                            self.append("[");
+                            let value = self.hooks.sanitize_string_literal(&leg.value);
+                            self.append(&value);
+                            self.append("]");
+                        }
+                        JsonPathLegKind::Member => {
+                            self.append(".\"");
+                            let value = self.hooks.sanitize_json_path_member(&leg.value);
+                            self.append(&value);
+                            self.append("\"");
+                        }
+                    }
+                }
+                self.append("'");
+            }
+            JsonTraversal::OperatorChain(chain) => {
+                for (i, value) in chain.values.iter().enumerate() {
+                    if i + 1 == chain.values.len() {
+                        self.operator(&chain.operator)?;
+                    } else {
+                        self.append("->");
+                    }
+                    self.value(value)?;
+                }
+            }
         }
         Ok(())
     }

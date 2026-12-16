@@ -37,6 +37,7 @@ Every hook has a default, and the defaults write Postgres-style SQL:
 | `get_current_parameter_placeholder(n)` | The placeholder for parameter `n`, counted from 1 | `$1`, `$2`, ... |
 | `sanitize_identifier(identifier)` | An identifier with each wrapper character doubled | Doubles the wrapper characters |
 | `sanitize_string_literal(value)` | Text for a single-quoted literal | Doubles each `'` |
+| `sanitize_json_path_member(value)` | A member name for the `'$."name"'` path of `ArrowPath` and `ArrowTextPath` | Doubles `'`, and puts a backslash before `"` and `\` |
 | `append_string_literal(sql, value)` | A quoted literal, through `sanitize_string_literal` | `'...'` |
 | `get_auto_increment()` | The keyword of an auto-incrementing column | `auto_increment` |
 | `append_immediate_value(sql, value)` | A value written into the SQL text rather than bound, as in a column default | Null, booleans, integers, finite floats, and text. Anything else is `Error::InvalidImmediateValue` |
@@ -58,7 +59,7 @@ impl DefaultQueryCompiler for OwlQueryCompiler {
 }
 ```
 
-A database that lacks a clause says so in `check_clause`, so `compile()` returns an error instead of SQL the database would reject. Match the clauses it refuses, return `clause.unsupported_by("Owl DB")` for them, and accept the rest. `Clause` can gain variants, so keep the `_` arm. The SQLite compiler refuses `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, and `RowLock`. The Postgres compiler refuses `InsertOrAction` and `ReplaceInto`:
+A database that lacks a clause says so in `check_clause`, so `compile()` returns an error instead of SQL the database would reject. Match the clauses it refuses, return `clause.unsupported_by("Owl DB")` for them, and accept the rest. `Clause` can gain variants, so keep the `_` arm. The SQLite compiler refuses `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, and `RowLock`. The Postgres compiler refuses `InsertOrAction`, `ReplaceInto`, and `JsonPath`:
 
 ```rust
 use kiseri::Result;

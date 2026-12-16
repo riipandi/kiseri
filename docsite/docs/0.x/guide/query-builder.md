@@ -734,6 +734,79 @@ select distinct on ("house_id") "house_id", "first_name" from "wizard" order by 
 select "name" from "spell" where "id" = $1 for update skip locked
 ```
 
+## JSON columns
+
+`eb.ref_json(column, op)` reads into a JSON column, and `key` and `at` add the steps. `JsonOp` picks the operator:
+
+| `JsonOp` | Writes | Runs on |
+| --- | --- | --- |
+| `Arrow` | `"profile"->'auth'->'roles'` | Postgres, SQLite |
+| `ArrowText` | `"profile"->'auth'->>'roles'` (the last step returns text) | Postgres, SQLite |
+| `ArrowPath` | `"profile"->'$."auth"."roles"'` | SQLite |
+| `ArrowTextPath` | `"profile"->>'$."auth"."roles"'` | SQLite |
+
+The path forms are SQLite syntax, so a Postgres query that uses one fails in `compile()` with `UnsupportedClause`. `at` takes an array position, `at_from_end(1)` is SQLite's `[#-1]` (the last element), and `as_` names the result for `select_expr`. The builder also stands as the left side of a comparison in `and_where_expr`. A member name is written as an escaped string literal, never as raw SQL:
+
+```rust
+use kiseri::{JsonOp, Kiseri};
+use kiseri_sqlite::SqliteDialect;
+
+let db = Kiseri::new(SqliteDialect::compile_only());
+
+let query = db
+    .select_from("wizard_metadata")
+    .select_expr(|eb| {
+        [
+            eb.ref_json("profile", JsonOp::ArrowText).key("auth").key("roles").as_("roles"),
+            eb.ref_json("profile", JsonOp::ArrowTextPath).key("tags").at(0).as_("main_tag"),
+            eb.ref_json("nicknames", JsonOp::ArrowTextPath).at_from_end(1).as_("last_nickname"),
+        ]
+    })
+    .and_where_expr(|eb| eb.cmp(eb.ref_json("profile", JsonOp::ArrowText).key("house"), "=", "Gryffindor"))
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "profile"->'auth'->>'roles' as "roles", "profile"->>'$."tags"[0]' as "main_tag", "nicknames"->>'$[#-1]' as "last_nickname" from "wizard_metadata" where "profile"->>'house' = ?
+[Text("Gryffindor")]
+```
+
+On Postgres a text step is an `E'..'` string, as every text written into Postgres SQL is: `"profile"->E'auth'->>E'roles'`. A traversal cannot go straight into `order_by`; give it an alias in `select_expr` and order by the alias.
+
+### Nested rows
+
+`kiseri_postgres::helpers` and `kiseri_sqlite::helpers` turn a subquery into one JSON value, so a parent row carries its children. `json_array_from` gives an array (`[]` when there are no rows), `json_object_from` gives the first row as an object, and `json_build_object` builds an object from keys and expressions. On Postgres the value is `json`, which reads as a `serde_json::Value` with the `json` feature; on SQLite it is text, which you parse yourself. The SQLite helpers rebuild the key list from the subquery's selections, so they take named columns only: `select_all` and `table.*` are an `InvalidReference` error, returned by `json_array_from` and `json_object_from` themselves:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_sqlite::SqliteDialect;
+use kiseri_sqlite::helpers::json_array_from;
+
+let db = Kiseri::new(SqliteDialect::compile_only());
+
+let wizards = json_array_from(
+    db.select_from("wizard")
+        .select(["id", "first_name"])
+        .and_where_ref("wizard.house_id", "=", "house.id"),
+)?;
+let query = db
+    .select_from("house")
+    .select("name")
+    .select_expr(|_| [wizards.as_("wizards")])
+    .compile()?;
+println!("{}", query.sql);
+println!("{:?}", query.parameters);
+```
+
+```text
+select "name", (select coalesce(json_group_array(json_object(?, "agg"."id", ?, "agg"."first_name")), '[]') from (select "id", "first_name" from "wizard" where "wizard"."house_id" = "house"."id") as agg) as "wizards" from "house"
+[Text("id"), Text("first_name")]
+```
+
+The Postgres helpers are the same calls without the `?`: `json_array_from(query)` writes `(select coalesce(json_agg(agg), '[]') from (query) as agg)`. The keys are bound as parameters, not written into the SQL.
+
 ## Raw SQL
 
 Raw SQL stays available behind a name that says it is raw. `sql::raw` puts text into the query as written, so it accepts only a string literal. A `String` does not compile. Text built at runtime needs an explicit `AssertSqlSafe`, which is your promise that it holds no input from a user:

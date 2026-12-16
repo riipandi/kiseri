@@ -568,3 +568,50 @@ fn visitor_and_transformer_reach_distinct_on_and_end_modifiers() {
     assert_eq!(reference.table.as_ref().unwrap().table.identifier.name, "W");
     assert_eq!(select.end_modifiers[0].modifier, SelectModifier::ForUpdate);
 }
+
+fn json_reference(traversal: JsonTraversal) -> ExpressionNode {
+    ExpressionNode::JsonReference(Box::new(JsonReferenceNode {
+        reference: column_of("w", "profile"),
+        traversal,
+    }))
+}
+
+fn leg_value(text: &str) -> ValueNode {
+    ValueNode {
+        value: Value::Text(text.into()),
+        immediate: true,
+    }
+}
+
+#[test]
+fn visitor_and_transformer_reach_a_json_reference() {
+    let chain = json_reference(JsonTraversal::OperatorChain(JsonOperatorChainNode {
+        operator: OperatorNode {
+            operator: Op::ArrowText,
+        },
+        values: vec![leg_value("auth"), leg_value("roles")],
+    }));
+    let path = json_reference(JsonTraversal::Path(JsonPathNode {
+        in_operator: Some(OperatorNode { operator: Op::Arrow }),
+        path_legs: vec![JsonPathLegNode {
+            kind: JsonPathLegKind::Member,
+            value: "auth".into(),
+        }],
+    }));
+
+    let mut counter = Counter::default();
+    counter.visit_expression(&chain);
+    counter.visit_expression(&path);
+    assert_eq!(counter.identifiers, ["profile", "w", "profile", "w"]);
+    assert_eq!(counter.values, [Value::Text("auth".into()), Value::Text("roles".into())]);
+    assert_eq!(counter.operators, [Op::ArrowText, Op::Arrow]);
+
+    let ExpressionNode::JsonReference(shouted) = Shout.transform_expression(chain) else {
+        panic!("a json reference stays one");
+    };
+    let ReferenceColumn::Column(column) = &shouted.reference.column else {
+        panic!("a column");
+    };
+    assert_eq!(column.column.name, "PROFILE");
+    assert!(matches!(&shouted.traversal, JsonTraversal::OperatorChain(c) if c.values.len() == 2));
+}
