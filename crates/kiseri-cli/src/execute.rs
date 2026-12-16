@@ -97,9 +97,9 @@ mod tests {
     fn init_keeps_an_existing_migrations_folder() {
         let dir = scratch("existing");
         fs::create_dir_all(dir.join("migrations")).unwrap();
-        fs::write(dir.join("migrations/000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
+        fs::write(dir.join("migrations/00000001_create_wizard_table.sql"), "-- +kiseri-up\n").unwrap();
         init(&dir).unwrap();
-        assert!(dir.join("migrations/000001_create_wizard_table.sql").is_file());
+        assert!(dir.join("migrations/00000001_create_wizard_table.sql").is_file());
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -37,7 +37,7 @@ fn sql_file(file: &str, up: &str, down: &str) -> Migration {
 
 fn owl() -> Migration {
     sql_file(
-        "000001_create_owl_table.sql",
+        "00000001_create_owl_table.sql",
         "create table owl (id bigserial primary key, name text not null);",
         "drop table owl;",
     )
@@ -62,7 +62,7 @@ async fn no_transaction_runs_create_index_concurrently() {
     let _turn = take_turn().await;
     let fixture = Fixture::new().await;
     let index = Migration::sql(
-        "000001_index_wizard_last_name.sql",
+        "00000001_index_wizard_last_name.sql",
         "-- +kiseri-no-transaction\n\
          -- +kiseri-up\n\
          create index concurrently wizard_last_name_idx on wizard (last_name);\n\
@@ -96,7 +96,7 @@ async fn a_function_inside_a_block_runs_as_one_statement() {
     let _turn = take_turn().await;
     let fixture = Fixture::new().await;
     let migration = Migration::sql(
-        "000001_add_house_count_function.sql",
+        "00000001_add_house_count_function.sql",
         "-- +kiseri-up\n\
          -- +kiseri-statement-begin\n\
          create function house_count() returns bigint as $$\n\
@@ -138,7 +138,7 @@ fn assert_lock_held(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
 async fn the_advisory_lock_is_held_during_a_run_and_released_after() {
     let _turn = take_turn().await;
     let fixture = Fixture::new().await;
-    let migration = Migration::rust("000001_check_lock.rs", "fn up() {}", assert_lock_held);
+    let migration = Migration::rust("00000001_check_lock.rs", "fn up() {}", assert_lock_held);
     Migrator::new(&fixture.db, [migration])
         .migrate_to_latest()
         .await
@@ -164,7 +164,7 @@ async fn a_waiting_migrator_does_not_deadlock_create_index_concurrently() {
     // The sleep keeps the lock held long enough for the second migrator to start waiting.
     let index = || {
         Migration::sql(
-            "000001_index_wizard_last_name.sql",
+            "00000001_index_wizard_last_name.sql",
             "-- +kiseri-no-transaction\n\
              -- +kiseri-up\n\
              select pg_sleep(2) is not null;\n\
@@ -202,7 +202,7 @@ fn slow_up(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
 async fn a_dropped_run_frees_the_lock_and_rolls_back() {
     let _turn = take_turn().await;
     let fixture = Fixture::new().await;
-    let slow = Migration::rust("000001_create_cauldron_table.rs", "fn up() {}", slow_up);
+    let slow = Migration::rust("00000001_create_cauldron_table.rs", "fn up() {}", slow_up);
     let dropped = tokio::time::timeout(
         Duration::from_millis(600),
         Migrator::new(&fixture.db, [slow]).migrate_to_latest(),
@@ -231,7 +231,7 @@ async fn status_ignores_a_same_named_table_in_another_schema() {
                 name varchar(255) primary key, version bigint not null, batch integer not null,
                 checksum varchar(64) not null, executed_at timestamp not null, execution_time_ms integer not null
             );
-            insert into "{decoy}".kiseri_migration values ('000009_phantom', 9, 1, 'x', now(), 1);"#
+            insert into "{decoy}".kiseri_migration values ('00000009_phantom', 9, 1, 'x', now(), 1);"#
         ))
         .await;
 
@@ -258,8 +258,8 @@ async fn status_ignores_a_same_named_table_in_another_schema() {
     assert_eq!(
         states,
         [
-            ("000001_create_owl_table".to_owned(), MigrationState::Pending),
-            ("000009_phantom".to_owned(), MigrationState::Missing),
+            ("00000001_create_owl_table".to_owned(), MigrationState::Pending),
+            ("00000009_phantom".to_owned(), MigrationState::Missing),
         ]
     );
 }

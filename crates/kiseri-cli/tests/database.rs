@@ -73,17 +73,17 @@ fn an_in_memory_database_cannot_be_created_or_dropped() {
 #[test]
 fn reset_drops_creates_and_migrates() {
     let project = Project::sqlite("db-reset");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
-    project.write("migrations/000002_create_house_table.sql", CREATE_HOUSE);
+    project.write("migrations/00000002_create_house_table.sql", CREATE_HOUSE);
     project.kiseri(&["migration:run"]).ok();
     sqlite_execute(&project, "create table azkaban (id integer)");
 
     let run = project.kiseri(&["database:reset"]).ok();
     assert!(run.stdout.contains("dropped database"), "{}", run.stdout);
     assert!(run.stdout.contains("created database"), "{}", run.stdout);
-    assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
-    assert!(run.stdout.contains("migrated  000002_create_house_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000001_create_wizard_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000002_create_house_table"), "{}", run.stdout);
     let mut tables = project.tables();
     tables.sort();
     assert_eq!(tables, ["house", "kiseri_migration", "wizard"]);
@@ -95,7 +95,7 @@ fn reset_drops_creates_and_migrates() {
 #[test]
 fn fresh_drops_every_table_and_view_then_migrates() {
     let project = Project::sqlite("fresh");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
     // A parent that sorts first and a child row that points at it: dropping the parent with
     // foreign keys on would fail.
@@ -107,7 +107,7 @@ fn fresh_drops_every_table_and_view_then_migrates() {
     sqlite_execute(&project, "insert into house values (1)");
     sqlite_execute(&project, "insert into prefect values (1, 1)");
     sqlite_execute(&project, "create view prefect_house as select house_id from prefect");
-    project.write("migrations/000002_create_spell_table.sql", CREATE_SPELL);
+    project.write("migrations/00000002_create_spell_table.sql", CREATE_SPELL);
 
     let run = project.kiseri(&["migration:fresh"]).ok();
     for dropped in ["prefect_house", "prefect", "house", "wizard", "kiseri_migration"] {
@@ -117,8 +117,8 @@ fn fresh_drops_every_table_and_view_then_migrates() {
             run.stdout
         );
     }
-    assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
-    assert!(run.stdout.contains("migrated  000002_create_spell_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000001_create_wizard_table"), "{}", run.stdout);
+    assert!(run.stdout.contains("migrated  00000002_create_spell_table"), "{}", run.stdout);
     let mut tables = project.tables();
     tables.sort();
     assert_eq!(tables, ["kiseri_migration", "spell", "wizard"]);
@@ -139,7 +139,7 @@ fn fresh_drops_a_custom_migration_table_too() {
         "kiseri.toml",
         "database_url = \"sqlite:hogwarts.db\"\n[migrations]\ntable = \"hogwarts_ledger\"\n",
     );
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
     let run = project.kiseri(&["migration:fresh"]).ok();
     assert!(run.stdout.contains("dropped  hogwarts_ledger"), "{}", run.stdout);
@@ -149,7 +149,7 @@ fn fresh_drops_a_custom_migration_table_too() {
 #[test]
 fn fresh_reads_the_migrations_before_it_drops_anything() {
     let project = Project::sqlite("fresh-bad-folder");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
     project.kiseri(&["migration:run"]).ok();
     project.write("migrations/wizard.sql", "-- +kiseri-up\nselect 1;\n");
     let run = project.kiseri(&["migration:fresh"]).failed();
@@ -162,11 +162,11 @@ fn fresh_reads_the_migrations_before_it_drops_anything() {
 #[test]
 fn a_failing_migration_after_fresh_leaves_what_ran() {
     let project = Project::sqlite("fresh-fails");
-    project.write("migrations/000001_create_wizard_table.sql", CREATE_WIZARD);
-    project.write("migrations/000002_bad.sql", "-- +kiseri-up\nselect * from azkaban;\n");
+    project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
+    project.write("migrations/00000002_bad.sql", "-- +kiseri-up\nselect * from azkaban;\n");
     let run = project.kiseri(&["migration:fresh"]).failed();
-    assert!(run.stdout.contains("migrated  000001_create_wizard_table"), "{}", run.stdout);
-    assert!(run.stderr.contains("000002_bad"), "{}", run.stderr);
+    assert!(run.stdout.contains("migrated  00000001_create_wizard_table"), "{}", run.stdout);
+    assert!(run.stderr.contains("00000002_bad"), "{}", run.stderr);
 }
 
 #[test]

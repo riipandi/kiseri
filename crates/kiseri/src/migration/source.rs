@@ -99,31 +99,27 @@ mod tests {
     #[test]
     fn reads_sql_files_in_version_order_and_skips_the_rest() {
         let dir = Scratch::new("order");
-        dir.file("20261213120000_add_owl.sql", SQL);
-        dir.file("000002_add_house.sql", SQL);
-        dir.file("000001_create_wizard_table.sql", SQL);
+        dir.file("00000010_add_owl.sql", SQL);
+        dir.file("00000002_add_house.sql", SQL);
+        dir.file("00000001_create_wizard_table.sql", SQL);
         dir.file("README.md", "Hogwarts migrations");
         fs::create_dir(dir.0.join("archive")).unwrap();
         let migrations = read_sql_dir(&dir.0).unwrap();
         let names: Vec<_> = migrations.iter().map(Migration::name).collect();
         assert_eq!(
             names,
-            [
-                "000001_create_wizard_table",
-                "000002_add_house",
-                "20261213120000_add_owl"
-            ]
+            ["00000001_create_wizard_table", "00000002_add_house", "00000010_add_owl"]
         );
     }
 
     #[test]
     fn a_duplicate_version_names_both_files() {
         let dir = Scratch::new("duplicate");
-        dir.file("000001_create_wizard.sql", SQL);
-        dir.file("000001_create_house.sql", SQL);
+        dir.file("00000001_create_wizard.sql", SQL);
+        dir.file("00000001_create_house.sql", SQL);
         let error = migration_error(read_sql_dir(&dir.0));
         assert!(matches!(&error, MigrationError::DuplicateVersion { version: 1, first, second }
-            if first == "000001_create_house.sql" && second == "000001_create_wizard.sql"));
+            if first == "00000001_create_house.sql" && second == "00000001_create_wizard.sql"));
     }
 
     #[test]
@@ -139,21 +135,21 @@ mod tests {
     #[test]
     fn a_file_without_up_is_a_parse_error_naming_the_file() {
         let dir = Scratch::new("no-up");
-        dir.file("000001_create_wizard.sql", "create table wizard (id integer);\n");
+        dir.file("00000001_create_wizard.sql", "create table wizard (id integer);\n");
         assert!(matches!(
             migration_error(read_sql_dir(&dir.0)),
-            MigrationError::Parse { file, .. } if file == "000001_create_wizard.sql"
+            MigrationError::Parse { file, .. } if file == "00000001_create_wizard.sql"
         ));
     }
 
     #[test]
     fn a_rust_file_points_at_the_macro() {
         let dir = Scratch::new("rust-file");
-        dir.file("000001_create_wizard.sql", SQL);
-        dir.file("000002_seed_houses.rs", "pub async fn up() {}");
+        dir.file("00000001_create_wizard.sql", SQL);
+        dir.file("00000002_seed_houses.rs", "pub async fn up() {}");
         let error = migration_error(read_sql_dir(&dir.0));
         assert!(matches!(&error, MigrationError::InvalidName { file, message }
-            if file == "000002_seed_houses.rs" && message.contains("kiseri::migrations!")));
+            if file == "00000002_seed_houses.rs" && message.contains("kiseri::migrations!")));
     }
 
     #[test]

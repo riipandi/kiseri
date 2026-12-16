@@ -8,7 +8,7 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Naming {
-    /// A six-digit sequence number: `000001_create_wizard_table.sql`.
+    /// An eight-digit sequence number: `00000001_create_wizard_table.sql`.
     ///
     /// Since v0.1.0.
     #[default]

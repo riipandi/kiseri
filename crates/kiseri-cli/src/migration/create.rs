@@ -18,7 +18,27 @@ pub(crate) fn create(context: &Context, name: &str, timestamp: bool, rust: bool)
     let dir = context.migrations_dir();
     fs::create_dir_all(dir).map_err(|error| CliError::io(format!("cannot create {}", dir.display()), error))?;
     let existing = files::list(dir)?;
-    let version = if timestamp || context.naming() == Naming::Timestamp {
+    let stamped = timestamp || context.naming() == Naming::Timestamp;
+    // One ordering rule per folder: a timestamp file made on a branch must not sort around the sequence.
+    if let Some(clash) = existing.iter().find(|file| file.is_timestamp() != stamped) {
+        let message = if stamped {
+            format!(
+                "{} holds sequence-numbered migrations, such as {}, and a folder cannot mix them with timestamps; \
+                 drop `--timestamp` and `naming = \"timestamp\"`",
+                dir.display(),
+                clash.file
+            )
+        } else {
+            format!(
+                "{} holds timestamp migrations, such as {}, and a folder cannot mix them with sequence numbers; \
+                 run `kiseri migration:fix` to renumber them, or pass `--timestamp`",
+                dir.display(),
+                clash.file
+            )
+        };
+        return Err(CliError::Invalid(message));
+    }
+    let version = if stamped {
         let version = utc_timestamp(SystemTime::now());
         if let Some(clash) = existing.iter().find(|file| file.version.to_string() == version) {
             return Err(CliError::Invalid(format!(
@@ -28,7 +48,7 @@ pub(crate) fn create(context: &Context, name: &str, timestamp: bool, rust: bool)
         }
         version
     } else {
-        format!("{:06}", files::next_sequence(&existing))
+        format!("{:08}", files::next_sequence(&existing))
     };
     let path = dir.join(format!("{version}_{name}.{}", if rust { "rs" } else { "sql" }));
     write_new(&path, &template(name, rust))?;
@@ -227,7 +247,7 @@ mod tests {
     #[test]
     fn a_template_parses_as_a_migration() {
         for name in ["create_wizard_table", "add_house_id_to_wizard", "sort_houses"] {
-            let migration = kiseri::migration::Migration::sql(&format!("000001_{name}.sql"), &template(name, false));
+            let migration = kiseri::migration::Migration::sql(&format!("00000001_{name}.sql"), &template(name, false));
             // A file that does not parse comes back with version 0.
             assert_eq!(migration.version(), 1, "{name}");
         }
