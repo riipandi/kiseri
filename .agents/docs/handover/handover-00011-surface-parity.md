@@ -15,7 +15,7 @@ Ledger moves: roadmap Phase 4, RI-1, and RI-5 are landed. The agent docs now say
 ## Commits
 
 - `cc407b5` phases 1 to 7 (aliased expressions, joins, functions and case, set operations and CTEs, on conflict, JSON, plugins), `6c55655` phase 8 (merge), `ddf964c` phase 9 (transaction settings).
-- `2a04d31` `docs: the full query surface in the guide` (phase 10), `0aa31ae` `docs: record surface parity and close plan-00012` (phase 11), and phase 12 (`docs: close plan-00012 and write its handover`), the commit that carries this file.
+- `2a04d31` `docs: the full query surface in the guide` (phase 10), `0aa31ae` `docs: record surface parity and close plan-00012` (phase 11), and phase 12 (`docs: close plan-00012 and write its handover` and `docs: record the final validation and handover of plan-00012`), the commits that carry this file.
 
 ## What stayed open / the trap
 
