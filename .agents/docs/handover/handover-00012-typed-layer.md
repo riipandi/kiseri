@@ -22,6 +22,10 @@ Ledger moves: plan-00014 and handover-00011 moved to `archive/`; roadmap Phase 5
 - `fix(cli): schema:generate follows --dir and the eight-digit prefix` — the adaptation, T15, the comparison dates.
 - `docs: record the typed layer and close plan-00014` — Phase 6.
 
+## Final validation (phase 7)
+
+On the merged tree (`origin/main` with #51 and #52 plus the typed layer): `just verify` green (1133 nextest tests, doc tests, `cargo deny`), `just test-sqlite` (171 passed), `just test-pg` (554 passed, all features, both runtimes), `just hack` (6892 passed over 529 test binaries), `just docsite-build`, and `rumdl check .` (177 files). `rust-verify-harden` over `origin/main..HEAD`: no `unsafe`, no `unwrap` or `expect` outside tests, no raw SQL helper in the new code, no crate-boundary change, no new dependency (the lock gains the example crate only). `security-review`: no finding; names from a database reach the generated file only as an ASCII identifier, a `{:?}` literal, or a comment with control and bidirectional characters replaced, and a macro doc string goes through `#[doc = ...]` as a literal. One low note, not changed: `schema:generate` rewrites a marked file through a symlink at the output path, which is the user's own path.
+
 ## What stayed open / the trap
 
 - **Merging PR #50 waits for green CI on Postgres 17, 18, and 19**; the first release is v0.1.0 and no tag is cut by this work.
