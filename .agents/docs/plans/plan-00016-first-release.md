@@ -22,7 +22,7 @@ phases:
     - id: 5
       title: CI and release workflow hardening
       status: done
-      note: R7 (rust-version 1.89, MSRV job), R8 (feature check job), R9 (tag run fails without a secret); workflow_dispatch path was already in release.yml; ship skill paths and wording step
+      note: R7 (rust-version 1.89, MSRV job), R8 (feature check job), R9 (tag run fails without a secret, in a preflight step of the first job); workflow_dispatch path was already in release.yml; ship skill paths and wording step
     - id: 6
       title: The released wording, docsite and READMEs
       status: done
@@ -83,7 +83,7 @@ Each pick has a recommendation; the owner's reply records them here with the dat
 | R6 | A Postgres example crate | In v0.1.0: `examples/postgres-basic/`, small, and skipped in CI without `DATABASE_URL`. Accepted 2026-12-18. |
 | R7 | MSRV | Keep `rust-version = "1.100"` and state the policy ("the toolchain the release was built with") in `CONTRIBUTING.md`. Replaced 2026-12-18 after a dependency MSRV analysis: `rust-version = "1.89"`, the lowest toolchain that compiles every published crate with every feature (`uuid` 1.29.3 and `rusqlite` 0.44.0 declare 1.89.0; Kiseri's own let-chains need 1.88). `rust-toolchain.toml` stays at 1.100.0 as the build toolchain. A CI job runs `cargo +1.89.0 check --workspace --all-features --all-targets --locked`, check only: a test run on 1.89 fails `crates/kiseri/tests/from_row.rs:222`, which asserts std's error wording. |
 | R8 | `cargo hack --each-feature` in CI | Yes, a check job (`cargo hack check`), not the full test run. Accepted 2026-12-18. |
-| R9 | A tag run with an unset publish secret | Fail the job on a tag push instead of succeeding. Accepted 2026-12-18. |
+| R9 | A tag run with an unset publish secret | Fail the job on a tag push instead of succeeding. Accepted 2026-12-18; extended 2026-12-18: preflight before the release. The first job (`version`) fails a tag run when either secret is empty, before anything is built or released; the per-job checks in the tap and crates.io jobs were removed as redundant (a run's secrets do not change). A `workflow_dispatch` run skips the check. |
 
 ## Decisions
 
