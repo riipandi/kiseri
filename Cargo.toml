@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -34,12 +34,12 @@ uuid = { version = "1.29.3", default-features = false }
 syn = { version = "3.0.10", default-features = false, features = ["derive", "full", "parsing", "printing", "proc-macro"] }
 quote = "1.0.47"
 proc-macro2 = "1.0.107"
-kiseri = { version = "0.0.0", path = "crates/kiseri" }
-kiseri-macros = { version = "0.0.0", path = "crates/kiseri-macros" }
-kiseri-cli = { version = "0.0.0", path = "crates/kiseri-cli" }
+kiseri = { version = "0.1.0", path = "crates/kiseri" }
+kiseri-macros = { version = "0.1.0", path = "crates/kiseri-macros" }
+kiseri-cli = { version = "0.1.0", path = "crates/kiseri-cli" }
 kiseri-conformance = { path = "crates/kiseri-conformance" }
-kiseri-postgres = { version = "0.0.0", path = "crates/kiseri-postgres" }
-kiseri-sqlite = { version = "0.0.0", path = "crates/kiseri-sqlite" }
+kiseri-postgres = { version = "0.1.0", path = "crates/kiseri-postgres" }
+kiseri-sqlite = { version = "0.1.0", path = "crates/kiseri-sqlite" }
 tokio-postgres = { version = "0.7.19", default-features = false }
 deadpool = { version = "0.13.1", default-features = false, features = ["managed"] }
 # `all` for `TcpKeepalive::with_retries` and `set_tcp_user_timeout`, which the connection string's keepalive settings need.

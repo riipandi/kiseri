@@ -33,11 +33,11 @@ phases:
       note: D74 records R1 to R9; K34 and K112 point at it; handover-00014 written; the plan stays in plans/ because phases 8 and 9 are open
     - id: 8
       title: Final validation and the release dry run
-      status: pending
-      note: "agent side done 2026-12-18 at ad8ac0a: verify (1151 tests), test-sqlite, test-pg (556), hack (49 combinations), MSRV 1.89 check, publish dry run (5 crates, both license files each), docsite build, rumdl, check-locales, the wording rg, the Postgres example on a scratch database; harden and security review found nothing to fix (issue-00008 records one macOS test flake). Open and the owner's: the workflow_dispatch run on a head that has the preflight (434082d or later; the e74b965 run predates it), gh secret list, marking the PR ready"
+      status: done
+      note: "done 2026-12-18. Agent side at ad8ac0a: verify (1151 tests), test-sqlite, test-pg (556), hack (49 combinations), MSRV 1.89 check, publish dry run (5 crates, both license files each), docsite build, rumdl, check-locales, the wording rg, the Postgres example on a scratch database; harden and security review found nothing to fix (issue-00008 records one macOS test flake). The workflow_dispatch dry run on ad8ac0a passed, gh secret list shows both publish secrets, a docs-versus-code audit landed as 514aaae (a stream connection fix) and 338d874, and PR #58 merged as 257daa3"
     - id: 9
       title: Cut v0.1.0
-      status: pending
+      status: in-progress
       note: —
 ---
 

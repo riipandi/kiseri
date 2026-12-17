@@ -12,6 +12,10 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.1.0
+
+_Dec 18, 2026_
+
 The first release. You can build queries, run them on SQLite and Postgres, change schemas, run migrations, and drive it from a `kiseri` command. Install it from crates.io ([Installation](/guide/installation)).
 
 **Highlights**
