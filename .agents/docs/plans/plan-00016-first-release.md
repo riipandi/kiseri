@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T07:00:00+07:00
+updated: 2026-12-18T04:20:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -29,12 +29,12 @@ phases:
       note: 78 callouts removed; installation on crates.io; home copy keys renamed; faq licensing entry; remaining rg hits are the Unreleased heading, the v0.0.0 history, and 0.0.0.0 in cli/database.md. Must not merge before Phase 9 is ready to tag
     - id: 7
       title: Agent docs sync and ledger close
-      status: pending
-      note: —
+      status: done
+      note: D74 records R1 to R9; K34 and K112 point at it; handover-00014 written; the plan stays in plans/ because phases 8 and 9 are open
     - id: 8
       title: Final validation and the release dry run
       status: pending
-      note: —
+      note: owner's steps open; a workflow_dispatch run on e74b965 passed (four builds, no publish jobs), before the preflight commit 434082d
     - id: 9
       title: Cut v0.1.0
       status: pending

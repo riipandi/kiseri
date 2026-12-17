@@ -50,7 +50,7 @@ Record each field; write "unknown" rather than guessing.
 
 - `gh issue list --state all --search "<key terms>"` with two or three phrasings; an open duplicate or a closed fix changes the outcome.
 - The agent ledger: `rg -n "<key terms>" .agents/docs/issues .agents/docs/roadmap .agents/docs/archive` (a finding may already be filed, parked, or decided in `architecture.md`; a settled decision is not re-opened without new facts).
-- The release notes (`docsite/docs/0.x/releases.md`): the behavior may have changed in a later release than the reporter's.
+- The release notes (`docsite/docs/0.x/en/releases.md`): the behavior may have changed in a later release than the reporter's.
 
 ## 4. Verify against the tree
 
@@ -88,7 +88,7 @@ Suggest labels (type, plus `good first issue` or `help wanted` when they fit, an
 
 1. The failing test from step 4 lands first, and fails for the reported reason.
 2. The smallest change that makes it pass; the root cause, once, in the shared code (grep every caller).
-3. The gates of the touched area (`.agents/docs/shape.md`, "Commands"), the live check for anything that renders, and the docs sync (`rules.md`, "Where a fact lives"), including an entry under `## Unreleased` of the release notes (`docsite/docs/0.x/releases.md`) for a user-visible fix.
+3. The gates of the touched area (`.agents/docs/shape.md`, "Commands"), the live check for anything that renders, and the docs sync (`rules.md`, "Where a fact lives"), including an entry under `## Unreleased` of the release notes (`docsite/docs/0.x/en/releases.md`) for a user-visible fix.
 4. Hand off to the `ship` skill; the PR body carries `Closes #<number>` so the merge closes the issue.
 
 ## Report

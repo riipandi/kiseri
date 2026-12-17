@@ -16,7 +16,7 @@ This file carries the rules; `references/` carries the shapes. Read the matching
 ## Audiences
 
 - **Agent docs**: `AGENTS.md` (root and scoped), `.agents/docs/`. English, technical, `file:line` evidence, no padding. `index.md` is the map; `rules.md` ("Where a fact lives") says which file a fact belongs in.
-- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `docsite/docs/` (the Rspress site, including the release notes page `0.x/releases.md`, `## Unreleased` first), and the rustdoc of public items. No agent context or ledger references, no internals beyond what a contributor needs; one idea per paragraph. Use the `clarity` skill when available, otherwise `references/docs-tone-example.md`.
+- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `docsite/docs/` (the Rspress site, including the release notes page `0.x/en/releases.md`, `## Unreleased` first), and the rustdoc of public items. No agent context or ledger references, no internals beyond what a contributor needs; one idea per paragraph. Use the `clarity` skill when available, otherwise `references/docs-tone-example.md`.
 
 ## Building the docs from nothing
 

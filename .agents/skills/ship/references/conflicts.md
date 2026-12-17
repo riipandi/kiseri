@@ -4,7 +4,7 @@ Which conflicts the `ship` skill resolves on its own, and which go to the owner.
 
 ## Resolve: both sides added
 
-Two branches each added entries under `## Unreleased` in `docsite/docs/0.x/releases.md`:
+Two branches each added entries under `## Unreleased` in `docsite/docs/0.x/en/releases.md`:
 
 ```text
 <<<<<<< HEAD
