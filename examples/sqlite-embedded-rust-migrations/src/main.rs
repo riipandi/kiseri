@@ -35,6 +35,19 @@ async fn main() -> kiseri::Result<()> {
     }
     println!("wizards: {}", db.select_from("wizard").select(["id"]).execute().await?.len());
 
+    // The last migration made a view with a raw statement; a query reads it like a table.
+    println!("gryffindor view:");
+    for row in db
+        .select_from("gryffindor")
+        .select(["first_name", "last_name"])
+        .order_by("first_name")
+        .execute()
+        .await?
+    {
+        let (first, last): (String, String) = (row.get("first_name")?, row.get("last_name")?);
+        println!("  {first} {last}");
+    }
+
     // Every migration here has a `down`, so the whole batch rolls back, newest first.
     println!("rollback batch:");
     let undone = migrator.rollback_batch().await?;

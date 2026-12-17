@@ -34,7 +34,7 @@ Kelompok disusun dari dasar sampai lanjutan, dan urutan di dalam satu kelompok h
 | [`sqlite-filtering-and-sorting`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-filtering-and-sorting/src/main.rs) | Memfilter dengan `and_where`, mengurutkan, membagi halaman dengan `limit` dan `offset`, dan mengambil satu row. | SQLite | [Query builder](/guide/query-builder) |
 | [`sqlite-joins`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-joins/src/main.rs) | Menggabungkan tabel dengan alias, mempertahankan row tanpa pasangan lewat left join, dan mengelompokkan dengan `having`. | SQLite | [Query builder](/guide/query-builder) |
 | [`sqlite-insert-update-delete`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-insert-update-delete/src/main.rs) | Menulis row, mengambil kembali nilai yang dihasilkan dengan `returning`, dan membaca jumlah yang dilaporkan sebuah write. | SQLite | [Menjalankan query](/guide/running-queries/execute#write-results) |
-| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Memilih cara yang tepat untuk menulis raw SQL, dan meng-bind atau meng-quote apa pun yang datang dari luar. | SQLite | [Query builder](/guide/query-builder/raw-sql) |
+| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Memilih cara yang tepat untuk menulis raw SQL, meng-bind atau meng-quote apa pun yang datang dari luar, dan menjalankan statement utuh dengan `execute`. | SQLite | [Query builder](/guide/query-builder/raw-sql) |
 
 ## Row dan tipe
 
@@ -58,7 +58,7 @@ Kelompok disusun dari dasar sampai lanjutan, dan urutan di dalam satu kelompok h
 | [`sqlite-schema-and-introspection`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-schema-and-introspection/src/main.rs) | Membuat, mengubah, dan menghapus tabel serta index, lalu membaca kembali schema-nya. | SQLite | [Schema builder](/guide/schema) |
 | [`sqlite-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-migrations/src/main.rs) | Menjalankan file migration SQL dan satu migration inline, mengecek `status`, dan me-rollback satu batch. | SQLite | [Menjalankan migration](/guide/migrations/running) |
 | [`sqlite-embedded-sql-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-sql-migrations/src/main.rs) | Mengompilasi migration SQL ke dalam binary dengan `migrations!`, sehingga tidak butuh file saat dijalankan. | SQLite | [Migration Rust](/guide/migrations/rust#embed-a-folder-with-migrations) |
-| [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-rust-migrations/src/main.rs) | Menanamkan migration Rust dan sebuah file SQL dari satu folder dengan `migrations!`. | SQLite | [Migration Rust](/guide/migrations/rust) |
+| [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-rust-migrations/src/main.rs) | Menanamkan migration Rust, salah satunya menjalankan DDL raw, dan sebuah file SQL dari satu folder dengan `migrations!`. | SQLite | [Migration Rust](/guide/migrations/rust) |
 
 ## Tooling
 

@@ -909,6 +909,63 @@ pub async fn execute_as_decodes_into_a_derived_struct(f: &Fixture) {
     assert_eq!(nobody, None);
 }
 
+pub async fn a_raw_statement_creates_a_view_that_reads_back(f: &Fixture) {
+    let rows = sql::raw("create view gryffindor as select id, first_name from wizard where house_id = 1")
+        .execute(&f.db)
+        .await
+        .unwrap();
+    assert!(rows.is_empty());
+
+    let rows =
+        f.db.select_from("gryffindor")
+            .select("first_name")
+            .order_by("first_name")
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(names(&rows), ["Albus", "Harry", "Hermione"]);
+
+    // A raw query reads the view too, and `execute_as` decodes it.
+    let totals = sql::raw("select count(*) as total from gryffindor")
+        .execute_as::<Row>(&f.db)
+        .await
+        .unwrap();
+    assert_eq!(totals[0].get::<i64>("total").unwrap(), 3);
+
+    // The statement runs on the transaction's connection and rolls back with it.
+    let result =
+        f.db.transaction()
+            .execute(async |trx| {
+                sql::raw("drop view gryffindor").execute(trx).await?;
+                Err::<(), _>(Error::NoResult)
+            })
+            .await;
+    assert!(matches!(result, Err(Error::NoResult)));
+    assert_eq!(
+        f.db.select_from("gryffindor")
+            .select("id")
+            .execute()
+            .await
+            .unwrap()
+            .len(),
+        3
+    );
+
+    // A raw statement is one statement: a second one after a semicolon is refused, not run.
+    let result = sql::raw("create view hogsmeade as select 1; drop table spell")
+        .execute(&f.db)
+        .await;
+    assert!(result.is_err(), "a second statement must not run");
+    assert_eq!(f.db.select_from("spell").select("id").execute().await.unwrap().len(), 3);
+
+    // A statement the database rejects is its error, not a panic or a silent success.
+    let error = sql::raw("create view gryffindor as select 1 1")
+        .execute(&f.db)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("syntax error"), "{error}");
+}
+
 pub async fn decode_errors_name_the_column(f: &Fixture) {
     let row =
         f.db.select_from("wizard")

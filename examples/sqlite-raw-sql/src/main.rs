@@ -1,6 +1,7 @@
 //! Raw SQL when the builder has no method for it, and which helper to pick: `sql::raw` for text
 //! you wrote, `AssertSqlSafe` for text you built, a plain bound value for anything that comes from
-//! outside, and `sql::id` for an identifier that does.
+//! outside, and `sql::id` for an identifier that does. A raw expression also runs as a whole
+//! statement with `execute`, for DDL no builder writes.
 //!
 //! Run it with `cargo run -p example-sqlite-raw-sql`.
 
@@ -79,5 +80,18 @@ async fn main() -> kiseri::Result<()> {
         .execute()
         .await?;
     println!("quoted identifier, descending: {:?}", names(&rows)?);
+
+    // A whole statement runs with `execute(&db)`. The schema builders have no view, so this
+    // creates one; a statement that returns no rows gives an empty list.
+    sql::raw("create view long_incantation as select name from spell where length(incantation) > 12")
+        .execute(&db)
+        .await?;
+    let rows = db
+        .select_from("long_incantation")
+        .select(["name"])
+        .order_by("name")
+        .execute()
+        .await?;
+    println!("view made by a raw statement: {:?}", names(&rows)?);
     Ok(())
 }

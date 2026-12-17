@@ -36,6 +36,33 @@ Add `pub const TRANSACTION: bool = false;` to run the migration outside a transa
 
 [Statements that cannot run in a transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction) says when to opt out. The SQL form of `TRANSACTION` is the `-- +kiseri-no-transaction` marker.
 
+## Raw DDL {#raw-ddl}
+
+The schema builders cover tables and indexes, not views. A migration runs what they do not write as a raw statement: [`sql::raw(..).execute(db)`](/guide/query-builder/raw-sql#run-a-statement) sends it as written, on the migration's connection and inside its transaction.
+
+```rust
+use kiseri::{QueryCreator, Result, sql};
+
+pub async fn up(db: &QueryCreator) -> Result<()> {
+    sql::raw(
+        "create view gryffindor as \
+         select wizard.first_name, wizard.last_name \
+         from wizard inner join house on house.id = wizard.house_id \
+         where house.name = 'Gryffindor'",
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn down(db: &QueryCreator) -> Result<()> {
+    sql::raw("drop view gryffindor").execute(db).await?;
+    Ok(())
+}
+```
+
+[`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/tree/main/examples/sqlite-embedded-rust-migrations) runs this migration. A statement the database cannot run inside a transaction needs `pub const TRANSACTION: bool = false;` as above.
+
 ## Embed a folder with `migrations!`
 
 `kiseri::migrations!("migrations")` reads the folder when your crate compiles and returns the migrations as a `Vec<Migration>`. It needs the `macros` feature of `kiseri`. Both kinds are embedded, so the binary carries its migrations and needs no files at run time.

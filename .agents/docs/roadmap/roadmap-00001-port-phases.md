@@ -128,7 +128,7 @@ The owner left these three out of v0.1.0 on 2026-12-18 (plan-00016, picks R2, R4
 
 - status: parked (owner-deferred 2026-12-18; unlock: the owner picks it) · updated 2026-12-18
 
-The schema builders cover tables and indexes (`create_table`, `alter_table`, `create_index`, `drop_*`); `crates/kiseri/src/schema/` has no builder for a view, a schema, a type, or a comment. Kysely has them (`create_view`, `create_schema`, `create_type`), and K34 records the gap. The introspectors already read views. Until then a SQL migration file, `kiseri sql`, or the user's own driver runs that DDL.
+The schema builders cover tables and indexes (`create_table`, `alter_table`, `create_index`, `drop_*`); `crates/kiseri/src/schema/` has no builder for a view, a schema, a type, or a comment. Kysely has them (`create_view`, `create_schema`, `create_type`), and K34 records the gap. The introspectors already read views. Until then a raw statement (`sql::raw(..).execute(&db)`, plan-00016 R3), a SQL migration file, or `kiseri sql` runs that DDL.
 
 **Unlock:** the owner picks it; it grows the public builder API, so it goes through a plan. **First move:** read Kysely's `create-view-builder.ts`, `create-schema-builder.ts`, and `create-type-builder.ts` at the pinned commit and write down which options SQLite and Postgres can run.
 

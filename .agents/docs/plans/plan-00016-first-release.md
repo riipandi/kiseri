@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T00:00:00+07:00
+updated: 2026-12-18T03:28:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -9,8 +9,8 @@ phases:
       note: R1, R2, R4, R5 recorded; the roadmap has RI-8 to RI-10, K34 rewritten, 15 examples
     - id: 2
       title: Run a raw statement
-      status: pending
-      note: —
+      status: done
+      note: Expression::execute and execute_as take &QueryCreator; K112; a conformance case on SQLite and Postgres
     - id: 3
       title: A Postgres example
       status: pending

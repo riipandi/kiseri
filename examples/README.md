@@ -21,7 +21,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | [`sqlite-filtering-and-sorting`](sqlite-filtering-and-sorting/README.md) | Filter with `and_where`, sort, page with `limit` and `offset`, and fetch a single row. | SQLite |
 | [`sqlite-joins`](sqlite-joins/README.md) | Join tables with aliases, keep unmatched rows with a left join, and group with `having`. | SQLite |
 | [`sqlite-insert-update-delete`](sqlite-insert-update-delete/README.md) | Write rows, get generated values back with `returning`, and read the counts a write reports. | SQLite |
-| [`sqlite-raw-sql`](sqlite-raw-sql/README.md) | Choose the right way to write raw SQL, and bind or quote anything that comes from outside. | SQLite |
+| [`sqlite-raw-sql`](sqlite-raw-sql/README.md) | Choose the right way to write raw SQL, bind or quote anything that comes from outside, and run a whole statement with `execute`. | SQLite |
 
 ## Rows and types
 
@@ -45,7 +45,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | [`sqlite-schema-and-introspection`](sqlite-schema-and-introspection/README.md) | Create, alter, and drop tables and indexes, then read the schema back. | SQLite |
 | [`sqlite-migrations`](sqlite-migrations/README.md) | Run SQL migration files and one inline migration, check `status`, and roll back a batch. | SQLite |
 | [`sqlite-embedded-sql-migrations`](sqlite-embedded-sql-migrations/README.md) | Compile SQL migrations into the binary with `migrations!`, so it needs no files at run time. | SQLite |
-| [`sqlite-embedded-rust-migrations`](sqlite-embedded-rust-migrations/README.md) | Embed Rust migrations and a SQL file from one folder with `migrations!`. | SQLite |
+| [`sqlite-embedded-rust-migrations`](sqlite-embedded-rust-migrations/README.md) | Embed Rust migrations, one of them running raw DDL, and a SQL file from one folder with `migrations!`. | SQLite |
 
 ## Tooling
 
