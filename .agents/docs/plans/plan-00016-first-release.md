@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T04:20:00+07:00
+updated: 2026-12-18T05:00:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -34,7 +34,7 @@ phases:
     - id: 8
       title: Final validation and the release dry run
       status: pending
-      note: owner's steps open; a workflow_dispatch run on e74b965 passed (four builds, no publish jobs), before the preflight commit 434082d
+      note: "agent side done 2026-12-18 at ad8ac0a: verify (1151 tests), test-sqlite, test-pg (556), hack (49 combinations), MSRV 1.89 check, publish dry run (5 crates, both license files each), docsite build, rumdl, check-locales, the wording rg, the Postgres example on a scratch database; harden and security review found nothing to fix (issue-00008 records one macOS test flake). Open and the owner's: the workflow_dispatch run on a head that has the preflight (434082d or later; the e74b965 run predates it), gh secret list, marking the PR ready"
     - id: 9
       title: Cut v0.1.0
       status: pending

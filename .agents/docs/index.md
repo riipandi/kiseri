@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-18T04:20:00+07:00
+updated: 2026-12-18T05:00:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -45,6 +45,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1, RI-6 and RI-7 from Phase 3, and RI-8 to RI-10 left out of v0.1.0 (views, schemas, and types; CLI TLS; Postgres value types). Phases 0 to 5 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012; Phase 5, the typed layer, by plan-00014); RI-1 to RI-6 landed (RI-2 and RI-6 by plan-00013); RI-7 and RI-8 to RI-10 are parked. |
 | `roadmap/roadmap-00002-database-drivers.md` | Databases to support later, recorded before research (2026-12-16): DR-1 Neon, DR-2 DuckDB, DR-3 ClickHouse, DR-4 MariaDB, DR-5 MySQL (SQLx as the reference), DR-6 MSSQL; all parked until researched and picked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), the Postgres prepare round trip resolved (plan-00011 phase 1, D68), one item open with a trigger (the SQLite copy of values of 1 MiB and up, measured by `just bench`, numbers in the file). Open. |
+| `issues/issue-00008-runner-tests-race-on-a-stale-binary.md` | considering: the `kiseri-cli` runner tests failed once on macOS ("stopped by a signal") when the example runner binary was stale, suspected race of per-process `cargo build` calls under nextest; passed on rerun; trigger: a second occurrence or one in CI. |
 | `handover/handover-00014-first-release-prep.md` | partial (plan-00016 phases 8 and 9 open, owner's steps): what phases 1 to 7 landed per commit (scope picks as D74, the raw statement, the Postgres example, packaging, CI and the release preflight, the released wording), the ledger moves, and the traps (CI path filters skip ledger-only pushes; the preflight tests an empty secret, not a valid one). |
 | `archive/handover-00013-indonesian-docsite.md` | done, superseded by handover-00014: what plan-00015 landed per commit (the English locale move, the localized theme, 75 Indonesian guide pages, the parity script, the sync rule, D73), the validation, and the traps (anchors on a cold build, theme links, the examples count). |
 | `archive/handover-00012-typed-layer.md` | done, superseded by handover-00013: what plan-00014 phase 6 and the merges of #51 and #52 landed (D72 in full, T15, K111 after the K110 clash, the adapted `schema:generate` flags, the corrected conformance counts), the ledger moves, and the traps (the release notes count after a merge, K-row IDs across branches, `git grep`). |
