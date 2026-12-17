@@ -5,7 +5,7 @@ description: "Jalankan conformance suite dari kiseri-conformance terhadap driver
 
 # Menguji driver
 
-Jangan menulis test sendiri untuk apa yang harus dilakukan setiap driver. `kiseri-conformance` adalah behavior suite yang dijalankan `kiseri-sqlite` dan `kiseri-postgres`: query, nilai, jenis error, transaksi, stream, pembatalan, schema builder, introspeksi, dan migrator. Suite ini hanya bergantung pada `kiseri`, jadi tidak menyebut dialect mana pun, dan crate driver milikmu menjalankannya dengan cara yang sama.
+Jangan menulis test sendiri untuk apa yang harus dilakukan setiap driver. `kiseri-conformance` adalah behavior suite yang dijalankan `kiseri-sqlite` dan `kiseri-postgres`: query, nilai, jenis error, transaksi, stream, pembatalan, schema builder, introspeksi, dan migrator. Dari crate Kiseri, suite ini hanya bergantung pada `kiseri`, jadi tidak menyebut dialect mana pun, dan crate driver milikmu menjalankannya dengan cara yang sama.
 
 Crate ini tidak dipublikasikan (`publish = false`), jadi crate driver bergantung padanya lewat path, dari clone repositori, sebagai development dependency:
 

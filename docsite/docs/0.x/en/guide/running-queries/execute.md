@@ -7,7 +7,7 @@ description: The execute methods every select, insert, update, and delete builde
 
 The snippets use the `house` and `wizard` tables and the `db` from [the overview](/guide/running-queries); `run_statement` is the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against). They run inside an `async fn` that returns `kiseri::Result<()>`.
 
-Every select, insert, update, and delete builder has the same set. They take `&self`, so a builder can run more than once.
+Every select, insert, update, and delete builder has the same set, except that `execute_result` belongs to the three writes: a select has none. They take `&self`, so a builder can run more than once.
 
 | Method | Returns |
 | --- | --- |

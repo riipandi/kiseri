@@ -19,7 +19,7 @@ let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
 | Halaman | Baca ini kalau |
 | --- | --- |
 | [Tabel](/guide/schema/tables) | Kamu membuat, mengubah, atau menghapus tabel, memilih tipe data dan nilai default, melihat SQL hasil kompilasi, atau menjalankan DDL dalam transaksi |
-| [Index](/guide/schema/indexes) | Kamu membuat atau menghapus index, menjadikannya unique, partial, atau concurrent |
+| [Index](/guide/schema/indexes) | Kamu membuat atau menghapus index, menjadikannya unique, partial, atau index ekspresi |
 | [Membaca schema](/guide/schema/introspection) | Kamu mencantumkan tabel, view, dan kolom yang dimiliki sebuah database |
 
 ## Yang belum ada

@@ -19,7 +19,7 @@ let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
 | Page | Read it when |
 | --- | --- |
 | [Tables](/guide/schema/tables) | You create, alter, or drop a table, pick data types and defaults, see the compiled SQL, or run DDL in a transaction |
-| [Indexes](/guide/schema/indexes) | You create or drop an index, make it unique, partial, or concurrent |
+| [Indexes](/guide/schema/indexes) | You create or drop an index, make it unique, partial, or an expression index |
 | [Read the schema](/guide/schema/introspection) | You list the tables, views, and columns a database holds |
 
 ## What is not here yet

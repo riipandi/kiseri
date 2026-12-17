@@ -96,7 +96,7 @@ export const copy = {
     stepsTitle: 'Run an example in a minute',
     // Shell commands: the same in every language.
     steps: ['git clone https://github.com/riipandi/kiseri', 'cd kiseri', 'cargo run -p example-sqlite-basic'],
-    noteBefore: 'Needs Rust 1.100 and Git 2.29 or later. ',
+    noteBefore: 'The checkout builds with Rust 1.100, which rustup installs from rust-toolchain.toml; it needs Git 2.29 or later. ',
     noteLink: { text: 'Sixteen runnable examples', href: '/guide/examples' },
     noteAfter: ', from a first query to migrations.',
   },

@@ -17,7 +17,7 @@ Each official driver is a crate that holds a database's dialect and its driver. 
 Both drivers run the same conformance suite, so a query, a transaction, a stream, a cancellation, and a migration behave the same except where this list says otherwise. Each difference is deliberate, and [Building your driver](/guide/drivers/building/testing) shows how the suite records them.
 
 - **Async runtime.** SQLite needs none: its connection lives on a thread of its own, and any executor works. Postgres runs on the `Runtime` you choose: tokio (the default feature), smol, or your own.
-- **Connections.** SQLite has one, shared by every caller, and waits `acquire_timeout` (5 seconds) before `Error::ConnectionBusy`. Postgres has a pool, four per CPU by default, and waits `wait_timeout` (5 seconds).
+- **Connections.** SQLite has one, shared by every caller, and waits `acquire_timeout` (5 seconds) before `Error::ConnectionBusy`. Postgres has a pool, two per logical CPU by default, and waits `wait_timeout` (5 seconds).
 - **TLS.** Postgres takes a connector of your choice through the `tls` feature. SQLite opens a file, so it has none.
 - **Transactions.** Postgres applies the isolation level and access mode; SQLite ignores them.
 - **`insert_id`.** SQLite reports the last inserted row id. Postgres does not, so use `returning`.

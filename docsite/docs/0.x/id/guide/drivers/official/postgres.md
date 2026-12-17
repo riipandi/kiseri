@@ -35,7 +35,7 @@ Dua hal yang perlu diketahui tentang `connect`:
 | Method | Mengatur | Default |
 | --- | --- | --- |
 | `runtime(runtime)` | `Runtime` yang menjalankan task, mengatur waktu tunggu, dan membuka socket. Wajib, kecuali kamu memakai `connect` | Tidak ada |
-| `max_size(n)` | Jumlah koneksi terbanyak yang dibuka pool. Minimal satu | Empat per CPU |
+| `max_size(n)` | Jumlah koneksi terbanyak yang dibuka pool. Minimal satu | Dua per CPU logis |
 | `wait_timeout(duration)` | Berapa lama query menunggu koneksi bebas sebelum gagal dengan `Error::ConnectionBusy` | 5 detik |
 | `connect_timeout(duration)` | Berapa lama satu percobaan membuka koneksi ke satu host, termasuk pencarian nama, TLS, dan login | 5 detik |
 | `statement_cache_size(n)` | Berapa banyak prepared statement yang disimpan setiap koneksi. `0` mematikan cache | 100 |
@@ -194,7 +194,7 @@ let db = Kiseri::new(PostgresDialect::new(driver));
 
 - **Atur `sslmode=require`.** Mode default adalah `prefer`, yang memakai TLS hanya kalau server menawarkannya. Server yang menjawab "tidak" pada permintaan TLS, atau mesin di tengah yang menjawab mewakilinya, membuat driver melanjutkan tanpa enkripsi, dan tidak ada yang gagal. Dengan `require`, server tanpa TLS adalah error. Connector yang menentukan seberapa ketat sertifikat diperiksa (nama host, root yang dipercaya).
 - Connector diminta membuat sesi TLS dengan `host` dari connection string, juga ketika `hostaddr` memberi alamat yang dituju, sehingga sertifikat diperiksa terhadap nama.
-- Connector yang sama mengamankan permintaan cancel yang dikirim oleh [pool berisi satu](/guide/operations/cancellation#postgres). Driver yang dibangun tanpa `tls` mengirim permintaan itu tanpa enkripsi.
+- Connector yang sama mengamankan permintaan cancel yang dikirim oleh [pool yang penuh](/guide/operations/cancellation#postgres), seperti pool berisi satu. Driver yang dibangun tanpa `tls` mengirim permintaan itu tanpa enkripsi.
 
 ## Mem-bind nilai berdasarkan tipe server
 
@@ -232,6 +232,8 @@ create table wizard (
   age int2
 );
 ```
+
+Snippet membuatnya dengan `run_statement`, helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against).
 
 ```rust
 use std::error::Error as _;

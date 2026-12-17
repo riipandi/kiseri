@@ -23,7 +23,7 @@ seeded  sort_houses  (0 ms)
 
 On a failure, stderr gets `failed  <name>  (rolled back)` and then the `error:` line. Without any seed files the command prints `no seeds to run`.
 
-Every seed is read and split before the first one runs, so a file that does not parse stops the command with nothing changed. `--only` takes the file name with or without `.sql`, and fails when no seed has that name. `--only` takes the file name with or without its extension. Nothing records that a seed ran, so write each one to be safe to run again.
+Every seed is read and split before the first one runs, so a file that does not parse stops the command with nothing changed. `--only` takes the file name with or without `.sql` or `.rs`, and fails when no seed has that name. Nothing records that a seed ran, so write each one to be safe to run again.
 
 ## Rust seeds
 

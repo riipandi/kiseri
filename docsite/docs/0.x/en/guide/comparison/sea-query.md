@@ -29,7 +29,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 | --- | --- | --- |
 | Databases | SQLite and Postgres run today. Turso and libSQL are planned for v0.2.0, more on the [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server under SeaORM X |
 | Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own | None: it builds SQL and parameters and runs nothing |
-| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own. Turso and libSQL drivers are planned | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
+| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own. Turso and libSQL drivers are planned for v0.2.0, more on the [roadmap](/guide/roadmap#database-support) | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | Not in SeaQuery. SeaORM maps rows to entities |
 
 ## Migrations and tooling

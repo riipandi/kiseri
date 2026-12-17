@@ -52,7 +52,7 @@ Turso and libSQL are planned for v0.2.0, MySQL and MariaDB for v0.3.0, then Duck
 
 ## Is Kiseri released?
 
-Yes. v0.1.0 is the first release, and it is on crates.io ([installation](/guide/installation)). Below 1.0, a release that changes the API raises the minor number.
+Yes. v0.1.0 is the first release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite and Postgres databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
 
 ## Can I use Kiseri in a commercial or closed-source project?
 

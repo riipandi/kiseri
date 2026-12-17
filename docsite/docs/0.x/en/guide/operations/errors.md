@@ -46,6 +46,8 @@ A query that compiles can still fail to run or to decode:
 | `Decode { column, message }` | A column value does not convert to the type you asked for. The message names the types, not the value |
 | `Driver(Arc<dyn Error + Send + Sync>)` | A failure that is not the database rejecting a query: I/O, a closed connection, a pool error, a value that cannot be bound. Walk `source()` for the reason |
 
+The snippets use `run_statement`, the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against).
+
 ```rust
 use kiseri_postgres::PostgresDialect;
 use kiseri_sqlite::SqliteDialect;

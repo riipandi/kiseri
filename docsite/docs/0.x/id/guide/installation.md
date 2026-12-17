@@ -34,10 +34,10 @@ Library dibagi menurut tugasnya, dan setiap crate ada di crates.io.
 | `kiseri` | Query builder, trait `Dialect` beserta compiler default, row, transaksi, dan trait driver. Tidak menyebut database apa pun. Ditambah schema builder, introspeksi schema, dan migrator. Plugin (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
 | `kiseri-sqlite` | Dialect SQLite dan drivernya, di atas `rusqlite` |
 | `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu |
-| `kiseri-macros` | `#[derive(FromRow)]` dan `migrations!`, di-re-export oleh `kiseri` lewat feature `macros` |
+| `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, dan `seeds!`, di-re-export oleh `kiseri` lewat feature `macros` |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
-`kiseri-turso` dan `kiseri-libsql` ada di repositori tanpa API dan belum ada di crates.io sampai rilis yang menyertakan drivernya (v0.2.0, lihat [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` dan `kiseri-libsql` ada di repositori tanpa API. Namanya sudah dicadangkan di crates.io pada 0.0.0 dan tidak mendapat 0.1.0; drivernya hadir di v0.2.0 (lihat [roadmap](/guide/roadmap#database-support)).
 
 ## Menambahkan library {#add-the-library}
 
@@ -81,7 +81,7 @@ Setiap crate driver punya satu feature default, `driver`, yang membangun driver 
 | `kiseri` | `json` | `Value::Json`, di atas `serde_json` |
 | `kiseri` | `uuid` | `Value::Uuid`, di atas `uuid` |
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, dan `Value::Timestamp`, di atas `jiff` |
-| `kiseri` | `macros` | `#[derive(FromRow)]` dan `migrations!`, yang menanamkan sebuah folder [migration](/guide/migrations/rust#embed-a-folder-with-migrations). Atribut field `#[kiseri(json)]` milik derive juga butuh `json` |
+| `kiseri` | `macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, yang menanamkan sebuah folder [migration](/guide/migrations/rust#embed-a-folder-with-migrations), dan `seeds!`, yang melakukan hal sama untuk seed. Atribut field `#[kiseri(json)]` milik derive juga butuh `json` |
 | `kiseri` | `tracing` | Satu event `tracing` untuk setiap query yang berjalan: lihat [Logging query](/guide/operations/logging) |
 | `kiseri-sqlite`, `kiseri-postgres` | `driver` (default) | `SqliteDriver` dan `rusqlite`, atau `PostgresDriver` dengan `tokio-postgres`, `deadpool`, dan trait I/O milik tokio. Matikan dengan `default-features = false` untuk menyisakan dialect saja: lihat [Driver](/guide/drivers#compile-only-use-without-the-driver) |
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` dan `PostgresDriver::connect(url)`, yang berjalan di tokio |

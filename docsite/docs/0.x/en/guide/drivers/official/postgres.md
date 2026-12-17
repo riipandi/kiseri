@@ -35,7 +35,7 @@ Two things to know about `connect`:
 | Method | Sets | Default |
 | --- | --- | --- |
 | `runtime(runtime)` | The `Runtime` that spawns tasks, times waits, and opens sockets. Required, unless you use `connect` | None |
-| `max_size(n)` | The most connections the pool holds open. At least one | Four per CPU |
+| `max_size(n)` | The most connections the pool holds open. At least one | Two per logical CPU |
 | `wait_timeout(duration)` | How long a query waits for a free connection before it fails with `Error::ConnectionBusy` | 5 seconds |
 | `connect_timeout(duration)` | How long one attempt to open a connection to one host takes, name lookup, TLS, and login included | 5 seconds |
 | `statement_cache_size(n)` | How many prepared statements each connection keeps. `0` turns the cache off | 100 |
@@ -194,7 +194,7 @@ let db = Kiseri::new(PostgresDialect::new(driver));
 
 - **Set `sslmode=require`.** The default mode is `prefer`, which uses TLS only when the server offers it. A server that answers "no" to the TLS request, or a machine in the middle that answers for it, makes the driver go on in the clear, and nothing fails. With `require`, a server without TLS is an error. The connector decides how strictly the certificate is checked (the host name, the trusted roots).
 - The connector is asked for a TLS session with the `host` of the connection string, also when `hostaddr` gives the address to dial, so a certificate is checked against the name.
-- The same connector secures the cancel request that a [pool of one](/guide/operations/cancellation#postgres) sends. A driver built without `tls` sends that request in the clear.
+- The same connector secures the cancel request that a [full pool](/guide/operations/cancellation#postgres) sends, such as a pool of one. A driver built without `tls` sends that request in the clear.
 
 ## Binding values by server type
 
@@ -232,6 +232,8 @@ create table wizard (
   age int2
 );
 ```
+
+The snippet creates them with `run_statement`, the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against).
 
 ```rust
 use std::error::Error as _;

@@ -37,7 +37,7 @@ let query = db
 
 ## Postgres {#postgres}
 
-Timeout adalah cara umum untuk membatalkan. Query ini tidur selama tiga puluh detik di server. Timeout men-drop future-nya setelah 300 milidetik, dan `CancelQuery` menghentikan query di server:
+Snippet membuat tabelnya dengan `run_statement`, helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against). Timeout adalah cara umum untuk membatalkan. Query ini tidur selama tiga puluh detik di server. Timeout men-drop future-nya setelah 300 milidetik, dan `CancelQuery` menghentikan query di server:
 
 ```rust
 use std::time::Duration;
@@ -73,7 +73,7 @@ Di server lokal, query yang dibatalkan hilang dari `pg_stat_activity` sesaat set
 Cara Postgres menjalankan tiap strategi:
 
 - `CancelQuery` dan `KillSession` menjalankan panggilan `pg_*` mereka di koneksi kedua dari pool yang sama. Panggilan sudah terkirim ketika ia kembali, dan koneksi yang dibatalkan ditahan sampai querinya selesai, jadi pembatalan yang terlambat tidak bisa mengenai query milik pemanggil berikutnya.
-- Pool yang hanya muat satu koneksi tidak punya koneksi kedua. Driver lalu mengirim cancel request dengan cara `tokio-postgres`, yang membuka koneksinya sendiri dan tidak mendapat konfirmasi. Koneksi itu memakai TLS connector yang kamu berikan ke builder, dan **tanpa TLS** kalau kamu tidak memberikannya. Karena tidak bisa tahu kapan pembatalan berlaku, koneksinya ditutup alih-alih dipakai ulang. Buat ukuran pool lebih dari satu kalau itu penting bagimu.
+- Ketika pool penuh dan tidak punya koneksi yang menganggur, tidak ada koneksi kedua yang bisa dipakai: selalu begitu pada pool berisi satu, dan setiap kali semua koneksi sedang sibuk. Driver lalu mengirim cancel request dengan cara `tokio-postgres`, yang membuka koneksinya sendiri dan tidak mendapat konfirmasi. Koneksi itu memakai TLS connector yang kamu berikan ke builder, dan **tanpa TLS** kalau kamu tidak memberikannya. Karena tidak bisa tahu kapan pembatalan berlaku, koneksinya ditutup alih-alih dipakai ulang. Sisakan satu koneksi cadangan di pool (`max_size` di atas jumlah query yang berjalan bersamaan) kalau itu penting bagimu.
 - Process id backend yang dibutuhkan panggilan itu dibaca sekali per koneksi, sebelum query pertama yang mungkin memerlukannya.
 - Query yang dibatalkan server, siapa pun yang memintanya, mengembalikan `Error::Cancelled` ke pemanggil yang masih menunggu.
 

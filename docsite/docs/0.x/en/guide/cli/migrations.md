@@ -86,7 +86,7 @@ On Postgres each object drops with `cascade`; on SQLite the command turns `forei
 `kiseri migration:status` prints every migration in version order and changes nothing:
 
 ```text
-name                        state    batch  applied at
+name                          state    batch  applied at
 00000001_create_house_table   applied  1      2026-12-14 06:16:37
 00000002_create_wizard_table  pending  -      -
 ```

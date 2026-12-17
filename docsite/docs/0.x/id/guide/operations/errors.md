@@ -46,6 +46,8 @@ Query yang berhasil dikompilasi tetap bisa gagal dijalankan atau di-decode:
 | `Decode { column, message }` | Nilai kolom tidak bisa dikonversi ke tipe yang kamu minta. Pesannya menyebut tipe, bukan nilainya |
 | `Driver(Arc<dyn Error + Send + Sync>)` | Kegagalan yang bukan penolakan query oleh database: I/O, koneksi tertutup, error pool, nilai yang tidak bisa di-bind. Telusuri `source()` untuk alasannya |
 
+Snippet memakai `run_statement`, helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against).
+
 ```rust
 use kiseri_postgres::PostgresDialect;
 use kiseri_sqlite::SqliteDialect;

@@ -41,7 +41,7 @@ let scratch = Kiseri::new(SqliteDialect::new(memory));
 | --- | --- |
 | `SqliteDriver::open(path)` | Membuka file database di `path` dan membuatnya kalau belum ada |
 | `SqliteDriver::in_memory()` | Membuka database in-memory privat. Ia hidup selama driver dan clone-nya |
-| `.acquire_timeout(duration)` | Berapa lama pemanggil menunggu koneksi sebelum mendapat `Error::ConnectionBusy`. Default 5 detik; `Duration::MAX` menunggu selama jam bisa menghitung |
+| `.acquire_timeout(duration)` | Berapa lama pemanggil menunggu koneksi sebelum mendapat `Error::ConnectionBusy`. Default 5 detik. Timeout yang tidak bisa dijumlahkan jam ke waktu sekarang, seperti `Duration::MAX`, menunggu 30 tahun |
 
 ## Satu koneksi di thread sendiri {#one-connection-on-its-own-thread}
 
@@ -66,6 +66,8 @@ SQLite punya lima storage class, jadi sebagian varian `Value` disimpan dalam ben
 | `uuid::Uuid` (`uuid`) | Blob 16 byte | `Value::Bytes`. `get::<Uuid>` membaca 16 byte itu, atau UUID dalam bentuk teks |
 | `jiff::civil::Date`, `Time`, `DateTime` (`jiff`) | Teks ISO 8601 | `Value::Text`. `get` mem-parse-nya |
 | `jiff::Timestamp` (`jiff`) | Teks RFC 3339 dalam UTC | `Value::Text`. `get` mem-parse-nya |
+
+Snippet membuat tabelnya dengan `run_statement`, helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against).
 
 ```rust
 use jiff::civil::date;

@@ -109,8 +109,8 @@ impl UpdateQueryBuilder {
 
     /// Adds a table to the `from` clause, which follows `set`, so the assignments and the `where`
     /// can read its columns: `update "wizard" set .. from "house"`. A call after the first adds
-    /// another table. The join methods need a `from` first, or `compile()` returns
-    /// [`Error::InvalidJoin`].
+    /// another table. A join with no `from` makes `compile()` return [`Error::InvalidJoin`],
+    /// whichever order the calls came in.
     ///
     /// ```
     /// use kiseri::Kiseri;

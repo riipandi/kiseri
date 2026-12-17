@@ -34,10 +34,10 @@ The library is split by job, and each crate is on crates.io.
 | `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
 | `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` |
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice |
-| `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature |
+| `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`, re-exported by `kiseri` with the `macros` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
-`kiseri-turso` and `kiseri-libsql` are in the repository with no API and are not on crates.io until the release that ships their drivers (v0.2.0, see the [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` and `kiseri-libsql` are in the repository with no API. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; the drivers ship in v0.2.0 (see the [roadmap](/guide/roadmap#database-support)).
 
 ## Add the library
 
@@ -81,7 +81,7 @@ Each driver crate has one default feature, `driver`, which builds the driver and
 | `kiseri` | `json` | `Value::Json`, on `serde_json` |
 | `kiseri` | `uuid` | `Value::Uuid`, on `uuid` |
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, and `Value::Timestamp`, on `jiff` |
-| `kiseri` | `macros` | `#[derive(FromRow)]` and `migrations!`, which embeds a folder of [migrations](/guide/migrations/rust#embed-a-folder-with-migrations). The derive's `#[kiseri(json)]` field attribute also needs `json` |
+| `kiseri` | `macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, which embeds a folder of [migrations](/guide/migrations/rust#embed-a-folder-with-migrations), and `seeds!`, which does the same for seeds. The derive's `#[kiseri(json)]` field attribute also needs `json` |
 | `kiseri` | `tracing` | One `tracing` event per query that runs: see [Logging queries](/guide/operations/logging) |
 | `kiseri-sqlite`, `kiseri-postgres` | `driver` (default) | `SqliteDriver` and `rusqlite`, or `PostgresDriver` with `tokio-postgres`, `deadpool`, and tokio's I/O traits. Turn it off with `default-features = false` to keep the dialect alone: see [Drivers](/guide/drivers#compile-only-use-without-the-driver) |
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` and `PostgresDriver::connect(url)`, which runs on tokio |

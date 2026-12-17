@@ -82,7 +82,7 @@ select "wizard"."first_name", "wizard"."last_name" from "wizard" where "wizard".
 
 ## Nilai bertipe salah
 
-`Wizard::YEAR` menyimpan `i64`, jadi `and_where` menerima apa yang bisa dikonversi ke `i64` tanpa kehilangan (sebuah `i32` atau literal integer) dan tidak ada yang lain. Teks untuk angka adalah error kompilasi, bukan error database saat runtime:
+`Wizard::YEAR` menyimpan `i64`, jadi `and_where` menerima apa yang bisa dikonversi ke tipe itu tanpa kehilangan (sebuah `i32` atau literal integer) dan tidak ada yang lain. Teks untuk angka adalah error kompilasi, bukan error database saat runtime:
 
 ```rust
 // error[E0277]: the trait bound `&str: OperandFor<i64>` is not satisfied

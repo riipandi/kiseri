@@ -62,9 +62,9 @@ impl DeleteQueryBuilder {
     }
 
     /// Adds a table to the `using` clause, whose columns the `where` can read:
-    /// `delete from "wizard" using "house"`. A call after the first adds another table. The join
-    /// methods need a `using` first, or `compile()` returns [`Error::InvalidJoin`]. SQLite has no
-    /// `using`, so `compile()` fails there with [`Error::UnsupportedClause`].
+    /// `delete from "wizard" using "house"`. A call after the first adds another table. A join
+    /// with no `using` makes `compile()` return [`Error::InvalidJoin`], whichever order the calls
+    /// came in. SQLite has no `using`, so `compile()` fails there with [`Error::UnsupportedClause`].
     ///
     /// ```
     /// use kiseri::Kiseri;

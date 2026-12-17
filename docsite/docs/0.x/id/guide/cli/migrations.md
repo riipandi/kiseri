@@ -86,7 +86,7 @@ Di Postgres setiap objek di-drop dengan `cascade`; di SQLite perintah ini memati
 `kiseri migration:status` mencetak setiap migration berdasarkan urutan versi dan tidak mengubah apa pun:
 
 ```text
-name                        state    batch  applied at
+name                          state    batch  applied at
 00000001_create_house_table   applied  1      2026-12-14 06:16:37
 00000002_create_wizard_table  pending  -      -
 ```
@@ -113,7 +113,7 @@ Ketika folder migration berisi file `.rs`, perintah yang menjalankan migration (
 error: /home/harry/hogwarts/migrations holds Rust migrations, which the `kiseri` binary cannot run; set `runner` under `[migrations]` in kiseri.toml to the command that runs your binary, such as `runner = "cargo run --bin migrate --"`
 ```
 
-Runner dipecah menjadi kata seperti shell memecahnya, tetapi tidak ada shell yang menjalankannya: kutip mengelompokkan kata, backslash di luar kutip mengambil karakter berikutnya, dan tidak ada yang di-expand kecuali `${VAR}`, yang dibaca di dalam setiap kata setelah pemecahan, jadi nilai dengan spasi tetap satu kata. Kutip yang tidak ditutup adalah error saat config dimuat. Sebelum memulai runner, `kiseri` mencetak perintahnya ke stderr (`running cargo run --bin migrate -- -c /home/harry/hogwarts/kiseri.toml migration:run`), dengan password dari URL database apa pun disembunyikan. Runner dimulai di direktori config dengan command line-mu, tanpa `-c`, `-D`, dan `--env-file`, dan file config yang ditemukan sebagai `-c <path absolut>` (dan file env, kalau kamu menyebutnya, sebagai `--env-file <path absolut>`). Runner yang memulai `kiseri` lagi gagal alih-alih berputar.
+Runner dipecah menjadi kata seperti shell memecahnya, tetapi tidak ada shell yang menjalankannya: kutip mengelompokkan kata, backslash di luar kutip mengambil karakter berikutnya, dan tidak ada yang di-expand kecuali `${VAR}`, yang dibaca di dalam setiap kata setelah pemecahan, jadi nilai dengan spasi tetap satu kata. Kutip yang tidak ditutup adalah error saat config dimuat. Sebelum memulai runner, `kiseri` mencetak perintahnya ke stderr (`running cargo run --bin migrate -- -c /home/harry/hogwarts/kiseri.toml migration:run`), dengan password dari URL database apa pun disembunyikan. Runner dimulai di direktori config dengan command line-mu, tanpa `-c`, `-D`, dan `--env-file`, dan file config yang ditemukan sebagai `-c <absolute path>` (dan file env, kalau kamu menyebutnya, sebagai `--env-file <absolute path>`). Runner yang memulai `kiseri` lagi gagal alih-alih berputar.
 
 Binary yang dimulai runner memanggil `kiseri_cli::run` dengan migration dan seed (`Vec` kosong kalau tidak ada; [seed Rust](/guide/cli/seeds#rust-seeds) sampai ke sana dengan cara yang sama). `src/bin/migrate.rs` ini menyematkan sebuah folder dengan `migrations!` (lihat [Migration](/guide/migrations/rust#embed-a-folder-with-migrations)), yang butuh feature `macros` dari `kiseri` dan `build.rs` yang dijelaskan halaman itu:
 

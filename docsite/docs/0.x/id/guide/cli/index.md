@@ -99,7 +99,7 @@ kiseri migration:status
 ```text
 migrated  00000001_create_house_table  (0 ms)
 migrated  00000002_create_wizard_table  (0 ms)
-name                        state    batch  applied at
+name                          state    batch  applied at
 00000001_create_house_table   applied  1      2026-12-14 06:16:37
 00000002_create_wizard_table  applied  1      2026-12-14 06:16:37
 ```
@@ -173,7 +173,7 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 
 - **Tidak ada TLS ke Postgres.** CLI terhubung ke Postgres dalam teks biasa. Lalu lintas ke server jarak jauh, termasuk password, tidak dienkripsi, dan URL dengan `sslmode=require` gagal dengan error dari driver. Pakai CLI terhadap server lokal, lewat SSH tunnel, atau di dalam jaringan privat. [Roadmap](/guide/roadmap#not-scheduled-yet) mencantumkan TLS sebagai belum dijadwalkan.
 - **`migration:fresh` meninggalkan beberapa objek.** Ia men-drop tabel dan view di schema saat ini. Type, sequence, function, schema lain, dan materialized view yang tidak bergantung pada tabel yang di-drop tetap ada. Pakai `database:reset` kalau kamu ingin semuanya hilang.
-- **`sqlite::memory:` dengan `--seed` memakai database kedua.** Seed berjalan di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file untuk `--seed`.
+- **`migration:run --seed` di `sqlite::memory:` memakai database kedua.** `migration:run` menjalankan seed di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file, atau `migration:fresh --seed`, yang menjalankan seed di koneksi yang sama dengan migrasinya.
 - **Seed Rust butuh binary-mu sendiri.** Binary `kiseri` menjalankan seed SQL sendiri dan menyerahkan seed Rust ke `[migrations] runner`, seperti pada migration Rust ([Seed](/guide/cli/seeds#rust-seeds)).
 - **Runner belum diuji di Windows.** Penyerahan migration dan seed Rust ke `[migrations] runner` baru dijalankan di macOS dan Linux.
 - **Turso dan libSQL belum didukung.** Crate driver mereka belum punya API, jadi tidak ada skema URL yang memilihnya.

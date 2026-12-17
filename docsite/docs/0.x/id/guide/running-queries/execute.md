@@ -7,7 +7,7 @@ description: Method execute yang dimiliki setiap builder select, insert, update,
 
 Snippet memakai tabel `house` dan `wizard` serta `db` dari [ikhtisar](/guide/running-queries); `run_statement` adalah helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against). Semuanya berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
-Setiap builder select, insert, update, dan delete punya set method yang sama. Semuanya menerima `&self`, jadi sebuah builder bisa dijalankan lebih dari sekali.
+Setiap builder select, insert, update, dan delete punya set method yang sama, kecuali `execute_result` yang hanya milik ketiga write: select tidak punya. Semuanya menerima `&self`, jadi sebuah builder bisa dijalankan lebih dari sekali.
 
 | Method | Mengembalikan |
 | --- | --- |

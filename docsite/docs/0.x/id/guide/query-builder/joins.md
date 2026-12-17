@@ -73,7 +73,7 @@ SQLite tidak punya `lateral`, jadi `compile()` mengembalikan `Error::Unsupported
 
 ### Update from dan delete using
 
-`update_table(..).from(table)` membaca tabel lain di assignment dan filter, dan `delete_from(..).using(table)` melakukan hal yang sama untuk delete. Panggilan kedua menambahkan tabel lain, dan method join di atas bisa dipakai setelah keduanya. Join sebelum `from` atau `using` adalah error dari `compile()`:
+`update_table(..).from(table)` membaca tabel lain di assignment dan filter, dan `delete_from(..).using(table)` melakukan hal yang sama untuk delete. Panggilan kedua menambahkan tabel lain, dan method join di atas bisa dipakai bersama keduanya. Join pada query tanpa `from` (atau, pada delete, tanpa `using`) adalah error dari `compile()`; urutan pemanggilan tidak berpengaruh:
 
 ```rust
 use kiseri::Kiseri;

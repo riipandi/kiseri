@@ -73,7 +73,7 @@ select "house_id", count(*) as "wizards", max("year") as "last_year", count("id"
 [I64(4), Text("none"), I64(1)]
 ```
 
-`call(name, args)` is any other function, and `agg(name, args)` is any other aggregate, such as `string_agg` with `distinct` and an `order by` inside the parentheses. A function name is written into the SQL as it is, so it must be `name` or `schema.name` made of letters, digits, and underscores. Any other name is an error that `compile()` returns, and a name that needs quoting goes through `sql::raw`:
+`call(name, args)` is any other function, and `agg(name, args)` is any other aggregate, such as `string_agg` with `distinct` and an `order by` inside the parentheses. A function name is written into the SQL as it is, so it must be `name` or `schema.name`. Each part starts with an ASCII letter or an underscore and holds only ASCII letters, digits, and underscores. Any other name is an error that `compile()` returns, and a name that needs quoting goes through `sql::raw`:
 
 ```rust
 use kiseri::{Kiseri, sql};

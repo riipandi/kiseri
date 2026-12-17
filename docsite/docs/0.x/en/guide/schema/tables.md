@@ -37,7 +37,7 @@ db.schema()
 
 `references` takes `table.column`. `on_delete` and `on_update` take an `OnModifyForeignAction` (`Cascade`, `NoAction`, `Restrict`, `SetDefault`, `SetNull`) and only make sense after `references`. Without it, `compile()` returns `Error::InvalidColumnDefinition`.
 
-Table-level constraints are `add_primary_key_constraint`, `add_unique_constraint`, `add_check_constraint`, and `add_foreign_key_constraint`. Each takes a constraint name first, and each has a `_with` variant that takes a closure for options such as `deferrable`. A column builder also has `generated_always_as`, `generated_always_as_identity`, `generated_by_default_as_identity`, `stored`, `check`, and `auto_increment`. `create_table` itself takes `temporary`, `on_commit`, and `as_`, which creates the table from a `select`.
+Table-level constraints are `add_primary_key_constraint`, `add_unique_constraint`, `add_check_constraint`, and `add_foreign_key_constraint`. Each takes a constraint name first. The primary key, unique, and foreign key constraints have a `_with` variant that takes a closure for options such as `deferrable`; `add_check_constraint` takes the name and an expression, such as `sql::raw("year > 0")`. A column builder also has `generated_always_as`, `generated_always_as_identity`, `generated_by_default_as_identity`, `stored`, `check`, and `auto_increment`. `create_table` itself takes `temporary`, `on_commit`, and `as_`, which creates the table from a `select`.
 
 ## See the SQL
 
@@ -73,7 +73,7 @@ Identifiers are always quoted. The parameter list of a schema statement is alway
 
 ## Data types
 
-A data type is text from a fixed list: `integer`, `bigint`, `smallint`, `text`, `varchar(255)`, `char(2)`, `boolean`, `real`, `numeric(10, 2)`, `date`, `time`, `timestamp`, `timestamptz`, `serial`, `bigserial`, `uuid`, `json`, `jsonb`, `blob`, `bytea`, and the Postgres range types such as `int4range`. Types that take a size accept `(n)`, and `decimal` and `numeric` accept `(precision, scale)`.
+A data type is text from a fixed list: `integer`, `int2`, `int4`, `int8`, `smallint`, `bigint`, `real`, `double precision`, `float4`, `float8`, `decimal`, `numeric`, `boolean`, `text`, `varchar`, `char`, `binary`, `varbinary`, `bytea`, `blob`, `date`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, `datetime2`, `serial`, `bigserial`, `uuid`, `json`, `jsonb`, and the Postgres range types `int4range`, `int8range`, `numrange`, `tsrange`, `tstzrange`, and `daterange`, each with a matching multirange type (`int4multirange` and so on). `varchar`, `char`, `binary`, `varbinary`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, and `datetime2` accept a size, as in `varchar(255)`, and `decimal` and `numeric` accept `(precision, scale)`, as in `numeric(10, 2)`.
 
 Any other text is not written into the SQL. `compile()` returns `Error::InvalidDataType`, which catches a typo before the database does:
 
