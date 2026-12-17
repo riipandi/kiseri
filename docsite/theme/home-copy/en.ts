@@ -97,7 +97,7 @@ export const copy = {
     // Shell commands: the same in every language.
     steps: ['git clone https://github.com/riipandi/kiseri', 'cd kiseri', 'cargo run -p example-sqlite-basic'],
     noteBefore: 'Needs Rust 1.100 and Git 2.29 or later. ',
-    noteLink: { text: 'Fifteen runnable examples', href: '/guide/examples' },
+    noteLink: { text: 'Sixteen runnable examples', href: '/guide/examples' },
     noteAfter: ', from a first query to migrations.',
   },
   compare: {

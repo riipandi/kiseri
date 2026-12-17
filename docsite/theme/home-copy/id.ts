@@ -97,7 +97,7 @@ export const copy = {
     // Perintah shell: sama di setiap bahasa.
     steps: ['git clone https://github.com/riipandi/kiseri', 'cd kiseri', 'cargo run -p example-sqlite-basic'],
     noteBefore: 'Butuh Rust 1.100 dan Git 2.29 atau lebih baru. ',
-    noteLink: { text: 'Lima belas contoh yang bisa dijalankan', href: '/guide/examples' },
+    noteLink: { text: 'Enam belas contoh yang bisa dijalankan', href: '/guide/examples' },
     noteAfter: ', dari query pertama sampai migration.',
   },
   compare: {

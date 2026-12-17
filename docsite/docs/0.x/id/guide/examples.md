@@ -19,13 +19,14 @@ cd kiseri
 cargo run -p example-sqlite-basic
 ```
 
-Kelompok disusun dari dasar sampai lanjutan, dan urutan di dalam satu kelompok hanya saran. Kolom Database menunjukkan database yang dipakai contoh itu. Belum ada contoh Postgres; query builder, schema builder, dan migration terbaca sama di Postgres, dengan `PostgresDriver` menggantikan `SqliteDriver` ([Driver Postgres](/guide/drivers/official/postgres)).
+Kelompok disusun dari dasar sampai lanjutan, dan urutan di dalam satu kelompok hanya saran. Kolom Database menunjukkan database yang dipakai contoh itu. Satu-satunya contoh Postgres, `postgres-basic`, membaca `DATABASE_URL` dan mencetak baris skip tanpanya; query builder, schema builder, dan migration terbaca sama di Postgres seperti di contoh SQLite, dengan `PostgresDriver` menggantikan `SqliteDriver` ([Driver Postgres](/guide/drivers/official/postgres)).
 
 ## Memulai
 
 | Contoh | Yang dipelajari | Database | Panduan |
 | --- | --- | --- | --- |
 | [`sqlite-basic`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-basic/src/main.rs) | Membuka database, membuat tabel, menyisipkan row, memilihnya, dan membaca nilai dari sebuah `Row`. | SQLite | [Menjalankan query](/guide/running-queries) |
+| [`postgres-basic`](https://github.com/riipandi/kiseri/blob/main/examples/postgres-basic/src/main.rs) | Terhubung ke Postgres, lalu membuat tabel, menyisipkan row, dan memilihnya ke dalam struct dalam satu transaksi. Tanpa `DATABASE_URL` ia mencetak baris skip. | Postgres | [Driver Postgres](/guide/drivers/official/postgres) |
 
 ## Query
 

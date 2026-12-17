@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T03:28:00+07:00
+updated: 2026-12-18T04:10:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -13,8 +13,8 @@ phases:
       note: Expression::execute and execute_as take &QueryCreator; K112; a conformance case on SQLite and Postgres
     - id: 3
       title: A Postgres example
-      status: pending
-      note: —
+      status: done
+      note: examples/postgres-basic; 16 examples; skips without DATABASE_URL
     - id: 4
       title: Crate packaging and docs.rs
       status: pending

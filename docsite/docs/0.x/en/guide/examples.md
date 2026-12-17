@@ -19,13 +19,14 @@ cd kiseri
 cargo run -p example-sqlite-basic
 ```
 
-The groups go from basic to advanced, and the order inside a group is a suggestion. The Database column says what an example runs on. There are no Postgres examples yet; the query builder, schema builders, and migrations read the same on Postgres, with `PostgresDriver` in place of `SqliteDriver` ([Postgres driver](/guide/drivers/official/postgres)).
+The groups go from basic to advanced, and the order inside a group is a suggestion. The Database column says what an example runs on. The one Postgres example, `postgres-basic`, reads `DATABASE_URL` and prints a skip line without it; the query builder, schema builders, and migrations read the same on Postgres as in the SQLite examples, with `PostgresDriver` in place of `SqliteDriver` ([Postgres driver](/guide/drivers/official/postgres)).
 
 ## Getting started
 
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
 | [`sqlite-basic`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-basic/src/main.rs) | Open a database, create a table, insert rows, select them, and read values from a `Row`. | SQLite | [Running queries](/guide/running-queries) |
+| [`postgres-basic`](https://github.com/riipandi/kiseri/blob/main/examples/postgres-basic/src/main.rs) | Connect to Postgres, then create a table, insert rows, and select them into a struct inside one transaction. It prints a skip line without `DATABASE_URL`. | Postgres | [Postgres driver](/guide/drivers/official/postgres) |
 
 ## Queries
 

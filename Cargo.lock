@@ -332,6 +332,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-postgres-basic"
+version = "0.0.0"
+dependencies = [
+ "kiseri",
+ "kiseri-postgres",
+ "tokio",
+]
+
+[[package]]
 name = "example-sqlite-basic"
 version = "0.0.0"
 dependencies = [

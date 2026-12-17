@@ -1,6 +1,6 @@
 # Examples
 
-Runnable programs that show Kiseri against a real database. Every example lives here, one crate per folder; no crate has an `examples/` folder of its own. The SQLite examples are self-contained: each opens an in-memory database, builds its own tables, and prints what it does. Run one from anywhere in the repository:
+Runnable programs that show Kiseri against a real database. Every example lives here, one crate per folder; no crate has an `examples/` folder of its own. The SQLite examples are self-contained: each opens an in-memory database, builds its own tables, and prints what it does. The Postgres example reads `DATABASE_URL` and prints a skip line without it. Run one from anywhere in the repository:
 
 ```sh
 cargo run -p example-<folder>
@@ -13,6 +13,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | Folder | What it shows | Database |
 | --- | --- | --- |
 | [`sqlite-basic`](sqlite-basic/README.md) | Open a database, create a table, insert rows, select them, and read values from a `Row`. | SQLite |
+| [`postgres-basic`](postgres-basic/README.md) | Connect to Postgres, then create a table, insert rows, and select them into a struct inside one transaction. It prints a skip line without `DATABASE_URL`. | Postgres |
 
 ## Queries
 
@@ -53,7 +54,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | --- | --- | --- |
 | [`cli-migrate-runner`](cli-migrate-runner/README.md) | A `migrate` binary that lets `kiseri migration:run` and `kiseri seed:run` reach Rust migrations and seeds through a runner. | None |
 
-The data comes from Harry Potter and Dan Brown's novels. The crates are unreleased, so the examples build against this checkout. There are no Postgres examples yet.
+The data comes from Harry Potter and Dan Brown's novels. The crates are unreleased, so the examples build against this checkout.
 
 ## Layout
 
@@ -68,7 +69,7 @@ examples/
   sqlite-migrations/   also holds the SQL files under migrations/
   sqlite-embedded-sql-migrations/  adds a build.rs; migrations/ is compiled in
   cli-migrate-runner/  kiseri + kiseri-cli (a binary, not a self-contained demo)
-  postgres-wizards/    kiseri + kiseri-postgres (a future Postgres example)
+  postgres-basic/      kiseri + kiseri-postgres (reads DATABASE_URL)
 ```
 
 - Give each folder a `README.md`: what it shows, the run command, and a short excerpt of the real output.
