@@ -5,10 +5,6 @@ description: Buka file SQLite atau database in-memory, cara kerja koneksi tungga
 
 # Driver SQLite
 
-:::warning Belum dirilis
-Driver SQLite sudah berjalan di repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 ## Versi yang didukung {#supported-versions}
 
 `SqliteDriver` berjalan di `rusqlite` dengan feature `bundled`, yang mengompilasi SQLite 3.55.0 ke dalam binary-mu. Kamu mendapat versi itu apa pun SQLite di sistemmu, dan itu satu-satunya versi yang diuji CI. Kiseri tidak menetapkan versi minimum, karena driver tidak pernah bertemu versi lain.

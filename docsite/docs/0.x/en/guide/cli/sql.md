@@ -5,10 +5,6 @@ description: Run one SQL statement from the terminal and print the result as a t
 
 # The `sql` command
 
-:::warning Unreleased
-The `sql` command works in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary from a checkout.
-:::
-
 `kiseri sql "<query>" [--json]` runs one statement and prints the result. The text is sent to the database as written, with no parameters, as `psql -c` does. It is not guarded: `sql` runs `drop table` as readily as `select`, against any database the URL names, so check the URL.
 
 A result with rows prints as a text table: the column names, a rule of dashes, one line per row, and a row count. Each column is padded to its widest cell, and the last is not padded.

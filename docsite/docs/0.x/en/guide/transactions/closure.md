@@ -5,10 +5,6 @@ description: "Run queries in a transaction with transaction().execute: Ok commit
 
 # A transaction in a closure
 
-:::warning Unreleased
-Transactions work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `wizard` and `owl` tables and the `db` from [the setup on the overview](/guide/transactions), and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 `transaction()` returns a builder, and its `execute` takes an async closure. It begins a transaction, runs the closure with a handle to it, and ends it for you: `Ok` commits and `Err` rolls back. The call returns the closure's value or its error.

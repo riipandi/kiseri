@@ -12,7 +12,7 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
-Everything here is in the repository and not published yet. You can build queries, run them on SQLite and Postgres, change schemas, run migrations, and drive it from a `kiseri` command. The crates on crates.io (0.0.0) have no API, so use a local checkout until v0.1.0 ([Installation](/guide/installation)).
+The first release. You can build queries, run them on SQLite and Postgres, change schemas, run migrations, and drive it from a `kiseri` command. Install it from crates.io ([Installation](/guide/installation)).
 
 **Highlights**
 

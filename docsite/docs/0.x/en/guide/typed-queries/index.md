@@ -5,10 +5,6 @@ description: Derive Table to get table and column handles that every builder tak
 
 # Typed queries
 
-:::warning Unreleased
-Typed queries work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 A table and a column are strings in the [query builder](/guide/query-builder), so a typo or a value of the wrong type is an error from the database when the query runs. The typed layer is opt-in and builds the same queries: `#[derive(Table)]` on a struct gives you a handle for the table and one for each column, and the builders accept a handle wherever they accept a name. A handle knows the Rust type of its column, so a filter with the wrong kind of value does not compile.
 
 It checks what you write, not what you select. There is no result type inferred from the columns you pick: you choose the struct that reads the rows, as with [`FromRow`](/guide/running-queries/from-row).

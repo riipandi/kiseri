@@ -5,9 +5,7 @@ description: "Apa yang harus diimplementasikan untuk menjalankan Kiseri di datab
 
 # Membuat driver sendiri
 
-:::warning Belum dirilis
-Trait di halaman-halaman ini sudah ada di repositori, dan crate SQLite dan Postgres dibangun di atasnya. Belum ada yang dirilis, jadi nama dan signature bisa berubah sebelum v0.1.0. Blok kode adalah sketsa, bukan driver yang sudah jadi: masing-masing mencantumkan apa yang perlu kamu isi.
-:::
+Crate SQLite dan Postgres dibangun di atas trait di halaman-halaman ini. Blok kode adalah sketsa, bukan driver yang sudah jadi: masing-masing mencantumkan apa yang perlu kamu isi.
 
 Kiseri berjalan di sebuah database lewat dua bagian yang kamu tulis untuknya, dan crate core tidak bergantung pada keduanya. **Driver** membuka koneksi dan menjalankan query yang sudah dikompilasi di atasnya. **Dialect** mengikat driver dengan SQL database itu: bagaimana placeholder dan identifier ditulis, fitur apa yang dimilikinya, dan cara membaca tabelnya. `Kiseri::new` menerima dialect dan meminta segala hal lain darinya.
 
@@ -34,7 +32,7 @@ Ikuti tata letak crate resmi: satu crate untuk database itu, dengan dialect yang
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri" }
+kiseri = "0.1"
 
 [features]
 default = ["driver"]
@@ -43,7 +41,5 @@ json = ["kiseri/json"]
 uuid = ["kiseri/uuid"]
 jiff = ["kiseri/jiff"]
 ```
-
-Path `kiseri` adalah checkout repositori, karena [Instalasi](/guide/installation#try-the-library) menjelaskan kenapa belum ada yang dipublikasikan.
 
 Kalau databasemu berbicara dengan SQL milik database yang sudah punya dialect, pakai ulang dialect itu: dialect SQLite tersedia tanpa drivernya justru karena alasan ini. Ambil compiler, adapter, dan introspector-nya, lalu tambahkan drivermu.

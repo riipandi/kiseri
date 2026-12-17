@@ -5,10 +5,6 @@ description: Tipe Error Kiseri, cara membedakan kegagalan constraint dari error 
 
 # Error
 
-:::warning Belum dirilis
-Tipe error sudah ada di repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Setiap panggilan yang bisa gagal mengembalikan `kiseri::Result<T>`, yaitu `Result<T, kiseri::Error>`. `Error` adalah enum dengan penanda `#[non_exhaustive]`, jadi `match` atasnya butuh arm penampung. Ia `Clone`, karena builder mengembalikan error inputnya yang tersimpan dari setiap `compile()`, tetapi bukan `PartialEq`: cocokkan lewat varian.
 
 ## Dari mana error berasal

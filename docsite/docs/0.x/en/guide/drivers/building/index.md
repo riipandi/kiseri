@@ -5,9 +5,7 @@ description: "What to implement to run Kiseri on a database it does not support 
 
 # Building your driver
 
-:::warning Unreleased
-The traits on these pages exist in the repository, and the SQLite and Postgres crates are built on them. Nothing is released yet, so names and signatures can change before v0.1.0. The code blocks are sketches, not finished drivers: each lists what you fill in.
-:::
+The SQLite and Postgres crates are built on the traits on these pages. The code blocks are sketches, not finished drivers: each lists what you fill in.
 
 Kiseri runs on a database through two pieces that you write for it, and the core crate depends on neither. A **driver** opens connections and runs compiled queries on them. A **dialect** ties the driver to the SQL of the database: how a placeholder and an identifier are written, which features it has, and how to read its tables. `Kiseri::new` takes the dialect and asks it for everything else.
 
@@ -34,7 +32,7 @@ Follow the layout of the official crates: one crate for the database, with the d
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri" }
+kiseri = "0.1"
 
 [features]
 default = ["driver"]
@@ -43,7 +41,5 @@ json = ["kiseri/json"]
 uuid = ["kiseri/uuid"]
 jiff = ["kiseri/jiff"]
 ```
-
-The `kiseri` path is a checkout of the repository, because [Installation](/guide/installation#try-the-library) explains why nothing is published yet.
 
 If your database speaks the SQL of one that already has a dialect, reuse it: the SQLite dialect is available without its driver for exactly this reason. Take its compiler, adapter, and introspector, and add your driver.

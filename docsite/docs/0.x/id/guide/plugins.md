@@ -5,10 +5,6 @@ description: Plugin menulis ulang tree sebuah query sebelum dikompilasi dan row-
 
 # Plugin
 
-:::warning Belum dirilis
-Plugin sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Plugin mengubah query tanpa mengubah kode yang menyusunnya. Ia punya dua hook, sama seperti `KyselyPlugin` milik Kysely:
 
 1. **Sebelum compile.** `transform_query` menerima [node tree](/guide/how-a-query-runs#1-build-the-tree) query by value dan mengembalikan tree baru. Plugin yang menambahkan schema ke setiap tabel, atau mengubah `firstName` menjadi `first_name`, melakukannya di sini.

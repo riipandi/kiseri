@@ -5,8 +5,8 @@ export const copy = {
     lines: ['Tulis query di Rust.', 'Lihat SQL yang dijalankan.'],
     tagline: 'Query builder untuk SQLite dan Postgres, tanpa ORM dan tanpa query tersembunyi.',
     getStarted: 'Mulai',
-    unreleased: 'Belum dirilis',
-    unreleasedTitle: 'Crate di crates.io (0.0.0) belum punya API. Coba dari checkout.',
+    release: 'v0.1.0',
+    releaseTitle: 'Rilis pertama, ada di crates.io.',
     factsLabel: 'Fakta singkat',
   },
   // Setiap fakta menaut ke halaman yang mendukungnya.
@@ -81,8 +81,8 @@ export const copy = {
     ],
   },
   try: {
-    title: 'Coba sekarang, dari checkout',
-    lead: 'Belum ada yang dirilis, tetapi semua yang berlabel Jalan sudah berjalan di repositori.',
+    title: 'Isi v0.1.0',
+    lead: 'Semua yang berlabel Jalan ada di v0.1.0, di crates.io.',
     status: [
       { tag: 'Jalan', live: true, text: 'Query builder (join, CTE, window function, upsert, JSON, merge), dengan compiler SQLite dan Postgres', href: '/guide/query-builder' },
       { tag: 'Jalan', live: true, text: 'Plugin: schema, camelCase, parsing JSON, dan join ganda, atau buat sendiri', href: '/guide/plugins' },
@@ -119,9 +119,8 @@ export const copy = {
   },
   // Versi teks biasa halaman ini, untuk llms.txt.
   markdown: {
-    unreleased: 'Belum dirilis: crate di crates.io (0.0.0) belum punya API.',
-    tryLink: { text: 'Coba dari checkout', href: '/guide/installation#try-the-library' },
-    untilRelease: ' sampai v0.1.0.',
+    release: 'Kiseri v0.1.0 ada di crates.io.',
+    installLink: { text: 'Cara memasangnya', href: '/guide/installation#add-the-library' },
     builtAround: 'Dibangun di atas',
     worksToday: 'Yang sudah jalan',
     howCompares: 'Perbandingan',

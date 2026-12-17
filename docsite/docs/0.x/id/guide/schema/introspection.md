@@ -5,10 +5,6 @@ description: Cantumkan tabel, view, dan kolom sebuah database dengan introspeksi
 
 # Membaca schema
 
-:::warning Belum dirilis
-Schema builder sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai `db` dari [ikhtisar](/guide/schema) dan tabel dari [Tabel](/guide/schema/tables), dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 `db.introspection()` membaca apa yang dimiliki sebuah database. `get_tables()` mengembalikan setiap tabel dan view beserta kolomnya, dan `get_schemas()` mencantumkan schema dari database yang memilikinya.

@@ -5,10 +5,6 @@ description: "Apa yang terjadi ketika transaksi atau future-nya di-drop: rollbac
 
 # Saat transaksi di-drop
 
-:::warning Belum dirilis
-Transaksi sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai tabel `wizard` dan `owl` serta `db` dari [persiapan di ikhtisar](/guide/transactions), dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 Destructor tidak bisa await, jadi transaksi yang di-drop di-rollback oleh driver, di latar belakang, sebelum koneksinya dipakai lagi.

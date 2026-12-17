@@ -5,10 +5,6 @@ description: kiseri schema:generate reads a database and writes a Table struct f
 
 # Schema commands
 
-:::warning Unreleased
-The command on this page works in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary.
-:::
-
 ## schema:generate
 
 Reads the tables and views of the database and writes one [`#[derive(Table)]`](/guide/typed-queries) struct for each, so you do not write the structs by hand. The migration table is left out.

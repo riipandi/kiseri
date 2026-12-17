@@ -5,10 +5,6 @@ description: Struct NewWizard dan WizardPatch yang ditulis #[derive(Table)], dan
 
 # Struct insert dan update
 
-:::warning Belum dirilis
-Typed query sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Selain handle, `#[derive(Table)]` menulis dua struct untuk struct `Wizard`, sehingga insert atau update adalah nilai bertipe, bukan daftar pasangan nama dan nilai. Keduanya punya visibilitas `Wizard`, dan men-derive `Debug`, `Clone`, serta `PartialEq` (patch juga `Default`), jadi tipe field-nya perlu memenuhi itu juga. Snippet memakai `Wizard` dari [Typed query](/guide/typed-queries#derive-a-table), dengan `year` ditandai `#[kiseri(db_default)]`.
 
 ```rust

@@ -5,10 +5,6 @@ description: Mulai transaksi dengan start_transaction dan akhiri dengan commit a
 
 # Transaksi yang kamu akhiri sendiri
 
-:::warning Belum dirilis
-Transaksi sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai tabel `wizard` dan `owl` serta `db` dari [persiapan di ikhtisar](/guide/transactions), dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 `start_transaction` mengembalikan builder. Atur isolation level atau access mode kalau kamu menginginkannya, lalu `execute` untuk memulai. Kamu mendapat `ControlledTransaction` yang kamu commit atau rollback sendiri.

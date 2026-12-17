@@ -9,8 +9,8 @@ Kiseri adalah query builder SQL untuk Rust. Kamu menyusun query dengan method ch
 
 Kiseri netral soal runtime dan database, dengan dua catatan yang berlaku saat ini. `kiseri`, core-nya, dan `kiseri-sqlite` tidak butuh runtime async, sedangkan driver Postgres berjalan di runtime pilihanmu: tokio atau smol, atau runtime lain yang mengimplementasikan trait `Runtime`-nya. Kode Kiseri sendiri ditulis dalam Rust dan setiap crate Kiseri melarang `unsafe`, tetapi `kiseri-sqlite` menautkan library C SQLite lewat `rusqlite` (feature `bundled`), dan dependency bisa saja memakai `unsafe` sendiri.
 
-:::warning Status
-Kiseri belum dirilis sampai v0.1.0. Query builder, dialect SQLite dan Postgres, serta driver yang menjalankan query di keduanya sudah ada di repositori: query berjalan di dalam transaksi, men-stream row-nya, di-decode ke struct milikmu, dan dibatalkan saat future-nya di-drop. Schema builder, introspeksi schema, dan migration juga sudah berjalan di kedua database, dan perintah `kiseri` menjalankan migration, seed, dan query sekali jalan dari terminal. Crate yang dipublikasikan (0.0.0) belum punya API, jadi untuk mencoba Kiseri kamu perlu checkout lokal repositorinya. Halaman dan fitur yang belum dibuat ditandai **Direncanakan**.
+:::note Status
+Kiseri v0.1.0 adalah rilis pertama. Isinya query builder, dialect SQLite dan Postgres, serta driver yang menjalankan query di keduanya: query berjalan di dalam transaksi, men-stream row-nya, di-decode ke struct milikmu, dan dibatalkan saat future-nya di-drop. Schema builder, introspeksi schema, dan migration juga sudah berjalan di kedua database, dan perintah `kiseri` menjalankan migration, seed, dan query sekali jalan dari terminal. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor. Halaman dan fitur yang belum dibuat ditandai **Direncanakan**.
 :::
 
 ## Untuk siapa
@@ -40,7 +40,7 @@ Desain Kiseri terinspirasi dari [Kysely](https://github.com/kysely-org/kysely) k
 ## Selanjutnya
 
 - [Perbandingan](/guide/comparison/) menyandingkan Kiseri dengan SQL tulis tangan, SQLx, SeaQuery, dan Diesel.
-- [Instalasi](/guide/installation) memuat channel instalasi CLI, daftar crate, dan cara menambahkan Kiseri dari checkout lokal.
+- [Instalasi](/guide/installation) memuat channel instalasi CLI, daftar crate, dan cara menambahkan Kiseri ke proyek.
 - [Perintah `kiseri`](/guide/cli) adalah referensi untuk setiap perintah dan flag.
 - [Query builder](/guide/query-builder) menunjukkan cara query dikompilasi, lengkap dengan SQL yang dihasilkan.
 - [Menjalankan query](/guide/running-queries) menjalankan sebuah query dan membaca row-nya. Setelah itu ada [transaksi](/guide/transactions), [driver](/guide/drivers), [error](/guide/operations/errors), [pembatalan](/guide/operations/cancellation), dan [logging](/guide/operations/logging).

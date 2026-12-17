@@ -5,10 +5,6 @@ description: Cetak skrip shell completion untuk bash, zsh, fish, elvish, atau Po
 
 # Completion dan exit code
 
-:::warning Belum dirilis
-Perintah di halaman ini sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
-:::
-
 ## completions {#completions}
 
 `kiseri completions <shell>` mencetak skrip completion ke stdout. Shell-nya adalah `bash`, `elvish`, `fish`, `powershell`, atau `zsh`. Untuk zsh:

@@ -5,10 +5,6 @@ description: Buat, jalankan, rollback, reset, segarkan, periksa, dan beri nomor 
 
 # Perintah migration
 
-:::warning Belum dirilis
-Perintah migration sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
-:::
-
 Setiap perintah migration menjalankan [`Migrator`](/guide/migrations). Format file, batch, dan checksum ada di [halaman migration](/guide/migrations).
 
 ## migration:create {#migrationcreate}

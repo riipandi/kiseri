@@ -16,10 +16,6 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)` or `Pos
 | Turso (embedded) | `kiseri-turso` | `turso` | Planned for v0.2.0: no API yet |
 | Turso Cloud (remote) | `kiseri-libsql` | `libsql` | Planned for v0.2.0: no API yet |
 
-:::warning Unreleased
-Both drivers work in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 ## In this section
 
 | Page | Read it when |
@@ -36,8 +32,8 @@ The driver is the default Cargo feature `driver` of `kiseri-sqlite` and `kiseri-
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri" }
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", default-features = false }
+kiseri = "0.1"
+kiseri-postgres = { version = "0.1", default-features = false }
 ```
 
 ```rust

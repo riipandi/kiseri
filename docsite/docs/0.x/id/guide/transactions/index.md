@@ -5,10 +5,6 @@ description: "Jalankan query di satu koneksi: transaksi dalam closure, transaksi
 
 # Transaksi dan koneksi
 
-:::warning Belum dirilis
-Transaksi sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Ada tiga cara menjalankan query di satu koneksi:
 
 | Method | Pakai kalau |

@@ -9,9 +9,8 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 
 ## Status rilis
 
-- **Belum ada yang dirilis.** Crate di crates.io (0.0.0) hanya mengamankan namanya dan belum punya API. Sampai v0.1.0, kamu bergantung pada checkout lokal repositori, seperti yang ditunjukkan [Instalasi](/guide/installation#try-the-library).
-- **Dependency `git` tidak jalan.** Repositori memakai object ID SHA-256, dan Cargo hanya bisa mengambil repositori SHA-1.
-- **Nama bisa berubah sebelum v0.1.0.** Baca [catatan rilis](/releases) sebelum memperbarui checkout.
+- **v0.1.0 adalah rilis pertama.** Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya. [Instalasi](/guide/installation#add-the-library) menunjukkan cara menambahkannya.
+- **Dependency `git` tidak jalan.** Repositori memakai object ID SHA-256, dan Cargo hanya bisa mengambil repositori SHA-1, jadi untuk mencoba `main` kamu bergantung pada sebuah clone lewat path.
 - **Rust 1.89 atau lebih baru** diperlukan.
 
 ## Versi database yang didukung {#supported-database-versions}

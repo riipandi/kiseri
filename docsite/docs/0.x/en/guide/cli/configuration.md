@@ -5,10 +5,6 @@ description: Write kiseri.toml with init, every key and its default, how the con
 
 # Configuration
 
-:::warning Unreleased
-The commands on this page work in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary from a checkout.
-:::
-
 ## init
 
 Writes `kiseri.toml` into the working directory (or the `--dir` directory) and creates `migrations/` if it is missing. Every key in the file is commented out and shows its default. `init` never overwrites: if `kiseri.toml` exists it fails and touches nothing. It reads no configuration, so a broken `kiseri.toml` higher up the tree cannot block it.

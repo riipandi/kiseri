@@ -5,10 +5,6 @@ description: The execute methods every select, insert, update, and delete builde
 
 # The execute methods
 
-:::warning Unreleased
-Running queries works in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `house` and `wizard` tables and the `db` from [the overview](/guide/running-queries); `run_statement` is the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against). They run inside an `async fn` that returns `kiseri::Result<()>`.
 
 Every select, insert, update, and delete builder has the same set. They take `&self`, so a builder can run more than once.

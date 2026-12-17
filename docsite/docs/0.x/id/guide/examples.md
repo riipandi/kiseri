@@ -5,10 +5,6 @@ description: Contoh yang bisa dijalankan, dikelompokkan per topik, dari query pe
 
 # Contoh
 
-:::warning Belum dirilis
-Contoh-contoh ini dibuild terhadap repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Repositori menyertakan contoh yang bisa dijalankan di [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), satu crate per folder. Setiap contoh SQLite membuka database in-memory, membuat tabelnya sendiri, dan mencetak apa yang dikerjakannya, sehingga kode dan outputnya bisa dibaca berdampingan. Setiap contoh juga merupakan package bernama `example-<folder>`, dan foldernya punya `README.md` berisi contoh output.
 
 Clone repositori, lalu jalankan sebuah contoh dari mana saja di dalamnya:

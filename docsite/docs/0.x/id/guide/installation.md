@@ -1,15 +1,15 @@
 ---
 title: Instalasi
-description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library, dan tambahkan Kiseri beserta driver ke proyek dari checkout lokal.
+description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library, dan tambahkan Kiseri beserta driver ke proyek dari crates.io.
 ---
 
 # Instalasi
 
-Kiseri belum dirilis. Crate yang dipublikasikan (0.0.0) belum punya API, dan binary yang dipublikasikan hanya mencetak versinya. Di repositori, perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya sudah punya query builder, compiler SQLite dan Postgres, serta driver yang menjalankan query di keduanya. [Di bawah](#try-the-library) dijelaskan cara memakainya sebelum rilis pertama (v0.1.0).
+Kiseri v0.1.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite dan Postgres, serta driver yang menjalankan query di keduanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
-Channel berikut memasang binary yang sama setelah v0.1.0 dirilis. Sampai saat itu, yang terpasang adalah 0.0.0, yang hanya mencetak versinya, jadi [build perintahnya dari checkout](/guide/cli#install) kalau ingin memakainya.
+Setiap channel memasang binary yang sama.
 
 ```sh
 brew install riipandi/tap/kiseri   # Homebrew (macOS, Linux)
@@ -27,44 +27,46 @@ kiseri --version
 
 ## Crate
 
-Library dibagi menurut tugasnya. Setiap nama sudah dipesan di crates.io pada versi 0.0.0, yang belum punya API. Di repositori, crate yang bertanda "Jalan" sudah menjalankan query sekarang.
+Library dibagi menurut tugasnya, dan setiap crate ada di crates.io.
 
-| Crate | Isinya | Di repositori |
-| --- | --- | --- |
-| `kiseri` | Query builder, trait `Dialect` beserta compiler default, row, transaksi, dan trait driver. Tidak menyebut database apa pun. Ditambah schema builder, introspeksi schema, dan migrator. Plugin (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) | Jalan |
-| `kiseri-sqlite` | Dialect SQLite dan drivernya, di atas `rusqlite` | Jalan |
-| `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu | Jalan |
-| `kiseri-macros` | `#[derive(FromRow)]` dan `migrations!`, di-re-export oleh `kiseri` lewat feature `macros` | Jalan |
-| `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya | Jalan. Lihat [perintah `kiseri`](/guide/cli) |
+| Crate | Isinya |
+| --- | --- |
+| `kiseri` | Query builder, trait `Dialect` beserta compiler default, row, transaksi, dan trait driver. Tidak menyebut database apa pun. Ditambah schema builder, introspeksi schema, dan migrator. Plugin (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
+| `kiseri-sqlite` | Dialect SQLite dan drivernya, di atas `rusqlite` |
+| `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu |
+| `kiseri-macros` | `#[derive(FromRow)]` dan `migrations!`, di-re-export oleh `kiseri` lewat feature `macros` |
+| `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
-`kiseri-turso` dan `kiseri-libsql` ada di repositori tanpa API dan tidak dipublikasikan sampai rilis yang menyertakan drivernya (v0.2.0, lihat [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` dan `kiseri-libsql` ada di repositori tanpa API dan belum ada di crates.io sampai rilis yang menyertakan drivernya (v0.2.0, lihat [roadmap](/guide/roadmap#database-support)).
 
-## Mencoba library {#try-the-library}
+## Menambahkan library {#add-the-library}
 
-`cargo add kiseri` mengambil 0.0.0 dari crates.io, yang belum punya API. Pakai checkout repositori sebagai gantinya. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1. Clone di sebelah proyekmu dengan Git 2.29 atau lebih baru:
+Tambahkan `kiseri` dan driver untuk databasemu:
 
 ```sh
-git clone https://github.com/riipandi/kiseri
+cargo add kiseri kiseri-sqlite
 ```
 
-Lalu tambahkan `kiseri` dan driver untuk databasemu sebagai path dependency. Checkout sebuah tag atau commit di clone-nya kalau kamu tidak mau mengikuti target yang bergerak, karena nama dan signature bisa berubah:
+Atau tulis dependency-nya di `Cargo.toml` dan pilih feature yang kamu butuhkan:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { path = "../kiseri/crates/kiseri-sqlite", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.1", features = ["json", "uuid", "jiff"] }
 ```
 
 Untuk Postgres, ganti drivernya. Driver ini berjalan di tokio secara default (`runtime-tokio`), jadi tambahkan tokio untuk `main`-mu. Driver SQLite berjalan di thread-nya sendiri dan tidak butuh runtime async:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.1", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Kiseri butuh Rust 1.89 atau lebih baru. Pantau [rilis](https://github.com/riipandi/kiseri/releases) untuk melihat rilis pertama yang membawa API-nya.
+Kiseri butuh Rust 1.89 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.1"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
+
+Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 
 :::tip Versi database
 Postgres butuh server versi 17 atau lebih baru, dan driver SQLite membundel SQLite 3.55.0. Lihat [Versi database yang didukung](/guide/limitations#supported-database-versions) untuk setiap database.

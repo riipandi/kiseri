@@ -5,10 +5,6 @@ description: Apa yang terjadi pada query yang sedang berjalan ketika future atau
 
 # Pembatalan
 
-:::warning Belum dirilis
-Pembatalan sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Di Rust, men-drop sebuah future adalah cara membatalkannya: `tokio::time::timeout` yang habis, cabang `select!` yang kalah, atau klien yang memutus koneksi dari servermu, semuanya men-drop future dari query yang sedang berjalan. Database tidak tahu soal itu. Kalau dibiarkan, ia terus mengerjakan query yang tidak ditunggu siapa pun, dan koneksi kembali ke pool dalam keadaan yang tidak diketahui.
 
 `CancelStrategy` menentukan apa yang dilakukan Kiseri. Ia berlaku ketika future dari method execute, atau sebuah [stream](/guide/running-queries/streams), di-drop sebelum query selesai.

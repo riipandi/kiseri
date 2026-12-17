@@ -5,10 +5,6 @@ description: Jalankan satu statement SQL dari terminal dan cetak hasilnya sebaga
 
 # Perintah `sql`
 
-:::warning Belum dirilis
-Perintah `sql` sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
-:::
-
 `kiseri sql "<query>" [--json]` menjalankan satu statement dan mencetak hasilnya. Teksnya dikirim ke database apa adanya, tanpa parameter, seperti `psql -c`. Perintah ini tidak dijaga: `sql` menjalankan `drop table` semudah `select`, terhadap database apa pun yang disebut URL, jadi periksa URL-nya.
 
 Hasil yang berisi row dicetak sebagai tabel teks: nama kolom, garis tanda hubung, satu baris per row, dan jumlah row. Setiap kolom diberi padding selebar sel terlebarnya, dan yang terakhir tidak diberi padding.

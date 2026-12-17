@@ -1,15 +1,15 @@
 ---
 title: Installation
-description: Install the Kiseri command, see which crates make up the library, and add Kiseri and a driver to a project from a local checkout.
+description: Install the Kiseri command, see which crates make up the library, and add Kiseri and a driver to a project from crates.io.
 ---
 
 # Installation
 
-Kiseri is unreleased. The published crates (0.0.0) have no API, and the published binary only prints its version. In the repository, the `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite and Postgres compilers, and drivers that run queries on both. [Below](#try-the-library) is how to use it before the first release (v0.1.0).
+Kiseri v0.1.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite and Postgres compilers, and drivers that run queries on both. [Below](#add-the-library) is how to add it to a project.
 
 ## The CLI
 
-These channels install the same binary once v0.1.0 is released. Until then they install 0.0.0, which prints its version and nothing else, so [build the command from a checkout](/guide/cli#install) to use it.
+Each channel installs the same binary.
 
 ```sh
 brew install riipandi/tap/kiseri   # Homebrew (macOS, Linux)
@@ -27,44 +27,46 @@ kiseri --version
 
 ## The crates
 
-The library is split by job. Each name is reserved on crates.io at 0.0.0, which has no API. In the repository, the crates marked "Works" run queries today.
+The library is split by job, and each crate is on crates.io.
 
-| Crate | What it is | In the repository |
-| --- | --- | --- |
-| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) | Works |
-| `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` | Works |
-| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice | Works |
-| `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |
-| `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands | Works. See [the `kiseri` command](/guide/cli) |
+| Crate | What it is |
+| --- | --- |
+| `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
+| `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` |
+| `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice |
+| `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature |
+| `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
-`kiseri-turso` and `kiseri-libsql` are in the repository with no API and are not published until the release that ships their drivers (v0.2.0, see the [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` and `kiseri-libsql` are in the repository with no API and are not on crates.io until the release that ships their drivers (v0.2.0, see the [roadmap](/guide/roadmap#database-support)).
 
-## Try the library
+## Add the library
 
-`cargo add kiseri` gets 0.0.0 from crates.io, which has no API. Use a checkout of the repository instead. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories. Clone it next to your project with Git 2.29 or later:
+Add `kiseri` and the driver for your database:
 
 ```sh
-git clone https://github.com/riipandi/kiseri
+cargo add kiseri kiseri-sqlite
 ```
 
-Then add `kiseri` and the driver for your database as path dependencies. Check out a tag or commit in the clone if you do not want a moving target, because names and signatures can change:
+Or write the dependencies in `Cargo.toml` and pick the features you need:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { path = "../kiseri/crates/kiseri-sqlite", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.1", features = ["json", "uuid", "jiff"] }
 ```
 
 For Postgres, swap the driver. It runs on tokio by default (`runtime-tokio`), so add tokio for your `main`. The SQLite driver runs on a thread of its own and needs no async runtime:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.1", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Kiseri needs Rust 1.89 or later. Watch the [releases](https://github.com/riipandi/kiseri/releases) for the first one that ships the API.
+Kiseri needs Rust 1.89 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.1"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
+
+The pages describe the `main` branch, which can be ahead of the release you use. To try what is on `main`, clone the repository next to your project (`git clone https://github.com/riipandi/kiseri`, Git 2.29 or later) and depend on it by path, for example `kiseri = { path = "../kiseri/crates/kiseri" }`. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories.
 
 :::tip Database versions
 Postgres needs a server 17 or newer, and the SQLite driver bundles SQLite 3.55.0. See [Supported database versions](/guide/limitations#supported-database-versions) for each database.

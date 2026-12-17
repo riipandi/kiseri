@@ -5,10 +5,6 @@ description: Buat, ubah, dan hapus tabel, pilih tipe data dan nilai default, lih
 
 # Tabel
 
-:::warning Belum dirilis
-Schema builder sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai `db` dari [ikhtisar](/guide/schema), database SQLite in-memory, dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 ## Membuat tabel

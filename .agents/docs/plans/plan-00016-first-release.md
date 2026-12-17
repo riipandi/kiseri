@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T05:30:00+07:00
+updated: 2026-12-18T07:00:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -25,8 +25,8 @@ phases:
       note: R7 (rust-version 1.89, MSRV job), R8 (feature check job), R9 (tag run fails without a secret); workflow_dispatch path was already in release.yml; ship skill paths and wording step
     - id: 6
       title: The released wording, docsite and READMEs
-      status: pending
-      note: —
+      status: done
+      note: 78 callouts removed; installation on crates.io; home copy keys renamed; faq licensing entry; remaining rg hits are the Unreleased heading, the v0.0.0 history, and 0.0.0.0 in cli/database.md. Must not merge before Phase 9 is ready to tag
     - id: 7
       title: Agent docs sync and ledger close
       status: pending

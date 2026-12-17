@@ -5,10 +5,6 @@ description: Open a SQLite file or an in-memory database, how the single connect
 
 # SQLite driver
 
-:::warning Unreleased
-The SQLite driver works in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 ## Supported versions
 
 `SqliteDriver` runs on `rusqlite` with its `bundled` feature, which compiles SQLite 3.55.0 into your binary. You get that version whatever SQLite your system has, and it is the only version CI tests. Kiseri sets no minimum, because the driver never meets another version.

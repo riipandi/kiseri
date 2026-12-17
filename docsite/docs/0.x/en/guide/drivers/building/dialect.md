@@ -5,10 +5,6 @@ description: The Dialect, QueryCompiler and DefaultQueryCompiler hooks, DialectA
 
 # The dialect
 
-:::warning Unreleased
-These traits exist in the repository and can change before v0.1.0. See [Building your driver](/guide/drivers/building).
-:::
-
 A dialect is the one value a user hands to `Kiseri::new`. It builds the four pieces that an instance shares: the compiler, the adapter, the introspector, and the driver. Most of them are small.
 
 ## `Dialect`

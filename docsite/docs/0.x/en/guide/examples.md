@@ -5,10 +5,6 @@ description: Runnable examples grouped by topic, from a first query to joins, tr
 
 # Examples
 
-:::warning Unreleased
-The examples build against the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The repository ships runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each SQLite example opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. Every example is also a package named `example-<folder>`, and its folder has a `README.md` with a sample of the output.
 
 Clone the repository and run an example from anywhere inside it:

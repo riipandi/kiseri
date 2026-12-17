@@ -5,10 +5,6 @@ description: "Buat, ubah, dan hapus tabel serta index dari Rust, dan baca tabel 
 
 # Schema builder
 
-:::warning Belum dirilis
-Schema builder sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis: crate di crates.io (0.0.0) belum punya API, jadi kamu perlu [checkout lokal](/guide/installation#try-the-library). Nama dan signature bisa berubah sebelum v0.1.0.
-:::
-
 `db.schema()` memulai statement yang mengubah struktur database: `create_table`, `alter_table`, `drop_table`, `create_index`, dan `drop_index`. Cara kerjanya seperti query builder. Builder menerima `self` dan mengembalikan builder berikutnya, `compile()` memberi SQL, dan `execute()` menjalankannya.
 
 Snippet di bagian ini berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`, pada database SQLite in-memory. Snippet yang menampilkan Postgres akan menyebutkannya. Untuk mengubah schema sebagai bagian dari sebuah rilis, taruh pemanggilan ini di dalam [migration](/guide/migrations).

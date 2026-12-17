@@ -5,9 +5,7 @@ description: Apa itu migration di Kiseri, bagaimana file migration diberi nama d
 
 # Migration
 
-:::warning Belum dirilis
-Migration sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis: crate di crates.io (0.0.0) belum punya API, jadi kamu perlu [checkout lokal](/guide/installation#try-the-library). Nama dan signature bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjalankan migration yang sama dari terminal, dan kodemu sendiri bisa menjalankannya dengan `Migrator`.
-:::
+[Perintah `kiseri`](/guide/cli) menjalankan migration yang sama dari terminal, dan kodemu sendiri bisa menjalankannya dengan `Migrator`.
 
 Migration adalah perubahan pada database yang disimpan dalam sebuah file dan dijalankan satu kali. Kiseri menerima migration berupa file SQL atau fungsi Rust, menerapkan yang baru secara berurutan, dan mencatat masing-masing di sebuah tabel, sehingga database selalu tahu migration mana yang sudah dimilikinya. Bagian ini dibagi menurut apa yang sedang kamu kerjakan.
 

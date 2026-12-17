@@ -5,10 +5,6 @@ description: Read a large result one row at a time with stream and stream_as, wh
 
 # Streams
 
-:::warning Unreleased
-Running queries works in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `house` and `wizard` tables and the `db` from [the overview](/guide/running-queries); `run_statement` is the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against). They run inside an `async fn` that returns `kiseri::Result<()>`.
 
 `stream(chunk_size)` runs the query and yields its rows one at a time instead of collecting them. `stream_as::<T>(chunk_size)` decodes each row as `T`. Both return a `futures_core::Stream` of `Result` items. Add `futures-util` (or any crate with a `next` for streams) to read one:

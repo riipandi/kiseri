@@ -5,10 +5,6 @@ description: "Write and run seed files with seed:create and seed:run, and how a 
 
 # Seeds
 
-:::warning Unreleased
-The seed commands work in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary from a checkout.
-:::
-
 ## seed:create
 
 `kiseri seed:create <name> [--rust]` writes `<name>.sql` in the seeds folder, creating the folder if needed. The name is snake case, as for a migration. A seed has no version prefix, because seeds run in name order. The file starts with two comment lines and is never overwritten. `--rust` writes a `.rs` file in place of a `.sql` file; see [Rust seeds](#rust-seeds).

@@ -9,9 +9,8 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 
 ## Release status
 
-- **Nothing is released.** The crates on crates.io (0.0.0) reserve the names and have no API. Until v0.1.0 you depend on a local checkout of the repository, as [Installation](/guide/installation#try-the-library) shows.
-- **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories.
-- **Names can change before v0.1.0.** Read the [release notes](/releases) before you update the checkout.
+- **v0.1.0 is the first release.** Below 1.0, a release that changes the API raises the minor number, so read the [release notes](/releases) before you move to the next minor. [Installation](/guide/installation#add-the-library) shows how to add it.
+- **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories, so to try `main` you depend on a clone by path.
 - **Rust 1.89 or later** is required.
 
 ## Supported database versions

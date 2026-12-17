@@ -5,19 +5,15 @@ description: Log every query that runs as a tracing event, with its SQL, duratio
 
 # Logging queries
 
-:::warning Unreleased
-Query logging works in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 Kiseri can write one [`tracing`](https://docs.rs/tracing) event for each query it runs. The feature is off by default: a build without it has no `tracing` dependency and no logging code.
 
 ## Turn it on
 
-Enable the `tracing` feature on `kiseri` (a local checkout, see [Installation](/guide/installation)), and add a subscriber of your choice. This one uses `tracing-subscriber`:
+Enable the `tracing` feature on `kiseri` (see [Installation](/guide/installation)), and add a subscriber of your choice. This one uses `tracing-subscriber`:
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["tracing"] }
+kiseri = { version = "0.1", features = ["tracing"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ```
 

@@ -5,10 +5,6 @@ description: "What happens when a transaction or its future is dropped: the roll
 
 # When a transaction is dropped
 
-:::warning Unreleased
-Transactions work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `wizard` and `owl` tables and the `db` from [the setup on the overview](/guide/transactions), and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 A destructor cannot await, so a dropped transaction is rolled back by the driver, in the background, before its connection is used again.

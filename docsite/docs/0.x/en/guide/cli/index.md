@@ -5,10 +5,6 @@ description: Install the kiseri binary, a first session, the flags every command
 
 # The `kiseri` command
 
-:::warning Unreleased
-The commands on this page work in the repository on SQLite and Postgres. Nothing is released yet: the `kiseri` binary that Homebrew and crates.io carry today (0.0.0) only prints its version, so [build it from a checkout](#install). Names and flags can change before v0.1.0.
-:::
-
 `kiseri` runs migrations, seeds, and one-off queries from a terminal, and creates or drops databases. It adds no migration logic of its own: every migration command drives the [`Migrator`](/guide/migrations), and the CLI supplies the flags, the configuration, the output, and a confirmation on destructive commands.
 
 Commands are named `<group>:<verb>`, such as `migration:run` or `seed:create`.
@@ -27,16 +23,15 @@ The commands are split by what you are doing. Each page below covers one group, 
 
 ## Install
 
-Until v0.1.0, install the binary from a checkout of the repository. A `git` dependency does not work, because the repository uses Git's SHA-256 object format and Cargo can fetch only SHA-1 repositories (see [Installation](/guide/installation#try-the-library)).
+Install the binary with Cargo, or with Homebrew or cargo-binstall: [Installation](/guide/installation) lists the channels.
 
 ```sh
-git clone https://github.com/riipandi/kiseri
-cargo install --path kiseri/crates/kiseri-cli
+cargo install kiseri-cli
 kiseri --version
 ```
 
 ```text
-kiseri 0.0.0
+kiseri 0.1.0
 ```
 
 The binary carries both drivers. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).

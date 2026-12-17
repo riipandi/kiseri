@@ -1,11 +1,11 @@
 ---
 title: Working with LLMs
-description: Point a coding agent at Kiseri's docs with llms.txt, llms-full.txt, and per-page markdown, match the docs to a local checkout, and check the SQL an agent writes.
+description: Point a coding agent at Kiseri's docs with llms.txt, llms-full.txt, and per-page markdown, match the docs to your version, and check the SQL an agent writes.
 ---
 
 # Working with LLMs
 
-The docs are written for people, and they are published in a form an LLM can read too: every page is also plain markdown, and two index files list them. A coding agent that reads these writes better Kiseri code than one that guesses from memory, because Kiseri is new and the API is unreleased.
+The docs are written for people, and they are published in a form an LLM can read too: every page is also plain markdown, and two index files list them. A coding agent that reads these writes better Kiseri code than one that guesses from memory, because Kiseri is new and its API is below 1.0.
 
 ## What the site publishes
 
@@ -30,15 +30,15 @@ For a project that uses Kiseri, put the same two lines in the file your agent re
 
 ## Match the version
 
-The pages describe the repository on `main`, and the version selector shows `0.x`. Kiseri is unreleased: the crates on crates.io (0.0.0) have no API. Tell the agent to depend on a local checkout by path, and not to add `kiseri = "0.0.0"`: see [Installation](/guide/installation#try-the-library). Names can change before v0.1.0, so when the docs and the checkout disagree, the source in the checkout is right, and the [release notes](/releases) say what changed.
+The pages describe the repository on `main`, and the version selector shows `0.x`. `main` can be ahead of the release a project uses, so tell the agent which version of `kiseri` the project depends on: see [Installation](/guide/installation#add-the-library). Below 1.0 a minor release can change names, so when the docs and the code of that version disagree, the source of that version is right, and the [release notes](/releases) say what changed.
 
 ## An example prompt
 
 ```text
 Write a function that lists the wizards of one house with Kiseri, on SQLite.
 
-Read https://riipandi.github.io/kiseri/llms.txt first. Kiseri is unreleased,
-so depend on the checkout at ../kiseri by path, not on crates.io. Build the
+Read https://riipandi.github.io/kiseri/llms.txt first. This project uses
+kiseri 0.1, so write code for that version. Build the
 query with the query builder, call compile() and show me the SQL and the
 parameters, and only then run it with execute(). Bind every value; do not
 build SQL text from input.

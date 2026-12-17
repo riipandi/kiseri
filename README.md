@@ -13,8 +13,8 @@
 
 A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite or Postgres. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
-> [!WARNING]
-> Kiseri is unreleased. The crates on crates.io (0.0.0) only reserve the names. Until v0.1.0, try it from a local checkout: the [installation guide][installation] shows how, and [Limitations][limitations] lists what it does not do yet.
+> [!NOTE]
+> v0.1.0 is the first release. Below 1.0, a release that changes the API raises the minor number, so read the [release notes][releases] before you update. The [installation guide][installation] shows how to add it, and [Limitations][limitations] lists what it does not do yet.
 
 ## Why Kiseri
 

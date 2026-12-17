@@ -5,10 +5,6 @@ description: What happens to a running query when its future or stream is droppe
 
 # Cancellation
 
-:::warning Unreleased
-Cancellation works in the repository on SQLite and Postgres. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 In Rust, dropping a future is how you cancel it: a `tokio::time::timeout` that expires, a `select!` branch that loses, or a client that disconnects from your server all drop the future of the query that was running. The database does not know that. Left alone, it keeps working on a query that nobody waits for, and the connection comes back to the pool in an unknown state.
 
 A `CancelStrategy` says what Kiseri does about it. It applies when the future of an execute method, or a [stream](/guide/running-queries/streams), is dropped before the query finishes.

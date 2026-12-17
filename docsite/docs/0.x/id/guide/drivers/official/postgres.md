@@ -5,10 +5,6 @@ description: Terhubung ke Postgres, pilih runtime dan pengaturan pool, aktifkan 
 
 # Driver Postgres
 
-:::warning Belum dirilis
-Driver Postgres sudah berjalan di repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 `PostgresDriver` berjalan di `tokio-postgres`, dengan connection pool sendiri. Semua layanan runtime async diambil dari nilai `Runtime` yang kamu pilih: menjalankan task, tidur, dan membuka socket. Tokio dan smol disertakan di crate ini, di balik feature, dan runtime lain bisa mengimplementasikan trait-nya. Driver Postgres tidak butuh runtime tokio di dalam proses kecuali kamu memilih tokio.
 
 ## Versi yang didukung {#supported-versions}
@@ -174,7 +170,7 @@ Lalu `PostgresDriver::builder(url).runtime(Owlery).build()?`. Driver menyimpan r
 Aktifkan feature `tls` pada `kiseri-postgres` dan berikan connector ke builder dari crate yang mengimplementasikan `tokio_postgres::tls::MakeTlsConnect` untuk `Socket` milik driver: `postgres-native-tls` dan `tokio-postgres-rustls` keduanya bisa. Feature ini mati secara default karena trait connector berada di balik feature `runtime` milik `tokio-postgres` sendiri, yang mengompilasi modul `net` dan `time` tokio. Ia tidak memulai runtime tokio, tetapi build tanpa TLS menjaga tokio hanya pada trait I/O dan `sync`.
 
 ```toml
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["tls"] }
+kiseri-postgres = { version = "0.1", features = ["tls"] }
 postgres-native-tls = "0.5"
 native-tls = "0.2"
 ```

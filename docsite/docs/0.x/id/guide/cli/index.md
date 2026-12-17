@@ -5,10 +5,6 @@ description: Instal binary kiseri, sesi pertama, flag yang diterima setiap perin
 
 # Perintah `kiseri`
 
-:::warning Belum dirilis
-Perintah di halaman ini sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis: binary `kiseri` yang dibawa Homebrew dan crates.io saat ini (0.0.0) hanya mencetak versinya, jadi [build dari checkout](#install). Nama dan flag bisa berubah sebelum v0.1.0.
-:::
-
 `kiseri` menjalankan migration, seed, dan query sekali jalan dari terminal, serta membuat atau men-drop database. Ia tidak menambahkan logika migration sendiri: setiap perintah migration menjalankan [`Migrator`](/guide/migrations), dan CLI menyediakan flag, konfigurasi, output, dan konfirmasi untuk perintah yang destruktif.
 
 Perintah diberi nama `<group>:<verb>`, seperti `migration:run` atau `seed:create`.
@@ -27,16 +23,15 @@ Perintah dibagi menurut apa yang kamu kerjakan. Setiap halaman di bawah membahas
 
 ## Instal {#install}
 
-Sampai v0.1.0, instal binary dari checkout repositori. Dependency `git` tidak jalan, karena repositori memakai format objek SHA-256 milik Git dan Cargo hanya bisa mengambil repositori SHA-1 (lihat [Instalasi](/guide/installation#try-the-library)).
+Instal binary dengan Cargo, atau dengan Homebrew atau cargo-binstall: [Instalasi](/guide/installation) memuat daftar channel-nya.
 
 ```sh
-git clone https://github.com/riipandi/kiseri
-cargo install --path kiseri/crates/kiseri-cli
+cargo install kiseri-cli
 kiseri --version
 ```
 
 ```text
-kiseri 0.0.0
+kiseri 0.1.0
 ```
 
 Binary membawa kedua driver. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).

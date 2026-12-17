@@ -5,10 +5,6 @@ description: The NewWizard and WizardPatch structs that #[derive(Table)] writes,
 
 # Insert and update structs
 
-:::warning Unreleased
-Typed queries work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 Besides the handles, `#[derive(Table)]` writes two structs for a struct `Wizard`, so an insert or an update is a value of a type, not a list of name and value pairs. They have the visibility of `Wizard`, and derive `Debug`, `Clone`, and `PartialEq` (the patch also `Default`), so the field types need those too. The snippets use the `Wizard` of [Typed queries](/guide/typed-queries#derive-a-table), with `year` marked `#[kiseri(db_default)]`.
 
 ```rust

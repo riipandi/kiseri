@@ -5,10 +5,6 @@ description: Connect to Postgres, choose a runtime and the pool settings, turn o
 
 # Postgres driver
 
-:::warning Unreleased
-The Postgres driver works in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 `PostgresDriver` runs on `tokio-postgres`, with a connection pool of its own. It takes every async runtime service from a `Runtime` value that you choose: spawning a task, sleeping, and opening a socket. Tokio and smol come with the crate, behind features, and any other runtime can implement the trait. The Postgres driver does not need a tokio runtime in the process unless you pick tokio.
 
 ## Supported versions
@@ -174,7 +170,7 @@ Then `PostgresDriver::builder(url).runtime(Owlery).build()?`. The driver holds t
 Turn on the `tls` feature of `kiseri-postgres` and give the builder a connector from a crate that implements `tokio_postgres::tls::MakeTlsConnect` for the driver's `Socket`: `postgres-native-tls` and `tokio-postgres-rustls` both do. The feature is off by default because the connector trait lives behind `tokio-postgres`'s own `runtime` feature, which compiles tokio's `net` and `time` modules. It starts no tokio runtime, but a build without TLS keeps tokio to its I/O traits and `sync`.
 
 ```toml
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["tls"] }
+kiseri-postgres = { version = "0.1", features = ["tls"] }
 postgres-native-tls = "0.5"
 native-tls = "0.2"
 ```

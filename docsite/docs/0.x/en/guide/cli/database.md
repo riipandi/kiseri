@@ -5,10 +5,6 @@ description: "Create, drop, and reset a database with database:create, database:
 
 # Database commands
 
-:::warning Unreleased
-The database commands work in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary from a checkout.
-:::
-
 ## database:create
 
 `kiseri database:create` creates the database the URL names.

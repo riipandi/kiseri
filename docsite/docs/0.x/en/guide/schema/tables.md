@@ -5,10 +5,6 @@ description: Create, alter, and drop tables, choose data types and defaults, see
 
 # Tables
 
-:::warning Unreleased
-The schema builders work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `db` of [the overview](/guide/schema), an in-memory SQLite database, and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 ## Create a table
