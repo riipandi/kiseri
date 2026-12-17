@@ -40,5 +40,5 @@ WizardName { first_name: "Draco" }
 
 - `chunk_size` is how many rows the driver reads per round trip.
 - The stream holds one connection until it ends or you drop it, and it does not borrow the builder. Inside a [transaction](/guide/transactions/dropped#streams-hold-the-connection), the transaction's other queries wait until the stream ends or is dropped.
-- An error ends the stream after it is yielded. A query that does not compile yields its error as the only item.
+- A database error ends the stream: it is yielded, and the next poll returns `None` and gives the connection back. A query that does not compile yields its error as the only item. A row that `stream_as` cannot decode also ends the stream, but the query is still running, so the connection stays with the stream until you drop it, which cancels the query.
 - Dropping a stream before its end cancels the query as the [cancel strategy](/guide/operations/cancellation) says, and with the `tracing` feature [logs it](/guide/operations/logging#streams) as `cancelled`.

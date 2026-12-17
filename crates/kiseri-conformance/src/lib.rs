@@ -81,6 +81,8 @@ macro_rules! conformance_tests {
                 an_empty_result_ends_without_a_chunk,
                 a_chunk_size_of_zero_streams_one_row_at_a_time,
                 a_failing_statement_ends_the_stream_with_its_error,
+                a_stream_that_ends_on_an_error_frees_its_connection_at_the_end,
+                a_stream_that_ends_on_an_error_does_not_hold_up_its_transaction,
                 a_statement_without_rows_streams_its_counts,
                 a_write_streamed_inside_a_transaction_reports_its_count,
                 a_write_with_returning_keeps_its_changes_when_streamed,

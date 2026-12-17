@@ -454,8 +454,12 @@ macro_rules! execute_methods {
             ///
             /// The stream does not borrow the builder. Inside a transaction, other queries of the
             /// transaction wait until the stream ends or is dropped, so finish or drop it before
-            /// awaiting them. An error ends the stream after it is yielded; a query that does not
-            /// compile yields its error as the only item.
+            /// awaiting them. A database error ends the stream: it is yielded, and the next poll
+            /// returns `None` and gives the connection back. A query that does not compile yields
+            /// its error as the only item. With [`stream_as`](Self::stream_as), a row that cannot
+            /// be decoded also ends the stream, but the query is still running: the connection
+            /// stays with the stream until it is dropped, which cancels the query (inside a
+            /// transaction, it aborts the transaction).
             ///
             /// Since v0.1.0.
             pub fn stream(

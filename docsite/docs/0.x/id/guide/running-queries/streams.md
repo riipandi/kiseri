@@ -40,5 +40,5 @@ WizardName { first_name: "Draco" }
 
 - `chunk_size` adalah jumlah row yang dibaca driver per round trip.
 - Stream menahan satu koneksi sampai selesai atau kamu men-drop-nya, dan tidak meminjam builder. Di dalam [transaksi](/guide/transactions/dropped#streams-hold-the-connection), query lain dalam transaksi itu menunggu sampai stream selesai atau di-drop.
-- Error mengakhiri stream setelah dihasilkan. Query yang tidak bisa dikompilasi menghasilkan error-nya sebagai satu-satunya item.
+- Error database mengakhiri stream: error itu dihasilkan, lalu poll berikutnya mengembalikan `None` dan melepas koneksi. Query yang tidak bisa dikompilasi menghasilkan error-nya sebagai satu-satunya item. Row yang tidak bisa didekode `stream_as` juga mengakhiri stream, tetapi query-nya masih berjalan, jadi koneksi tetap di stream sampai kamu men-drop-nya, yang membatalkan query.
 - Men-drop stream sebelum selesai membatalkan query sesuai [strategi pembatalan](/guide/operations/cancellation), dan dengan feature `tracing` [mencatatnya](/guide/operations/logging#streams) sebagai `cancelled`.
