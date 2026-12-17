@@ -1,5 +1,5 @@
 ---
-status: partial
+status: done
 created: 2026-12-18T04:20:00+07:00
 plan: plan-00016-first-release
 ---

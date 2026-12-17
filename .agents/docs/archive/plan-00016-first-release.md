@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T05:00:00+07:00
+updated: 2026-12-18T05:20:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -37,8 +37,8 @@ phases:
       note: "done 2026-12-18. Agent side at ad8ac0a: verify (1151 tests), test-sqlite, test-pg (556), hack (49 combinations), MSRV 1.89 check, publish dry run (5 crates, both license files each), docsite build, rumdl, check-locales, the wording rg, the Postgres example on a scratch database; harden and security review found nothing to fix (issue-00008 records one macOS test flake). The workflow_dispatch dry run on ad8ac0a passed, gh secret list shows both publish secrets, a docs-versus-code audit landed as 514aaae (a stream connection fix) and 338d874, and PR #58 merged as 257daa3"
     - id: 9
       title: Cut v0.1.0
-      status: in-progress
-      note: —
+      status: done
+      note: "done 2026-12-18: release PR #59 merged as dd2a84d, tag v0.1.0 pushed; release run 50166825641 green (four archives, GitHub Release marked Latest, tap commit `kiseri 0.1.0`, crates.io serves 0.1.0 for kiseri, kiseri-macros, kiseri-sqlite, kiseri-postgres, kiseri-cli; `cargo binstall --dry-run kiseri-cli` resolves on aarch64-apple-darwin)"
 ---
 
 # Ship v0.1.0: close the scope, package the crates, and cut the first release
