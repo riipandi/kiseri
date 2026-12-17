@@ -32,6 +32,9 @@
 //!
 //! Since v0.1.0.
 
+// docs.rs builds with `--cfg docsrs` on nightly, which labels each item with the feature it needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 #[cfg(feature = "driver")]
 mod bind;
 #[cfg(feature = "driver")]

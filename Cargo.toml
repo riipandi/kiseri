@@ -9,6 +9,7 @@ rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/riipandi/kiseri"
 authors = ["Aris Ripandi"]
+homepage = "https://riipandi.github.io/kiseri"
 keywords = ["sql", "query-builder", "database", "postgres", "sqlite"]
 categories = ["database"]
 

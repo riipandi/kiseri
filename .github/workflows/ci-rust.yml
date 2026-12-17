@@ -77,7 +77,7 @@ jobs:
         run: cargo test --workspace --all-features --doc --locked
 
       - name: Build the docs, warnings as errors
-        run: cargo doc --workspace --no-deps --locked
+        run: cargo doc --workspace --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: -D warnings
 

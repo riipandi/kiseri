@@ -26,6 +26,9 @@
 //! duration, the rows, the query id, and the outcome. Bound parameters are added only after
 //! `Kiseri::log_parameters(true)`.
 
+// docs.rs builds with `--cfg docsrs` on nightly, which labels each item with the feature it needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 pub mod dialect;
 pub mod driver;
 mod error;

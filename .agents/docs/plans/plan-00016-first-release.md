@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T05:00:00+07:00
+updated: 2026-12-18T05:30:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -17,8 +17,8 @@ phases:
       note: examples/postgres-basic; 16 examples; skips without DATABASE_URL
     - id: 4
       title: Crate packaging and docs.rs
-      status: pending
-      note: —
+      status: done
+      note: license copies in the 5 published crates; homepage; docs.rs all-features and doc_cfg on 3 crates; CI and just doc run --all-features
     - id: 5
       title: CI and release workflow hardening
       status: pending

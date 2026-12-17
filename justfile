@@ -148,7 +148,7 @@ bench *args: kache
 [doc('Build the docs, warnings as errors')]
 [group('quality')]
 doc *args: kache
-    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps {{ args }}
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features {{ args }}
 
 [doc('Advisories, bans, licenses, and sources')]
 [group('quality')]
