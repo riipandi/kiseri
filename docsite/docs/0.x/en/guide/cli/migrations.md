@@ -5,10 +5,6 @@ description: Create, run, roll back, reset, freshen, check, and renumber migrati
 
 # Migration commands
 
-:::warning Unreleased
-The migration commands work in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary from a checkout.
-:::
-
 Every migration command drives the [`Migrator`](/guide/migrations). The file format, batches, and checksums are on the [migrations pages](/guide/migrations).
 
 ## migration:create
@@ -90,7 +86,7 @@ On Postgres each object drops with `cascade`; on SQLite the command turns `forei
 `kiseri migration:status` prints every migration in version order and changes nothing:
 
 ```text
-name                        state    batch  applied at
+name                          state    batch  applied at
 00000001_create_house_table   applied  1      2026-12-14 06:16:37
 00000002_create_wizard_table  pending  -      -
 ```

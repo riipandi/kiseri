@@ -1,40 +1,40 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-17T03:09:00+07:00
+updated: 2026-12-18T05:00:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
-      status: pending
-      note: —
+      status: done
+      note: R1, R2, R4, R5 recorded; the roadmap has RI-8 to RI-10, K34 rewritten, 15 examples
     - id: 2
       title: Run a raw statement
-      status: pending
-      note: —
+      status: done
+      note: Expression::execute, execute_as, and execute_result take &QueryCreator; K112; a conformance case on SQLite and Postgres
     - id: 3
       title: A Postgres example
-      status: pending
-      note: —
+      status: done
+      note: examples/postgres-basic; 16 examples; skips without DATABASE_URL
     - id: 4
       title: Crate packaging and docs.rs
-      status: pending
-      note: —
+      status: done
+      note: license copies in the 5 published crates; homepage; docs.rs all-features and doc_cfg on 3 crates; CI and just doc run --all-features
     - id: 5
       title: CI and release workflow hardening
-      status: pending
-      note: —
+      status: done
+      note: R7 (rust-version 1.89, MSRV job), R8 (feature check job), R9 (tag run fails without a secret, in a preflight step of the first job); workflow_dispatch path was already in release.yml; ship skill paths and wording step
     - id: 6
       title: The released wording, docsite and READMEs
-      status: pending
-      note: —
+      status: done
+      note: 78 callouts removed; installation on crates.io; home copy keys renamed; faq licensing entry; remaining rg hits are the Unreleased heading, the v0.0.0 history, and 0.0.0.0 in cli/database.md. Must not merge before Phase 9 is ready to tag
     - id: 7
       title: Agent docs sync and ledger close
-      status: pending
-      note: —
+      status: done
+      note: D74 records R1 to R9; K34 and K112 point at it; handover-00014 written; the plan stays in plans/ because phases 8 and 9 are open
     - id: 8
       title: Final validation and the release dry run
       status: pending
-      note: —
+      note: "agent side done 2026-12-18 at ad8ac0a: verify (1151 tests), test-sqlite, test-pg (556), hack (49 combinations), MSRV 1.89 check, publish dry run (5 crates, both license files each), docsite build, rumdl, check-locales, the wording rg, the Postgres example on a scratch database; harden and security review found nothing to fix (issue-00008 records one macOS test flake). Open and the owner's: the workflow_dispatch run on a head that has the preflight (434082d or later; the e74b965 run predates it), gh secret list, marking the PR ready"
     - id: 9
       title: Cut v0.1.0
       status: pending
@@ -69,28 +69,28 @@ Two read-only audits ran on 2026-12-17 (features and quality, about 90%; release
 - **Wording.** 108 files say "unreleased", "0.0.0", or "until v0.1.0", including 39 `:::warning Unreleased` pages per language, the three READMEs, `installation.md` (path dependencies), `cli/index.md:39` (`kiseri 0.0.0`), `limitations.md`, `roadmap.md`, the comparison "Maturity" rows, and `theme/home-copy/{en,id}.ts`.
 - **Release notes.** `## Unreleased` has a summary, six highlights, and "All changes (140)" with 140 entries.
 
-## Owner picks (open)
+## Owner picks (all accepted 2026-12-18)
 
 Each pick has a recommendation; the owner's reply records them here with the date.
 
 | ID | Question | Recommended |
 | --- | --- | --- |
-| R1 | Do `kiseri-turso` and `kiseri-libsql` publish at 0.1.0 as empty crates? | No: `publish = false` until v0.2.0, and the install table drops them. An empty 0.1.0 on crates.io looks like a broken release. |
-| R2 | Views, schemas, and custom types in the schema builder | After v0.1.0: a roadmap entry, a K34 fix, a Limitations line, and "run it as raw SQL" pointing at R3. |
-| R3 | A raw statement that runs | In v0.1.0, as `Expression::execute(&db)` and `Expression::execute_as::<T>(&db)` beside the existing builders' methods, the Kysely shape (`sql\`…\`.execute(db)`). It lets a Rust migration run raw DDL. |
-| R4 | TLS in the `kiseri` CLI | After v0.1.0: it needs a TLS crate (a new dependency). Recorded on the roadmap; the library's `tls` feature already works. |
-| R5 | Postgres `numeric`, arrays, `interval`, `inet` values | After v0.1.0, recorded on the roadmap; documented today. |
-| R6 | A Postgres example crate | In v0.1.0: `examples/postgres-basic/`, small, and skipped in CI without `DATABASE_URL`. |
-| R7 | MSRV | Keep `rust-version = "1.100"` and state the policy ("the toolchain the release was built with") in `CONTRIBUTING.md`. |
-| R8 | `cargo hack --each-feature` in CI | Yes, a check job (`cargo hack check`), not the full test run. |
-| R9 | A tag run with an unset publish secret | Fail the job on a tag push instead of succeeding. |
+| R1 | Do `kiseri-turso` and `kiseri-libsql` publish at 0.1.0 as empty crates? | No: `publish = false` until v0.2.0, and the install table drops them. An empty 0.1.0 on crates.io looks like a broken release. Accepted 2026-12-18. |
+| R2 | Views, schemas, and custom types in the schema builder | After v0.1.0: a roadmap entry, a K34 fix, a Limitations line, and "run it as raw SQL" pointing at R3. Accepted 2026-12-18 (RI-8; until R3 lands the docs point at a SQL migration file, `kiseri sql`, or the user's driver). |
+| R3 | A raw statement that runs | In v0.1.0, as `Expression::execute(&db)` and `Expression::execute_as::<T>(&db)` beside the existing builders' methods, the Kysely shape (`sql\`…\`.execute(db)`). It lets a Rust migration run raw DDL. Accepted 2026-12-18. |
+| R4 | TLS in the `kiseri` CLI | After v0.1.0: it needs a TLS crate (a new dependency). Recorded on the roadmap; the library's `tls` feature already works. Accepted 2026-12-18 (RI-9). |
+| R5 | Postgres `numeric`, arrays, `interval`, `inet` values | After v0.1.0, recorded on the roadmap; documented today. Accepted 2026-12-18 (RI-10). |
+| R6 | A Postgres example crate | In v0.1.0: `examples/postgres-basic/`, small, and skipped in CI without `DATABASE_URL`. Accepted 2026-12-18. |
+| R7 | MSRV | Keep `rust-version = "1.100"` and state the policy ("the toolchain the release was built with") in `CONTRIBUTING.md`. Replaced 2026-12-18 after a dependency MSRV analysis: `rust-version = "1.89"`, the lowest toolchain that compiles every published crate with every feature (`uuid` 1.29.3 and `rusqlite` 0.44.0 declare 1.89.0; Kiseri's own let-chains need 1.88). `rust-toolchain.toml` stays at 1.100.0 as the build toolchain. A CI job runs `cargo +1.89.0 check --workspace --all-features --all-targets --locked`, check only: a test run on 1.89 fails `crates/kiseri/tests/from_row.rs:222`, which asserts std's error wording. |
+| R8 | `cargo hack --each-feature` in CI | Yes, a check job (`cargo hack check`), not the full test run. Accepted 2026-12-18. |
+| R9 | A tag run with an unset publish secret | Fail the job on a tag push instead of succeeding. Accepted 2026-12-18; extended 2026-12-18: preflight before the release. The first job (`version`) fails a tag run when either secret is empty, before anything is built or released; the per-job checks in the tap and crates.io jobs were removed as redundant (a run's secrets do not change). A `workflow_dispatch` run skips the check. |
 
 ## Decisions
 
 - **One release for every crate.** All crates share the workspace version (`release.md`, "Version"); v0.1.0 bumps them together. Not revisited.
 - **Raw execution follows Kysely (R3).** Kysely's `RawBuilder` is both an expression and an executable query. Kiseri's `raw` already returns an `Expression`; adding `execute` and `execute_as` to it is the smallest change and matches the Kysely call. Rejected: a separate `RawQuery` type (a second type for one call), and `db.execute_raw(expr)` (a method name Kysely does not have). Executing a fragment (`val(1)`) is the user's mistake, as in Kysely.
 - **No new dependency.** Every phase uses what the lockfile has. R4 and R5 stay out because they would need one or a large `Value` change.
-- **The release dry run uses `workflow_dispatch`.** It builds and uploads the archives as a workflow artifact and never publishes; a tag is the only path to crates.io (`release.md`, step 7).
+- **The release dry run uses `workflow_dispatch`.** It builds and uploads the archives as a workflow artifact and never publishes; a tag is the only path to crates.io (`release.md`, step 8).
 - **Wording flips in the release PR's sibling, not the release PR.** Phase 6 lands the "released" text on `main` before the tag, worded for v0.1.0, so the site never says "unreleased" after the tag; the release PR (Phase 9) only bumps the version and renames the notes section.
 
 ## Execution rules
@@ -120,11 +120,11 @@ Each pick has a recommendation; the owner's reply records them here with the dat
    - **Validation.** `cargo package --list -p <crate>` shows both license files for each published crate; `RUSTDOCFLAGS="-D warnings --cfg docsrs" cargo doc --workspace --no-deps --all-features` passes.
    - _Commit: `chore: package license files and build docs.rs with every feature`._
 5. **CI and release workflow hardening.**
-   - **Lands.** R8: a `cargo hack check --workspace --each-feature` job. R9: the tap and crates.io jobs fail on a tag push with an unset secret. A `workflow_dispatch` path in `release.yml` that builds all four archives and uploads them as an artifact without a release. The ship skill's release-notes path fixed to `0.x/en/releases.md`, and its steps gain the wording check from Phase 6. R7: the MSRV policy line in `CONTRIBUTING.md`.
+   - **Lands.** R8: a `cargo hack check --workspace --each-feature` job. R9: the tap and crates.io jobs fail on a tag push with an unset secret. A `workflow_dispatch` path in `release.yml` that builds all four archives and uploads them as an artifact without a release. The ship skill's release-notes path fixed to `0.x/en/releases.md`, and its steps gain the wording check from Phase 6. R7: `rust-version = "1.89"` in `[workspace.package]`; an MSRV CI job that installs 1.89.0 itself (the `setup-sdk-rust` action installs the pinned 1.100) and runs the check above; the policy line in `CONTRIBUTING.md` (1.89, checked on every pull request, a bump is a reviewed change, the pinned build toolchain is newer); the README badge and `shape.md` say the MSRV and the build toolchain differ.
    - **Validation.** `actionlint` if installed, otherwise a YAML parse; the new CI job green on the PR.
    - _Commit: `ci: check each feature and make the release workflow dry-runnable`._
 6. **The released wording, docsite and READMEs.**
-   - **Lands.** Every "unreleased", "0.0.0", and "until v0.1.0" statement about what v0.1.0 ships becomes released wording, in both languages: the `:::warning Unreleased` callouts removed from shipped pages (kept, as "Planned", on planned pages), `installation.md` switched to `cargo add kiseri kiseri-sqlite` and the crates.io versions, `cli/index.md` version output, `limitations.md`, `roadmap.md` ("Done" with the release), comparison "Maturity" rows, homepage copy, and the three READMEs. The text names v0.1.0 as released, so it must not merge before Phase 9 is ready to tag.
+   - **Lands.** Every "unreleased", "0.0.0", and "until v0.1.0" statement about what v0.1.0 ships becomes released wording, in both languages: the `:::warning Unreleased` callouts removed from shipped pages (kept, as "Planned", on planned pages), `installation.md` switched to `cargo add kiseri kiseri-sqlite` and the crates.io versions, `cli/index.md` version output, `limitations.md`, `roadmap.md` ("Done" with the release), comparison "Maturity" rows, homepage copy, and the three READMEs. `guide/faq.md` gains a licensing entry in both languages: `MIT OR Apache-2.0` at the user's option, fine in commercial and closed-source projects under the chosen license's terms, and contributions licensed the same way (check `CONTRIBUTING.md` and the README for the contribution clause before stating it). The text names v0.1.0 as released, so it must not merge before Phase 9 is ready to tag.
    - **Validation.** `rg -n -i "unreleased|0\.0\.0|until v0\.1\.0" docsite/docs README.md crates/*/README.md docsite/theme` returns only the release notes `## Unreleased` heading and planned-driver pages; `just docsite-build`; `check-locales`.
    - _Commit: `docs: describe v0.1.0 as released`._
 7. **Agent docs sync and ledger close.**
@@ -134,7 +134,7 @@ Each pick has a recommendation; the owner's reply records them here with the dat
    - **Runs.** The test matrix; `rust-verify-harden`; `security-review` over `origin/main..HEAD`; `cargo publish --workspace --dry-run --locked`; the owner runs `gh workflow run release.yml --ref chore/prepare-first-release` and confirms the four archive jobs pass; the owner confirms `HOMEBREW_TAP_TOKEN` and `CARGO_REGISTRY_TOKEN` exist (`gh secret list`). Then the PR is marked ready, and it merges on the owner's word.
    - _Commit: none if green._
 9. **Cut v0.1.0.**
-   - **Runs.** The `ship` skill's release steps (`ship/references/release.md` 1 to 9) on `release/v0.1.0`: version bump in `Cargo.toml` and the `kiseri*` workspace dependencies, `## Unreleased` renamed to `## v0.1.0` with the date, `Since v0.1.0.` audit, gate, release PR, merge, then the tag on the owner's word, the workflow watched, and every channel checked (GitHub assets, tap formula, `cargo search`, `cargo binstall --dry-run`).
+   - **Runs.** The `ship` skill's release steps (`ship/references/release.md` 1 to 10) on `release/v0.1.0`: version bump in `Cargo.toml` and the `kiseri*` workspace dependencies, `## Unreleased` renamed to `## v0.1.0` with the date, `Since v0.1.0.` audit, gate, release PR, merge, then the tag on the owner's word, the workflow watched, and every channel checked (GitHub assets, tap formula, `cargo search`, `cargo binstall --dry-run`).
    - _Commit: `chore(release): 0.1.0`._
 
 ## Test matrix

@@ -5,10 +5,6 @@ description: "Buat, drop, dan reset database dengan database:create, database:dr
 
 # Perintah database
 
-:::warning Belum dirilis
-Perintah database sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
-:::
-
 ## database:create {#databasecreate}
 
 `kiseri database:create` membuat database yang disebut URL.

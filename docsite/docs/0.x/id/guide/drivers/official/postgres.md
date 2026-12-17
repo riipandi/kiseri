@@ -5,10 +5,6 @@ description: Terhubung ke Postgres, pilih runtime dan pengaturan pool, aktifkan 
 
 # Driver Postgres
 
-:::warning Belum dirilis
-Driver Postgres sudah berjalan di repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 `PostgresDriver` berjalan di `tokio-postgres`, dengan connection pool sendiri. Semua layanan runtime async diambil dari nilai `Runtime` yang kamu pilih: menjalankan task, tidur, dan membuka socket. Tokio dan smol disertakan di crate ini, di balik feature, dan runtime lain bisa mengimplementasikan trait-nya. Driver Postgres tidak butuh runtime tokio di dalam proses kecuali kamu memilih tokio.
 
 ## Versi yang didukung {#supported-versions}
@@ -39,7 +35,7 @@ Dua hal yang perlu diketahui tentang `connect`:
 | Method | Mengatur | Default |
 | --- | --- | --- |
 | `runtime(runtime)` | `Runtime` yang menjalankan task, mengatur waktu tunggu, dan membuka socket. Wajib, kecuali kamu memakai `connect` | Tidak ada |
-| `max_size(n)` | Jumlah koneksi terbanyak yang dibuka pool. Minimal satu | Empat per CPU |
+| `max_size(n)` | Jumlah koneksi terbanyak yang dibuka pool. Minimal satu | Dua per CPU logis |
 | `wait_timeout(duration)` | Berapa lama query menunggu koneksi bebas sebelum gagal dengan `Error::ConnectionBusy` | 5 detik |
 | `connect_timeout(duration)` | Berapa lama satu percobaan membuka koneksi ke satu host, termasuk pencarian nama, TLS, dan login | 5 detik |
 | `statement_cache_size(n)` | Berapa banyak prepared statement yang disimpan setiap koneksi. `0` mematikan cache | 100 |
@@ -174,7 +170,7 @@ Lalu `PostgresDriver::builder(url).runtime(Owlery).build()?`. Driver menyimpan r
 Aktifkan feature `tls` pada `kiseri-postgres` dan berikan connector ke builder dari crate yang mengimplementasikan `tokio_postgres::tls::MakeTlsConnect` untuk `Socket` milik driver: `postgres-native-tls` dan `tokio-postgres-rustls` keduanya bisa. Feature ini mati secara default karena trait connector berada di balik feature `runtime` milik `tokio-postgres` sendiri, yang mengompilasi modul `net` dan `time` tokio. Ia tidak memulai runtime tokio, tetapi build tanpa TLS menjaga tokio hanya pada trait I/O dan `sync`.
 
 ```toml
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["tls"] }
+kiseri-postgres = { version = "0.1", features = ["tls"] }
 postgres-native-tls = "0.5"
 native-tls = "0.2"
 ```
@@ -198,7 +194,7 @@ let db = Kiseri::new(PostgresDialect::new(driver));
 
 - **Atur `sslmode=require`.** Mode default adalah `prefer`, yang memakai TLS hanya kalau server menawarkannya. Server yang menjawab "tidak" pada permintaan TLS, atau mesin di tengah yang menjawab mewakilinya, membuat driver melanjutkan tanpa enkripsi, dan tidak ada yang gagal. Dengan `require`, server tanpa TLS adalah error. Connector yang menentukan seberapa ketat sertifikat diperiksa (nama host, root yang dipercaya).
 - Connector diminta membuat sesi TLS dengan `host` dari connection string, juga ketika `hostaddr` memberi alamat yang dituju, sehingga sertifikat diperiksa terhadap nama.
-- Connector yang sama mengamankan permintaan cancel yang dikirim oleh [pool berisi satu](/guide/operations/cancellation#postgres). Driver yang dibangun tanpa `tls` mengirim permintaan itu tanpa enkripsi.
+- Connector yang sama mengamankan permintaan cancel yang dikirim oleh [pool yang penuh](/guide/operations/cancellation#postgres), seperti pool berisi satu. Driver yang dibangun tanpa `tls` mengirim permintaan itu tanpa enkripsi.
 
 ## Mem-bind nilai berdasarkan tipe server
 
@@ -236,6 +232,8 @@ create table wizard (
   age int2
 );
 ```
+
+Snippet membuatnya dengan `run_statement`, helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against).
 
 ```rust
 use std::error::Error as _;

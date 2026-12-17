@@ -5,10 +5,6 @@ description: Start a transaction with start_transaction and end it with commit o
 
 # A transaction you end yourself
 
-:::warning Unreleased
-Transactions work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `wizard` and `owl` tables and the `db` from [the setup on the overview](/guide/transactions), and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 `start_transaction` returns a builder. Set an isolation level or an access mode if you want one, and `execute` it to begin. You get a `ControlledTransaction` that you commit or roll back.

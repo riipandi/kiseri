@@ -5,14 +5,14 @@ description: The order Kiseri is built in, which steps have landed in the reposi
 
 # Roadmap
 
-The order is the order of work, and each step builds on the one before it. Steps 1 to 6 have landed in the repository and are not released yet (the first release is v0.1.0).
+The order is the order of work, and each step builds on the one before it. Steps 1 to 6 have landed and ship in v0.1.0, the first release.
 
-1. **The query tree and the SQL compilers.** Done, unreleased. The tree that every builder produces, and the compilers for SQLite and Postgres (each in its driver crate), tested against a reference set of expected SQL for each dialect. See the [query builder](/guide/query-builder).
-2. **Running queries.** Done, unreleased. Drivers for SQLite and Postgres, rows and `#[derive(FromRow)]`, transactions with savepoints, streams, and query cancellation. See [running queries](/guide/running-queries), [transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/operations/errors), and [cancellation](/guide/operations/cancellation). The Turso and libSQL drivers come after SQLite and Postgres are complete.
-3. **Schema builders and migrations.** Done, unreleased. Create, alter, and drop tables and indexes from Rust, read a database's tables and columns, and run migrations from SQL files or from Rust code, in batches with checksums and a lock on Postgres. See [schema builders](/guide/schema) and [migrations](/guide/migrations).
-4. **The `kiseri` command.** Done, unreleased. Migrations, seeds, databases, and one-off queries from the terminal, configured by `kiseri.toml` and the environment, with Rust migrations and Rust seeds run through your own binary. See [the `kiseri` command](/guide/cli). Not in it: TLS to Postgres and Turso and libSQL.
-5. **A wider query surface.** Done, unreleased. Joins with several conditions and lateral joins, functions, aggregates, window functions and `case`, set operations, common table expressions, `on_conflict`, JSON paths and helpers, `merge_into` on Postgres, and [plugins](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). See the [query builder](/guide/query-builder) and [limitations](/guide/limitations).
-6. **An optional typed layer.** Done, unreleased. `#[derive(Table)]` gives table and column handles that check a filter's value type and a join, `New` and `Patch` structs for inserts and updates, and `kiseri schema:generate` writes the structs from your database. The untyped builder stays complete on its own. See [typed queries](/guide/typed-queries) and [schema commands](/guide/cli/schema).
+1. **The query tree and the SQL compilers.** Done in v0.1.0. The tree that every builder produces, and the compilers for SQLite and Postgres (each in its driver crate), tested against a reference set of expected SQL for each dialect. See the [query builder](/guide/query-builder).
+2. **Running queries.** Done in v0.1.0. Drivers for SQLite and Postgres, rows and `#[derive(FromRow)]`, transactions with savepoints, streams, and query cancellation. See [running queries](/guide/running-queries), [transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/operations/errors), and [cancellation](/guide/operations/cancellation). The Turso and libSQL drivers come after SQLite and Postgres are complete.
+3. **Schema builders and migrations.** Done in v0.1.0. Create, alter, and drop tables and indexes from Rust, read a database's tables and columns, and run migrations from SQL files or from Rust code, in batches with checksums and a lock on Postgres. See [schema builders](/guide/schema) and [migrations](/guide/migrations).
+4. **The `kiseri` command.** Done in v0.1.0. Migrations, seeds, databases, and one-off queries from the terminal, configured by `kiseri.toml` and the environment, with Rust migrations and Rust seeds run through your own binary. See [the `kiseri` command](/guide/cli). Not in it: TLS to Postgres and Turso and libSQL.
+5. **A wider query surface.** Done in v0.1.0. Joins with several conditions and lateral joins, functions, aggregates, window functions and `case`, set operations, common table expressions, `on_conflict`, JSON paths and helpers, `merge_into` on Postgres, and [plugins](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). See the [query builder](/guide/query-builder) and [limitations](/guide/limitations).
+6. **An optional typed layer.** Done in v0.1.0. `#[derive(Table)]` gives table and column handles that check a filter's value type and a join, `New` and `Patch` structs for inserts and updates, and `kiseri schema:generate` writes the structs from your database. The untyped builder stays complete on its own. See [typed queries](/guide/typed-queries) and [schema commands](/guide/cli/schema).
 
 ## Database support
 
@@ -28,5 +28,13 @@ v0.1.0 ships SQLite and Postgres. More databases follow, one release at a time:
 | v0.7.0 | Neon |
 
 These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
+
+## Not scheduled yet {#not-scheduled-yet}
+
+These have no release target. Each waits on a decision, and none is promised for a given release.
+
+- **Views, schemas, custom types, and comments in the schema builders.** The builders cover tables and indexes. Until they grow, run that SQL as a [raw statement](/guide/query-builder/raw-sql#run-a-statement), or write it in a [SQL migration](/guide/migrations/sql) file, which sends each statement as written.
+- **TLS in the `kiseri` command.** The library's `tls` feature works ([Postgres driver](/guide/drivers/official/postgres#tls)). The command connects in plain text, because TLS needs a crate that the binary does not bundle. Against a remote server, use an SSH tunnel or a private network.
+- **More Postgres value types.** `numeric` comes back as text today. Arrays, `interval`, and `inet` fail to decode: cast the column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
 
 Follow progress in the [repository](https://github.com/riipandi/kiseri) and the [release notes](/releases).

@@ -9,8 +9,8 @@ Kiseri is a SQL query builder for Rust. You build a query with method chains, Ki
 
 Kiseri is runtime-agnostic and database-agnostic, with two caveats that are true today. `kiseri`, its core, and `kiseri-sqlite` need no async runtime, and the Postgres driver runs on the one you pick: tokio or smol, or any other that implements its `Runtime` trait. Kiseri's own code is Rust and every Kiseri crate forbids `unsafe`, but `kiseri-sqlite` links the C SQLite library through `rusqlite` (its `bundled` feature), and dependencies may use `unsafe` themselves.
 
-:::warning Status
-Kiseri is unreleased until v0.1.0. The query builder, the SQLite and Postgres dialects, and drivers that run queries on both exist in the repository: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on both databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. The published crates (0.0.0) have no API, so trying Kiseri means a local checkout of the repository. Pages and features that are not built are marked **Planned**.
+:::note Status
+Kiseri v0.1.0 is the first release. It has the query builder, the SQLite and Postgres dialects, and drivers that run queries on both: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on both databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. Below 1.0, a release that changes the API raises the minor number. Pages and features that are not built are marked **Planned**.
 :::
 
 ## Who it is for
@@ -40,7 +40,7 @@ Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by
 ## Next
 
 - [Comparison](/guide/comparison/) sets Kiseri next to hand-written SQL, SQLx, SeaQuery, and Diesel.
-- [Installation](/guide/installation) lists the CLI install channels, the crates, and how to add Kiseri from a local checkout.
+- [Installation](/guide/installation) lists the CLI install channels, the crates, and how to add Kiseri to a project.
 - [The `kiseri` command](/guide/cli) is the reference for every command and flag.
 - [Query builder](/guide/query-builder) shows how a query compiles, with the SQL it produces.
 - [Running queries](/guide/running-queries) runs a query and reads its rows. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/operations/errors), [cancellation](/guide/operations/cancellation), and [logging](/guide/operations/logging) follow.

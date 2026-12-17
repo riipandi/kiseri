@@ -5,10 +5,6 @@ description: "Run queries on one connection: a transaction in a closure, one you
 
 # Transactions and connections
 
-:::warning Unreleased
-Transactions work in the repository on SQLite and Postgres. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 There are three ways to run queries on one connection:
 
 | Method | Use it when |

@@ -10,7 +10,9 @@ use std::task::{Context, Poll, Waker};
 
 use futures_core::Stream;
 use kiseri::driver::{BoxFuture, BoxStream, DatabaseConnection, Driver, QueryResult, TransactionSettings};
-use kiseri::{AccessMode, CancelStrategy, CompiledQuery, Error, FromRow, IsolationLevel, Kiseri, Result, Row, Value};
+use kiseri::{
+    AccessMode, CancelStrategy, CompiledQuery, Error, FromRow, IsolationLevel, Kiseri, Result, Row, Value, sql,
+};
 use kiseri_postgres::PostgresDialect;
 
 use common::block_on;
@@ -262,6 +264,42 @@ fn a_transaction_commits_when_the_closure_returns_ok() {
             "drop",
         ]
     );
+}
+
+#[test]
+fn a_raw_statement_runs_on_the_connection_of_its_transaction() {
+    let (db, events) = fixture();
+    block_on(db.transaction().execute(async |trx| {
+        sql::raw(r#"create view "gryffindor" as select 1"#).execute(trx).await?;
+        trx.delete_from("spell").execute().await?;
+        Ok::<_, Error>(())
+    }))
+    .unwrap();
+    assert_eq!(
+        events.take(),
+        [
+            "acquire",
+            "begin None None",
+            r#"start create view "gryffindor" as select 1"#,
+            r#"end create view "gryffindor" as select 1"#,
+            r#"start delete from "spell""#,
+            r#"end delete from "spell""#,
+            "commit",
+            "release",
+            "drop",
+        ]
+    );
+}
+
+#[test]
+fn a_failed_raw_statement_rolls_the_transaction_back() {
+    let (db, events) = fixture();
+    let result = block_on(db.transaction().execute(async |trx| {
+        sql::raw("select fail").execute(trx).await?;
+        Ok::<_, SpellError>(())
+    }));
+    assert!(matches!(result, Err(SpellError::Kiseri(Error::NoResult))));
+    assert!(events.take().contains(&"rollback".to_owned()));
 }
 
 #[test]

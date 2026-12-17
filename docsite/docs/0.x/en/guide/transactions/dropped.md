@@ -5,10 +5,6 @@ description: "What happens when a transaction or its future is dropped: the roll
 
 # When a transaction is dropped
 
-:::warning Unreleased
-Transactions work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `wizard` and `owl` tables and the `db` from [the setup on the overview](/guide/transactions), and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 A destructor cannot await, so a dropped transaction is rolled back by the driver, in the background, before its connection is used again.
@@ -42,7 +38,7 @@ Use `trx` for anything that belongs to the transaction.
 
 ## Streams hold the connection
 
-A [stream](/guide/running-queries/streams) keeps the transaction's connection until it ends or is dropped, and the transaction's other queries wait for it. Finish or drop the stream before you run the next query. `commit` and `rollback` also wait for running queries, so awaiting `commit` while you still hold a stream waits forever.
+A [stream](/guide/running-queries/streams) keeps the transaction's connection until it ends or is dropped, and the transaction's other queries wait for it. Finish or drop the stream before you run the next query. A stream that ends on a database error gives the connection back when you read it to `None`. A row that `stream_as` cannot decode ends the stream while the query is still running, so drop it before the next query; the drop cancels the query and aborts the transaction. `commit` and `rollback` also wait for running queries, so awaiting `commit` while you still hold a stream waits forever.
 
 ```rust
 use futures_util::StreamExt;

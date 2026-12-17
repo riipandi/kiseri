@@ -5,10 +5,6 @@ description: Masukkan perintah kiseri ke CLI-mu sendiri dengan crate kiseri-cli,
 
 # Embedding dan feature
 
-:::warning Belum dirilis
-Crate `kiseri-cli` sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
-:::
-
 ## Memasukkan perintah ke CLI-mu sendiri
 
 `kiseri-cli` adalah library sekaligus binary. Grup perintahnya adalah type clap, jadi command line-mu sendiri bisa menerimanya di samping perintahnya sendiri. Tambahkan `kiseri-cli`, `clap` dengan feature `derive`, dan `tokio`:

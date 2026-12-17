@@ -5,10 +5,6 @@ description: Read a large result one row at a time with stream and stream_as, wh
 
 # Streams
 
-:::warning Unreleased
-Running queries works in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `house` and `wizard` tables and the `db` from [the overview](/guide/running-queries); `run_statement` is the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against). They run inside an `async fn` that returns `kiseri::Result<()>`.
 
 `stream(chunk_size)` runs the query and yields its rows one at a time instead of collecting them. `stream_as::<T>(chunk_size)` decodes each row as `T`. Both return a `futures_core::Stream` of `Result` items. Add `futures-util` (or any crate with a `next` for streams) to read one:
@@ -44,5 +40,5 @@ WizardName { first_name: "Draco" }
 
 - `chunk_size` is how many rows the driver reads per round trip.
 - The stream holds one connection until it ends or you drop it, and it does not borrow the builder. Inside a [transaction](/guide/transactions/dropped#streams-hold-the-connection), the transaction's other queries wait until the stream ends or is dropped.
-- An error ends the stream after it is yielded. A query that does not compile yields its error as the only item.
+- A database error ends the stream: it is yielded, and the next poll returns `None` and gives the connection back. A query that does not compile yields its error as the only item. A row that `stream_as` cannot decode also ends the stream, but the query is still running, so the connection stays with the stream until you drop it, which cancels the query.
 - Dropping a stream before its end cancels the query as the [cancel strategy](/guide/operations/cancellation) says, and with the `tracing` feature [logs it](/guide/operations/logging#streams) as `cancelled`.

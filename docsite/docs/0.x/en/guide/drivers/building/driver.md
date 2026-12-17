@@ -5,10 +5,6 @@ description: "The Driver, DatabaseConnection, and QueryResult contracts: what ea
 
 # The driver contracts
 
-:::warning Unreleased
-These traits exist in the repository and can change before v0.1.0. See [Building your driver](/guide/drivers/building).
-:::
-
 A driver is two types: one that implements `Driver` and hands out connections, and one that implements `DatabaseConnection` and runs queries. Both are object-safe, and every method that waits returns a boxed future, `BoxFuture<'a, T>`, so Kiseri can hold an `Arc<dyn Driver>` and a program can pick a driver at run time. `BoxStream` is the same for a stream.
 
 ## `Driver`
@@ -176,7 +172,7 @@ impl Driver for OwlDriver {
     }
 
     fn release_connection(&self, _connection: Box<dyn DatabaseConnection>) -> BoxFuture<'_, Result<()>> {
-        // Put the client back in `idle`. Do the same when a connection is dropped unreleased.
+        // Put the client back in `idle`. Do the same when a connection is dropped without being released.
         Box::pin(async move { Ok(()) })
     }
 }

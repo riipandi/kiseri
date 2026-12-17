@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-v1.100-orange.svg?logo=rust" alt="Rust 1.100"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-v1.89-orange.svg?logo=rust" alt="Rust 1.89 or later"></a>
   <a href="https://github.com/riipandi/kiseri/releases"><img src="https://img.shields.io/github/v/release/riipandi/kiseri?logo=github" alt="Release"></a>
   <a href="https://github.com/riipandi/kiseri/actions/workflows/ci-rust.yml"><img src="https://github.com/riipandi/kiseri/actions/workflows/ci-rust.yml/badge.svg" alt="CI - Rust"></a>
   <a href="https://github.com/riipandi/kiseri/actions/workflows/docsite.yml"><img src="https://github.com/riipandi/kiseri/actions/workflows/docsite.yml/badge.svg" alt="Docsite"></a>
@@ -14,7 +14,7 @@
 A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite or Postgres. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
 > [!WARNING]
-> Kiseri is unreleased. The crates on crates.io (0.0.0) only reserve the names. Until v0.1.0, try it from a local checkout: the [installation guide][installation] shows how, and [Limitations][limitations] lists what it does not do yet.
+> Kiseri is in early, active development. v0.1.0 is the first release: it is usable, and its test suite runs against real SQLite and Postgres databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number, so read the [release notes][releases] before you update. The [installation guide][installation] shows how to add it, and [Limitations][limitations] lists what it does not do yet.
 
 ## Why Kiseri
 
@@ -29,7 +29,7 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain meth
 - [Introduction][introduction]: what Kiseri is, with a first query.
 - [Installation][installation]: the crates, their features, and the CLI.
 - [Query builder][query-builder]: how a chain becomes SQL.
-- [Examples][examples]: thirteen small programs you can run from a checkout.
+- [Examples][examples]: sixteen small programs you can run from a checkout.
 - [Release notes][releases] and [Roadmap][roadmap]: what changed, and what comes next.
 
 Questions and ideas are welcome in [issues](https://github.com/riipandi/kiseri/issues). [Contributing][contributing] explains how to build, test, and send a change.

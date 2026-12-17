@@ -5,8 +5,8 @@ export const copy = {
     lines: ['Write queries in Rust.', 'See the SQL they run.'],
     tagline: 'A query builder for SQLite and Postgres, with no ORM and no hidden queries.',
     getStarted: 'Get started',
-    unreleased: 'Unreleased',
-    unreleasedTitle: 'The crates on crates.io (0.0.0) have no API yet. Try it from a checkout.',
+    release: 'v0.1.0',
+    releaseTitle: 'The first release, on crates.io.',
     factsLabel: 'Facts',
   },
   // Every fact links to the page that backs it.
@@ -81,8 +81,8 @@ export const copy = {
     ],
   },
   try: {
-    title: 'Try it today, from a checkout',
-    lead: 'Nothing is published yet, but everything marked Works runs in the repository.',
+    title: 'What v0.1.0 has',
+    lead: 'Everything marked Works is in v0.1.0, on crates.io.',
     status: [
       { tag: 'Works', live: true, text: 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite and Postgres compilers', href: '/guide/query-builder' },
       { tag: 'Works', live: true, text: 'Plugins: schema, camelCase, JSON parsing, and duplicate joins, or your own', href: '/guide/plugins' },
@@ -96,8 +96,8 @@ export const copy = {
     stepsTitle: 'Run an example in a minute',
     // Shell commands: the same in every language.
     steps: ['git clone https://github.com/riipandi/kiseri', 'cd kiseri', 'cargo run -p example-sqlite-basic'],
-    noteBefore: 'Needs Rust 1.100 and Git 2.29 or later. ',
-    noteLink: { text: 'Fifteen runnable examples', href: '/guide/examples' },
+    noteBefore: 'The checkout builds with Rust 1.100, which rustup installs from rust-toolchain.toml; it needs Git 2.29 or later. ',
+    noteLink: { text: 'Sixteen runnable examples', href: '/guide/examples' },
     noteAfter: ', from a first query to migrations.',
   },
   compare: {
@@ -119,9 +119,8 @@ export const copy = {
   },
   // The plain-text version of the page, for llms.txt.
   markdown: {
-    unreleased: 'Unreleased: the crates on crates.io (0.0.0) have no API.',
-    tryLink: { text: 'Try it from a checkout', href: '/guide/installation#try-the-library' },
-    untilRelease: ' until v0.1.0.',
+    release: 'Kiseri v0.1.0 is on crates.io.',
+    installLink: { text: 'How to install it', href: '/guide/installation#add-the-library' },
     builtAround: 'Built around',
     worksToday: 'What works today',
     howCompares: 'How it compares',

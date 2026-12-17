@@ -5,10 +5,6 @@ description: Runnable examples grouped by topic, from a first query to joins, tr
 
 # Examples
 
-:::warning Unreleased
-The examples build against the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The repository ships runnable examples in [`examples/`](https://github.com/riipandi/kiseri/tree/main/examples), one crate per folder. Each SQLite example opens an in-memory database, builds its own tables, and prints what it does, so you can read the code and the output side by side. Every example is also a package named `example-<folder>`, and its folder has a `README.md` with a sample of the output.
 
 Clone the repository and run an example from anywhere inside it:
@@ -19,13 +15,14 @@ cd kiseri
 cargo run -p example-sqlite-basic
 ```
 
-The groups go from basic to advanced, and the order inside a group is a suggestion. The Database column says what an example runs on. There are no Postgres examples yet; the query builder, schema builders, and migrations read the same on Postgres, with `PostgresDriver` in place of `SqliteDriver` ([Postgres driver](/guide/drivers/official/postgres)).
+The groups go from basic to advanced, and the order inside a group is a suggestion. The Database column says what an example runs on. The one Postgres example, `postgres-basic`, reads `DATABASE_URL` and prints a skip line without it; the query builder, schema builders, and migrations read the same on Postgres as in the SQLite examples, with `PostgresDriver` in place of `SqliteDriver` ([Postgres driver](/guide/drivers/official/postgres)).
 
 ## Getting started
 
 | Example | What you learn | Database | Guide |
 | --- | --- | --- | --- |
 | [`sqlite-basic`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-basic/src/main.rs) | Open a database, create a table, insert rows, select them, and read values from a `Row`. | SQLite | [Running queries](/guide/running-queries) |
+| [`postgres-basic`](https://github.com/riipandi/kiseri/blob/main/examples/postgres-basic/src/main.rs) | Connect to Postgres, then create a table, insert rows, and select them into a struct inside one transaction. It prints a skip line without `DATABASE_URL`. | Postgres | [Postgres driver](/guide/drivers/official/postgres) |
 
 ## Queries
 
@@ -34,7 +31,7 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 | [`sqlite-filtering-and-sorting`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-filtering-and-sorting/src/main.rs) | Filter with `and_where`, sort, page with `limit` and `offset`, and fetch a single row. | SQLite | [Query builder](/guide/query-builder) |
 | [`sqlite-joins`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-joins/src/main.rs) | Join tables with aliases, keep unmatched rows with a left join, and group with `having`. | SQLite | [Query builder](/guide/query-builder) |
 | [`sqlite-insert-update-delete`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-insert-update-delete/src/main.rs) | Write rows, get generated values back with `returning`, and read the counts a write reports. | SQLite | [Running queries](/guide/running-queries/execute#write-results) |
-| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Choose the right way to write raw SQL, and bind or quote anything that comes from outside. | SQLite | [Query builder](/guide/query-builder/raw-sql) |
+| [`sqlite-raw-sql`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-raw-sql/src/main.rs) | Choose the right way to write raw SQL, bind or quote anything that comes from outside, and run a whole statement with `execute`. | SQLite | [Query builder](/guide/query-builder/raw-sql) |
 
 ## Rows and types
 
@@ -58,7 +55,7 @@ The groups go from basic to advanced, and the order inside a group is a suggesti
 | [`sqlite-schema-and-introspection`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-schema-and-introspection/src/main.rs) | Create, alter, and drop tables and indexes, then read the schema back. | SQLite | [Schema builders](/guide/schema) |
 | [`sqlite-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-migrations/src/main.rs) | Run SQL migration files and one inline migration, check `status`, and roll back a batch. | SQLite | [Running migrations](/guide/migrations/running) |
 | [`sqlite-embedded-sql-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-sql-migrations/src/main.rs) | Compile SQL migrations into the binary with `migrations!`, so it needs no files at run time. | SQLite | [Rust migrations](/guide/migrations/rust#embed-a-folder-with-migrations) |
-| [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-rust-migrations/src/main.rs) | Embed Rust migrations and a SQL file from one folder with `migrations!`. | SQLite | [Rust migrations](/guide/migrations/rust) |
+| [`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/blob/main/examples/sqlite-embedded-rust-migrations/src/main.rs) | Embed Rust migrations, one of them running raw DDL, and a SQL file from one folder with `migrations!`. | SQLite | [Rust migrations](/guide/migrations/rust) |
 
 ## Tooling
 

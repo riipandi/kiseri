@@ -5,10 +5,6 @@ description: Tulis kiseri.toml dengan init, setiap key beserta defaultnya, cara 
 
 # Konfigurasi
 
-:::warning Belum dirilis
-Perintah di halaman ini sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
-:::
-
 ## init {#init}
 
 Menulis `kiseri.toml` ke working directory (atau direktori `--dir`) dan membuat `migrations/` kalau belum ada. Setiap key di file itu dikomentari dan menampilkan defaultnya. `init` tidak pernah menimpa: kalau `kiseri.toml` sudah ada, ia gagal dan tidak menyentuh apa pun. Ia tidak membaca konfigurasi apa pun, jadi `kiseri.toml` yang rusak di atas tree tidak bisa menghalanginya.

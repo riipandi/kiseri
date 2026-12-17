@@ -1,6 +1,6 @@
 # Embedded Rust migrations
 
-Migrations written in Rust, compiled into the binary. `kiseri::migrations!("migrations")` mounts each `.rs` file in the folder as a module and wraps its `up` and `down` into migration functions. Here, one file creates a table with the schema builder (with a `down`), one inserts rows with the query builder, and a `.sql` file sits in the same folder, since the macro embeds both kinds. Read [`src/main.rs`](src/main.rs) and the files in [`migrations/`](migrations).
+Migrations written in Rust, compiled into the binary. `kiseri::migrations!("migrations")` mounts each `.rs` file in the folder as a module and wraps its `up` and `down` into migration functions. Here, one file creates a table with the schema builder (with a `down`), one inserts rows with the query builder, one creates a view with a raw statement (`sql::raw(..).execute(db)`, since the schema builders have no view), and a `.sql` file sits in the same folder, since the macro embeds both kinds. Read [`src/main.rs`](src/main.rs) and the files in [`migrations/`](migrations).
 
 ```sh
 cargo run -p example-sqlite-embedded-rust-migrations
@@ -13,24 +13,29 @@ migrate to latest:
   ran 00000001_create_house_table (Up)
   ran 00000002_seed_houses (Up)
   ran 00000003_create_wizard_table (Up)
-3 applied, batch 1
+  ran 00000004_create_gryffindor_view (Up)
+4 applied, batch 1
 houses:
   Gryffindor
   Slytherin
   Hufflepuff
   Ravenclaw
 wizards: 3
+gryffindor view:
+  Harry Potter
+  Hermione Granger
 rollback batch:
+  ran 00000004_create_gryffindor_view (Down)
   ran 00000003_create_wizard_table (Down)
   ran 00000002_seed_houses (Down)
   ran 00000001_create_house_table (Down)
-3 rolled back
+4 rolled back
 tables left: 0
 ```
 
 ## The shape of a Rust migration
 
-A file defines `pub async fn up(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, and optionally a `down` with the same signature and `pub const TRANSACTION: bool = false;` to run outside a transaction. Without a `down`, the migration cannot be rolled back. The functions are plain async code against `db`: `db.schema()` for DDL, `db.insert_into(..)` and the other builders for data.
+A file defines `pub async fn up(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, and optionally a `down` with the same signature and `pub const TRANSACTION: bool = false;` to run outside a transaction. Without a `down`, the migration cannot be rolled back. The functions are plain async code against `db`: `db.schema()` for DDL, `db.insert_into(..)` and the other builders for data, and `sql::raw(..).execute(db)` for a statement no builder writes.
 
 ## Why there is a `build.rs`
 

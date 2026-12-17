@@ -5,10 +5,6 @@ description: kiseri schema:generate membaca database dan menulis struct Table un
 
 # Perintah schema
 
-:::warning Belum dirilis
-Perintah di halaman ini sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary.
-:::
-
 ## schema:generate {#schemagenerate}
 
 Membaca tabel dan view di database dan menulis satu struct [`#[derive(Table)]`](/guide/typed-queries) untuk masing-masing, jadi kamu tidak menulis struct itu dengan tangan. Tabel migration dilewati.

@@ -9,10 +9,9 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 
 ## Status rilis
 
-- **Belum ada yang dirilis.** Crate di crates.io (0.0.0) hanya mengamankan namanya dan belum punya API. Sampai v0.1.0, kamu bergantung pada checkout lokal repositori, seperti yang ditunjukkan [Instalasi](/guide/installation#try-the-library).
-- **Dependency `git` tidak jalan.** Repositori memakai object ID SHA-256, dan Cargo hanya bisa mengambil repositori SHA-1.
-- **Nama bisa berubah sebelum v0.1.0.** Baca [catatan rilis](/releases) sebelum memperbarui checkout.
-- **Rust 1.100 atau lebih baru** diperlukan.
+- **v0.1.0 adalah rilis pertama.** Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya. [Instalasi](/guide/installation#add-the-library) menunjukkan cara menambahkannya.
+- **Dependency `git` tidak jalan.** Repositori memakai object ID SHA-256, dan Cargo hanya bisa mengambil repositori SHA-1, jadi untuk mencoba `main` kamu bergantung pada sebuah clone lewat path.
+- **Rust 1.89 atau lebih baru** diperlukan.
 
 ## Versi database yang didukung {#supported-database-versions}
 
@@ -29,7 +28,7 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 
 - **Hanya SQLite dan PostgreSQL.** Crate driver Turso dan libSQL belum punya API (direncanakan untuk v0.2.0), dan MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
-- **Beberapa type Postgres tidak bisa di-decode.** Kolom dengan type yang tidak bisa dipegang `Value`, seperti array, interval, atau alamat jaringan, membuat row gagal dengan `Error::Decode`. Teks tidak bisa di-bind ke kolom `numeric`. Lihat [Decoding nilai](/guide/drivers/official/postgres#decoding-values).
+- **Beberapa type Postgres tidak bisa di-decode.** Kolom dengan type yang tidak bisa dipegang `Value`, seperti array, interval, atau alamat jaringan, membuat row gagal dengan `Error::Decode`. Teks tidak bisa di-bind ke kolom `numeric`. Cast kolom seperti itu ke `text` di query, atau jangan sertakan. Lihat [Men-decode nilai](/guide/drivers/official/postgres#decoding-values), dan [roadmap](/guide/roadmap#not-scheduled-yet) untuk cakupan yang lebih luas.
 
 ## Query builder {#query-builder}
 
@@ -37,12 +36,16 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **Handle menamai tabel, bukan alias.** Query yang memberi alias pada tabel menulis kolomnya sebagai string. Statement write menerima handle atau nama, bukan ekspresi ber-alias.
 - **Filter bertype mengenal daftar tetap type kolom.** Integer, `f64`, `bool`, `String`, `Vec<u8>`, `Value`, dan dengan feature tertentu `serde_json::Value`, `uuid::Uuid`, dan type `jiff`, masing-masing dengan `Option`. Field dengan type lain butuh `try_from`, atau kolomnya difilter sebagai string. `having`, `case`, dan cabang `merge` menerima handle tetapi tidak memeriksa nilainya.
 - **Clause yang tidak bisa dijalankan SQLite adalah error.** Lateral join, `between symmetric`, `delete ... using`, `within group`, argumen wildcard tabel (`count("wizard".*)`), `intersect all`, `except all`, operand set operation berkurung, `distinct_on`, row lock, `merge_into`, dan `on_conflict` pada constraint tidak punya sintaks SQLite, dan `insert or ..`, `replace into`, serta string JSON path (`ArrowPath`, `ArrowTextPath`) tidak punya sintaks Postgres, sehingga `compile()` mengembalikan `Error::UnsupportedClause` alih-alih mengirim SQL yang akan ditolak database. Query builder memilikinya hanya untuk Postgres. Lihat [Join](/guide/query-builder/joins#joins), [Function, aggregate, dan case](/guide/query-builder/expressions#functions-aggregates-and-case), [Set operation](/guide/query-builder/select#set-operations), [Upsert](/guide/query-builder/writes#upserts), [Distinct on dan row lock](/guide/query-builder/select#distinct-on-and-row-locks), dan [Kolom JSON](/guide/query-builder/expressions#json-columns).
-- **Raw SQL adalah potongan query, bukan statement utuh.** [`sql::raw`](/guide/query-builder/raw-sql) mengisi slot di builder, seperti filter atau urutan. Belum ada cara menjalankan statement tulisan tangan yang utuh lewat `Kiseri`. Taruh di [migration](/guide/migrations), jalankan dengan [`kiseri sql`](/guide/cli/sql), atau kirim langsung lewat `rusqlite` atau `tokio-postgres`.
+- **Statement raw tidak punya template tag.** [`sql::raw(..).execute(&db)`](/guide/query-builder/raw-sql#run-a-statement) menjalankan statement tulisan tangan yang utuh, tetapi belum ada template tag `sql`, jadi statement yang meng-bind nilai menaruhnya di antara potongan dengan `sql::join`.
 - **Common table expression memegang sebuah select.** Insert, update, atau delete di dalam `with` belum dibangun. Lihat [Common table expression](/guide/query-builder/select#common-table-expressions).
 - **`merge_into` lebih sempit daripada milik Kysely.** Ia tidak punya `then_update` atau `then_insert` yang menerima builder, tidak punya `modifyEnd`, dan tidak punya clause SQL Server. `then_update_set` dan `then_insert_values` menerima closure alih-alih objek. Lihat [Merge into](/guide/query-builder/writes#merge-into).
 - **Row lock tidak punya daftar `of`.** `for_update` dan saudara-saudaranya mengunci setiap tabel di query. Lihat [Distinct on dan row lock](/guide/query-builder/select#distinct-on-and-row-locks).
 - **JSON path tidak punya bentuk mandiri.** `ref_json` membaca kolom, dan tidak ada builder untuk path telanjang seperti argumen `json_set`. Bentuk path (`ArrowPath`, `ArrowTextPath`) hanya jalan di SQLite. Lihat [Kolom JSON](/guide/query-builder/expressions#json-columns).
 - **Plugin bersifat sinkron, dan ada empat yang dibawa.** `WithSchema`, `CamelCase`, `ParseJsonResults` (feature `json`), dan `DeduplicateJoins`; tidak ada `HandleEmptyInLists` (compiler sudah menulis `1 = 0` dan `1 = 1`), `ImmediateValue`, atau `SafeNullComparison`. `ParseJsonResults` tidak punya opsi, `CamelCase` tidak punya override untuk dua mapper-nya, dan tidak ada yang memeriksa bahwa plugin mengembalikan jenis root node yang sama dengan yang diterimanya. Lihat [Plugin](/guide/plugins).
+
+## Schema builder {#schema-builders}
+
+- **Tidak ada builder untuk view, schema, tipe kustom, atau komentar.** Builder mencakup tabel dan index. Jalankan SQL itu sebagai [statement raw](/guide/query-builder/raw-sql#run-a-statement), tulis di file [migration SQL](/guide/migrations/sql), atau jalankan dengan [`kiseri sql`](/guide/cli/sql). [Roadmap](/guide/roadmap#not-scheduled-yet) mencantumkannya sebagai belum dijadwalkan.
 
 ## Driver Postgres
 
@@ -55,6 +58,7 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 
 - **CLI berjalan di tokio.** Library tidak membutuhkannya, binary `kiseri` membutuhkannya.
 - **Migration Rust dan seed Rust butuh binary-mu sendiri.** Binary `kiseri` tidak bisa memuat kode Rust, jadi folder dengan file `.rs` menyerahkan perintah ke `[migrations] runner`, binary milikmu yang memanggil `kiseri_cli::run`. Lihat [Seed](/guide/cli/seeds#rust-seeds).
+- **CLI tidak punya TLS ke Postgres.** Ia terhubung tanpa enkripsi, dan `sslmode=require` gagal. Pakai SSH tunnel atau jaringan privat. Feature `tls` milik library tidak terpengaruh. Lihat [Batasan yang diketahui](/guide/cli#known-limits) dan [roadmap](/guide/roadmap#not-scheduled-yet).
 - **Runner belum diuji di Windows.** Ia baru dijalankan di macOS dan Linux.
 - **URL Turso dan libSQL tidak diterima**, karena driver-nya belum ada.
 - **`schema:generate` hanya memetakan SQLite dan Postgres**, dan menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).

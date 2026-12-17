@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: "Pertanyaan umum tentang Kiseri: nama method, type tanggal dan waktu, versi database, runtime, dan apa yang direncanakan."
+description: "Pertanyaan umum tentang Kiseri: nama method, type tanggal dan waktu, versi database, runtime, lisensi, dan apa yang direncanakan."
 ---
 
 # FAQ
@@ -52,4 +52,8 @@ Turso dan libSQL direncanakan untuk v0.2.0, MySQL dan MariaDB untuk v0.3.0, lalu
 
 ## Apakah Kiseri sudah dirilis? {#is-kiseri-released}
 
-Belum. v0.1.0 adalah rilis pertama; sampai saat itu, pakai checkout lokal dari repositori ([instalasi](/guide/installation)).
+Sudah. v0.1.0 adalah rilis pertama, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite dan Postgres sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
+
+## Bolehkah memakai Kiseri di proyek komersial atau closed-source? {#can-i-use-kiseri-in-a-commercial-or-closed-source-project}
+
+Boleh. Kiseri berlisensi `MIT OR Apache-2.0`, jadi kamu memilih salah satu lisensi, dan keduanya mengizinkan pemakaian komersial dan closed-source selama kamu mengikuti ketentuannya: pertahankan pemberitahuan hak cipta dan lisensi saat kamu mendistribusikan kodenya. Setiap crate di crates.io membawa kedua file lisensi. Kontribusi yang kamu kirim dilisensikan dengan cara yang sama, di bawah kedua lisensi tanpa ketentuan tambahan, seperti yang tertulis di [README](https://github.com/riipandi/kiseri#license).

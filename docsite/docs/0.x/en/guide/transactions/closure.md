@@ -5,10 +5,6 @@ description: "Run queries in a transaction with transaction().execute: Ok commit
 
 # A transaction in a closure
 
-:::warning Unreleased
-Transactions work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `wizard` and `owl` tables and the `db` from [the setup on the overview](/guide/transactions), and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 `transaction()` returns a builder, and its `execute` takes an async closure. It begins a transaction, runs the closure with a handle to it, and ends it for you: `Ok` commits and `Err` rolls back. The call returns the closure's value or its error.
@@ -37,7 +33,7 @@ println!("wizard {id} has an owl");
 wizard 1 has an owl
 ```
 
-`trx` starts queries the way `db` does: `trx.select_from(..)`, `trx.insert_into(..)`, and so on, and every one of them runs on the transaction's connection. The closure's error type must implement `From<kiseri::Error>`, so `?` works on every Kiseri call. Closures need Rust 1.85 or later, and Kiseri itself needs 1.100. When the closure ends in `Ok(..)`, Rust cannot infer the error type, so annotate it, as `Ok::<_, Error>(id)` does above.
+`trx` starts queries the way `db` does: `trx.select_from(..)`, `trx.insert_into(..)`, and so on, and every one of them runs on the transaction's connection. The closure's error type must implement `From<kiseri::Error>`, so `?` works on every Kiseri call. Closures need Rust 1.85 or later, and Kiseri itself needs 1.89. When the closure ends in `Ok(..)`, Rust cannot infer the error type, so annotate it, as `Ok::<_, Error>(id)` does above.
 
 A failure rolls everything back. The second insert breaks the unique constraint on `owl.name`, so the first one goes too:
 

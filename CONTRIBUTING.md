@@ -14,6 +14,10 @@ just run --version
 
 The `justfile` builds through [kache](https://github.com/kunobi-ninja/kache), a compiler cache. Install it with `cargo install kache --locked`, or run any recipe with `KACHE=false` to use plain cargo. `cargo-nextest`, `cargo-deny`, `rumdl`, and `cargo-hack` are used when installed.
 
+### Supported Rust
+
+The crates declare `rust-version = "1.89"`, the oldest Rust that compiles every crate with every feature, and CI checks it on every pull request (`cargo +1.89.0 check --workspace --all-features --all-targets --locked`). Raising it is a reviewed change that says why. The build toolchain in `rust-toolchain.toml` is newer; it runs the tests, clippy, and the release build, so code can use only what 1.89 has even though your editor builds it on the newer one.
+
 ### Postgres tests
 
 The Postgres suite needs a database you can throw away. `compose.yaml` at the repository root starts one with Docker:

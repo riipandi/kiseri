@@ -5,10 +5,6 @@ description: "Tulis dan jalankan file seed dengan seed:create dan seed:run, sert
 
 # Seed
 
-:::warning Belum dirilis
-Perintah seed sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis, dan nama serta flag bisa berubah sebelum v0.1.0. [Perintah `kiseri`](/guide/cli) menjelaskan cara membangun binary dari checkout.
-:::
-
 ## seed:create {#seedcreate}
 
 `kiseri seed:create <name> [--rust]` menulis `<name>.sql` di folder seed, membuat foldernya kalau perlu. Namanya snake case, seperti pada migration. Seed tidak punya awalan versi, karena seed berjalan berdasarkan urutan nama. File dimulai dengan dua baris komentar dan tidak pernah ditimpa. `--rust` menulis file `.rs` sebagai ganti file `.sql`; lihat [Seed Rust](#rust-seeds).
@@ -27,7 +23,7 @@ seeded  sort_houses  (0 ms)
 
 Kalau gagal, stderr mendapat `failed  <name>  (rolled back)` lalu baris `error:`. Tanpa file seed, perintah mencetak `no seeds to run`.
 
-Setiap seed dibaca dan dipecah sebelum yang pertama berjalan, jadi file yang tidak bisa di-parse menghentikan perintah tanpa mengubah apa pun. `--only` menerima nama file dengan atau tanpa `.sql`, dan gagal kalau tidak ada seed dengan nama itu. `--only` menerima nama file dengan atau tanpa ekstensinya. Tidak ada yang mencatat bahwa seed sudah berjalan, jadi tulis setiap seed supaya aman dijalankan lagi.
+Setiap seed dibaca dan dipecah sebelum yang pertama berjalan, jadi file yang tidak bisa di-parse menghentikan perintah tanpa mengubah apa pun. `--only` menerima nama file dengan atau tanpa `.sql` atau `.rs`, dan gagal kalau tidak ada seed dengan nama itu. Tidak ada yang mencatat bahwa seed sudah berjalan, jadi tulis setiap seed supaya aman dijalankan lagi.
 
 ## Seed Rust {#rust-seeds}
 

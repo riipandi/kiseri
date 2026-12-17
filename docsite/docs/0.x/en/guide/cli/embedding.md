@@ -5,10 +5,6 @@ description: Take the kiseri commands into your own CLI with the kiseri-cli crat
 
 # Embedding and features
 
-:::warning Unreleased
-The `kiseri-cli` crate works in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary from a checkout.
-:::
-
 ## Embedding the commands in your own CLI
 
 `kiseri-cli` is a library as well as a binary. The command groups are clap types, so your own command line can take them beside its own commands. Add `kiseri-cli`, `clap` with the `derive` feature, and `tokio`:

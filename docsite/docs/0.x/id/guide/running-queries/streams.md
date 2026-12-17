@@ -5,10 +5,6 @@ description: Baca hasil besar satu row per satu dengan stream dan stream_as, apa
 
 # Stream {#streams}
 
-:::warning Belum dirilis
-Menjalankan query sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai tabel `house` dan `wizard` serta `db` dari [ikhtisar](/guide/running-queries); `run_statement` adalah helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against). Semuanya berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 `stream(chunk_size)` menjalankan query dan menghasilkan row-nya satu per satu, bukan mengumpulkannya. `stream_as::<T>(chunk_size)` men-decode setiap row sebagai `T`. Keduanya mengembalikan `futures_core::Stream` berisi item `Result`. Tambahkan `futures-util` (atau crate apa pun yang punya `next` untuk stream) untuk membacanya:
@@ -44,5 +40,5 @@ WizardName { first_name: "Draco" }
 
 - `chunk_size` adalah jumlah row yang dibaca driver per round trip.
 - Stream menahan satu koneksi sampai selesai atau kamu men-drop-nya, dan tidak meminjam builder. Di dalam [transaksi](/guide/transactions/dropped#streams-hold-the-connection), query lain dalam transaksi itu menunggu sampai stream selesai atau di-drop.
-- Error mengakhiri stream setelah dihasilkan. Query yang tidak bisa dikompilasi menghasilkan error-nya sebagai satu-satunya item.
+- Error database mengakhiri stream: error itu dihasilkan, lalu poll berikutnya mengembalikan `None` dan melepas koneksi. Query yang tidak bisa dikompilasi menghasilkan error-nya sebagai satu-satunya item. Row yang tidak bisa didekode `stream_as` juga mengakhiri stream, tetapi query-nya masih berjalan, jadi koneksi tetap di stream sampai kamu men-drop-nya, yang membatalkan query.
 - Men-drop stream sebelum selesai membatalkan query sesuai [strategi pembatalan](/guide/operations/cancellation), dan dengan feature `tracing` [mencatatnya](/guide/operations/logging#streams) sebagai `cancelled`.

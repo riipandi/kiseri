@@ -135,6 +135,26 @@ pub async fn a_failing_statement_ends_the_stream_with_its_error(f: &Fixture) {
     assert_eq!(count(&f.db, "house").await, 4);
 }
 
+pub async fn a_stream_that_ends_on_an_error_frees_its_connection_at_the_end(f: &Fixture) {
+    // The stream is still alive: the connection must be back before it is dropped.
+    let mut stream = pin!(f.db.select_from("owl").select_all().stream(2));
+    let first = poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
+    assert!(matches!(first, Some(Err(Error::Database(_)))));
+    assert!(poll_fn(|cx| stream.as_mut().poll_next(cx)).await.is_none());
+    assert_eq!(count(&f.db, "house").await, 4);
+}
+
+pub async fn a_stream_that_ends_on_an_error_does_not_hold_up_its_transaction(f: &Fixture) {
+    let trx = f.db.start_transaction().execute().await.unwrap();
+    let mut stream = pin!(trx.select_from("owl").select_all().stream(2));
+    let first = poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
+    assert!(matches!(first, Some(Err(Error::Database(_)))));
+    assert!(poll_fn(|cx| stream.as_mut().poll_next(cx)).await.is_none());
+    // Waits for the stream's connection, so it hangs if the stream still holds it.
+    trx.rollback().await.unwrap();
+    assert_eq!(count(&f.db, "house").await, 4);
+}
+
 pub async fn a_statement_without_rows_streams_its_counts(f: &Fixture) {
     let query =
         f.db.update_table("wizard")

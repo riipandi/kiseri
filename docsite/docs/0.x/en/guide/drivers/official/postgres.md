@@ -5,10 +5,6 @@ description: Connect to Postgres, choose a runtime and the pool settings, turn o
 
 # Postgres driver
 
-:::warning Unreleased
-The Postgres driver works in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 `PostgresDriver` runs on `tokio-postgres`, with a connection pool of its own. It takes every async runtime service from a `Runtime` value that you choose: spawning a task, sleeping, and opening a socket. Tokio and smol come with the crate, behind features, and any other runtime can implement the trait. The Postgres driver does not need a tokio runtime in the process unless you pick tokio.
 
 ## Supported versions
@@ -39,7 +35,7 @@ Two things to know about `connect`:
 | Method | Sets | Default |
 | --- | --- | --- |
 | `runtime(runtime)` | The `Runtime` that spawns tasks, times waits, and opens sockets. Required, unless you use `connect` | None |
-| `max_size(n)` | The most connections the pool holds open. At least one | Four per CPU |
+| `max_size(n)` | The most connections the pool holds open. At least one | Two per logical CPU |
 | `wait_timeout(duration)` | How long a query waits for a free connection before it fails with `Error::ConnectionBusy` | 5 seconds |
 | `connect_timeout(duration)` | How long one attempt to open a connection to one host takes, name lookup, TLS, and login included | 5 seconds |
 | `statement_cache_size(n)` | How many prepared statements each connection keeps. `0` turns the cache off | 100 |
@@ -174,7 +170,7 @@ Then `PostgresDriver::builder(url).runtime(Owlery).build()?`. The driver holds t
 Turn on the `tls` feature of `kiseri-postgres` and give the builder a connector from a crate that implements `tokio_postgres::tls::MakeTlsConnect` for the driver's `Socket`: `postgres-native-tls` and `tokio-postgres-rustls` both do. The feature is off by default because the connector trait lives behind `tokio-postgres`'s own `runtime` feature, which compiles tokio's `net` and `time` modules. It starts no tokio runtime, but a build without TLS keeps tokio to its I/O traits and `sync`.
 
 ```toml
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["tls"] }
+kiseri-postgres = { version = "0.1", features = ["tls"] }
 postgres-native-tls = "0.5"
 native-tls = "0.2"
 ```
@@ -198,7 +194,7 @@ let db = Kiseri::new(PostgresDialect::new(driver));
 
 - **Set `sslmode=require`.** The default mode is `prefer`, which uses TLS only when the server offers it. A server that answers "no" to the TLS request, or a machine in the middle that answers for it, makes the driver go on in the clear, and nothing fails. With `require`, a server without TLS is an error. The connector decides how strictly the certificate is checked (the host name, the trusted roots).
 - The connector is asked for a TLS session with the `host` of the connection string, also when `hostaddr` gives the address to dial, so a certificate is checked against the name.
-- The same connector secures the cancel request that a [pool of one](/guide/operations/cancellation#postgres) sends. A driver built without `tls` sends that request in the clear.
+- The same connector secures the cancel request that a [full pool](/guide/operations/cancellation#postgres) sends, such as a pool of one. A driver built without `tls` sends that request in the clear.
 
 ## Binding values by server type
 
@@ -236,6 +232,8 @@ create table wizard (
   age int2
 );
 ```
+
+The snippet creates them with `run_statement`, the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against).
 
 ```rust
 use std::error::Error as _;

@@ -5,10 +5,6 @@ description: "Run a query on SQLite or Postgres: connect, the tables the example
 
 # Running queries
 
-:::warning Unreleased
-Running queries works in the repository on SQLite and Postgres. Nothing is released yet: the crates on crates.io (0.0.0) have no API, so you need a [local checkout](/guide/installation#try-the-library). Names and signatures can change before v0.1.0.
-:::
-
 A builder that you `compile()` gives SQL text. The same builder, on an instance that holds a driver, runs the query. This section covers the execute methods, reading rows, `#[derive(FromRow)]`, and streams. [Transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/operations/errors), and [cancellation](/guide/operations/cancellation) have their own pages.
 
 The snippets in this section run inside an `async fn` that returns `kiseri::Result<()>`. The SQLite driver needs no async runtime; the Postgres driver runs on the runtime you give it ([Postgres driver](/guide/drivers/official/postgres)).

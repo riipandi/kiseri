@@ -73,7 +73,7 @@ SQLite has no `lateral`, so `compile()` returns `Error::UnsupportedClause` there
 
 ### Update from and delete using
 
-`update_table(..).from(table)` reads another table in the assignments and the filter, and `delete_from(..).using(table)` does the same for a delete. A second call adds another table, and the join methods above work after either one. A join before `from` or `using` is an error from `compile()`:
+`update_table(..).from(table)` reads another table in the assignments and the filter, and `delete_from(..).using(table)` does the same for a delete. A second call adds another table, and the join methods above work with either one. A join in a query with no `from` (or, in a delete, no `using`) is an error from `compile()`; the order of the calls does not matter:
 
 ```rust
 use kiseri::Kiseri;

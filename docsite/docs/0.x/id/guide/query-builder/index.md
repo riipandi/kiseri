@@ -5,10 +5,6 @@ description: Susun query select, insert, update, dan delete, kompilasi menjadi S
 
 # Query builder {#query-builder}
 
-:::warning Belum dirilis
-Builder, dialect untuk SQLite dan Postgres, serta driver yang menjalankan query di SQLite atau Postgres sudah ada di repositori. Belum ada yang dirilis sampai v0.1.0. Crate di crates.io (0.0.0) belum punya API, jadi untuk mencobanya kamu perlu [checkout lokal](/guide/installation#try-the-library). Nama dan signature bisa berubah sebelum rilis pertama yang membawanya.
-:::
-
 Query adalah method chain yang terbaca seperti SQL yang dihasilkannya. Kamu memilih dialect sekali, menyusun query, lalu memanggil `compile()`. Snippet di bagian ini memakai `compile_only()`, dialect tanpa driver, sehingga menampilkan SQL tanpa butuh database. Dialect berasal dari crate database-nya (`kiseri_postgres::PostgresDialect`, `kiseri_sqlite::SqliteDialect`); pakai dengan `default-features = false` untuk melewati driver, seperti yang ditunjukkan [Driver](/guide/drivers#compile-only-use-without-the-driver). Untuk menjalankan query, beri dialect sebuah driver: lihat [Menjalankan query](/guide/running-queries).
 
 ```rust {10}

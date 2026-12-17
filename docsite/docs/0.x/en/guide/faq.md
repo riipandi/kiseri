@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: "Common questions about Kiseri: method names, date and time types, database versions, runtimes, and what is planned."
+description: "Common questions about Kiseri: method names, date and time types, database versions, runtimes, licensing, and what is planned."
 ---
 
 # FAQ
@@ -52,4 +52,8 @@ Turso and libSQL are planned for v0.2.0, MySQL and MariaDB for v0.3.0, then Duck
 
 ## Is Kiseri released?
 
-Not yet. v0.1.0 is the first release; until then, use a local checkout of the repository ([installation](/guide/installation)).
+Yes. v0.1.0 is the first release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite and Postgres databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
+
+## Can I use Kiseri in a commercial or closed-source project?
+
+Yes. Kiseri is licensed `MIT OR Apache-2.0`, so you pick either license, and either one allows commercial and closed-source use when you follow its terms: keep the copyright and license notice when you distribute the code. Every crate on crates.io carries both license files. A contribution you send is licensed the same way, under both licenses and with no added terms, as the [README](https://github.com/riipandi/kiseri#license) says.

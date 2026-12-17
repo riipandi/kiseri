@@ -46,8 +46,8 @@ const CLEANUP_DEADLINE: Duration = Duration::from_millis(500);
 /// - `CancelQuery` runs `pg_cancel_backend` for the connection's backend (its process id is read
 ///   once per connection, before the first query that may need it) on another connection from the
 ///   pool. That is the only cancel that cannot hit the next query: it has been delivered when it
-///   returns, and the connection is held until the cancelled query is over. When the pool has no
-///   room for that second connection (a pool of one), the driver sends a cancel request the
+///   returns, and the connection is held until the cancelled query is over. When the pool is full
+///   and has no idle connection (always a pool of one), the driver sends a cancel request the
 ///   `tokio-postgres` way instead, over a new connection that gives no acknowledgement, so it
 ///   cannot say when the cancel has been handled: the connection is then closed rather than
 ///   reused.

@@ -22,7 +22,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 ///
 /// A [`Runtime`] is required, unless the `runtime-tokio` feature is on and you call
 /// [`PostgresDriver::connect`] instead. Everything else has a default: the pool size `deadpool`
-/// picks (four connections per CPU), five seconds for a query to wait for a free connection, five
+/// picks (two connections per logical CPU), five seconds for a query to wait for a free connection, five
 /// seconds for a connection to open, a cache of 100 prepared statements per connection, a health
 /// check of a connection that sat idle for 30 seconds, and no TLS.
 ///

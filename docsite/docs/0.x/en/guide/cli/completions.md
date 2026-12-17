@@ -5,10 +5,6 @@ description: Print a shell completion script for bash, zsh, fish, elvish, or Pow
 
 # Completions and exit codes
 
-:::warning Unreleased
-The commands on this page work in the repository on SQLite and Postgres. Nothing is released yet, and names and flags can change before v0.1.0. [The `kiseri` command](/guide/cli) says how to build the binary from a checkout.
-:::
-
 ## completions
 
 `kiseri completions <shell>` prints a completion script to stdout. The shell is `bash`, `elvish`, `fish`, `powershell`, or `zsh`. For zsh:

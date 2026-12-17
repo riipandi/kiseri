@@ -15,7 +15,7 @@ Signals that changes belong apart:
 ## Staging whole files
 
 ```sh
-git add crates/kiseri/src/lib.rs crates/kiseri-sqlite/src/lib.rs docsite/docs/0.x/releases.md
+git add crates/kiseri/src/lib.rs crates/kiseri-sqlite/src/lib.rs docsite/docs/0.x/en/releases.md
 git status --short
 git commit -F /tmp/kiseri-msg.txt
 ```

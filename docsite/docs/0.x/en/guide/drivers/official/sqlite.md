@@ -5,10 +5,6 @@ description: Open a SQLite file or an in-memory database, how the single connect
 
 # SQLite driver
 
-:::warning Unreleased
-The SQLite driver works in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 ## Supported versions
 
 `SqliteDriver` runs on `rusqlite` with its `bundled` feature, which compiles SQLite 3.55.0 into your binary. You get that version whatever SQLite your system has, and it is the only version CI tests. Kiseri sets no minimum, because the driver never meets another version.
@@ -45,7 +41,7 @@ let scratch = Kiseri::new(SqliteDialect::new(memory));
 | --- | --- |
 | `SqliteDriver::open(path)` | Opens the database file at `path` and creates it when it does not exist |
 | `SqliteDriver::in_memory()` | Opens a private in-memory database. It lives as long as the driver and its clones |
-| `.acquire_timeout(duration)` | How long a caller waits for the connection before getting `Error::ConnectionBusy`. The default is 5 seconds; `Duration::MAX` waits as long as the clock can count |
+| `.acquire_timeout(duration)` | How long a caller waits for the connection before getting `Error::ConnectionBusy`. The default is 5 seconds. A timeout the clock cannot add to the current time, such as `Duration::MAX`, waits 30 years |
 
 ## One connection on its own thread
 
@@ -70,6 +66,8 @@ SQLite has five storage classes, so some `Value` variants are stored in a form t
 | `uuid::Uuid` (`uuid`) | A 16-byte blob | `Value::Bytes`. `get::<Uuid>` reads the 16 bytes, or a UUID in text |
 | `jiff::civil::Date`, `Time`, `DateTime` (`jiff`) | ISO 8601 text | `Value::Text`. `get` parses it |
 | `jiff::Timestamp` (`jiff`) | RFC 3339 text in UTC | `Value::Text`. `get` parses it |
+
+The snippet creates its table with `run_statement`, the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against).
 
 ```rust
 use jiff::civil::date;

@@ -5,10 +5,6 @@ description: List the tables, views, and columns of a database with introspectio
 
 # Read the schema
 
-:::warning Unreleased
-The schema builders work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `db` of [the overview](/guide/schema) and the tables of [Tables](/guide/schema/tables), and run inside an `async fn` that returns `kiseri::Result<()>`.
 
 `db.introspection()` reads what a database holds. `get_tables()` returns each table and view with its columns, and `get_schemas()` lists the schemas of a database that has them.

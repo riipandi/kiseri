@@ -1,34 +1,44 @@
 ---
 title: Index
-description: "Buat dan hapus index dengan create_index dan drop_index: index unique, partial, expression, dan concurrent."
+description: "Buat dan hapus index dengan create_index dan drop_index: index unique, partial, dan expression."
 ---
 
 # Index
-
-:::warning Belum dirilis
-Schema builder sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
 
 Snippet memakai `db` dari [ikhtisar](/guide/schema), database SQLite in-memory, dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 ```rust
 db.schema()
-    .create_index("student_last_name_idx")
-    .on("student")
+    .create_table("wizard")
+    .add_column_with("id", "integer", |column| column.primary_key())
+    .add_column("first_name", "text")
+    .add_column("last_name", "text")
+    .add_column("wand", "text")
+    .execute()
+    .await?;
+
+db.schema()
+    .create_index("wizard_last_name_idx")
+    .on("wizard")
     .columns(["last_name", "first_name"])
     .execute()
     .await?;
 
 db.schema()
-    .drop_index("student_last_name_idx")
+    .drop_index("wizard_last_name_idx")
     .if_exists()
     .execute()
     .await?;
 ```
 
-`create_index` juga punya `unique`, `if_not_exists`, `nulls_not_distinct`, `column_expr` untuk ekspresi, `using` untuk tipe index di Postgres, dan `and_where` untuk index partial. Kondisi pada `and_where` ditulis ke SQL, seperti nilai default:
+`create_index` juga punya `unique`, `if_not_exists`, `nulls_not_distinct`, `column_expr` untuk ekspresi, `using` untuk tipe index di Postgres, dan `and_where` untuk index partial. Kondisi pada `and_where` ditulis ke SQL, seperti nilai default. Snippet ini dikompilasi untuk Postgres dengan dialect `compile_only()` dan tidak menjalankan apa pun:
 
 ```rust
+use kiseri::{Kiseri, sql};
+use kiseri_postgres::PostgresDialect;
+
+let pg = Kiseri::new(PostgresDialect::compile_only());
+
 let query = pg
     .schema()
     .create_index("wizard_wand_idx")

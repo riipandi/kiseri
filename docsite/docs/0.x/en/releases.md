@@ -12,7 +12,7 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
-Everything here is in the repository and not published yet. You can build queries, run them on SQLite and Postgres, change schemas, run migrations, and drive it from a `kiseri` command. The crates on crates.io (0.0.0) have no API, so use a local checkout until v0.1.0 ([Installation](/guide/installation)).
+The first release. You can build queries, run them on SQLite and Postgres, change schemas, run migrations, and drive it from a `kiseri` command. Install it from crates.io ([Installation](/guide/installation)).
 
 **Highlights**
 
@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (140)</summary>
+<summary>All changes (142)</summary>
 
 **General**
 
@@ -65,6 +65,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add the plugins `WithSchema`, `CamelCase`, `DeduplicateJoins`, and `ParseJsonResults` (feature `json`) in `kiseri::plugin`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `Display` for `QueryId`; the `tracing` event writes `query_id` through it. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add the docs in Indonesian: the landing page and every guide page are translated, and the language switcher in the header picks between English and Indonesian. The release notes stay in English. ([#53](https://github.com/riipandi/kiseri/pull/53))
+- Add support for Rust 1.89 and later. CI checks that version on every pull request, so the minimum only rises in a reviewed change. ([#58](https://github.com/riipandi/kiseri/pull/58))
 
 **Query builder**
 
@@ -107,6 +108,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `#[derive(Table)]` (feature `macros`), which gives a struct handles for its table and columns (`Wizard::TABLE`, `Wizard::FIRST_NAME`) that every builder takes in place of a name, and reads rows as `FromRow` does. See [Typed queries](/guide/typed-queries). ([#50](https://github.com/riipandi/kiseri/pull/50))
 - Add a typed filter: with a column handle on the left, `and_where`, `set`, and the join shorthands accept only values of the column's type, and `and_where_ref` and the joins check that two handles hold the same type, so a nullable key meets the key it points at. A string on the left takes any value, as before. ([#50](https://github.com/riipandi/kiseri/pull/50))
 - Add the `New<Name>` and `<Name>Patch` structs of `#[derive(Table)]`, `UpdateQueryBuilder::set_from`, and the attributes `generated`, `db_default`, and `updatable`; `insert_into`, `update_table`, `delete_from`, and `merge_into` take a handle or a name. `IntoRow` and `IntoAssignments` are the traits behind them. See [Insert and update structs](/guide/typed-queries/writes). ([#50](https://github.com/riipandi/kiseri/pull/50))
+- Add `Expression::execute(&db)`, `execute_as::<T>(&db)`, and `execute_result(&db)`, which run a raw expression such as `sql::raw("create view ...")` as a whole statement on a `Kiseri`, a transaction, or the `QueryCreator` a Rust migration receives, so a migration can run DDL the schema builders do not write. `execute_result` also returns the number of affected rows and the insert id. See [Run a statement](/guide/query-builder/raw-sql#run-a-statement). ([#58](https://github.com/riipandi/kiseri/pull/58))
 
 **Schema and migrations**
 
@@ -157,7 +159,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add `stream_query`, which yields rows in chunks through a bounded buffer. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add binding for the `json`, `uuid`, and `jiff` features: JSON as text, UUID as a 16-byte blob, dates as ISO 8601 text, and timestamps as RFC 3339 text in UTC. ([#8](https://github.com/riipandi/kiseri/pull/8))
 - Add transactions, savepoints, and cancellation through `InterruptHandle::interrupt`. `KillSession` behaves like `CancelQuery`. ([#8](https://github.com/riipandi/kiseri/pull/8))
-- Add thirteen runnable example crates in `examples/`, from a first query to joins, `FromRow`, transactions, raw SQL, schema builders, migrations (read at run time, and embedded with `migrations!`), streaming, and the `json`, `uuid`, and `jiff` value types. See [Examples](/guide/examples). ([#17](https://github.com/riipandi/kiseri/pull/17), [#18](https://github.com/riipandi/kiseri/pull/18), [#27](https://github.com/riipandi/kiseri/pull/27))
+- Add sixteen runnable example crates in `examples/`, from a first query to joins, `FromRow`, transactions, raw SQL, schema builders, migrations (read at run time, and embedded with `migrations!`), streaming, and the `json`, `uuid`, and `jiff` value types, and one that runs on Postgres and skips itself without `DATABASE_URL`. See [Examples](/guide/examples). ([#17](https://github.com/riipandi/kiseri/pull/17), [#18](https://github.com/riipandi/kiseri/pull/18), [#27](https://github.com/riipandi/kiseri/pull/27), [#58](https://github.com/riipandi/kiseri/pull/58))
 - Fix the cancel threads of an aborted query. They end when the worker thread dies, where they woke every 5 ms for as long as a driver handle lived. ([#23](https://github.com/riipandi/kiseri/pull/23), [#29](https://github.com/riipandi/kiseri/pull/29))
 
 **Postgres**

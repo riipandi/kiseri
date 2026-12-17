@@ -16,10 +16,6 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)` at
 | Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan untuk v0.2.0: belum ada API |
 | Turso Cloud (jarak jauh) | `kiseri-libsql` | `libsql` | Direncanakan untuk v0.2.0: belum ada API |
 
-:::warning Belum dirilis
-Kedua driver sudah berjalan di repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 ## Di bagian ini
 
 | Halaman | Baca ini kalau |
@@ -36,8 +32,8 @@ Driver adalah feature Cargo default `driver` pada `kiseri-sqlite` dan `kiseri-po
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri" }
-kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", default-features = false }
+kiseri = "0.1"
+kiseri-postgres = { version = "0.1", default-features = false }
 ```
 
 ```rust

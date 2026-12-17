@@ -562,10 +562,9 @@ impl<T> Stream for RowStream<T> {
             }
             match Pin::new(&mut this.chunks).poll_next(cx) {
                 Poll::Ready(Some(Ok(chunk))) => this.buffer.extend(chunk.rows),
-                Poll::Ready(Some(Err(error))) => {
-                    this.ended = true;
-                    return Poll::Ready(Some(Err(error)));
-                }
+                // Not marked ended: polled again, the body finishes and releases the connection,
+                // and that poll yields `None`.
+                Poll::Ready(Some(Err(error))) => return Poll::Ready(Some(Err(error))),
                 Poll::Ready(None) => this.ended = true,
                 Poll::Pending => return Poll::Pending,
             }

@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-16T21:55:01+07:00
+updated: 2026-12-18T05:00:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,13 +14,13 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K111), decision records (D1 to D73) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K112), decision records (D1 to D74) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00016-first-release.md` | awaiting-approval (2026-12-17): ship v0.1.0: settle the scope (Turso and libSQL unpublished, views and CLI TLS later), run a raw statement, a Postgres example, license files and docs.rs metadata, CI and release-workflow hardening, the released wording in both languages, a release dry run, then the tag; open picks R1 to R9. |
+| `plans/plan-00016-first-release.md` | in progress (2026-12-18, phases 1 to 7 done, 8 and 9 open and the owner's: the release dry run, `gh secret list`, the merge, the tag; picks R1 to R9 accepted, recorded as D74): ship v0.1.0: settle the scope (Turso and libSQL unpublished, views and CLI TLS later), run a raw statement, a Postgres example, license files and docs.rs metadata, CI and release-workflow hardening with a secrets preflight, the released wording in both languages, a release dry run, then the tag. |
 | `archive/plan-00015-docsite-indonesian-locale.md` | done (2026-12-17): the docsite in English (default, URLs unchanged) and Indonesian (`/id/`) through Rspress i18n: pages in `docs/0.x/<lang>/`, theme text from `i18n.json` and `home-copy`, every page translated with identical code blocks, a CI parity check; owner picks O1 (no browser redirect), O2 (Indonesian release notes link to the English page), O3 (full coverage); recorded as D73. |
 | `archive/plan-00014-typed-layer.md` | done (2026-12-16, final validation green): roadmap Phase 5, the typed layer: `#[derive(Table)]` with typed column handles (`Wizard::NAME`) over the existing builders, a typed `and_where`, `New<Name>` and `<Name>Patch` for inserts and `set_from`, and `kiseri schema:generate` from the introspector; owner picks T1 to T15; recorded as K105 to K109, K111, and D72; ships in v0.1.0. |
 | `archive/plan-00013-parked-roadmap-items.md` | done (2026-12-16, final validation green): the parked roadmap items RI-2 (a dropped stream emits a `cancelled` event, D22, K104) and RI-6 (Rust seeds: `Seed`, `seeds!`, `kiseri_cli::run(migrations, seeds)`, D71); picks Q1 to Q3 decided 2026-12-15, RI-7 (Windows) deferred. |
@@ -42,10 +42,12 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 5 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012; Phase 5, the typed layer, by plan-00014); RI-1 to RI-6 landed (RI-2 and RI-6 by plan-00013); RI-7 is parked. |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1, RI-6 and RI-7 from Phase 3, and RI-8 to RI-10 left out of v0.1.0 (views, schemas, and types; CLI TLS; Postgres value types). Phases 0 to 5 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012; Phase 5, the typed layer, by plan-00014); RI-1 to RI-6 landed (RI-2 and RI-6 by plan-00013); RI-7 and RI-8 to RI-10 are parked. |
 | `roadmap/roadmap-00002-database-drivers.md` | Databases to support later, recorded before research (2026-12-16): DR-1 Neon, DR-2 DuckDB, DR-3 ClickHouse, DR-4 MariaDB, DR-5 MySQL (SQLx as the reference), DR-6 MSSQL; all parked until researched and picked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), the Postgres prepare round trip resolved (plan-00011 phase 1, D68), one item open with a trigger (the SQLite copy of values of 1 MiB and up, measured by `just bench`, numbers in the file). Open. |
-| `handover/handover-00013-indonesian-docsite.md` | done: what plan-00015 landed per commit (the English locale move, the localized theme, 75 Indonesian guide pages, the parity script, the sync rule, D73), the validation, and the traps (anchors on a cold build, theme links, the examples count). |
+| `issues/issue-00008-runner-tests-race-on-a-stale-binary.md` | considering: the `kiseri-cli` runner tests failed once on macOS ("stopped by a signal") when the example runner binary was stale, suspected race of per-process `cargo build` calls under nextest; passed on rerun; trigger: a second occurrence or one in CI. |
+| `handover/handover-00014-first-release-prep.md` | partial (plan-00016 phases 8 and 9 open, owner's steps): what phases 1 to 7 landed per commit (scope picks as D74, the raw statement, the Postgres example, packaging, CI and the release preflight, the released wording), the ledger moves, and the traps (CI path filters skip ledger-only pushes; the preflight tests an empty secret, not a valid one). |
+| `archive/handover-00013-indonesian-docsite.md` | done, superseded by handover-00014: what plan-00015 landed per commit (the English locale move, the localized theme, 75 Indonesian guide pages, the parity script, the sync rule, D73), the validation, and the traps (anchors on a cold build, theme links, the examples count). |
 | `archive/handover-00012-typed-layer.md` | done, superseded by handover-00013: what plan-00014 phase 6 and the merges of #51 and #52 landed (D72 in full, T15, K111 after the K110 clash, the adapted `schema:generate` flags, the corrected conformance counts), the ledger moves, and the traps (the release notes count after a merge, K-row IDs across branches, `git grep`). |
 | `archive/handover-00011-surface-parity.md` | done, superseded by handover-00012: what plan-00012 phases 10 to 12 landed (the docsite check, D69 and the accepted gaps, the final validation and the security review), the ledger moves, and the traps (the guide is still one page; merge needs Postgres 17 for three features; `just test-pg` needs `DATABASE_URL` exported). |
 | `archive/handover-00010-docsite-revamp.md` | done, superseded by handover-00011: what plan-00010 landed per commit (versioned docs, release notes in place of `CHANGELOG.md`, the width toggle, the landing page, a Limitations page, the README revamp), the ledger moves, and the traps (the default version's switcher entry drops a path segment; Rspress lists h3 and h4 in the outline; `theme/` is not type-checked). |
@@ -75,7 +77,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 ## Terms
 
 - **Agent docs**: `.agents/docs/`, `AGENTS.md` (root and `crates/`), and the project skills in `.agents/skills/`. English, `file:line` evidence.
-- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `docsite/docs/` (the Rspress site, which holds the release notes page `0.x/releases.md`), and rustdoc.
+- **Human docs**: `README.md`, `PRODUCT.md`, `CONTRIBUTING.md`, `docsite/docs/` (the Rspress site, which holds the release notes page `0.x/en/releases.md`), and rustdoc.
 
 ## Project skills (`.agents/skills/`)
 

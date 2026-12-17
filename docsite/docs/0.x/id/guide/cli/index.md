@@ -5,10 +5,6 @@ description: Instal binary kiseri, sesi pertama, flag yang diterima setiap perin
 
 # Perintah `kiseri`
 
-:::warning Belum dirilis
-Perintah di halaman ini sudah jalan di repositori, di SQLite dan Postgres. Belum ada yang dirilis: binary `kiseri` yang dibawa Homebrew dan crates.io saat ini (0.0.0) hanya mencetak versinya, jadi [build dari checkout](#install). Nama dan flag bisa berubah sebelum v0.1.0.
-:::
-
 `kiseri` menjalankan migration, seed, dan query sekali jalan dari terminal, serta membuat atau men-drop database. Ia tidak menambahkan logika migration sendiri: setiap perintah migration menjalankan [`Migrator`](/guide/migrations), dan CLI menyediakan flag, konfigurasi, output, dan konfirmasi untuk perintah yang destruktif.
 
 Perintah diberi nama `<group>:<verb>`, seperti `migration:run` atau `seed:create`.
@@ -27,16 +23,15 @@ Perintah dibagi menurut apa yang kamu kerjakan. Setiap halaman di bawah membahas
 
 ## Instal {#install}
 
-Sampai v0.1.0, instal binary dari checkout repositori. Dependency `git` tidak jalan, karena repositori memakai format objek SHA-256 milik Git dan Cargo hanya bisa mengambil repositori SHA-1 (lihat [Instalasi](/guide/installation#try-the-library)).
+Instal binary dengan Cargo, atau dengan Homebrew atau cargo-binstall: [Instalasi](/guide/installation) memuat daftar channel-nya.
 
 ```sh
-git clone https://github.com/riipandi/kiseri
-cargo install --path kiseri/crates/kiseri-cli
+cargo install kiseri-cli
 kiseri --version
 ```
 
 ```text
-kiseri 0.0.0
+kiseri 0.1.0
 ```
 
 Binary membawa kedua driver. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
@@ -104,7 +99,7 @@ kiseri migration:status
 ```text
 migrated  00000001_create_house_table  (0 ms)
 migrated  00000002_create_wizard_table  (0 ms)
-name                        state    batch  applied at
+name                          state    batch  applied at
 00000001_create_house_table   applied  1      2026-12-14 06:16:37
 00000002_create_wizard_table  applied  1      2026-12-14 06:16:37
 ```
@@ -176,9 +171,9 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 
 ## Batasan yang diketahui {#known-limits}
 
-- **Tidak ada TLS ke Postgres.** CLI terhubung ke Postgres dalam teks biasa. Lalu lintas ke server jarak jauh, termasuk password, tidak dienkripsi, dan URL dengan `sslmode=require` gagal dengan error dari driver. Pakai CLI terhadap server lokal, lewat SSH tunnel, atau di dalam jaringan privat.
+- **Tidak ada TLS ke Postgres.** CLI terhubung ke Postgres dalam teks biasa. Lalu lintas ke server jarak jauh, termasuk password, tidak dienkripsi, dan URL dengan `sslmode=require` gagal dengan error dari driver. Pakai CLI terhadap server lokal, lewat SSH tunnel, atau di dalam jaringan privat. [Roadmap](/guide/roadmap#not-scheduled-yet) mencantumkan TLS sebagai belum dijadwalkan.
 - **`migration:fresh` meninggalkan beberapa objek.** Ia men-drop tabel dan view di schema saat ini. Type, sequence, function, schema lain, dan materialized view yang tidak bergantung pada tabel yang di-drop tetap ada. Pakai `database:reset` kalau kamu ingin semuanya hilang.
-- **`sqlite::memory:` dengan `--seed` memakai database kedua.** Seed berjalan di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file untuk `--seed`.
+- **`migration:run --seed` di `sqlite::memory:` memakai database kedua.** `migration:run` menjalankan seed di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file, atau `migration:fresh --seed`, yang menjalankan seed di koneksi yang sama dengan migrasinya.
 - **Seed Rust butuh binary-mu sendiri.** Binary `kiseri` menjalankan seed SQL sendiri dan menyerahkan seed Rust ke `[migrations] runner`, seperti pada migration Rust ([Seed](/guide/cli/seeds#rust-seeds)).
 - **Runner belum diuji di Windows.** Penyerahan migration dan seed Rust ke `[migrations] runner` baru dijalankan di macOS dan Linux.
 - **Turso dan libSQL belum didukung.** Crate driver mereka belum punya API, jadi tidak ada skema URL yang memilihnya.

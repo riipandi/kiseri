@@ -5,10 +5,6 @@ description: Baca kolom sebuah row lewat nama atau posisi, dan tipe Rust apa saj
 
 # Membaca row
 
-:::warning Belum dirilis
-Menjalankan query sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai tabel `house` dan `wizard` serta `db` dari [ikhtisar](/guide/running-queries); `run_statement` adalah helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against). Semuanya berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 `Row` menyimpan nama kolom dan nilai dari satu row hasil. `Row::get::<T>` membaca kolom lewat nama atau posisi:

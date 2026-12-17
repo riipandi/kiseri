@@ -5,10 +5,6 @@ description: Read a column of a row by name or position, and which Rust types ea
 
 # Reading a row
 
-:::warning Unreleased
-Running queries works in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 The snippets use the `house` and `wizard` tables and the `db` from [the overview](/guide/running-queries); `run_statement` is the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against). They run inside an `async fn` that returns `kiseri::Result<()>`.
 
 A `Row` holds the column names and the values of one result row. `Row::get::<T>` reads a column by name or by position:

@@ -5,10 +5,6 @@ description: "Apa yang terjadi ketika transaksi atau future-nya di-drop: rollbac
 
 # Saat transaksi di-drop
 
-:::warning Belum dirilis
-Transaksi sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai tabel `wizard` dan `owl` serta `db` dari [persiapan di ikhtisar](/guide/transactions), dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 Destructor tidak bisa await, jadi transaksi yang di-drop di-rollback oleh driver, di latar belakang, sebelum koneksinya dipakai lagi.
@@ -42,7 +38,7 @@ Pakai `trx` untuk apa pun yang menjadi bagian dari transaksi.
 
 ## Stream menahan koneksi {#streams-hold-the-connection}
 
-[Stream](/guide/running-queries/streams) menahan koneksi transaksi sampai selesai atau di-drop, dan query lain dalam transaksi menunggunya. Selesaikan atau drop stream sebelum menjalankan query berikutnya. `commit` dan `rollback` juga menunggu query yang sedang berjalan, jadi meng-await `commit` selagi masih memegang stream akan menunggu selamanya.
+[Stream](/guide/running-queries/streams) menahan koneksi transaksi sampai selesai atau di-drop, dan query lain dalam transaksi menunggunya. Selesaikan atau drop stream sebelum menjalankan query berikutnya. Stream yang berakhir karena error database melepas koneksi saat kamu membacanya sampai `None`. Row yang tidak bisa didekode `stream_as` mengakhiri stream selagi query masih berjalan, jadi drop stream itu sebelum query berikutnya; drop-nya membatalkan query dan membatalkan transaksi. `commit` dan `rollback` juga menunggu query yang sedang berjalan, jadi meng-await `commit` selagi masih memegang stream akan menunggu selamanya.
 
 ```rust
 use futures_util::StreamExt;

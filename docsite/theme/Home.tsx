@@ -346,7 +346,7 @@ function HomeMarkdown() {
   const path = useLocalePath();
   const link = (text: string, href: string) => `[${text}](${path(href)})`;
   const lines = [`# Kiseri`, '', `${t.hero.lines.join(' ')}`, '', `> ${t.hero.tagline}`, '', `- ${link(t.hero.getStarted, '/guide/introduction')}`, `- [${t.stars.button}](${repo})`, ''];
-  lines.push(`${t.markdown.unreleased} ${link(t.markdown.tryLink.text, t.markdown.tryLink.href)}${t.markdown.untilRelease}`, '');
+  lines.push(`${t.markdown.release} ${link(t.markdown.installLink.text, t.markdown.installLink.href)}.`, '');
   lines.push(t.trust.map(({ text, href }) => (href.startsWith('/') ? link(text, href) : `[${text}](${href})`)).join(' · '), '');
   lines.push(`## ${t.markdown.builtAround}`, '');
   for (const f of t.features.items) lines.push(`- **${f.title}**: ${f.text} ${f.links.map(({ text, href }) => link(text, href)).join(', ')}`);
@@ -414,8 +414,8 @@ export function Home() {
           </div>
           <div className="k-hero__install">
             <CopyLine text={installCommand} quiet />
-            <Link href={path('/guide/installation#try-the-library')} className="k-tag k-tag--live" title={t.hero.unreleasedTitle}>
-              {t.hero.unreleased}
+            <Link href={path('/guide/installation#add-the-library')} className="k-tag k-tag--live" title={t.hero.releaseTitle}>
+              {t.hero.release}
             </Link>
           </div>
           <ul className="k-trust" aria-label={t.hero.factsLabel}>

@@ -17,7 +17,7 @@ Setiap driver resmi adalah crate yang memuat dialect sebuah database beserta dri
 Kedua driver menjalankan conformance suite yang sama, jadi query, transaksi, stream, pembatalan, dan migration berperilaku sama kecuali yang disebut di daftar ini. Setiap perbedaan disengaja, dan [Membuat driver sendiri](/guide/drivers/building/testing) menunjukkan bagaimana suite mencatatnya.
 
 - **Async runtime.** SQLite tidak butuh runtime: koneksinya hidup di thread sendiri, dan executor apa pun bisa dipakai. Postgres berjalan di `Runtime` pilihanmu: tokio (feature default), smol, atau buatanmu sendiri.
-- **Koneksi.** SQLite punya satu koneksi yang dipakai bersama semua pemanggil, dan menunggu `acquire_timeout` (5 detik) sebelum `Error::ConnectionBusy`. Postgres punya pool, empat per CPU secara default, dan menunggu `wait_timeout` (5 detik).
+- **Koneksi.** SQLite punya satu koneksi yang dipakai bersama semua pemanggil, dan menunggu `acquire_timeout` (5 detik) sebelum `Error::ConnectionBusy`. Postgres punya pool, dua per CPU logis secara default, dan menunggu `wait_timeout` (5 detik).
 - **TLS.** Postgres menerima connector pilihanmu lewat feature `tls`. SQLite membuka file, jadi tidak perlu TLS.
 - **Transaksi.** Postgres menerapkan isolation level dan access mode; SQLite mengabaikannya.
 - **`insert_id`.** SQLite melaporkan row id terakhir yang di-insert. Postgres tidak, jadi pakai `returning`.

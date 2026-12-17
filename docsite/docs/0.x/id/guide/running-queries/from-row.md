@@ -5,10 +5,6 @@ description: Derive FromRow untuk men-decode row ke struct milikmu, dan atribut 
 
 # Decode row ke struct
 
-:::warning Belum dirilis
-Menjalankan query sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai tabel `house` dan `wizard` serta `db` dari [ikhtisar](/guide/running-queries); `run_statement` adalah helper dari [Schema untuk dijalankan](/guide/running-queries#a-schema-to-run-against). Semuanya berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 Aktifkan feature `macros` pada `kiseri` dan derive `FromRow`. Setiap field dibaca dari kolom bernama sama dengan `Row::get`:

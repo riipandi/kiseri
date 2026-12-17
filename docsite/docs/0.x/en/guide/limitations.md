@@ -9,10 +9,9 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 
 ## Release status
 
-- **Nothing is released.** The crates on crates.io (0.0.0) reserve the names and have no API. Until v0.1.0 you depend on a local checkout of the repository, as [Installation](/guide/installation#try-the-library) shows.
-- **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories.
-- **Names can change before v0.1.0.** Read the [release notes](/releases) before you update the checkout.
-- **Rust 1.100 or later** is required.
+- **v0.1.0 is the first release.** Below 1.0, a release that changes the API raises the minor number, so read the [release notes](/releases) before you move to the next minor. [Installation](/guide/installation#add-the-library) shows how to add it.
+- **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories, so to try `main` you depend on a clone by path.
+- **Rust 1.89 or later** is required.
 
 ## Supported database versions
 
@@ -29,7 +28,7 @@ A version below the minimum is unsupported and untested. The builder still write
 
 - **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet (planned for v0.2.0), and MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
-- **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
+- **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. Cast such a column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values), and the [roadmap](/guide/roadmap#not-scheduled-yet) for wider coverage.
 
 ## Query builder
 
@@ -37,12 +36,16 @@ A version below the minimum is unsupported and untested. The builder still write
 - **A handle names a table, never an alias.** A query that aliases a table writes its columns as strings. The write statements take a handle or a name, not an aliased expression.
 - **The typed filter knows a fixed list of column types.** The integers, `f64`, `bool`, `String`, `Vec<u8>`, `Value`, and with the features `serde_json::Value`, `uuid::Uuid`, and the `jiff` types, each with `Option`. A field of another type needs `try_from`, or the column is filtered as a string. `having`, `case`, and the `merge` branches take a handle but do not check the value.
 - **A clause SQLite cannot run is an error.** Lateral joins, `between symmetric`, `delete ... using`, `within group`, a table wildcard argument (`count("wizard".*)`), `intersect all`, `except all`, a parenthesized operand of a set operation, `distinct_on`, row locks, `merge_into`, and `on_conflict` on a constraint have no SQLite syntax, and `insert or ..`, `replace into`, and a JSON path string (`ArrowPath`, `ArrowTextPath`) have no Postgres syntax, so `compile()` returns `Error::UnsupportedClause` instead of sending SQL that the database would reject. The query builder has them for Postgres only. See [Joins](/guide/query-builder/joins#joins), [Functions, aggregates, and case](/guide/query-builder/expressions#functions-aggregates-and-case), [Set operations](/guide/query-builder/select#set-operations), [Upserts](/guide/query-builder/writes#upserts), [Distinct on and row locks](/guide/query-builder/select#distinct-on-and-row-locks), and [JSON columns](/guide/query-builder/expressions#json-columns).
-- **Raw SQL is a piece of a query, not a whole statement.** [`sql::raw`](/guide/query-builder/raw-sql) fills a slot in a builder, such as a filter or an order. There is no way yet to run a complete hand-written statement through `Kiseri`. Put it in a [migration](/guide/migrations), run it with [`kiseri sql`](/guide/cli/sql), or send it through `rusqlite` or `tokio-postgres` directly.
+- **A raw statement has no template tag.** [`sql::raw(..).execute(&db)`](/guide/query-builder/raw-sql#run-a-statement) runs a whole hand-written statement, but there is no `sql` template tag yet, so a statement that binds values puts them between pieces with `sql::join`.
 - **A common table expression holds a select.** An insert, update, or delete inside a `with` is not built yet. See [Common table expressions](/guide/query-builder/select#common-table-expressions).
 - **`merge_into` is narrower than Kysely's.** It has no `then_update` or `then_insert` that take a builder, no `modifyEnd`, and no SQL Server clauses. `then_update_set` and `then_insert_values` take a closure instead of an object. See [Merge into](/guide/query-builder/writes#merge-into).
 - **Row locks have no `of` list.** `for_update` and its siblings lock every table in the query. See [Distinct on and row locks](/guide/query-builder/select#distinct-on-and-row-locks).
 - **JSON paths have no standalone form.** `ref_json` reads a column, and there is no builder for a bare path such as the argument of `json_set`. The path forms (`ArrowPath`, `ArrowTextPath`) run on SQLite only. See [JSON columns](/guide/query-builder/expressions#json-columns).
 - **Plugins are synchronous, and four ship.** `WithSchema`, `CamelCase`, `ParseJsonResults` (feature `json`), and `DeduplicateJoins`; there is no `HandleEmptyInLists` (the compiler already writes `1 = 0` and `1 = 1`), `ImmediateValue`, or `SafeNullComparison`. `ParseJsonResults` has no options, `CamelCase` has no override for its two mappers, and nothing checks that a plugin returns the same kind of root node it was given. See [Plugins](/guide/plugins).
+
+## Schema builders
+
+- **No builders for views, schemas, custom types, or comments.** The builders cover tables and indexes. Run that SQL as a [raw statement](/guide/query-builder/raw-sql#run-a-statement), write it in a [SQL migration](/guide/migrations/sql) file, or run it with [`kiseri sql`](/guide/cli/sql). The [roadmap](/guide/roadmap#not-scheduled-yet) lists it as not scheduled.
 
 ## Postgres driver
 
@@ -55,6 +58,7 @@ A version below the minimum is unsupported and untested. The builder still write
 
 - **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
 - **Rust migrations and Rust seeds need your own binary.** The `kiseri` binary cannot load Rust code, so a folder with an `.rs` file hands the command to `[migrations] runner`, a binary of yours that calls `kiseri_cli::run`. See [Seeds](/guide/cli/seeds#rust-seeds).
+- **The CLI has no TLS to Postgres.** It connects in plain text, and `sslmode=require` fails. Use an SSH tunnel or a private network. The library's `tls` feature is not affected. See [Known limits](/guide/cli#known-limits) and the [roadmap](/guide/roadmap#not-scheduled-yet).
 - **The runner is untested on Windows.** It has run on macOS and Linux only.
 - **Turso and libSQL URLs are not accepted**, because their drivers do not exist yet.
 - **`schema:generate` maps SQLite and Postgres only**, and writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).

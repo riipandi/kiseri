@@ -5,10 +5,6 @@ description: Install the kiseri binary, a first session, the flags every command
 
 # The `kiseri` command
 
-:::warning Unreleased
-The commands on this page work in the repository on SQLite and Postgres. Nothing is released yet: the `kiseri` binary that Homebrew and crates.io carry today (0.0.0) only prints its version, so [build it from a checkout](#install). Names and flags can change before v0.1.0.
-:::
-
 `kiseri` runs migrations, seeds, and one-off queries from a terminal, and creates or drops databases. It adds no migration logic of its own: every migration command drives the [`Migrator`](/guide/migrations), and the CLI supplies the flags, the configuration, the output, and a confirmation on destructive commands.
 
 Commands are named `<group>:<verb>`, such as `migration:run` or `seed:create`.
@@ -27,16 +23,15 @@ The commands are split by what you are doing. Each page below covers one group, 
 
 ## Install
 
-Until v0.1.0, install the binary from a checkout of the repository. A `git` dependency does not work, because the repository uses Git's SHA-256 object format and Cargo can fetch only SHA-1 repositories (see [Installation](/guide/installation#try-the-library)).
+Install the binary with Cargo, or with Homebrew or cargo-binstall: [Installation](/guide/installation) lists the channels.
 
 ```sh
-git clone https://github.com/riipandi/kiseri
-cargo install --path kiseri/crates/kiseri-cli
+cargo install kiseri-cli
 kiseri --version
 ```
 
 ```text
-kiseri 0.0.0
+kiseri 0.1.0
 ```
 
 The binary carries both drivers. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
@@ -104,7 +99,7 @@ kiseri migration:status
 ```text
 migrated  00000001_create_house_table  (0 ms)
 migrated  00000002_create_wizard_table  (0 ms)
-name                        state    batch  applied at
+name                          state    batch  applied at
 00000001_create_house_table   applied  1      2026-12-14 06:16:37
 00000002_create_wizard_table  applied  1      2026-12-14 06:16:37
 ```
@@ -176,9 +171,9 @@ Four flags work on every command, before or after its name.
 
 ## Known limits
 
-- **No TLS to Postgres.** The CLI connects to Postgres in plain text. Traffic to a remote server, passwords included, is not encrypted, and a URL with `sslmode=require` fails with the driver's error. Use the CLI against a local server, through an SSH tunnel, or inside a private network.
+- **No TLS to Postgres.** The CLI connects to Postgres in plain text. Traffic to a remote server, passwords included, is not encrypted, and a URL with `sslmode=require` fails with the driver's error. Use the CLI against a local server, through an SSH tunnel, or inside a private network. The [roadmap](/guide/roadmap#not-scheduled-yet) lists TLS as not scheduled.
 - **`migration:fresh` leaves some objects behind.** It drops the tables and views of the current schema. Types, sequences, functions, other schemas, and a materialized view that depends on none of the dropped tables stay. Use `database:reset` when you need all of them gone.
-- **`sqlite::memory:` with `--seed` uses a second database.** A seed runs on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file for `--seed`.
+- **`migration:run --seed` on `sqlite::memory:` uses a second database.** `migration:run` seeds on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file, or `migration:fresh --seed`, which seeds on the connection it migrated on.
 - **A Rust seed needs your own binary.** The `kiseri` binary runs SQL seeds itself and hands Rust seeds to `[migrations] runner`, as it does Rust migrations ([Seeds](/guide/cli/seeds#rust-seeds)).
 - **The runner is untested on Windows.** Handing Rust migrations and seeds to `[migrations] runner` has been run only on macOS and Linux.
 - **Turso and libSQL are not supported.** Their driver crates have no API yet, so no URL scheme selects them.

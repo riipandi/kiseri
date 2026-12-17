@@ -1,6 +1,6 @@
 # Examples
 
-Runnable programs that show Kiseri against a real database. Every example lives here, one crate per folder; no crate has an `examples/` folder of its own. The SQLite examples are self-contained: each opens an in-memory database, builds its own tables, and prints what it does. Run one from anywhere in the repository:
+Runnable programs that show Kiseri against a real database. Every example lives here, one crate per folder; no crate has an `examples/` folder of its own. The SQLite examples are self-contained: each opens an in-memory database, builds its own tables, and prints what it does. The Postgres example reads `DATABASE_URL` and prints a skip line without it. Run one from anywhere in the repository:
 
 ```sh
 cargo run -p example-<folder>
@@ -13,6 +13,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | Folder | What it shows | Database |
 | --- | --- | --- |
 | [`sqlite-basic`](sqlite-basic/README.md) | Open a database, create a table, insert rows, select them, and read values from a `Row`. | SQLite |
+| [`postgres-basic`](postgres-basic/README.md) | Connect to Postgres, then create a table, insert rows, and select them into a struct inside one transaction. It prints a skip line without `DATABASE_URL`. | Postgres |
 
 ## Queries
 
@@ -21,7 +22,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | [`sqlite-filtering-and-sorting`](sqlite-filtering-and-sorting/README.md) | Filter with `and_where`, sort, page with `limit` and `offset`, and fetch a single row. | SQLite |
 | [`sqlite-joins`](sqlite-joins/README.md) | Join tables with aliases, keep unmatched rows with a left join, and group with `having`. | SQLite |
 | [`sqlite-insert-update-delete`](sqlite-insert-update-delete/README.md) | Write rows, get generated values back with `returning`, and read the counts a write reports. | SQLite |
-| [`sqlite-raw-sql`](sqlite-raw-sql/README.md) | Choose the right way to write raw SQL, and bind or quote anything that comes from outside. | SQLite |
+| [`sqlite-raw-sql`](sqlite-raw-sql/README.md) | Choose the right way to write raw SQL, bind or quote anything that comes from outside, and run a whole statement with `execute`. | SQLite |
 
 ## Rows and types
 
@@ -45,7 +46,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | [`sqlite-schema-and-introspection`](sqlite-schema-and-introspection/README.md) | Create, alter, and drop tables and indexes, then read the schema back. | SQLite |
 | [`sqlite-migrations`](sqlite-migrations/README.md) | Run SQL migration files and one inline migration, check `status`, and roll back a batch. | SQLite |
 | [`sqlite-embedded-sql-migrations`](sqlite-embedded-sql-migrations/README.md) | Compile SQL migrations into the binary with `migrations!`, so it needs no files at run time. | SQLite |
-| [`sqlite-embedded-rust-migrations`](sqlite-embedded-rust-migrations/README.md) | Embed Rust migrations and a SQL file from one folder with `migrations!`. | SQLite |
+| [`sqlite-embedded-rust-migrations`](sqlite-embedded-rust-migrations/README.md) | Embed Rust migrations, one of them running raw DDL, and a SQL file from one folder with `migrations!`. | SQLite |
 
 ## Tooling
 
@@ -53,7 +54,7 @@ The groups go from basic to advanced. The same list, with the same descriptions,
 | --- | --- | --- |
 | [`cli-migrate-runner`](cli-migrate-runner/README.md) | A `migrate` binary that lets `kiseri migration:run` and `kiseri seed:run` reach Rust migrations and seeds through a runner. | None |
 
-The data comes from Harry Potter and Dan Brown's novels. The crates are unreleased, so the examples build against this checkout. There are no Postgres examples yet.
+The data comes from Harry Potter and Dan Brown's novels. The examples build against this checkout, so they follow `main`.
 
 ## Layout
 
@@ -68,7 +69,7 @@ examples/
   sqlite-migrations/   also holds the SQL files under migrations/
   sqlite-embedded-sql-migrations/  adds a build.rs; migrations/ is compiled in
   cli-migrate-runner/  kiseri + kiseri-cli (a binary, not a self-contained demo)
-  postgres-wizards/    kiseri + kiseri-postgres (a future Postgres example)
+  postgres-basic/      kiseri + kiseri-postgres (reads DATABASE_URL)
 ```
 
 - Give each folder a `README.md`: what it shows, the run command, and a short excerpt of the real output.

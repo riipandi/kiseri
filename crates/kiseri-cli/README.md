@@ -2,7 +2,7 @@
 
 The `kiseri` command for [Kiseri](https://crates.io/crates/kiseri): migrations, seeds, and one-off queries.
 
-> **Status:** unreleased. Every command works in the repository on SQLite and Postgres; the published 0.0.0 binary only prints its version, so build it from a checkout with `cargo install --path crates/kiseri-cli` until v0.1.0. The [project README](https://github.com/riipandi/kiseri#readme) has the roadmap.
+> **Status:** v0.1.0, the first release, in early and active development. It is usable, and its tests run against real SQLite and Postgres databases, but it has not been proven in production yet.
 
 ## Install
 
@@ -36,7 +36,16 @@ Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FIL
 
 The database comes from `--database-url`, `database_url` in `kiseri.toml`, or `DATABASE_URL` in the environment or a `.env` file, in that order. `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` ask you to type the database name before they touch a remote Postgres server; `--force` skips the question. A folder with Rust migrations goes to your own binary, set in `[migrations] runner`, which calls `kiseri_cli::run`.
 
-The crate is a library too: its clap types and `execute` let your own CLI take these commands. The [CLI guide](https://riipandi.github.io/kiseri/guide/cli) covers every flag, the `kiseri.toml` keys, and the limits.
+Every command works on SQLite and Postgres. The CLI connects to Postgres in plain text, so use it against a local server, through an SSH tunnel, or inside a private network; a URL with `sslmode=require` fails.
+
+## As a library
+
+The crate is a library too: its clap types and `execute` let your own CLI take these commands, and `kiseri_cli::run` is the entry point of a Rust migration runner.
+
+## Documentation
+
+- [CLI guide](https://riipandi.github.io/kiseri/guide/cli): every flag, the `kiseri.toml` keys, and the limits.
+- [API reference](https://docs.rs/kiseri-cli).
 
 ## License
 

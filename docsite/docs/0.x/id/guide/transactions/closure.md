@@ -5,10 +5,6 @@ description: "Jalankan query dalam transaksi dengan transaction().execute: Ok me
 
 # Transaksi dalam closure
 
-:::warning Belum dirilis
-Transaksi sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai tabel `wizard` dan `owl` serta `db` dari [persiapan di ikhtisar](/guide/transactions), dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 `transaction()` mengembalikan builder, dan `execute`-nya menerima async closure. Ia memulai transaksi, menjalankan closure dengan handle ke transaksi itu, lalu mengakhirinya untukmu: `Ok` melakukan commit dan `Err` melakukan rollback. Pemanggilan mengembalikan nilai atau error dari closure.
@@ -37,7 +33,7 @@ println!("wizard {id} has an owl");
 wizard 1 has an owl
 ```
 
-`trx` memulai query seperti `db`: `trx.select_from(..)`, `trx.insert_into(..)`, dan seterusnya, dan semuanya berjalan di koneksi milik transaksi. Tipe error closure harus mengimplementasikan `From<kiseri::Error>`, sehingga `?` bisa dipakai pada setiap panggilan Kiseri. Closure butuh Rust 1.85 atau lebih baru, dan Kiseri sendiri butuh 1.100. Ketika closure berakhir dengan `Ok(..)`, Rust tidak bisa menyimpulkan tipe error-nya, jadi tulis anotasinya, seperti `Ok::<_, Error>(id)` di atas.
+`trx` memulai query seperti `db`: `trx.select_from(..)`, `trx.insert_into(..)`, dan seterusnya, dan semuanya berjalan di koneksi milik transaksi. Tipe error closure harus mengimplementasikan `From<kiseri::Error>`, sehingga `?` bisa dipakai pada setiap panggilan Kiseri. Closure butuh Rust 1.85 atau lebih baru, dan Kiseri sendiri butuh 1.89. Ketika closure berakhir dengan `Ok(..)`, Rust tidak bisa menyimpulkan tipe error-nya, jadi tulis anotasinya, seperti `Ok::<_, Error>(id)` di atas.
 
 Kegagalan me-rollback semuanya. Insert kedua melanggar unique constraint pada `owl.name`, sehingga yang pertama ikut dibatalkan:
 

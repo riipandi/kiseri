@@ -519,6 +519,211 @@ fn a_raw_value_helper_still_binds_through_the_executor() {
     }
 }
 
+/// `Expression::execute` and `execute_as`: a raw statement through the same executor.
+mod raw_statements {
+    use kiseri::plugin::CamelCase;
+
+    use super::*;
+
+    const VIEW: &str = r#"create view "gryffindor" as select * from "wizard" where "house_id" = 1"#;
+
+    #[test]
+    fn a_raw_statement_is_sent_as_written_in_each_dialect() {
+        for (db, log) in both(with_rows(vec![])) {
+            let rows = block_on(sql::raw(VIEW).execute(&db)).unwrap();
+            assert!(rows.is_empty());
+            assert_eq!(*log.executed.lock().unwrap(), [(VIEW.to_owned(), vec![])]);
+            assert_eq!(
+                (log.acquired.load(Ordering::SeqCst), log.released.load(Ordering::SeqCst)),
+                (1, 1)
+            );
+        }
+    }
+
+    #[test]
+    fn a_bound_value_follows_the_dialect() {
+        let statement = || sql::join([sql::raw("select"), sql::val(7), sql::raw("as"), sql::id("n")], sql::raw(" "));
+        let sqls: Vec<_> = both(with_rows(vec![]))
+            .into_iter()
+            .map(|(db, log)| {
+                block_on(statement().execute(&db)).unwrap();
+                log.executed.lock().unwrap()[0].clone()
+            })
+            .collect();
+        assert_eq!(
+            sqls,
+            [
+                (r#"select $1 as "n""#.to_owned(), vec![Value::I64(7)]),
+                (r#"select ? as "n""#.to_owned(), vec![Value::I64(7)]),
+            ]
+        );
+    }
+
+    #[test]
+    fn identifiers_are_quoted_and_text_is_not_interpreted() {
+        for (db, log) in both(with_rows(vec![])) {
+            let statement = sql::join(
+                [sql::raw("drop view if exists"), sql::table("hogwarts.gryffindor")],
+                sql::raw(" "),
+            );
+            block_on(statement.execute(&db)).unwrap();
+            assert_eq!(
+                log.executed.lock().unwrap()[0].0,
+                r#"drop view if exists "hogwarts"."gryffindor""#
+            );
+        }
+    }
+
+    #[test]
+    fn a_hostile_name_or_value_stays_one_identifier_or_one_parameter() {
+        let hostile = "x\"; drop table wizard; --";
+        let statement = || {
+            sql::join(
+                [
+                    sql::raw("select"),
+                    sql::val(hostile),
+                    sql::raw("from"),
+                    sql::id(hostile),
+                ],
+                sql::raw(" "),
+            )
+        };
+        let sqls: Vec<_> = both(with_rows(vec![]))
+            .into_iter()
+            .map(|(db, log)| {
+                block_on(statement().execute(&db)).unwrap();
+                log.executed.lock().unwrap()[0].clone()
+            })
+            .collect();
+        let quoted = r#""x""; drop table wizard; --""#;
+        assert_eq!(
+            sqls,
+            [
+                (format!("select $1 from {quoted}"), vec![Value::from(hostile)]),
+                (format!("select ? from {quoted}"), vec![Value::from(hostile)]),
+            ]
+        );
+    }
+
+    #[test]
+    fn execute_as_decodes_each_row() {
+        for (db, _) in both(with_rows(wizards())) {
+            let found: Vec<Wizard> = block_on(sql::raw("select * from wizard").execute_as(&db)).unwrap();
+            assert_eq!(found.len(), 3);
+            assert_eq!(found[2].first_name, "Luna");
+            let rows = block_on(sql::raw("select * from wizard").execute(&db)).unwrap();
+            assert_eq!(rows, wizards());
+        }
+    }
+
+    #[test]
+    fn a_decode_error_names_the_column() {
+        let row = Row::new(["id"].map(String::from).to_vec().into(), vec![Value::I64(1)]);
+        for (db, _) in both(with_rows(vec![row])) {
+            let result = block_on(sql::raw("select 1 as id").execute_as::<Wizard>(&db));
+            assert!(matches!(result, Err(Error::ColumnNotFound { column }) if column == "first_name"));
+        }
+    }
+
+    #[test]
+    fn a_compile_only_dialect_has_no_driver() {
+        for db in [
+            Kiseri::new(PostgresDialect::compile_only()),
+            Kiseri::new(SqliteDialect::compile_only()),
+        ] {
+            assert!(matches!(block_on(sql::raw(VIEW).execute(&db)), Err(Error::NoDriver)));
+            assert!(matches!(block_on(sql::raw(VIEW).execute_as::<Row>(&db)), Err(Error::NoDriver)));
+        }
+    }
+
+    #[test]
+    fn an_input_error_returns_before_the_driver_is_used() {
+        for (db, log) in both(with_rows(vec![])) {
+            let statement = sql::join([sql::raw("select"), sql::ref_("")], sql::raw(" "));
+            let result = block_on(statement.execute(&db));
+            assert!(matches!(result, Err(Error::InvalidReference { .. })));
+            assert_eq!(log.acquired.load(Ordering::SeqCst), 0);
+        }
+    }
+
+    #[test]
+    fn an_expression_that_is_not_raw_runs_as_its_own_text() {
+        for (db, log) in both(with_rows(vec![])) {
+            block_on(sql::id("wizard").execute(&db)).unwrap();
+            assert_eq!(log.executed.lock().unwrap()[0].0, r#""wizard""#);
+        }
+    }
+
+    #[test]
+    fn the_plugins_of_the_instance_rewrite_the_statement_and_its_rows() {
+        let (driver, log) = test_driver(with_rows(wizards()));
+        let db = Kiseri::new(SqliteDialect::new(driver)).with_plugin(CamelCase::new());
+        let statement = sql::join([sql::raw("select * from"), sql::table("spellBook")], sql::raw(" "));
+        let rows = block_on(statement.execute(&db)).unwrap();
+        assert_eq!(log.executed.lock().unwrap()[0].0, r#"select * from "spell_book""#);
+        assert_eq!(rows[0].columns(), ["id", "firstName", "houseId"]);
+    }
+
+    #[test]
+    fn execute_result_returns_the_rows_and_the_counts_in_each_dialect() {
+        let counted = QueryResult {
+            rows: wizards(),
+            num_affected_rows: Some(3),
+            insert_id: Some(12),
+        };
+        for (db, log) in both(counted) {
+            let result = block_on(sql::raw("update wizard set house_id = 1").execute_result(&db)).unwrap();
+            assert_eq!(result.rows, wizards());
+            assert_eq!((result.num_affected_rows, result.insert_id), (Some(3), Some(12)));
+            assert_eq!(log.executed.lock().unwrap()[0].0, "update wizard set house_id = 1");
+        }
+    }
+
+    #[test]
+    fn execute_result_leaves_the_counts_empty_when_the_driver_reports_none() {
+        for (db, _) in both(with_rows(vec![])) {
+            let result = block_on(sql::raw(VIEW).execute_result(&db)).unwrap();
+            assert!(result.rows.is_empty());
+            assert_eq!((result.num_affected_rows, result.insert_id), (None, None));
+        }
+    }
+
+    #[test]
+    fn execute_result_runs_the_plugins_over_the_rows_and_keeps_the_counts() {
+        let (driver, _) = test_driver(QueryResult {
+            rows: wizards(),
+            num_affected_rows: Some(3),
+            insert_id: None,
+        });
+        let db = Kiseri::new(SqliteDialect::new(driver)).with_plugin(CamelCase::new());
+        let result = block_on(sql::raw("select * from wizard").execute_result(&db)).unwrap();
+        assert_eq!(result.rows[0].columns(), ["id", "firstName", "houseId"]);
+        assert_eq!(result.num_affected_rows, Some(3));
+    }
+
+    #[test]
+    fn execute_result_fails_like_execute() {
+        let db = Kiseri::new(SqliteDialect::compile_only());
+        assert!(matches!(block_on(sql::raw(VIEW).execute_result(&db)), Err(Error::NoDriver)));
+        let (db, log) = both(with_rows(vec![])).remove(0);
+        let statement = sql::join([sql::raw("select"), sql::ref_("")], sql::raw(" "));
+        assert!(matches!(
+            block_on(statement.execute_result(&db)),
+            Err(Error::InvalidReference { .. })
+        ));
+        assert_eq!(log.acquired.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn execute_futures_are_send() {
+        fn assert_send<T: Send>(_: &T) {}
+        let db = Kiseri::new(SqliteDialect::compile_only());
+        assert_send(&sql::raw(VIEW).execute(&db));
+        assert_send(&sql::raw(VIEW).execute_as::<Row>(&db));
+        assert_send(&sql::raw(VIEW).execute_result(&db));
+    }
+}
+
 /// Plugins on the executor: the result side of a query, a stream chunk, and a transaction.
 mod plugins {
     use std::future::poll_fn;

@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
 # The Rust gate: format, clippy, tests, docs, and the supply-chain check (the cargo half of
-# `just verify`), then the Postgres suite (on tokio and on smol) against a service container. SQLite and Turso are
+# `just verify`), a check of every feature of every crate on its own, a check on the oldest supported
+# Rust, then the Postgres suite (on tokio and on smol) against a service container. SQLite and Turso are
 # embedded, so their suites run in the gate job. The toolchain and both caches (downloaded crates
 # and kache's compiler cache) come from `.github/actions/setup-sdk-rust`.
 # `cargo check` is not a separate step: clippy compiles every target and fails on a build error.
@@ -77,12 +78,54 @@ jobs:
         run: cargo test --workspace --all-features --doc --locked
 
       - name: Build the docs, warnings as errors
-        run: cargo doc --workspace --no-deps --locked
+        run: cargo doc --workspace --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: -D warnings
 
       - name: Check advisories, bans, licenses, and sources
         run: cargo deny check
+
+  # Each feature alone must build: a feature that only works next to another is a bug. A check, not a test
+  # run, because `just hack` already runs the tests and the gate job runs them with every feature on.
+  features:
+    name: Check each feature
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Install cargo-hack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-hack
+
+      - name: Check every feature on its own
+        run: cargo hack check --workspace --each-feature --locked
+
+  # The oldest Rust that compiles every crate (`rust-version`). It installs that toolchain itself, because
+  # the setup action installs the newer one pinned in `rust-toolchain.toml`. Check only: the tests assert
+  # the wording of std's errors, which differs between releases (`crates/kiseri/tests/from_row.rs`).
+  msrv:
+    name: Check on Rust 1.89
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.89.0
+        run: rustup toolchain install 1.89.0 --profile minimal
+
+      - name: Check every target with every feature
+        run: cargo +1.89.0 check --workspace --all-features --all-targets --locked
 
   postgres:
     name: Postgres integration (${{ matrix.postgres }})

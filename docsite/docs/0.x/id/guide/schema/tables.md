@@ -5,10 +5,6 @@ description: Buat, ubah, dan hapus tabel, pilih tipe data dan nilai default, lih
 
 # Tabel
 
-:::warning Belum dirilis
-Schema builder sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Snippet memakai `db` dari [ikhtisar](/guide/schema), database SQLite in-memory, dan berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`.
 
 ## Membuat tabel
@@ -41,7 +37,7 @@ db.schema()
 
 `references` menerima `table.column`. `on_delete` dan `on_update` menerima `OnModifyForeignAction` (`Cascade`, `NoAction`, `Restrict`, `SetDefault`, `SetNull`) dan hanya masuk akal setelah `references`. Tanpa itu, `compile()` mengembalikan `Error::InvalidColumnDefinition`.
 
-Constraint tingkat tabel adalah `add_primary_key_constraint`, `add_unique_constraint`, `add_check_constraint`, dan `add_foreign_key_constraint`. Masing-masing menerima nama constraint lebih dulu, dan masing-masing punya varian `_with` yang menerima closure untuk opsi seperti `deferrable`. Column builder juga punya `generated_always_as`, `generated_always_as_identity`, `generated_by_default_as_identity`, `stored`, `check`, dan `auto_increment`. `create_table` sendiri menerima `temporary`, `on_commit`, dan `as_`, yang membuat tabel dari sebuah `select`.
+Constraint tingkat tabel adalah `add_primary_key_constraint`, `add_unique_constraint`, `add_check_constraint`, dan `add_foreign_key_constraint`. Masing-masing menerima nama constraint lebih dulu. Constraint primary key, unique, dan foreign key punya varian `_with` yang menerima closure untuk opsi seperti `deferrable`; `add_check_constraint` menerima nama dan sebuah ekspresi, seperti `sql::raw("year > 0")`. Column builder juga punya `generated_always_as`, `generated_always_as_identity`, `generated_by_default_as_identity`, `stored`, `check`, dan `auto_increment`. `create_table` sendiri menerima `temporary`, `on_commit`, dan `as_`, yang membuat tabel dari sebuah `select`.
 
 ## Melihat SQL-nya
 
@@ -77,7 +73,7 @@ Identifier selalu di-quote. Daftar parameter statement schema selalu kosong, kar
 
 ## Tipe data
 
-Tipe data adalah teks dari daftar tetap: `integer`, `bigint`, `smallint`, `text`, `varchar(255)`, `char(2)`, `boolean`, `real`, `numeric(10, 2)`, `date`, `time`, `timestamp`, `timestamptz`, `serial`, `bigserial`, `uuid`, `json`, `jsonb`, `blob`, `bytea`, dan tipe range Postgres seperti `int4range`. Tipe yang menerima ukuran bisa memakai `(n)`, dan `decimal` serta `numeric` menerima `(precision, scale)`.
+Tipe data adalah teks dari daftar tetap: `integer`, `int2`, `int4`, `int8`, `smallint`, `bigint`, `real`, `double precision`, `float4`, `float8`, `decimal`, `numeric`, `boolean`, `text`, `varchar`, `char`, `binary`, `varbinary`, `bytea`, `blob`, `date`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, `datetime2`, `serial`, `bigserial`, `uuid`, `json`, `jsonb`, dan tipe range Postgres `int4range`, `int8range`, `numrange`, `tsrange`, `tstzrange`, dan `daterange`, masing-masing dengan tipe multirange yang sepadan (`int4multirange` dan seterusnya). `varchar`, `char`, `binary`, `varbinary`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, dan `datetime2` menerima ukuran, seperti `varchar(255)`, dan `decimal` serta `numeric` menerima `(precision, scale)`, seperti `numeric(10, 2)`.
 
 Teks lain tidak ditulis ke SQL. `compile()` mengembalikan `Error::InvalidDataType`, yang menangkap typo sebelum database melakukannya:
 

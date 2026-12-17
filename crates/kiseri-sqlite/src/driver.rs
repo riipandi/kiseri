@@ -83,8 +83,8 @@ impl SqliteDriver {
     }
 
     /// Sets how long a caller waits for the connection before getting
-    /// [`Error::ConnectionBusy`]. The default is 5 seconds; `Duration::MAX` waits for as long as
-    /// `Instant` can count.
+    /// [`Error::ConnectionBusy`]. The default is 5 seconds. A timeout that `Instant` cannot add to
+    /// the current time, such as `Duration::MAX`, waits 30 years.
     ///
     /// Since v0.1.0.
     pub fn acquire_timeout(mut self, timeout: Duration) -> Self {

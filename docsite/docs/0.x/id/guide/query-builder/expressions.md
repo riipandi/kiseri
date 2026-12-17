@@ -73,7 +73,7 @@ select "house_id", count(*) as "wizards", max("year") as "last_year", count("id"
 [I64(4), Text("none"), I64(1)]
 ```
 
-`call(name, args)` adalah function lain, dan `agg(name, args)` adalah aggregate lain, seperti `string_agg` dengan `distinct` dan `order by` di dalam tanda kurung. Nama function ditulis ke SQL apa adanya, jadi harus berupa `name` atau `schema.name` yang terdiri dari huruf, angka, dan garis bawah. Nama lain adalah error yang dikembalikan `compile()`, dan nama yang perlu di-quote lewat `sql::raw`:
+`call(name, args)` adalah function lain, dan `agg(name, args)` adalah aggregate lain, seperti `string_agg` dengan `distinct` dan `order by` di dalam tanda kurung. Nama function ditulis ke SQL apa adanya, jadi harus berupa `name` atau `schema.name`. Setiap bagian diawali huruf ASCII atau garis bawah dan hanya berisi huruf ASCII, angka, dan garis bawah. Nama lain adalah error yang dikembalikan `compile()`, dan nama yang perlu di-quote lewat `sql::raw`:
 
 ```rust
 use kiseri::{Kiseri, sql};

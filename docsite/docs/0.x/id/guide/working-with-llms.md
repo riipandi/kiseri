@@ -1,11 +1,11 @@
 ---
 title: Bekerja dengan LLM
-description: Arahkan coding agent ke docs Kiseri dengan llms.txt, llms-full.txt, dan markdown per halaman, sesuaikan docs dengan checkout lokal, dan periksa SQL yang ditulis agent.
+description: Arahkan coding agent ke docs Kiseri dengan llms.txt, llms-full.txt, dan markdown per halaman, sesuaikan docs dengan versimu, dan periksa SQL yang ditulis agent.
 ---
 
 # Bekerja dengan LLM
 
-Docs ini ditulis untuk manusia, dan diterbitkan juga dalam bentuk yang bisa dibaca LLM: setiap halaman juga tersedia sebagai markdown biasa, dan dua file indeks mendaftarkannya. Coding agent yang membaca ini menulis kode Kiseri lebih baik daripada yang menebak dari ingatan, karena Kiseri masih baru dan API-nya belum dirilis.
+Docs ini ditulis untuk manusia, dan diterbitkan juga dalam bentuk yang bisa dibaca LLM: setiap halaman juga tersedia sebagai markdown biasa, dan dua file indeks mendaftarkannya. Coding agent yang membaca ini menulis kode Kiseri lebih baik daripada yang menebak dari ingatan, karena Kiseri masih baru dan API-nya masih di bawah 1.0.
 
 ## Yang diterbitkan situs
 
@@ -30,15 +30,15 @@ Untuk proyek yang memakai Kiseri, taruh dua baris yang sama di file yang dibaca 
 
 ## Sesuaikan versinya
 
-Halaman menjelaskan repositori di `main`, dan version selector menampilkan `0.x`. Kiseri belum dirilis: crate di crates.io (0.0.0) belum punya API. Suruh agent bergantung pada checkout lokal lewat path, dan jangan menambahkan `kiseri = "0.0.0"`: lihat [Instalasi](/guide/installation#try-the-library). Nama bisa berubah sebelum v0.1.0, jadi ketika docs dan checkout berbeda, source di checkout yang benar, dan [catatan rilis](/releases) menjelaskan apa yang berubah.
+Halaman menjelaskan repositori di `main`, dan version selector menampilkan `0.x`. `main` bisa lebih maju dari rilis yang dipakai sebuah proyek, jadi beri tahu agent versi `kiseri` yang dipakai proyek: lihat [Instalasi](/guide/installation#add-the-library). Di bawah 1.0 rilis minor bisa mengubah nama, jadi ketika docs dan kode versi itu berbeda, source versi itu yang benar, dan [catatan rilis](/releases) menjelaskan apa yang berubah.
 
 ## Contoh prompt
 
 ```text
 Write a function that lists the wizards of one house with Kiseri, on SQLite.
 
-Read https://riipandi.github.io/kiseri/llms.txt first. Kiseri is unreleased,
-so depend on the checkout at ../kiseri by path, not on crates.io. Build the
+Read https://riipandi.github.io/kiseri/llms.txt first. This project uses
+kiseri 0.1, so write code for that version. Build the
 query with the query builder, call compile() and show me the SQL and the
 parameters, and only then run it with execute(). Bind every value; do not
 build SQL text from input.

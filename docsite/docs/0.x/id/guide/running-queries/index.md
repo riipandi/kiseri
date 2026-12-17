@@ -5,10 +5,6 @@ description: "Jalankan query di SQLite atau Postgres: koneksi, tabel yang dipaka
 
 # Menjalankan query
 
-:::warning Belum dirilis
-Menjalankan query sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis: crate di crates.io (0.0.0) belum punya API, jadi kamu perlu [checkout lokal](/guide/installation#try-the-library). Nama dan signature bisa berubah sebelum v0.1.0.
-:::
-
 Builder yang kamu `compile()` menghasilkan teks SQL. Builder yang sama, pada instance yang memegang driver, menjalankan query-nya. Bagian ini membahas method execute, membaca row, `#[derive(FromRow)]`, dan stream. [Transaksi](/guide/transactions), [driver](/guide/drivers), [error](/guide/operations/errors), dan [pembatalan](/guide/operations/cancellation) punya halamannya sendiri.
 
 Snippet di bagian ini berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`. Driver SQLite tidak butuh runtime async; driver Postgres berjalan di runtime yang kamu berikan ([Driver Postgres](/guide/drivers/official/postgres)).

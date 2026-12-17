@@ -5,10 +5,6 @@ description: The Kiseri Error type, how to tell a constraint failure from other 
 
 # Errors
 
-:::warning Unreleased
-The error types exist in the repository. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 Every fallible call returns `kiseri::Result<T>`, which is `Result<T, kiseri::Error>`. `Error` is an enum with a `#[non_exhaustive]` marker, so a `match` on it needs a catch-all arm. It is `Clone`, because a builder returns its stored input error from each `compile()`, but it is not `PartialEq`: match on a variant instead.
 
 ## Where an error comes from
@@ -49,6 +45,8 @@ A query that compiles can still fail to run or to decode:
 | `ColumnNotFound { column }` | A row has no column with this name or position |
 | `Decode { column, message }` | A column value does not convert to the type you asked for. The message names the types, not the value |
 | `Driver(Arc<dyn Error + Send + Sync>)` | A failure that is not the database rejecting a query: I/O, a closed connection, a pool error, a value that cannot be bound. Walk `source()` for the reason |
+
+The snippets use `run_statement`, the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against).
 
 ```rust
 use kiseri_postgres::PostgresDialect;

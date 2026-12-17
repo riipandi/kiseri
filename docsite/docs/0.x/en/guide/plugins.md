@@ -5,10 +5,6 @@ description: Plugins rewrite a query's tree before it compiles and its rows afte
 
 # Plugins
 
-:::warning Unreleased
-Plugins work in the repository on SQLite and Postgres. Nothing is released yet, and names and signatures can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 A plugin changes a query without changing the code that builds it. It has two hooks, the same two Kysely's `KyselyPlugin` has:
 
 1. **Before compile.** `transform_query` takes the query's [node tree](/guide/how-a-query-runs#1-build-the-tree) by value and returns a new tree. A plugin that adds a schema to every table, or turns `firstName` into `first_name`, does it here.

@@ -5,10 +5,6 @@ description: Derive Table untuk mendapat handle tabel dan kolom yang diterima se
 
 # Typed query
 
-:::warning Belum dirilis
-Typed query sudah berjalan di repositori untuk SQLite dan Postgres. Belum ada yang dirilis, dan nama serta signature bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Tabel dan kolom di [query builder](/guide/query-builder) berupa string, jadi typo atau nilai bertipe salah menjadi error dari database saat query dijalankan. Lapisan bertipe bersifat opsional dan membangun query yang sama: `#[derive(Table)]` pada sebuah struct memberimu handle untuk tabel dan satu handle untuk setiap kolom, dan builder menerima handle di mana pun mereka menerima nama. Handle tahu tipe Rust kolomnya, sehingga filter dengan jenis nilai yang salah tidak akan dikompilasi.
 
 Yang diperiksa adalah apa yang kamu tulis, bukan apa yang kamu pilih. Tidak ada tipe hasil yang disimpulkan dari kolom yang kamu pilih: kamu sendiri yang memilih struct untuk membaca row, seperti pada [`FromRow`](/guide/running-queries/from-row).
@@ -86,7 +82,7 @@ select "wizard"."first_name", "wizard"."last_name" from "wizard" where "wizard".
 
 ## Nilai bertipe salah
 
-`Wizard::YEAR` menyimpan `i64`, jadi `and_where` menerima apa yang bisa dikonversi ke `i64` tanpa kehilangan (sebuah `i32` atau literal integer) dan tidak ada yang lain. Teks untuk angka adalah error kompilasi, bukan error database saat runtime:
+`Wizard::YEAR` menyimpan `i64`, jadi `and_where` menerima apa yang bisa dikonversi ke tipe itu tanpa kehilangan (sebuah `i32` atau literal integer) dan tidak ada yang lain. Teks untuk angka adalah error kompilasi, bukan error database saat runtime:
 
 ```rust
 // error[E0277]: the trait bound `&str: OperandFor<i64>` is not satisfied

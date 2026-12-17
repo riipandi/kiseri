@@ -5,10 +5,6 @@ description: Hook Dialect, QueryCompiler dan DefaultQueryCompiler, DialectAdapte
 
 # Dialect
 
-:::warning Belum dirilis
-Trait ini sudah ada di repositori dan bisa berubah sebelum v0.1.0. Lihat [Membuat driver sendiri](/guide/drivers/building).
-:::
-
 Dialect adalah satu-satunya nilai yang diberikan pengguna ke `Kiseri::new`. Ia membangun empat bagian yang dipakai bersama sebuah instance: compiler, adapter, introspector, dan driver. Kebanyakan kecil saja.
 
 ## `Dialect`

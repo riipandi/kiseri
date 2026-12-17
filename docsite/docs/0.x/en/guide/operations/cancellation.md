@@ -5,10 +5,6 @@ description: What happens to a running query when its future or stream is droppe
 
 # Cancellation
 
-:::warning Unreleased
-Cancellation works in the repository on SQLite and Postgres. Nothing is released yet, and names can change before v0.1.0. See [Installation](/guide/installation#try-the-library).
-:::
-
 In Rust, dropping a future is how you cancel it: a `tokio::time::timeout` that expires, a `select!` branch that loses, or a client that disconnects from your server all drop the future of the query that was running. The database does not know that. Left alone, it keeps working on a query that nobody waits for, and the connection comes back to the pool in an unknown state.
 
 A `CancelStrategy` says what Kiseri does about it. It applies when the future of an execute method, or a [stream](/guide/running-queries/streams), is dropped before the query finishes.
@@ -41,7 +37,7 @@ let query = db
 
 ## Postgres
 
-A timeout is the usual way to cancel. This query sleeps for thirty seconds on the server. The timeout drops its future after 300 milliseconds, and `CancelQuery` stops the query on the server:
+The snippet creates its table with `run_statement`, the helper from [A schema to run against](/guide/running-queries#a-schema-to-run-against). A timeout is the usual way to cancel. This query sleeps for thirty seconds on the server. The timeout drops its future after 300 milliseconds, and `CancelQuery` stops the query on the server:
 
 ```rust
 use std::time::Duration;
@@ -77,7 +73,7 @@ On a local server the cancelled query is gone from `pg_stat_activity` a moment a
 How Postgres carries each strategy out:
 
 - `CancelQuery` and `KillSession` run their `pg_*` call on a second connection from the same pool. The call has been delivered when it returns, and the cancelled connection is held until its query is over, so a late cancel cannot hit the next caller's query.
-- A pool with room for only one connection has no second connection to use. The driver then sends a cancel request the `tokio-postgres` way instead, which opens a connection of its own and gets no acknowledgement. That connection uses the TLS connector you gave the builder, and has **no TLS** when you gave none. Because it cannot say when the cancel took effect, the connection is closed rather than reused. Size the pool above one if that matters to you.
+- When the pool is full and has no idle connection, there is no second connection to use: always the case for a pool of one, and whenever every connection is busy. The driver then sends a cancel request the `tokio-postgres` way instead, which opens a connection of its own and gets no acknowledgement. That connection uses the TLS connector you gave the builder, and has **no TLS** when you gave none. Because it cannot say when the cancel took effect, the connection is closed rather than reused. Leave a spare connection in the pool (a `max_size` above the number of queries you run at once) if that matters to you.
 - The backend process id that the call needs is read once per connection, before the first query that may need it.
 - A query that the server cancels, whoever asked, returns `Error::Cancelled` to a caller that is still waiting.
 

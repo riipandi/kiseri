@@ -5,19 +5,15 @@ description: Catat setiap query yang berjalan sebagai event tracing, lengkap den
 
 # Logging query
 
-:::warning Belum dirilis
-Logging query sudah jalan di repositori. Belum ada yang dirilis, dan nama bisa berubah sebelum v0.1.0. Lihat [Instalasi](/guide/installation#try-the-library).
-:::
-
 Kiseri bisa menulis satu event [`tracing`](https://docs.rs/tracing) untuk setiap query yang dijalankannya. Fitur ini mati secara default: build tanpanya tidak punya dependency `tracing` dan tidak punya kode logging.
 
 ## Menyalakannya
 
-Aktifkan feature `tracing` di `kiseri` (checkout lokal, lihat [Instalasi](/guide/installation)), dan tambahkan subscriber pilihanmu. Contoh ini memakai `tracing-subscriber`:
+Aktifkan feature `tracing` di `kiseri` (lihat [Instalasi](/guide/installation)), dan tambahkan subscriber pilihanmu. Contoh ini memakai `tracing-subscriber`:
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["tracing"] }
+kiseri = { version = "0.1", features = ["tracing"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ```
 

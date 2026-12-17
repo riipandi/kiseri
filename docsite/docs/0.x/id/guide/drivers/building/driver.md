@@ -5,10 +5,6 @@ description: "Kontrak Driver, DatabaseConnection, dan QueryResult: apa yang haru
 
 # Kontrak driver
 
-:::warning Belum dirilis
-Trait ini sudah ada di repositori dan bisa berubah sebelum v0.1.0. Lihat [Membuat driver sendiri](/guide/drivers/building).
-:::
-
 Driver terdiri dari dua tipe: satu yang mengimplementasikan `Driver` dan membagikan koneksi, dan satu yang mengimplementasikan `DatabaseConnection` dan menjalankan query. Keduanya object-safe, dan setiap method yang menunggu mengembalikan boxed future, `BoxFuture<'a, T>`, sehingga Kiseri bisa memegang `Arc<dyn Driver>` dan program bisa memilih driver saat runtime. `BoxStream` sama untuk stream.
 
 ## `Driver`
@@ -176,7 +172,7 @@ impl Driver for OwlDriver {
     }
 
     fn release_connection(&self, _connection: Box<dyn DatabaseConnection>) -> BoxFuture<'_, Result<()>> {
-        // Put the client back in `idle`. Do the same when a connection is dropped unreleased.
+        // Put the client back in `idle`. Do the same when a connection is dropped without being released.
         Box::pin(async move { Ok(()) })
     }
 }

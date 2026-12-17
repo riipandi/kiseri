@@ -36,13 +36,40 @@ Tambahkan `pub const TRANSACTION: bool = false;` untuk menjalankan migration di 
 
 [Statement yang tidak bisa berjalan dalam transaksi](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction) menjelaskan kapan harus keluar dari transaksi. Bentuk SQL dari `TRANSACTION` adalah marker `-- +kiseri-no-transaction`.
 
+## DDL raw {#raw-ddl}
+
+Schema builder mencakup tabel dan index, bukan view. Migration menjalankan apa yang tidak mereka tulis sebagai statement raw: [`sql::raw(..).execute(db)`](/guide/query-builder/raw-sql#run-a-statement) mengirimnya apa adanya, di koneksi migration dan di dalam transaksinya.
+
+```rust
+use kiseri::{QueryCreator, Result, sql};
+
+pub async fn up(db: &QueryCreator) -> Result<()> {
+    sql::raw(
+        "create view gryffindor as \
+         select wizard.first_name, wizard.last_name \
+         from wizard inner join house on house.id = wizard.house_id \
+         where house.name = 'Gryffindor'",
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn down(db: &QueryCreator) -> Result<()> {
+    sql::raw("drop view gryffindor").execute(db).await?;
+    Ok(())
+}
+```
+
+[`sqlite-embedded-rust-migrations`](https://github.com/riipandi/kiseri/tree/main/examples/sqlite-embedded-rust-migrations) menjalankan migration ini. Statement yang tidak bisa dijalankan database di dalam transaksi butuh `pub const TRANSACTION: bool = false;` seperti di atas.
+
 ## Menanam folder dengan `migrations!` {#embed-a-folder-with-migrations}
 
 `kiseri::migrations!("migrations")` membaca folder saat crate-mu dikompilasi dan mengembalikan migration sebagai `Vec<Migration>`. Ia butuh feature `macros` pada `kiseri`. Kedua jenis ditanam, jadi binary membawa migration-nya sendiri dan tidak butuh file saat dijalankan.
 
 ```toml
 [dependencies]
-kiseri = { path = "../kiseri/crates/kiseri", features = ["macros"] }
+kiseri = { version = "0.1", features = ["macros"] }
 ```
 
 Path-nya relatif terhadap manifest crate yang memanggil macro. Nama file yang tidak bisa di-parse, dua file dengan satu version, dan file Rust tanpa `up` adalah error kompilasi yang menyebut file-nya.

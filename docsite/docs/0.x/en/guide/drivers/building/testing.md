@@ -5,13 +5,9 @@ description: "Run the conformance suite from kiseri-conformance against a new dr
 
 # Testing a driver
 
-:::warning Unreleased
-The suite exists in the repository and can change before v0.1.0. See [Building your driver](/guide/drivers/building).
-:::
+Do not write your own tests for what every driver must do. `kiseri-conformance` is the behavior suite that `kiseri-sqlite` and `kiseri-postgres` run: queries, values, error kinds, transactions, streams, cancellation, schema builders, introspection, and the migrator. Of the Kiseri crates it depends on `kiseri` alone, so it names no dialect, and a driver crate of yours runs it the same way.
 
-Do not write your own tests for what every driver must do. `kiseri-conformance` is the behavior suite that `kiseri-sqlite` and `kiseri-postgres` run: queries, values, error kinds, transactions, streams, cancellation, schema builders, introspection, and the migrator. It depends on `kiseri` only, so it names no dialect, and a driver crate of yours runs it the same way.
-
-The crate is not published (`publish = false`), so a driver crate depends on it by path, from a checkout of the repository, as a development dependency:
+The crate is not published (`publish = false`), so a driver crate depends on it by path, from a clone of the repository, as a development dependency:
 
 ```toml
 [dev-dependencies]
