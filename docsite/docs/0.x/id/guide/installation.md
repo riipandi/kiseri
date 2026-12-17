@@ -64,7 +64,7 @@ kiseri-postgres = { path = "../kiseri/crates/kiseri-postgres", features = ["json
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Kiseri butuh Rust 1.100 atau lebih baru. Pantau [rilis](https://github.com/riipandi/kiseri/releases) untuk melihat rilis pertama yang membawa API-nya.
+Kiseri butuh Rust 1.89 atau lebih baru. Pantau [rilis](https://github.com/riipandi/kiseri/releases) untuk melihat rilis pertama yang membawa API-nya.
 
 :::tip Versi database
 Postgres butuh server versi 17 atau lebih baru, dan driver SQLite membundel SQLite 3.55.0. Lihat [Versi database yang didukung](/guide/limitations#supported-database-versions) untuk setiap database.

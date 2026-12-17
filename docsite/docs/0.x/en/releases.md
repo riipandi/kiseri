@@ -24,7 +24,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Run migrations, seeds, and one-off queries from the terminal: [The `kiseri` command](/guide/cli).
 
 <details>
-<summary>All changes (141)</summary>
+<summary>All changes (142)</summary>
 
 **General**
 
@@ -65,6 +65,7 @@ Everything here is in the repository and not published yet. You can build querie
 - Add the plugins `WithSchema`, `CamelCase`, `DeduplicateJoins`, and `ParseJsonResults` (feature `json`) in `kiseri::plugin`. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add `Display` for `QueryId`; the `tracing` event writes `query_id` through it. ([#41](https://github.com/riipandi/kiseri/pull/41))
 - Add the docs in Indonesian: the landing page and every guide page are translated, and the language switcher in the header picks between English and Indonesian. The release notes stay in English. ([#53](https://github.com/riipandi/kiseri/pull/53))
+- Add support for Rust 1.89 and later. CI checks that version on every pull request, so the minimum only rises in a reviewed change. ([#58](https://github.com/riipandi/kiseri/pull/58))
 
 **Query builder**
 

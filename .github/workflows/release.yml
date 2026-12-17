@@ -7,7 +7,8 @@
 # page lives in the default docs version, so a new default version moves the path below. Links
 # that start with `/` point into the site, so the extract makes them absolute for the release page.
 # The tap push needs HOMEBREW_TAP_TOKEN (a fine-grained token with contents write on the tap only);
-# the crates.io publish needs CARGO_REGISTRY_TOKEN. A job whose secret is unset says so and succeeds.
+# the crates.io publish needs CARGO_REGISTRY_TOKEN. A tag run whose secret is unset fails that job, so a
+# release never looks complete while a channel was skipped.
 # A manual run builds the archives from its branch and uploads them as artifacts; it never publishes.
 name: Release
 
@@ -198,18 +199,16 @@ jobs:
       HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
     timeout-minutes: 10
     steps:
-      - name: Say what was skipped
+      - name: Require the tap token
         if: env.HOMEBREW_TAP_TOKEN == ''
-        run: "echo '::notice::HOMEBREW_TAP_TOKEN is not set: the formula is attached to the release but was not pushed to the tap.'"
+        run: "echo '::error::HOMEBREW_TAP_TOKEN is not set: the formula is attached to the release but was not pushed to the tap.'; exit 1"
 
       - uses: actions/download-artifact@v8
-        if: env.HOMEBREW_TAP_TOKEN != ''
         with:
           name: homebrew-formula
           path: ${{ runner.temp }}/formula
 
       - name: Commit and push Formula/kiseri.rb
-        if: env.HOMEBREW_TAP_TOKEN != ''
         run: |
           git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/riipandi/homebrew-tap.git" tap
           mkdir -p tap/Formula
@@ -230,20 +229,17 @@ jobs:
       CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
     timeout-minutes: 30
     steps:
-      - name: Say what was skipped
+      - name: Require the registry token
         if: env.CARGO_REGISTRY_TOKEN == ''
-        run: "echo '::notice::CARGO_REGISTRY_TOKEN is not set: no crate was published.'"
+        run: "echo '::error::CARGO_REGISTRY_TOKEN is not set: no crate was published.'; exit 1"
 
       - uses: actions/checkout@v7
-        if: env.CARGO_REGISTRY_TOKEN != ''
         with:
           persist-credentials: false
 
       - name: Install the toolchain pinned in rust-toolchain.toml
-        if: env.CARGO_REGISTRY_TOKEN != ''
         run: rustup toolchain install
 
       # `--workspace` publishes in dependency order and waits for each crate to appear in the index.
       - name: Publish
-        if: env.CARGO_REGISTRY_TOKEN != ''
         run: cargo publish --workspace --locked

@@ -37,7 +37,7 @@ println!("wizard {id} has an owl");
 wizard 1 has an owl
 ```
 
-`trx` starts queries the way `db` does: `trx.select_from(..)`, `trx.insert_into(..)`, and so on, and every one of them runs on the transaction's connection. The closure's error type must implement `From<kiseri::Error>`, so `?` works on every Kiseri call. Closures need Rust 1.85 or later, and Kiseri itself needs 1.100. When the closure ends in `Ok(..)`, Rust cannot infer the error type, so annotate it, as `Ok::<_, Error>(id)` does above.
+`trx` starts queries the way `db` does: `trx.select_from(..)`, `trx.insert_into(..)`, and so on, and every one of them runs on the transaction's connection. The closure's error type must implement `From<kiseri::Error>`, so `?` works on every Kiseri call. Closures need Rust 1.85 or later, and Kiseri itself needs 1.89. When the closure ends in `Ok(..)`, Rust cannot infer the error type, so annotate it, as `Ok::<_, Error>(id)` does above.
 
 A failure rolls everything back. The second insert breaks the unique constraint on `owl.name`, so the first one goes too:
 

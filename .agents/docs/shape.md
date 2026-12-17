@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-18T05:30:00+07:00
+updated: 2026-12-18T06:00:00+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -26,7 +26,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | `packaging/homebrew/kiseri.rb` | Formula template; the release workflow fills it and pushes it to `riipandi/homebrew-tap`. |
 | `crates/AGENTS.md` | Must-knows for every crate. |
 | `.agents/docs/` | Agent docs (this ledger). `.agents/skills/` holds the project skills; `.claude/skills` links there. |
-| `.github/workflows/` | `ci-rust.yml` (gate job, Postgres job), `release.yml` (archives, GitHub Release, Homebrew tap, crates.io), `ci-markdown.yml` (rumdl), `docsite.yml` (docsite build and Pages deploy), `cleanup.yml` (PR caches). `.github/actions/setup-sdk-rust` installs the toolchain and restores both caches. |
+| `.github/workflows/` | `ci-rust.yml` (gate job, feature check, MSRV check, Postgres job), `release.yml` (archives, GitHub Release, Homebrew tap, crates.io), `ci-markdown.yml` (rumdl), `docsite.yml` (docsite build and Pages deploy), `cleanup.yml` (PR caches). `.github/actions/setup-sdk-rust` installs the toolchain and restores both caches. |
 
 ## The `kiseri` crate
 
@@ -60,7 +60,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 
 ## Toolchain
 
-- Rust `1.100.0`, pinned in `rust-toolchain.toml` (components `clippy`, `rustfmt`); `rust-version = "1.100"`; edition 2024; resolver 3.
+- Rust `1.100.0`, pinned in `rust-toolchain.toml` (components `clippy`, `rustfmt`) as the build toolchain; `rust-version = "1.89"`, the MSRV, which differs on purpose: the lowest toolchain that compiles every published crate with every feature (`uuid` and `rusqlite` declare 1.89.0). The CI job `Check on Rust 1.89` installs it and runs `cargo +1.89.0 check --workspace --all-features --all-targets --locked`, check only, because `crates/kiseri/tests/from_row.rs` asserts std's error wording, which differs on 1.89. A bump of either is a reviewed change; edition 2024; resolver 3.
 - `rustfmt.toml`: `max_width = 120`, imports and modules reordered.
 - Profiles: `dev` keeps line tables only (faster links, smaller cache entries); `dist` (thin LTO, one codegen unit, stripped) builds the release archives.
 - Local tools: `just`; `kache` (required by the `justfile`, which sets `RUSTC_WRAPPER=kache`; `KACHE=false just …` runs plain cargo; `just cache-stats` and `just cache-explain` inspect it); optional `rumdl`, Node 22.12+ with pnpm (the docsite), `cargo-deny`, `cargo-nextest` (used by `just test` when installed), `cargo-hack`.
@@ -86,6 +86,6 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 
 ## CI
 
-- `ci-rust.yml`: fmt, clippy, nextest, doctests, docs, and `cargo deny` on ubuntu, then the `kiseri-postgres` and `kiseri-cli` suites against `postgres:17`, `postgres:18`, and `postgres:19` service containers (a matrix, `fail-fast: false`; job names `Postgres integration (17)`, `(18)`, and `(19)`) with `--all-features --include-ignored` (so the conformance suite runs on tokio and on smol). Both jobs compile through kache (`setup-sdk-rust`): its store is S3 when the `KACHE_S3_*` variables and secrets are set, the GitHub Actions cache otherwise; caches save only on the default branch. Build scripts bypass kache.
+- `ci-rust.yml`: fmt, clippy, nextest, doctests, docs (every feature), and `cargo deny` on ubuntu, a `Check each feature` job (`cargo hack check --workspace --each-feature`, check only; `just hack` runs the tests), a `Check on Rust 1.89` job (the MSRV), then the `kiseri-postgres` and `kiseri-cli` suites against `postgres:17`, `postgres:18`, and `postgres:19` service containers (a matrix, `fail-fast: false`; job names `Postgres integration (17)`, `(18)`, and `(19)`) with `--all-features --include-ignored` (so the conformance suite runs on tokio and on smol). Both jobs compile through kache (`setup-sdk-rust`): its store is S3 when the `KACHE_S3_*` variables and secrets are set, the GitHub Actions cache otherwise; caches save only on the default branch. Build scripts bypass kache.
 - `docsite.yml`, on a change under `docsite/` (pull request, push to `main`, or manual): installs with `pnpm install --frozen-lockfile` and runs `node scripts/check-locales.mjs` and then `pnpm build` on ubuntu (pnpm from `packageManager`, Node 24, store cached on `docsite/pnpm-lock.yaml`). Only a push to `main` (or a manual run on it) uploads `docsite/doc_build` and deploys it with `actions/deploy-pages` to `https://riipandi.github.io/kiseri/`; the repository's Pages source is GitHub Actions. The `pages-<ref>` concurrency group never cancels a running deploy.
-- `release.yml`, on a `vX.Y.Z` tag: checks the tag against `[workspace.package] version` and reads the `## vX.Y.Z` section of the release notes page (`docsite/docs/0.x/en/releases.md`; it fails the run when the section is missing); builds `kiseri-X.Y.Z-<target>.tar.gz` for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` (Linux through `cargo zigbuild` at glibc 2.17; no kache); publishes the GitHub Release with the archives, their `.sha256`, and `kiseri.rb`; pushes `Formula/kiseri.rb` to `riipandi/homebrew-tap` with `HOMEBREW_TAP_TOKEN`; runs `cargo publish --workspace` with `CARGO_REGISTRY_TOKEN`. A job whose secret is unset logs a notice and succeeds.
+- `release.yml`, on a `vX.Y.Z` tag: checks the tag against `[workspace.package] version` and reads the `## vX.Y.Z` section of the release notes page (`docsite/docs/0.x/en/releases.md`; it fails the run when the section is missing); builds `kiseri-X.Y.Z-<target>.tar.gz` for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` (Linux through `cargo zigbuild` at glibc 2.17; no kache); publishes the GitHub Release with the archives, their `.sha256`, and `kiseri.rb`; pushes `Formula/kiseri.rb` to `riipandi/homebrew-tap` with `HOMEBREW_TAP_TOKEN`; runs `cargo publish --workspace` with `CARGO_REGISTRY_TOKEN`. A tag run whose secret is unset fails that job (the archives and the GitHub Release still exist). `workflow_dispatch` builds the four archives from the branch and uploads them as workflow artifacts; the release, tap, and crates.io jobs run on a tag push only.

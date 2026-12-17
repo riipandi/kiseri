@@ -87,7 +87,7 @@ A GitHub issue tied to the work (in the branch name, a commit message, or this t
 Run this after the merge, on the updated default branch. Unless the owner said `release` or `no-release`, a release is due only when all hold:
 
 - Commits since the last tag (`git describe --tags --abbrev=0`, then `git log <tag>..HEAD --no-merges`) change what a crate user gets: any path outside `.agents/`, `.claude/`, `.github/`, `AGENTS.md`, and the scoped `AGENTS.md` files.
-- The release notes (`docsite/docs/0.x/releases.md`) have at least one entry under `## Unreleased`.
+- The release notes (`docsite/docs/0.x/en/releases.md`) have at least one entry under `## Unreleased`.
 
 If only CI or agent files (`.agents/`, `.claude/`, `AGENTS.md`) changed, there is no release: say "no release: <reason>" and stop. If code changed but `## Unreleased` is empty, stop and ask: the release notes are missing an entry, or the change is internal and needs none.
 

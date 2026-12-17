@@ -4,7 +4,7 @@ The kiseri release. A release is a release notes section, a version bump, and a 
 
 ## Version
 
-The version lives in the root `Cargo.toml` (`[workspace.package] version`), the path dependencies in `[workspace.dependencies]`, the release notes page (`docsite/docs/0.x/releases.md`), and the tags (`git tag`, `vX.Y.Z`). The bump comes from `## Unreleased` on that page:
+The version lives in the root `Cargo.toml` (`[workspace.package] version`), the path dependencies in `[workspace.dependencies]`, the release notes page (`docsite/docs/0.x/en/releases.md`), and the tags (`git tag`, `vX.Y.Z`). The bump comes from `## Unreleased` on that page:
 
 | `## Unreleased` holds | Bump | Example |
 | --- | --- | --- |
@@ -28,11 +28,12 @@ Say which reason applied.
 2. **Version.** Set `[workspace.package] version = "X.Y.Z"` and the `version = "X.Y.Z"` of every `kiseri*` path dependency in `[workspace.dependencies]`, then `cargo check --workspace` so `Cargo.lock` follows. The release workflow fails when the tag and this version differ.
 3. **Release notes.** On the page above, under `## Unreleased`, insert `## vX.Y.Z` (the date from `date +"%b %-d, %Y"`) followed by the date in italics (`_Dec 20, 2026_`), write the release's summary and `Highlights`, and move the area groups under it; leave `## Unreleased` empty above. The format is the "Release notes" rule in `.agents/docs/rules.md`. The `release.yml` job reads the section that starts with `## vX.Y.Z` as the GitHub Release body, so it must read on its own, and a missing section fails the tag run. After a new major docs version, the page and the path in `release.yml` live in the new default version's folder.
 4. **Doc comments.** `git grep -n "Since vX.Y.Z"` lists what this release first ships; a feature item without the line gets it now, and a line naming a version that this release skipped is corrected.
-5. **Gate and commit.** `just verify` and `cargo publish --workspace --dry-run` (or `cargo package --workspace`), then commit `Cargo.toml`, `Cargo.lock`, `docsite/docs/0.x/releases.md` (and any `Since` fixes) as `chore(release): X.Y.Z` with the trailer.
-6. **PR and merge.** Push, open `chore(release): X.Y.Z` with a one-line body naming the PRs it releases, wait for CI, merge with `--merge --delete-branch` (SKILL.md steps 5 to 8).
-7. **Tag.** Ask the owner before pushing the tag: it publishes to crates.io, and a published version cannot be deleted, only yanked. Then `git switch <default> && git pull --ff-only`, confirm the release notes page has `## vX.Y.Z`, and `git tag vX.Y.Z && git push origin vX.Y.Z`. Never delete or move a pushed tag without asking the owner.
-8. **Watch the release workflow.** `gh run watch` on the `Release` run the tag started. A failed job is read with `gh run view <run> --log-failed` and reported; never re-tag to retry. A job that logs "is not set" (`HOMEBREW_TAP_TOKEN`, `CARGO_REGISTRY_TOKEN`) skipped its channel: list the missing secret under Owner check.
-9. **Check every channel.**
+5. **Wording.** `rg -n -i "unreleased|0\.0\.0|until v0\.1\.0" docsite/docs README.md crates/*/README.md docsite/theme` returns only the `## Unreleased` heading and planned-driver pages; a page that still calls the released version unreleased, or shows an old version, is fixed in this commit.
+6. **Gate and commit.** `just verify` and `cargo publish --workspace --dry-run` (or `cargo package --workspace`), then commit `Cargo.toml`, `Cargo.lock`, `docsite/docs/0.x/en/releases.md` (and any `Since` fixes) as `chore(release): X.Y.Z` with the trailer.
+7. **PR and merge.** Push, open `chore(release): X.Y.Z` with a one-line body naming the PRs it releases, wait for CI, merge with `--merge --delete-branch` (SKILL.md steps 5 to 8).
+8. **Tag.** Ask the owner before pushing the tag: it publishes to crates.io, and a published version cannot be deleted, only yanked. Then `git switch <default> && git pull --ff-only`, confirm the release notes page has `## vX.Y.Z`, and `git tag vX.Y.Z && git push origin vX.Y.Z`. Never delete or move a pushed tag without asking the owner.
+9. **Watch the release workflow.** `gh run watch` on the `Release` run the tag started. A failed job is read with `gh run view <run> --log-failed` and reported; never re-tag to retry. A job that fails with "is not set" (`HOMEBREW_TAP_TOKEN`, `CARGO_REGISTRY_TOKEN`) did not run its channel: list the missing secret under Owner check.
+10. **Check every channel.**
     - GitHub: `gh release view vX.Y.Z --json assets` lists `kiseri-X.Y.Z-<target>.tar.gz` and its `.sha256` for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, plus `kiseri.rb`; the release is marked Latest.
     - Homebrew: `gh api repos/riipandi/homebrew-tap/commits -q '.[0].commit.message'` is `kiseri X.Y.Z`; `brew update && brew info riipandi/tap/kiseri` shows `stable X.Y.Z`.
     - crates.io: `cargo search kiseri` lists `X.Y.Z` for each crate; `cargo binstall --dry-run kiseri-cli` resolves the archive for this machine.

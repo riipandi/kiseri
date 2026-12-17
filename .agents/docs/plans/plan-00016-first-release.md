@@ -21,8 +21,8 @@ phases:
       note: license copies in the 5 published crates; homepage; docs.rs all-features and doc_cfg on 3 crates; CI and just doc run --all-features
     - id: 5
       title: CI and release workflow hardening
-      status: pending
-      note: —
+      status: done
+      note: R7 (rust-version 1.89, MSRV job), R8 (feature check job), R9 (tag run fails without a secret); workflow_dispatch path was already in release.yml; ship skill paths and wording step
     - id: 6
       title: The released wording, docsite and READMEs
       status: pending
@@ -90,7 +90,7 @@ Each pick has a recommendation; the owner's reply records them here with the dat
 - **One release for every crate.** All crates share the workspace version (`release.md`, "Version"); v0.1.0 bumps them together. Not revisited.
 - **Raw execution follows Kysely (R3).** Kysely's `RawBuilder` is both an expression and an executable query. Kiseri's `raw` already returns an `Expression`; adding `execute` and `execute_as` to it is the smallest change and matches the Kysely call. Rejected: a separate `RawQuery` type (a second type for one call), and `db.execute_raw(expr)` (a method name Kysely does not have). Executing a fragment (`val(1)`) is the user's mistake, as in Kysely.
 - **No new dependency.** Every phase uses what the lockfile has. R4 and R5 stay out because they would need one or a large `Value` change.
-- **The release dry run uses `workflow_dispatch`.** It builds and uploads the archives as a workflow artifact and never publishes; a tag is the only path to crates.io (`release.md`, step 7).
+- **The release dry run uses `workflow_dispatch`.** It builds and uploads the archives as a workflow artifact and never publishes; a tag is the only path to crates.io (`release.md`, step 8).
 - **Wording flips in the release PR's sibling, not the release PR.** Phase 6 lands the "released" text on `main` before the tag, worded for v0.1.0, so the site never says "unreleased" after the tag; the release PR (Phase 9) only bumps the version and renames the notes section.
 
 ## Execution rules
@@ -134,7 +134,7 @@ Each pick has a recommendation; the owner's reply records them here with the dat
    - **Runs.** The test matrix; `rust-verify-harden`; `security-review` over `origin/main..HEAD`; `cargo publish --workspace --dry-run --locked`; the owner runs `gh workflow run release.yml --ref chore/prepare-first-release` and confirms the four archive jobs pass; the owner confirms `HOMEBREW_TAP_TOKEN` and `CARGO_REGISTRY_TOKEN` exist (`gh secret list`). Then the PR is marked ready, and it merges on the owner's word.
    - _Commit: none if green._
 9. **Cut v0.1.0.**
-   - **Runs.** The `ship` skill's release steps (`ship/references/release.md` 1 to 9) on `release/v0.1.0`: version bump in `Cargo.toml` and the `kiseri*` workspace dependencies, `## Unreleased` renamed to `## v0.1.0` with the date, `Since v0.1.0.` audit, gate, release PR, merge, then the tag on the owner's word, the workflow watched, and every channel checked (GitHub assets, tap formula, `cargo search`, `cargo binstall --dry-run`).
+   - **Runs.** The `ship` skill's release steps (`ship/references/release.md` 1 to 10) on `release/v0.1.0`: version bump in `Cargo.toml` and the `kiseri*` workspace dependencies, `## Unreleased` renamed to `## v0.1.0` with the date, `Since v0.1.0.` audit, gate, release PR, merge, then the tag on the owner's word, the workflow watched, and every channel checked (GitHub assets, tap formula, `cargo search`, `cargo binstall --dry-run`).
    - _Commit: `chore(release): 0.1.0`._
 
 ## Test matrix

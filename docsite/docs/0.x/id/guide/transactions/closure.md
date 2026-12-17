@@ -37,7 +37,7 @@ println!("wizard {id} has an owl");
 wizard 1 has an owl
 ```
 
-`trx` memulai query seperti `db`: `trx.select_from(..)`, `trx.insert_into(..)`, dan seterusnya, dan semuanya berjalan di koneksi milik transaksi. Tipe error closure harus mengimplementasikan `From<kiseri::Error>`, sehingga `?` bisa dipakai pada setiap panggilan Kiseri. Closure butuh Rust 1.85 atau lebih baru, dan Kiseri sendiri butuh 1.100. Ketika closure berakhir dengan `Ok(..)`, Rust tidak bisa menyimpulkan tipe error-nya, jadi tulis anotasinya, seperti `Ok::<_, Error>(id)` di atas.
+`trx` memulai query seperti `db`: `trx.select_from(..)`, `trx.insert_into(..)`, dan seterusnya, dan semuanya berjalan di koneksi milik transaksi. Tipe error closure harus mengimplementasikan `From<kiseri::Error>`, sehingga `?` bisa dipakai pada setiap panggilan Kiseri. Closure butuh Rust 1.85 atau lebih baru, dan Kiseri sendiri butuh 1.89. Ketika closure berakhir dengan `Ok(..)`, Rust tidak bisa menyimpulkan tipe error-nya, jadi tulis anotasinya, seperti `Ok::<_, Error>(id)` di atas.
 
 Kegagalan me-rollback semuanya. Insert kedua melanggar unique constraint pada `owl.name`, sehingga yang pertama ikut dibatalkan:
 
