@@ -35,9 +35,9 @@ Library dibagi menurut tugasnya. Setiap nama sudah dipesan di crates.io pada ver
 | `kiseri-sqlite` | Dialect SQLite dan drivernya, di atas `rusqlite` | Jalan |
 | `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu | Jalan |
 | `kiseri-macros` | `#[derive(FromRow)]` dan `migrations!`, di-re-export oleh `kiseri` lewat feature `macros` | Jalan |
-| `kiseri-turso` | Driver Turso, di atas `turso` (rewrite SQLite dalam Rust dari Turso), untuk database embedded | Belum ada API |
-| `kiseri-libsql` | Driver libSQL, di atas `libsql`, untuk database Turso Cloud jarak jauh | Belum ada API |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya | Jalan. Lihat [perintah `kiseri`](/guide/cli) |
+
+`kiseri-turso` dan `kiseri-libsql` ada di repositori tanpa API dan tidak dipublikasikan sampai rilis yang menyertakan drivernya (v0.2.0, lihat [roadmap](/guide/roadmap#database-support)).
 
 ## Mencoba library {#try-the-library}
 

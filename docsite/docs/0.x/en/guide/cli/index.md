@@ -176,7 +176,7 @@ Four flags work on every command, before or after its name.
 
 ## Known limits
 
-- **No TLS to Postgres.** The CLI connects to Postgres in plain text. Traffic to a remote server, passwords included, is not encrypted, and a URL with `sslmode=require` fails with the driver's error. Use the CLI against a local server, through an SSH tunnel, or inside a private network.
+- **No TLS to Postgres.** The CLI connects to Postgres in plain text. Traffic to a remote server, passwords included, is not encrypted, and a URL with `sslmode=require` fails with the driver's error. Use the CLI against a local server, through an SSH tunnel, or inside a private network. The [roadmap](/guide/roadmap#not-scheduled-yet) lists TLS as not scheduled.
 - **`migration:fresh` leaves some objects behind.** It drops the tables and views of the current schema. Types, sequences, functions, other schemas, and a materialized view that depends on none of the dropped tables stay. Use `database:reset` when you need all of them gone.
 - **`sqlite::memory:` with `--seed` uses a second database.** A seed runs on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file for `--seed`.
 - **A Rust seed needs your own binary.** The `kiseri` binary runs SQL seeds itself and hands Rust seeds to `[migrations] runner`, as it does Rust migrations ([Seeds](/guide/cli/seeds#rust-seeds)).

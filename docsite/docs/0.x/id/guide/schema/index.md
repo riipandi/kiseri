@@ -28,4 +28,4 @@ let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
 
 ## Yang belum ada
 
-Builder mencakup tabel dan index. View, schema, tipe kustom, dan komentar ada di [roadmap](/guide/roadmap); sampai saat itu, jalankan SQL-nya dari migration sebagai statement raw. Opsi yang hanya ada di MySQL dan SQL Server tidak disertakan.
+Builder mencakup tabel dan index. View, schema, tipe kustom, dan komentar ada di [roadmap](/guide/roadmap#not-scheduled-yet); sampai saat itu, tulis SQL-nya di file [migration SQL](/guide/migrations/sql), yang mengirim setiap statement apa adanya, atau jalankan dengan [`kiseri sql`](/guide/cli/sql). Opsi yang hanya ada di MySQL dan SQL Server tidak disertakan.

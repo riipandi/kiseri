@@ -35,9 +35,9 @@ The library is split by job. Each name is reserved on crates.io at 0.0.0, which 
 | `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` | Works |
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice | Works |
 | `kiseri-macros` | `#[derive(FromRow)]` and `migrations!`, re-exported by `kiseri` with the `macros` feature | Works |
-| `kiseri-turso` | Turso driver, on `turso` (Turso's Rust rewrite of SQLite), embedded databases | No API yet |
-| `kiseri-libsql` | libSQL driver, on `libsql`, for remote Turso Cloud databases | No API yet |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands | Works. See [the `kiseri` command](/guide/cli) |
+
+`kiseri-turso` and `kiseri-libsql` are in the repository with no API and are not published until the release that ships their drivers (v0.2.0, see the [roadmap](/guide/roadmap#database-support)).
 
 ## Try the library
 

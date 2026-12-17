@@ -176,7 +176,7 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 
 ## Batasan yang diketahui {#known-limits}
 
-- **Tidak ada TLS ke Postgres.** CLI terhubung ke Postgres dalam teks biasa. Lalu lintas ke server jarak jauh, termasuk password, tidak dienkripsi, dan URL dengan `sslmode=require` gagal dengan error dari driver. Pakai CLI terhadap server lokal, lewat SSH tunnel, atau di dalam jaringan privat.
+- **Tidak ada TLS ke Postgres.** CLI terhubung ke Postgres dalam teks biasa. Lalu lintas ke server jarak jauh, termasuk password, tidak dienkripsi, dan URL dengan `sslmode=require` gagal dengan error dari driver. Pakai CLI terhadap server lokal, lewat SSH tunnel, atau di dalam jaringan privat. [Roadmap](/guide/roadmap#not-scheduled-yet) mencantumkan TLS sebagai belum dijadwalkan.
 - **`migration:fresh` meninggalkan beberapa objek.** Ia men-drop tabel dan view di schema saat ini. Type, sequence, function, schema lain, dan materialized view yang tidak bergantung pada tabel yang di-drop tetap ada. Pakai `database:reset` kalau kamu ingin semuanya hilang.
 - **`sqlite::memory:` dengan `--seed` memakai database kedua.** Seed berjalan di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file untuk `--seed`.
 - **Seed Rust butuh binary-mu sendiri.** Binary `kiseri` menjalankan seed SQL sendiri dan menyerahkan seed Rust ke `[migrations] runner`, seperti pada migration Rust ([Seed](/guide/cli/seeds#rust-seeds)).

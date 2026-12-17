@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-16T21:55:01+07:00
+updated: 2026-12-18T00:00:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -20,7 +20,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00016-first-release.md` | awaiting-approval (2026-12-17): ship v0.1.0: settle the scope (Turso and libSQL unpublished, views and CLI TLS later), run a raw statement, a Postgres example, license files and docs.rs metadata, CI and release-workflow hardening, the released wording in both languages, a release dry run, then the tag; open picks R1 to R9. |
+| `plans/plan-00016-first-release.md` | in progress (2026-12-18, phase 1 done; picks R1, R2, R4, R5 accepted): ship v0.1.0: settle the scope (Turso and libSQL unpublished, views and CLI TLS later), run a raw statement, a Postgres example, license files and docs.rs metadata, CI and release-workflow hardening, the released wording in both languages, a release dry run, then the tag; open picks R1 to R9. |
 | `archive/plan-00015-docsite-indonesian-locale.md` | done (2026-12-17): the docsite in English (default, URLs unchanged) and Indonesian (`/id/`) through Rspress i18n: pages in `docs/0.x/<lang>/`, theme text from `i18n.json` and `home-copy`, every page translated with identical code blocks, a CI parity check; owner picks O1 (no browser redirect), O2 (Indonesian release notes link to the English page), O3 (full coverage); recorded as D73. |
 | `archive/plan-00014-typed-layer.md` | done (2026-12-16, final validation green): roadmap Phase 5, the typed layer: `#[derive(Table)]` with typed column handles (`Wizard::NAME`) over the existing builders, a typed `and_where`, `New<Name>` and `<Name>Patch` for inserts and `set_from`, and `kiseri schema:generate` from the introspector; owner picks T1 to T15; recorded as K105 to K109, K111, and D72; ships in v0.1.0. |
 | `archive/plan-00013-parked-roadmap-items.md` | done (2026-12-16, final validation green): the parked roadmap items RI-2 (a dropped stream emits a `cancelled` event, D22, K104) and RI-6 (Rust seeds: `Seed`, `seeds!`, `kiseri_cli::run(migrations, seeds)`, D71); picks Q1 to Q3 decided 2026-12-15, RI-7 (Windows) deferred. |
@@ -42,7 +42,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1 and RI-6 and RI-7 from Phase 3. Phases 0 to 5 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012; Phase 5, the typed layer, by plan-00014); RI-1 to RI-6 landed (RI-2 and RI-6 by plan-00013); RI-7 is parked. |
+| `roadmap/roadmap-00001-port-phases.md` | The port's phases, 0 (AST and compiler) to 5 (typed layer), and the parked entries RI-1 to RI-5 from Phase 1, RI-6 and RI-7 from Phase 3, and RI-8 to RI-10 left out of v0.1.0 (views, schemas, and types; CLI TLS; Postgres value types). Phases 0 to 5 landed (Phase 3, the CLI, by plan-00004; Phase 4, the surface parity, by plan-00012; Phase 5, the typed layer, by plan-00014); RI-1 to RI-6 landed (RI-2 and RI-6 by plan-00013); RI-7 and RI-8 to RI-10 are parked. |
 | `roadmap/roadmap-00002-database-drivers.md` | Databases to support later, recorded before research (2026-12-16): DR-1 Neon, DR-2 DuckDB, DR-3 ClickHouse, DR-4 MariaDB, DR-5 MySQL (SQLx as the reference), DR-6 MSSQL; all parked until researched and picked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), the Postgres prepare round trip resolved (plan-00011 phase 1, D68), one item open with a trigger (the SQLite copy of values of 1 MiB and up, measured by `just bench`, numbers in the file). Open. |
 | `handover/handover-00013-indonesian-docsite.md` | done: what plan-00015 landed per commit (the English locale move, the localized theme, 75 Indonesian guide pages, the parity script, the sync rule, D73), the validation, and the traps (anchors on a cold build, theme links, the examples count). |

@@ -1,12 +1,12 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-17T03:09:00+07:00
+updated: 2026-12-18T00:00:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
-      status: pending
-      note: —
+      status: done
+      note: R1, R2, R4, R5 recorded; the roadmap has RI-8 to RI-10, K34 rewritten, 15 examples
     - id: 2
       title: Run a raw statement
       status: pending
@@ -69,17 +69,17 @@ Two read-only audits ran on 2026-12-17 (features and quality, about 90%; release
 - **Wording.** 108 files say "unreleased", "0.0.0", or "until v0.1.0", including 39 `:::warning Unreleased` pages per language, the three READMEs, `installation.md` (path dependencies), `cli/index.md:39` (`kiseri 0.0.0`), `limitations.md`, `roadmap.md`, the comparison "Maturity" rows, and `theme/home-copy/{en,id}.ts`.
 - **Release notes.** `## Unreleased` has a summary, six highlights, and "All changes (140)" with 140 entries.
 
-## Owner picks (open)
+## Owner picks (R1, R2, R4, R5 accepted 2026-12-18; the rest open)
 
 Each pick has a recommendation; the owner's reply records them here with the date.
 
 | ID | Question | Recommended |
 | --- | --- | --- |
-| R1 | Do `kiseri-turso` and `kiseri-libsql` publish at 0.1.0 as empty crates? | No: `publish = false` until v0.2.0, and the install table drops them. An empty 0.1.0 on crates.io looks like a broken release. |
-| R2 | Views, schemas, and custom types in the schema builder | After v0.1.0: a roadmap entry, a K34 fix, a Limitations line, and "run it as raw SQL" pointing at R3. |
+| R1 | Do `kiseri-turso` and `kiseri-libsql` publish at 0.1.0 as empty crates? | No: `publish = false` until v0.2.0, and the install table drops them. An empty 0.1.0 on crates.io looks like a broken release. Accepted 2026-12-18. |
+| R2 | Views, schemas, and custom types in the schema builder | After v0.1.0: a roadmap entry, a K34 fix, a Limitations line, and "run it as raw SQL" pointing at R3. Accepted 2026-12-18 (RI-8; until R3 lands the docs point at a SQL migration file, `kiseri sql`, or the user's driver). |
 | R3 | A raw statement that runs | In v0.1.0, as `Expression::execute(&db)` and `Expression::execute_as::<T>(&db)` beside the existing builders' methods, the Kysely shape (`sql\`…\`.execute(db)`). It lets a Rust migration run raw DDL. |
-| R4 | TLS in the `kiseri` CLI | After v0.1.0: it needs a TLS crate (a new dependency). Recorded on the roadmap; the library's `tls` feature already works. |
-| R5 | Postgres `numeric`, arrays, `interval`, `inet` values | After v0.1.0, recorded on the roadmap; documented today. |
+| R4 | TLS in the `kiseri` CLI | After v0.1.0: it needs a TLS crate (a new dependency). Recorded on the roadmap; the library's `tls` feature already works. Accepted 2026-12-18 (RI-9). |
+| R5 | Postgres `numeric`, arrays, `interval`, `inet` values | After v0.1.0, recorded on the roadmap; documented today. Accepted 2026-12-18 (RI-10). |
 | R6 | A Postgres example crate | In v0.1.0: `examples/postgres-basic/`, small, and skipped in CI without `DATABASE_URL`. |
 | R7 | MSRV | Keep `rust-version = "1.100"` and state the policy ("the toolchain the release was built with") in `CONTRIBUTING.md`. |
 | R8 | `cargo hack --each-feature` in CI | Yes, a check job (`cargo hack check`), not the full test run. |

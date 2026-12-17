@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-16T21:54:21+07:00
+updated: 2026-12-18T00:00:00+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -79,7 +79,7 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 | K31 | Unordered and missing migrations | Errors unless allowed | Same, plus SHA-256 checksums of applied files | D27, D28 |
 | K32 | Seeds | kysely-ctl: directory order, no transaction | Name order, each in its own transaction | D29, D64 |
 | K33 | CLI and config | kysely-ctl nested commands; `kysely.config.ts` | `<group>:<verb>` commands; `kiseri.toml` plus the environment, one per app | D12, D30, D32, D59 |
-| K34 | Schema builder scope | Builders for MySQL and MSSQL options, views, schemas, types, materialized views | Only what SQLite or Postgres can run; views, schemas, types, and materialized views wait for roadmap Phase 4 | D50 |
+| K34 | Schema builder scope | Builders for MySQL and MSSQL options, views, schemas, types, materialized views | Only what SQLite or Postgres can run; views, schemas, types, and materialized views are not built and have no release target (roadmap RI-8, owner 2026-12-18) | D50 |
 | K35 | Text defaults on Postgres | `'…'` with `'` doubled, wrong when `standard_conforming_strings` is off | `E'…'` with `\` and `'` doubled; SQLite keeps `'` doubling | D52 |
 | K36 | Invalid column definitions | Plain thrown errors (`on_delete` without `references`, `stored` without a generated expression) | `Error::InvalidColumnDefinition` from `compile()` | D51 |
 | K37 | DDL option words | Strings for foreign key actions, `on commit`, and `cascade`/`restrict` | Enums: `OnModifyForeignAction`, `OnCommitAction`, `DropConstraintModifier` | D50 |

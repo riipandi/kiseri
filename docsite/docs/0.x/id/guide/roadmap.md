@@ -29,4 +29,12 @@ v0.1.0 mendukung SQLite dan Postgres. Database lain menyusul, satu rilis demi sa
 
 Ini target, bukan janji: tiap driver diriset dulu sebelum dibangun, dan hasil risetnya bisa menggeser jadwalnya.
 
+## Belum dijadwalkan {#not-scheduled-yet}
+
+Hal-hal ini belum punya target rilis. Masing-masing menunggu sebuah keputusan, dan tidak ada yang dijanjikan untuk rilis tertentu.
+
+- **View, schema, tipe kustom, dan komentar di schema builder.** Builder mencakup tabel dan index. Sampai builder-nya bertambah, tulis SQL itu di file [migration SQL](/guide/migrations/sql), yang mengirim setiap statement apa adanya.
+- **TLS di perintah `kiseri`.** Feature `tls` milik library sudah berfungsi ([driver Postgres](/guide/drivers/official/postgres#tls)). Perintahnya terhubung tanpa enkripsi, karena TLS butuh crate yang tidak disertakan binary. Untuk server jarak jauh, pakai SSH tunnel atau jaringan privat.
+- **Lebih banyak tipe nilai Postgres.** `numeric` saat ini dibaca sebagai teks. Array, `interval`, dan `inet` gagal di-decode: cast kolomnya ke `text` di query, atau jangan sertakan. Lihat [Men-decode nilai](/guide/drivers/official/postgres#decoding-values).
+
 Ikuti perkembangannya di [repositori](https://github.com/riipandi/kiseri) dan [catatan rilis](/releases).

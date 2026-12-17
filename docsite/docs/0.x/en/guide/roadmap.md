@@ -29,4 +29,12 @@ v0.1.0 ships SQLite and Postgres. More databases follow, one release at a time:
 
 These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
 
+## Not scheduled yet {#not-scheduled-yet}
+
+These have no release target. Each waits on a decision, and none is promised for a given release.
+
+- **Views, schemas, custom types, and comments in the schema builders.** The builders cover tables and indexes. Until they grow, write that SQL in a [SQL migration](/guide/migrations/sql) file, which sends each statement as written.
+- **TLS in the `kiseri` command.** The library's `tls` feature works ([Postgres driver](/guide/drivers/official/postgres#tls)). The command connects in plain text, because TLS needs a crate that the binary does not bundle. Against a remote server, use an SSH tunnel or a private network.
+- **More Postgres value types.** `numeric` comes back as text today. Arrays, `interval`, and `inet` fail to decode: cast the column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
+
 Follow progress in the [repository](https://github.com/riipandi/kiseri) and the [release notes](/releases).

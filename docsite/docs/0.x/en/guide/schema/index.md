@@ -28,4 +28,4 @@ let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
 
 ## What is not here yet
 
-The builders cover tables and indexes. Views, schemas, custom types, and comments are on the [roadmap](/guide/roadmap); until then, run that SQL from a migration as a raw statement. MySQL and SQL Server only options are left out.
+The builders cover tables and indexes. Views, schemas, custom types, and comments are on the [roadmap](/guide/roadmap#not-scheduled-yet); until then, write that SQL in a [SQL migration](/guide/migrations/sql) file, which sends each statement as written, or run it with [`kiseri sql`](/guide/cli/sql). MySQL and SQL Server only options are left out.

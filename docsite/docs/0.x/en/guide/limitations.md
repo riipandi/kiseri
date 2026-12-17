@@ -29,7 +29,7 @@ A version below the minimum is unsupported and untested. The builder still write
 
 - **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet (planned for v0.2.0), and MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
-- **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
+- **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. Cast such a column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values), and the [roadmap](/guide/roadmap#not-scheduled-yet) for wider coverage.
 
 ## Query builder
 
@@ -44,6 +44,10 @@ A version below the minimum is unsupported and untested. The builder still write
 - **JSON paths have no standalone form.** `ref_json` reads a column, and there is no builder for a bare path such as the argument of `json_set`. The path forms (`ArrowPath`, `ArrowTextPath`) run on SQLite only. See [JSON columns](/guide/query-builder/expressions#json-columns).
 - **Plugins are synchronous, and four ship.** `WithSchema`, `CamelCase`, `ParseJsonResults` (feature `json`), and `DeduplicateJoins`; there is no `HandleEmptyInLists` (the compiler already writes `1 = 0` and `1 = 1`), `ImmediateValue`, or `SafeNullComparison`. `ParseJsonResults` has no options, `CamelCase` has no override for its two mappers, and nothing checks that a plugin returns the same kind of root node it was given. See [Plugins](/guide/plugins).
 
+## Schema builders
+
+- **No builders for views, schemas, custom types, or comments.** The builders cover tables and indexes. Write that SQL in a [SQL migration](/guide/migrations/sql) file, run it with [`kiseri sql`](/guide/cli/sql), or send it through `rusqlite` or `tokio-postgres`. The [roadmap](/guide/roadmap#not-scheduled-yet) lists it as not scheduled.
+
 ## Postgres driver
 
 - **A schema change can fail one query inside a transaction.** Each connection caches its prepared statements. Outside a transaction a statement the schema outgrew (a `select *` after `add column`) is prepared again and run once more; inside one the server aborts the transaction, and the next run prepares afresh. See [Prepared statements](/guide/drivers/official/postgres#prepared-statements).
@@ -55,6 +59,7 @@ A version below the minimum is unsupported and untested. The builder still write
 
 - **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
 - **Rust migrations and Rust seeds need your own binary.** The `kiseri` binary cannot load Rust code, so a folder with an `.rs` file hands the command to `[migrations] runner`, a binary of yours that calls `kiseri_cli::run`. See [Seeds](/guide/cli/seeds#rust-seeds).
+- **The CLI has no TLS to Postgres.** It connects in plain text, and `sslmode=require` fails. Use an SSH tunnel or a private network. The library's `tls` feature is not affected. See [Known limits](/guide/cli#known-limits) and the [roadmap](/guide/roadmap#not-scheduled-yet).
 - **The runner is untested on Windows.** It has run on macOS and Linux only.
 - **Turso and libSQL URLs are not accepted**, because their drivers do not exist yet.
 - **`schema:generate` maps SQLite and Postgres only**, and writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).

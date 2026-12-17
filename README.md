@@ -29,7 +29,7 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain meth
 - [Introduction][introduction]: what Kiseri is, with a first query.
 - [Installation][installation]: the crates, their features, and the CLI.
 - [Query builder][query-builder]: how a chain becomes SQL.
-- [Examples][examples]: thirteen small programs you can run from a checkout.
+- [Examples][examples]: fifteen small programs you can run from a checkout.
 - [Release notes][releases] and [Roadmap][roadmap]: what changed, and what comes next.
 
 Questions and ideas are welcome in [issues](https://github.com/riipandi/kiseri/issues). [Contributing][contributing] explains how to build, test, and send a change.

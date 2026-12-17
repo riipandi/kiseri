@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-16T21:54:43+07:00
+updated: 2026-12-18T00:00:00+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
@@ -26,6 +26,9 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | RI-5 | `Display` for `QueryId` | landed (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-12 |
 | RI-6 | Rust seeds | landed (plan-00013 phase 2) | `architecture.md` D71 | 2026-12-16 |
 | RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
+| RI-8 | Views, schemas, and custom types in the schema builders | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | `architecture.md` K34 | 2026-12-18 |
+| RI-9 | TLS in the `kiseri` CLI | parked (owner-deferred 2026-12-18; unlock: the owner approves a TLS crate) | this file | 2026-12-18 |
+| RI-10 | Postgres `numeric`, array, `interval`, and `inet` values | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | this file | 2026-12-18 |
 
 ## Phase 0: AST and compiler (no I/O)
 
@@ -116,3 +119,31 @@ The CLI's runner has been run on macOS and Linux only; each entry names what wou
 The runner that hands Rust migrations to the user's binary (`crates/kiseri-cli/src/runner.rs`) splits its command line without a shell and starts the program with `std::process::Command`. The tests have run on macOS and Linux only; Windows path and quoting rules are unchecked.
 
 **Unlock:** a report from a Windows user, or the owner adding a Windows target to CI. **First move:** run `tests/rust_migrations.rs` on Windows and fix what fails, starting with `split` and the program lookup.
+
+## Parked from the v0.1.0 scope
+
+The owner left these three out of v0.1.0 on 2026-12-18 (plan-00016, picks R2, R4, and R5). The docsite roadmap page lists them under "Not scheduled yet", and `limitations.md` says what a user does meanwhile. None has a release target.
+
+### RI-8: Views, schemas, and custom types in the schema builders
+
+- status: parked (owner-deferred 2026-12-18; unlock: the owner picks it) · updated 2026-12-18
+
+The schema builders cover tables and indexes (`create_table`, `alter_table`, `create_index`, `drop_*`); `crates/kiseri/src/schema/` has no builder for a view, a schema, a type, or a comment. Kysely has them (`create_view`, `create_schema`, `create_type`), and K34 records the gap. The introspectors already read views. Until then a SQL migration file, `kiseri sql`, or the user's own driver runs that DDL.
+
+**Unlock:** the owner picks it; it grows the public builder API, so it goes through a plan. **First move:** read Kysely's `create-view-builder.ts`, `create-schema-builder.ts`, and `create-type-builder.ts` at the pinned commit and write down which options SQLite and Postgres can run.
+
+### RI-9: TLS in the `kiseri` CLI
+
+- status: parked (owner-deferred 2026-12-18; unlock: the owner approves a TLS crate) · updated 2026-12-18
+
+The CLI connects to Postgres through `PostgresDriver::connect`, which builds its pool with `NoTls` (`crates/kiseri-postgres/src/pool.rs:137`), so a URL with `sslmode=require` fails. The library already takes a connector through the `tls` feature and `PostgresDriverBuilder::tls` (RI-4); the binary bundles none, and bundling one is a new dependency (`rules.md`, "Dependencies").
+
+**Unlock:** the owner approves a TLS crate (`postgres-native-tls` or `tokio-postgres-rustls`, with the build and size cost of each). **First move:** compare the two against the CLI's release archives (Linux through zigbuild), then build the driver with `PostgresDriverBuilder::tls` from the URL's `sslmode`.
+
+### RI-10: Postgres `numeric`, array, `interval`, and `inet` values
+
+- status: parked (owner-deferred 2026-12-18; unlock: the owner picks it) · updated 2026-12-18
+
+`Value` has no decimal, array, interval, or network variant (`crates/kiseri/src/value.rs:12-47`). A `numeric` column reads as its exact decimal text (`crates/kiseri-postgres/src/decode.rs:68`); an array, `interval`, or `inet` column fails the row with `Error::Decode`. Text does not bind to a `numeric` column. A new `Value` variant touches every dialect, `FromRow`, and `schema:generate`.
+
+**Unlock:** the owner picks it; it changes a public enum, so it goes through a plan, and a decimal type needs a crate choice (a new dependency). **First move:** list which Postgres types the conformance suite should round-trip, then decide between new `Value` variants and an opaque variant that keeps the text form.
