@@ -665,11 +665,62 @@ mod raw_statements {
     }
 
     #[test]
+    fn execute_result_returns_the_rows_and_the_counts_in_each_dialect() {
+        let counted = QueryResult {
+            rows: wizards(),
+            num_affected_rows: Some(3),
+            insert_id: Some(12),
+        };
+        for (db, log) in both(counted) {
+            let result = block_on(sql::raw("update wizard set house_id = 1").execute_result(&db)).unwrap();
+            assert_eq!(result.rows, wizards());
+            assert_eq!((result.num_affected_rows, result.insert_id), (Some(3), Some(12)));
+            assert_eq!(log.executed.lock().unwrap()[0].0, "update wizard set house_id = 1");
+        }
+    }
+
+    #[test]
+    fn execute_result_leaves_the_counts_empty_when_the_driver_reports_none() {
+        for (db, _) in both(with_rows(vec![])) {
+            let result = block_on(sql::raw(VIEW).execute_result(&db)).unwrap();
+            assert!(result.rows.is_empty());
+            assert_eq!((result.num_affected_rows, result.insert_id), (None, None));
+        }
+    }
+
+    #[test]
+    fn execute_result_runs_the_plugins_over_the_rows_and_keeps_the_counts() {
+        let (driver, _) = test_driver(QueryResult {
+            rows: wizards(),
+            num_affected_rows: Some(3),
+            insert_id: None,
+        });
+        let db = Kiseri::new(SqliteDialect::new(driver)).with_plugin(CamelCase::new());
+        let result = block_on(sql::raw("select * from wizard").execute_result(&db)).unwrap();
+        assert_eq!(result.rows[0].columns(), ["id", "firstName", "houseId"]);
+        assert_eq!(result.num_affected_rows, Some(3));
+    }
+
+    #[test]
+    fn execute_result_fails_like_execute() {
+        let db = Kiseri::new(SqliteDialect::compile_only());
+        assert!(matches!(block_on(sql::raw(VIEW).execute_result(&db)), Err(Error::NoDriver)));
+        let (db, log) = both(with_rows(vec![])).remove(0);
+        let statement = sql::join([sql::raw("select"), sql::ref_("")], sql::raw(" "));
+        assert!(matches!(
+            block_on(statement.execute_result(&db)),
+            Err(Error::InvalidReference { .. })
+        ));
+        assert_eq!(log.acquired.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
     fn execute_futures_are_send() {
         fn assert_send<T: Send>(_: &T) {}
         let db = Kiseri::new(SqliteDialect::compile_only());
         assert_send(&sql::raw(VIEW).execute(&db));
         assert_send(&sql::raw(VIEW).execute_as::<Row>(&db));
+        assert_send(&sql::raw(VIEW).execute_result(&db));
     }
 }
 

@@ -44,7 +44,7 @@ The other `sql` helpers follow the usual rules: `sql::val` binds a value, and `s
 
 ## Run a statement {#run-a-statement}
 
-A raw expression is also a statement you can run. `execute(&db)` sends it as written and returns its rows, and `execute_as::<T>(&db)` decodes each row as `T`. A statement that returns no rows, such as `create view`, gives an empty list. The builders have no view, so a raw statement is how Rust code runs DDL they do not write:
+A raw expression is also a statement you can run. `execute(&db)` sends it as written and returns its rows, and `execute_as::<T>(&db)` decodes each row as `T`. A statement that returns no rows, such as `create view`, gives an empty list. `execute_result(&db)` returns the whole `QueryResult` instead: the rows, `num_affected_rows` for an `insert`, `update`, or `delete`, and `insert_id` where the database reports one (SQLite). The builders have no view, so a raw statement is how Rust code runs DDL they do not write:
 
 ```rust
 use kiseri::{Kiseri, Row, sql};
@@ -69,12 +69,18 @@ sql::raw("create view long_incantation as select name from spell where length(in
 
 let rows: Vec<Row> = sql::raw("select name from long_incantation").execute_as(&db).await?;
 println!("{}", rows[0].get::<String>("name")?);
+
+let result = sql::raw("update spell set name = 'Patronus' where length(incantation) > 12")
+    .execute_result(&db)
+    .await?;
+println!("{:?}", result.num_affected_rows);
 ```
 
 ```text
 Patronus Charm
+Some(1)
 ```
 
 `db` is a `Kiseri`, a transaction, a connection, or the `&QueryCreator` a [Rust migration](/guide/migrations/rust#raw-ddl) receives. Inside a transaction the statement runs on its connection and rolls back with it, and the plugins of `db` rewrite it as they do a builder.
 
-Two limits to know. A call runs one statement: a second one after a semicolon is refused. The text is not checked or escaped, so a statement is a string literal or text you wrap in `AssertSqlSafe`, and a value from a user never goes in it: put it between pieces with `sql::join([sql::raw("select"), sql::val(id)], sql::raw(" "))`, which binds it. And the result is rows only: there is no affected-row count or insert id, which `execute_result` gives a builder's write. See [Limitations](/guide/limitations#query-builder).
+Two limits to know. A call runs one statement: a second one after a semicolon is refused. The text is not checked or escaped, so a statement is a string literal or text you wrap in `AssertSqlSafe`, and a value from a user never goes in it: put it between pieces with `sql::join([sql::raw("select"), sql::val(id)], sql::raw(" "))`, which binds it. For DDL the counts carry no meaning: SQLite repeats those of an earlier statement. See [Limitations](/guide/limitations#query-builder).

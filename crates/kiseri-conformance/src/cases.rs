@@ -951,6 +951,24 @@ pub async fn a_raw_statement_creates_a_view_that_reads_back(f: &Fixture) {
         3
     );
 
+    // `execute_result` reports the rows a raw write changed, as the builders' results do.
+    let inserted = sql::raw("insert into house (name, founder) values ('Durmstrang', 'Igor Karkaroff')")
+        .execute_result(&f.db)
+        .await
+        .unwrap();
+    assert!(inserted.rows.is_empty());
+    assert_eq!(inserted.num_affected_rows, Some(1));
+    let updated = sql::raw("update wizard set house_id = 1 where house_id = 1")
+        .execute_result(&f.db)
+        .await
+        .unwrap();
+    assert_eq!(updated.num_affected_rows, Some(3));
+    let none = sql::raw("delete from house where name = 'Beauxbatons'")
+        .execute_result(&f.db)
+        .await
+        .unwrap();
+    assert_eq!(none.num_affected_rows, Some(0));
+
     // A raw statement is one statement: a second one after a semicolon is refused, not run.
     let result = sql::raw("create view hogsmeade as select 1; drop table spell")
         .execute(&f.db)

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-17T03:09:00+07:00
-updated: 2026-12-18T04:10:00+07:00
+updated: 2026-12-18T05:00:00+07:00
 phases:
     - id: 1
       title: Scope records for v0.1.0
@@ -10,7 +10,7 @@ phases:
     - id: 2
       title: Run a raw statement
       status: done
-      note: Expression::execute and execute_as take &QueryCreator; K112; a conformance case on SQLite and Postgres
+      note: Expression::execute, execute_as, and execute_result take &QueryCreator; K112; a conformance case on SQLite and Postgres
     - id: 3
       title: A Postgres example
       status: done

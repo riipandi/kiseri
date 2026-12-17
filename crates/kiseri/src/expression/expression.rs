@@ -1,6 +1,7 @@
 //! Stands for Kysely's `Expression` and `ExpressionWrapper`.
 
 use super::AliasedExpression;
+use crate::driver::QueryResult;
 use crate::operation_node::{ExpressionNode, RawNode, RootNode};
 use crate::{FromRow, QueryCreator, QueryId, Result, Row};
 
@@ -81,6 +82,32 @@ impl Expression {
     ///
     /// Since v0.1.0.
     pub async fn execute(&self, db: &QueryCreator) -> Result<Vec<Row>> {
+        Ok(self.run(db).await?.rows)
+    }
+
+    /// Runs the expression as [`execute`](Self::execute) does and returns the whole
+    /// [`QueryResult`]: the rows, the number of rows an `insert`, `update`, or `delete` changed,
+    /// and the row id of the last insert where the database reports one. Kysely's
+    /// `` sql`...`.execute(db) `` returns the same three.
+    ///
+    /// A driver fills `num_affected_rows` for a statement that returns no columns and
+    /// `insert_id` where the database has one (SQLite). For DDL the counts carry no meaning:
+    /// SQLite repeats those of an earlier statement. A field is `None` when the driver cannot
+    /// say. The plugins of `db` rewrite the rows, as they do for `execute`.
+    ///
+    /// ```no_run
+    /// use kiseri::{Kiseri, sql};
+    /// # async fn run(db: Kiseri) -> kiseri::Result<()> {
+    /// let result = sql::raw("update wizard set house_id = 1 where last_name = 'Granger'")
+    ///     .execute_result(&db)
+    ///     .await?;
+    /// assert_eq!(result.num_affected_rows, Some(1));
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Since v0.1.0.
+    pub async fn execute_result(&self, db: &QueryCreator) -> Result<QueryResult> {
         self.run(db).await
     }
 
@@ -110,17 +137,17 @@ impl Expression {
     ///
     /// Since v0.1.0.
     pub async fn execute_as<T: FromRow>(&self, db: &QueryCreator) -> Result<Vec<T>> {
-        self.run(db).await?.iter().map(T::from_row).collect()
+        self.run(db).await?.rows.iter().map(T::from_row).collect()
     }
 
-    async fn run(&self, db: &QueryCreator) -> Result<Vec<Row>> {
+    async fn run(&self, db: &QueryCreator) -> Result<QueryResult> {
         let root = RootNode::Raw(match self.node.clone()? {
             ExpressionNode::Raw(raw) => raw,
             other => RawNode::from_fragments(vec![String::new(); 2], vec![other]),
         });
         let context = db.context();
         let query = context.compile(&None, root, QueryId::new())?;
-        Ok(context.run(&query).await?.rows)
+        context.run(&query).await
     }
 
     pub(crate) fn new(node: ExpressionNode) -> Self {
