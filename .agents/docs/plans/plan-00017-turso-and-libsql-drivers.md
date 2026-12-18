@@ -162,15 +162,15 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
    - **Validation.** `cargo +1.90.0 check --workspace --all-features --all-targets --locked`; `cargo publish --workspace --dry-run --locked` packages seven crates; the new jobs green on the PR.
    - _Commit: `ci: test Turso and libSQL and raise the MSRV to 1.90`._
 10. **Docsite and READMEs.**
-   - **Lands.** `drivers/official/turso.md` and `libsql.md` rewritten as shipped pages (install, connect, features, how each differs from SQLite, known limits from `research/turso.md` 10.4 and the libSQL traps), in both languages; installation table, drivers index, limitations, roadmap page (Turso and libSQL done in v0.2.0), comparison rows, FAQ, homepage copy, CLI pages for the new URLs and features; the release-notes entries under `## Unreleased`; the crate READMEs. Every Rust snippet runs.
-   - **Validation.** `just docsite-build`, `rumdl check .`, `check-locales`; each new snippet run against memory Turso and the local `sqld`.
-   - _Commit: `docs: document the Turso and libSQL drivers`._
+    - **Lands.** `drivers/official/turso.md` and `libsql.md` rewritten as shipped pages (install, connect, features, how each differs from SQLite, known limits from `research/turso.md` 10.4 and the libSQL traps), in both languages; installation table, drivers index, limitations, roadmap page (Turso and libSQL done in v0.2.0), comparison rows, FAQ, homepage copy, CLI pages for the new URLs and features; the release-notes entries under `## Unreleased`; the crate READMEs. Every Rust snippet runs.
+    - **Validation.** `just docsite-build`, `rumdl check .`, `check-locales`; each new snippet run against memory Turso and the local `sqld`.
+    - _Commit: `docs: document the Turso and libSQL drivers`._
 11. **Agent docs sync and ledger close.**
-   - **Lands.** K-rows and D-rows, `shape.md` (crates, recipes, counts), `crates/AGENTS.md`, `index.md`, roadmap-00002 DR-7 and DR-8 landed, the plan archived, a handover.
-   - _Commit: `docs: record the Turso and libSQL drivers and close plan-00017`._
+    - **Lands.** K-rows and D-rows, `shape.md` (crates, recipes, counts), `crates/AGENTS.md`, `index.md`, roadmap-00002 DR-7 and DR-8 landed, the plan archived, a handover.
+    - _Commit: `docs: record the Turso and libSQL drivers and close plan-00017`._
 12. **Final validation.**
-   - **Runs.** The test matrix; `rust-verify-harden`; `security-review` over `origin/main..HEAD` (token handling in the CLI and the driver, the second-statement scanner, the encryption key path); `cargo audit`; a `workflow_dispatch` release dry run with the CLI features on. The release itself (v0.2.0) is a separate `ship` run.
-   - _Commit: none if green._
+    - **Runs.** The test matrix; `rust-verify-harden`; `security-review` over `origin/main..HEAD` (token handling in the CLI and the driver, the second-statement scanner, the encryption key path); `cargo audit`; a `workflow_dispatch` release dry run with the CLI features on. The release itself (v0.2.0) is a separate `ship` run.
+    - _Commit: none if green._
 
 ## Test matrix
 
