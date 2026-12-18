@@ -4,12 +4,13 @@
 
 mod common;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use kiseri::Error;
-use kiseri::driver::{DatabaseConnection, Driver};
+use kiseri::driver::{BoxFuture, DatabaseConnection, Driver};
 use kiseri::migration::{Migration, Migrator};
-use kiseri_libsql::LibsqlDriver;
+use kiseri::{Error, Kiseri, QueryCreator};
+use kiseri_libsql::{LibsqlDialect, LibsqlDriver};
 
 use common::{Namespace, builder, raw, run, seeded, seeded_with};
 
@@ -211,7 +212,7 @@ async fn a_migrator_waits_for_a_held_lock_and_runs_after_its_release() {
     run(
         &fixture.driver,
         &[
-            "create table kiseri_migration_lock (id integer primary key, locked_at integer not null)",
+            "create table kiseri_migration_lock (id integer primary key, locked_at integer not null, locked_by text)",
             "insert into kiseri_migration_lock (id, locked_at) values (1, unixepoch())",
         ],
     )
@@ -243,7 +244,7 @@ async fn a_lock_older_than_the_timeout_is_taken_over() {
     run(
         &fixture.driver,
         &[
-            "create table kiseri_migration_lock (id integer primary key, locked_at integer not null)",
+            "create table kiseri_migration_lock (id integer primary key, locked_at integer not null, locked_by text)",
             "insert into kiseri_migration_lock (id, locked_at) values (1, unixepoch() - 7200)",
         ],
     )
@@ -266,4 +267,100 @@ async fn a_lock_older_than_the_timeout_is_taken_over() {
         1
     );
     fixture.driver.release_connection(connection).await.unwrap();
+}
+
+static FIRST_RUNNING: AtomicBool = AtomicBool::new(false);
+static FIRST_MAY_END: AtomicBool = AtomicBool::new(false);
+static FIRST_DONE: AtomicBool = AtomicBool::new(false);
+static SECOND_RUNNING: AtomicBool = AtomicBool::new(false);
+static SECOND_MAY_END: AtomicBool = AtomicBool::new(false);
+
+async fn wait_for(flag: &AtomicBool) {
+    let started = Instant::now();
+    while !flag.load(Ordering::SeqCst) {
+        assert!(started.elapsed() < Duration::from_secs(30), "a gate never opened");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// A migration body that holds the lock until the test lets it end.
+fn hold_first(_: &QueryCreator) -> BoxFuture<'_, kiseri::Result<()>> {
+    Box::pin(async {
+        FIRST_RUNNING.store(true, Ordering::SeqCst);
+        wait_for(&FIRST_MAY_END).await;
+        Ok(())
+    })
+}
+
+fn hold_second(_: &QueryCreator) -> BoxFuture<'_, kiseri::Result<()>> {
+    Box::pin(async {
+        SECOND_RUNNING.store(true, Ordering::SeqCst);
+        wait_for(&SECOND_MAY_END).await;
+        Ok(())
+    })
+}
+
+async fn lock_row(driver: &LibsqlDriver) -> (i64, Option<String>) {
+    let mut connection = driver.acquire_connection().await.unwrap();
+    let result = connection
+        .execute_query(&raw("select locked_at, locked_by from kiseri_migration_lock where id = 1"))
+        .await
+        .unwrap();
+    driver.release_connection(connection).await.unwrap();
+    let row = &result.rows[0];
+    (
+        row.get::<i64>("locked_at").unwrap(),
+        row.get::<Option<String>>("locked_by").unwrap(),
+    )
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_run_that_lost_its_lock_does_not_free_the_lock_of_the_run_that_took_it() {
+    // Two migrators each pin a connection, and the test reads the lock row on a third.
+    let fixture = seeded_with(|builder| builder.max_size(3)).await;
+    // Another process: its own dialect, so its own owner.
+    let other = Kiseri::new(LibsqlDialect::new(fixture.driver.clone()));
+    let first = Migrator::new(
+        &fixture.db,
+        [Migration::rust("00000001_hold_first.rs", "first", hold_first).transaction(false)],
+    );
+    let second = Migrator::new(
+        &other,
+        [Migration::rust("00000002_hold_second.rs", "second", hold_second).transaction(false)],
+    );
+
+    let first_run = async {
+        let results = first.migrate_to_latest().await;
+        FIRST_DONE.store(true, Ordering::SeqCst);
+        results
+    };
+    let second_run = async {
+        wait_for(&FIRST_RUNNING).await;
+        let (_, first_owner) = lock_row(&fixture.driver).await;
+        assert!(first_owner.is_some_and(|owner| owner.len() == 32));
+        // The first run stalled past the lease, so the second takes the lock over.
+        run(
+            &fixture.driver,
+            &["update kiseri_migration_lock set locked_at = unixepoch() - 7200"],
+        )
+        .await
+        .unwrap();
+        second.migrate_to_latest().await
+    };
+    let control = async {
+        wait_for(&SECOND_RUNNING).await;
+        let (_, second_owner) = lock_row(&fixture.driver).await;
+        FIRST_MAY_END.store(true, Ordering::SeqCst);
+        // The first run ends and releases, while the second still holds the lock.
+        wait_for(&FIRST_DONE).await;
+        let (locked_at, owner) = lock_row(&fixture.driver).await;
+        assert!(locked_at > 0, "the first run freed the lock of the second");
+        assert_eq!(owner, second_owner);
+        SECOND_MAY_END.store(true, Ordering::SeqCst);
+    };
+    let (first_results, second_results, ()) = tokio::join!(first_run, second_run, control);
+    first_results.unwrap();
+    second_results.unwrap();
+    assert_eq!(lock_row(&fixture.driver).await, (0, None));
 }

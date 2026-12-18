@@ -96,7 +96,7 @@ A query whose future or stream is dropped in the middle discards its connection,
 
 ## Migrations
 
-A remote database has a pool of connections, and one of them holds no lock for the others, so the migrator keeps a lock in the database itself. It creates the table `kiseri_migration_lock` with one row, takes the lock before a run, and frees it after. A second migrator on the same database waits, trying every 100 milliseconds, and gives up with a lock timeout after an hour.
+A remote database has a pool of connections, and one of them holds no lock for the others, so the migrator keeps a lock in the database itself. It creates the table `kiseri_migration_lock` with one row, takes the lock before a run, and frees it after. The table has the columns `id`, `locked_at` (the server's time, in seconds, when the lock was taken, or 0), and `locked_by` (a random id of the dialect that holds the lock). A second migrator on the same database waits, trying again after a pause that grows from 250 milliseconds to 2 seconds, and gives up with a lock timeout after an hour.
 
 A run that dies, for example when you press Ctrl-C, leaves the lock behind. The next run takes it over once it is an hour old. To free it sooner, run this statement on the database:
 
@@ -104,7 +104,7 @@ A run that dies, for example when you press Ctrl-C, leaves the lock behind. The 
 update kiseri_migration_lock set locked_at = 0;
 ```
 
-A single migration that runs longer than an hour can lose its lock to another run, so split such a migration or run it alone. The lock table is hidden from introspection.
+A single migration that runs longer than an hour can lose its lock to another run, so split such a migration or run it alone. A run that lost its lock this way leaves the new owner's lock alone when it ends: only the owner named in `locked_by` can free it. The lock table is hidden from introspection.
 
 ## Where it differs from SQLite
 

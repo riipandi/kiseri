@@ -45,7 +45,7 @@ CI was green on every commit that touched code or CI (12 jobs: lint, build, each
 
 - **Phase 12**: the test matrix, `rust-verify-harden`, `security-review` over `origin/main..HEAD`, `cargo audit`, a `workflow_dispatch` release dry run with the CLI features on, and the review of the `chrono` ignore (RUSTSEC-2026-0543) in `deny.toml`. The release (v0.2.0) is a separate `ship` run; the merge waits for the owner.
 - **Never exercised:** Turso Cloud (sync and TLS handshakes), a hosted libSQL over `https://`, and a `LockTimeout` after an hour. A test against Turso Cloud needs the owner's account and `turso auth login` (`rules.md`, "Turso tools").
-- **Trap: the libSQL stale-lock age is one hour** and a migration longer than that can lose its lock; the escape hatch is `update kiseri_migration_lock set locked_at = 0`.
+- **Trap: the libSQL stale-lock age is one hour** and a migration longer than that can lose its lock; the lock row carries an owner (`locked_by`), so the stale run's release leaves the new owner's lock alone, and the escape hatch is `update kiseri_migration_lock set locked_at = 0`.
 - **Trap: `turso` is pinned to a pre-release** (`=0.9.0-pre.10`) and `tursodb` for the sync tests to `v0.9.0-pre.9`; bump both together and rerun `just test-turso` and `just test-turso-sync`.
 - **Trap: a local `sqld` needs a namespace** from the first Host label; `http://127.0.0.1:8080` fails with "Namespace `127` doesn't exist". Create one through the admin port (`POST /v1/namespaces/<name>/create`) and delete it when done.
 - **Trap: the docs recommend `hyper-rustls` 0.24** for `with_database`, whose graph carries advisories; the pages tell the reader to audit their own tree.

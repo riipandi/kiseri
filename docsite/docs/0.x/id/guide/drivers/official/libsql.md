@@ -96,7 +96,7 @@ Query yang future atau stream-nya dibuang di tengah jalan membuang koneksinya, d
 
 ## Migrasi
 
-Database jarak jauh punya pool koneksi, dan satu koneksi tidak menahan kunci untuk yang lain, jadi migrator menyimpan kuncinya di database itu sendiri. Ia membuat tabel `kiseri_migration_lock` dengan satu baris, mengambil kunci sebelum menjalankan, dan melepasnya sesudahnya. Migrator kedua pada database yang sama menunggu, mencoba setiap 100 milidetik, dan menyerah dengan lock timeout setelah satu jam.
+Database jarak jauh punya pool koneksi, dan satu koneksi tidak menahan kunci untuk yang lain, jadi migrator menyimpan kuncinya di database itu sendiri. Ia membuat tabel `kiseri_migration_lock` dengan satu baris, mengambil kunci sebelum menjalankan, dan melepasnya sesudahnya. Tabel itu punya kolom `id`, `locked_at` (waktu server, dalam detik, saat kunci diambil, atau 0), dan `locked_by` (id acak dari dialect yang memegang kunci). Migrator kedua pada database yang sama menunggu, mencoba lagi setelah jeda yang tumbuh dari 250 milidetik sampai 2 detik, dan menyerah dengan lock timeout setelah satu jam.
 
 Run yang mati, misalnya karena kamu menekan Ctrl-C, meninggalkan kuncinya. Run berikutnya mengambil alih kunci itu begitu umurnya satu jam. Untuk melepasnya lebih cepat, jalankan pernyataan ini di database:
 
@@ -104,7 +104,7 @@ Run yang mati, misalnya karena kamu menekan Ctrl-C, meninggalkan kuncinya. Run b
 update kiseri_migration_lock set locked_at = 0;
 ```
 
-Satu migrasi yang berjalan lebih dari satu jam bisa kehilangan kuncinya ke run lain, jadi pecah migrasi seperti itu atau jalankan sendirian. Tabel kunci disembunyikan dari introspeksi.
+Satu migrasi yang berjalan lebih dari satu jam bisa kehilangan kuncinya ke run lain, jadi pecah migrasi seperti itu atau jalankan sendirian. Run yang kehilangan kuncinya dengan cara ini tidak menyentuh kunci pemilik baru saat ia berakhir: hanya pemilik yang tercatat di `locked_by` yang bisa melepasnya. Tabel kunci disembunyikan dari introspeksi.
 
 ## Bedanya dari SQLite {#where-it-differs-from-sqlite}
 
