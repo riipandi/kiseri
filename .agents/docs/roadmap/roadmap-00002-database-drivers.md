@@ -1,20 +1,20 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-18T09:49:07+07:00
+updated: 2026-12-18T17:04:20+07:00
 references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
 # Roadmap: more database drivers
 
-> Databases the owner wants Kiseri to support after the ones it ships today (SQLite, Postgres) and the next ones (Turso and libSQL, DR-7 and DR-8). Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
+> Databases the owner wants Kiseri to support after the ones it shipped in v0.1.0 (SQLite, Postgres); Turso and libSQL (DR-7 and DR-8) have landed for v0.2.0. Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
 
 ## Status
 
 | ID | Entry | Status | Where | Updated |
 | --- | --- | --- | --- | --- |
-| DR-7 | Turso | parked (target v0.2.0; unlock: research done; research started 2026-12-18) | this file | 2026-12-18 |
-| DR-8 | libSQL | parked (target v0.2.0; unlock: research done; research started 2026-12-18) | this file | 2026-12-18 |
+| DR-7 | Turso | landed (plan-00017; `kiseri-turso`, 5020331 to b525c37; ships in v0.2.0) | this file | 2026-12-18 |
+| DR-8 | libSQL | landed (plan-00017; `kiseri-libsql`, 2bc3dd5 and cec0815; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-1 | Neon | parked (target v0.7.0; unlock: research done) | this file | 2026-12-17 |
 | DR-2 | DuckDB | parked (target v0.4.0; unlock: research done) | this file | 2026-12-17 |
 | DR-3 | ClickHouse | parked (target v0.6.0; unlock: research done) | this file | 2026-12-17 |
@@ -43,23 +43,23 @@ A database in Kiseri is a `Dialect` (compiler, adapter, introspector) and a `Dri
 
 ## SQLite family
 
-The crates `kiseri-turso` and `kiseri-libsql` exist with no API and `publish = false` (plan-00016, pick R1); both would reuse the SQLite dialect from `kiseri-sqlite` built with `default-features = false`. Phase 1 of the port deferred them until SQLite and Postgres shipped, which v0.1.0 did. `research/rust-drivers.md` holds the first findings on both crates.
+The crates `kiseri-turso` and `kiseri-libsql` had no API and `publish = false` at v0.1.0 (plan-00016, pick R1); both reuse the SQLite compiler and introspector from `kiseri-sqlite` built with `default-features = false`, and publish with v0.2.0. Phase 1 of the port deferred them until SQLite and Postgres shipped, which v0.1.0 did. `research/rust-drivers.md` holds the first findings on both crates.
 
 ### DR-7: Turso
 
-- status: parked (target v0.2.0; unlock: research done; research started 2026-12-18) · updated 2026-12-18
+- status: landed (plan-00017; commits 5020331, 56401fd, 969f649, d6b7d3b, b525c37; ships in v0.2.0) · updated 2026-12-18
 
 An embedded database on the `turso` crate, Turso's Rust rewrite of SQLite. The owner's reference is <https://docs.turso.tech/llms.txt>. `research/rust-drivers.md` found that `turso` 0.8.4 does not build with default features on Rust 1.100 and installs a global allocator by default (unverified for later versions).
 
-**Unlock:** research done and the owner picks it. **First move:** research the crate against the driver contract and run the conformance suite through a scratch harness.
+Landed: `kiseri-turso` on `turso =0.9.0-pre.10`, one connection on a thread of its own, with encryption, MVCC, and opt-in sync (`research/turso.md`, plan-00017, D75, K113 to K116). What stays open is in the plan's Phase 12 and `issues/issue-00009-cli-tls-connector-waits-for-libsql-hyper-1.md`.
 
 ### DR-8: libSQL
 
-- status: parked (target v0.2.0; unlock: research done; research started 2026-12-18) · updated 2026-12-18
+- status: landed (plan-00017; commits 2bc3dd5, cec0815, d8776ef for the CLI; ships in v0.2.0) · updated 2026-12-18
 
 Remote libSQL databases (Turso Cloud, `libsql://` URLs with an auth token) on the `libsql` crate, and possibly its local and embedded-replica modes. The owner's reference is <https://docs.turso.tech/llms.txt>. Whether `libsql-ffi`'s C build can share a binary with rusqlite's bundled SQLite is unchecked (`research/rust-drivers.md`).
 
-**Unlock:** research done and the owner picks it. **First move:** research the crate's remote mode against the driver contract and find a local server for tests.
+Landed: `kiseri-libsql` on `libsql =0.10.0` (`remote` only, no `tls`; `with_database` takes the caller's TLS connector), a pool of its own, and a migration lock row (`research/libsql.md`, plan-00017, D75, K117 to K120). The CLI reaches it over `http://`; `libsql://` and `https://` wait for `libsql` to move to `hyper` 1 (issue-00009).
 
 ## Postgres-compatible
 

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T17:01:40+07:00
+updated: 2026-12-18T17:04:20+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -45,8 +45,8 @@ phases:
       note: Turso and libSQL pages rewritten as shipped pages in both languages; installation, drivers index, official drivers, limitations, roadmap, comparison, FAQ, introduction, and homepage copy updated; release notes under Unreleased (MSRV 1.90 breaking); Acknowledgements list in README and introduction; every snippet run against memory and file Turso and a local sqld namespace
     - id: 11
       title: Agent docs sync and ledger close
-      status: pending
-      note: —
+      status: done
+      note: K1 to K120 and D75 current; shape.md, rust.md counts, crates/AGENTS.md, index.md, roadmap-00002 DR-7 and DR-8 landed, handover-00015; the plan stays in plans/ (not archived) until Phase 12
     - id: 12
       title: Final validation
       status: pending
@@ -184,7 +184,7 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 
     - _Commit: `docs: document the Turso and libSQL drivers`._
 11. **Agent docs sync and ledger close.**
-    - **Lands.** K-rows and D-rows, `shape.md` (crates, recipes, counts), `crates/AGENTS.md`, `index.md`, roadmap-00002 DR-7 and DR-8 landed, the plan archived, a handover.
+    - **Lands.** K-rows and D-rows, `shape.md` (crates, recipes, counts), `crates/AGENTS.md`, `index.md`, roadmap-00002 DR-7 and DR-8 landed, a handover. The plan is archived in Phase 12, when the owner closes it (the owner's call, 2026-12-18).
     - _Commit: `docs: record the Turso and libSQL drivers and close plan-00017`._
 12. **Final validation.**
     - **Runs.** The test matrix; `rust-verify-harden`; `security-review` over `origin/main..HEAD` (token handling in the CLI and the driver, the second-statement scanner, the encryption key path); `cargo audit`; a `workflow_dispatch` release dry run with the CLI features on. The release itself (v0.2.0) is a separate `ship` run. `deny.toml` ignores RUSTSEC-2026-0543 (`chrono`, unmaintained, pulled in by `turso_core`; owner-approved 2026-12-18): review it in the `cargo audit` run and drop the ignore if `turso` has moved off `chrono`.
