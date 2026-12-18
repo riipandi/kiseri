@@ -115,7 +115,7 @@ jobs:
   # the setup action installs the newer one pinned in `rust-toolchain.toml`. Check only: the tests assert
   # the wording of std's errors, which differs between releases (`crates/kiseri/tests/from_row.rs`).
   msrv:
-    name: Check on Rust 1.89
+    name: Check on Rust 1.90
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -124,11 +124,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Rust 1.89.0
-        run: rustup toolchain install 1.89.0 --profile minimal
+      - name: Install Rust 1.90.0
+        run: rustup toolchain install 1.90.0 --profile minimal
 
       - name: Check every target with every feature
-        run: cargo +1.89.0 check --workspace --all-features --all-targets --locked
+        run: cargo +1.90.0 check --workspace --all-features --all-targets --locked
 
   postgres:
     name: Postgres integration (${{ matrix.postgres }})

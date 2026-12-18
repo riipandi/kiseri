@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-v1.89-orange.svg?logo=rust" alt="Rust 1.89 or later"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-v1.90-orange.svg?logo=rust" alt="Rust 1.90 or later"></a>
   <a href="https://github.com/riipandi/kiseri/releases"><img src="https://img.shields.io/github/v/release/riipandi/kiseri?logo=github" alt="Release"></a>
   <a href="https://github.com/riipandi/kiseri/actions/workflows/ci-rust.yml"><img src="https://github.com/riipandi/kiseri/actions/workflows/ci-rust.yml/badge.svg" alt="CI - Rust"></a>
   <a href="https://github.com/riipandi/kiseri/actions/workflows/docsite.yml"><img src="https://github.com/riipandi/kiseri/actions/workflows/docsite.yml/badge.svg" alt="Docsite"></a>

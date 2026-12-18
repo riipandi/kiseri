@@ -11,7 +11,7 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 
 - **v0.1.0 is the first release.** Below 1.0, a release that changes the API raises the minor number, so read the [release notes](/releases) before you move to the next minor. [Installation](/guide/installation#add-the-library) shows how to add it.
 - **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories, so to try `main` you depend on a clone by path.
-- **Rust 1.89 or later** is required.
+- **Rust 1.90 or later** is required.
 
 ## Supported database versions
 

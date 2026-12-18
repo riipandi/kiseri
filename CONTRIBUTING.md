@@ -16,7 +16,7 @@ The `justfile` builds through [kache](https://github.com/kunobi-ninja/kache), a 
 
 ### Supported Rust
 
-The crates declare `rust-version = "1.89"`, the oldest Rust that compiles every crate with every feature, and CI checks it on every pull request (`cargo +1.89.0 check --workspace --all-features --all-targets --locked`). Raising it is a reviewed change that says why. The build toolchain in `rust-toolchain.toml` is newer; it runs the tests, clippy, and the release build, so code can use only what 1.89 has even though your editor builds it on the newer one.
+The crates declare `rust-version = "1.90"`, the oldest Rust that compiles every crate with every feature, and CI checks it on every pull request (`cargo +1.90.0 check --workspace --all-features --all-targets --locked`). `roaring` 0.11.5, a dependency of `turso`, needs 1.90, and a resolver that ignores `rust-version` would pick it. Raising it is a reviewed change that says why. The build toolchain in `rust-toolchain.toml` is newer; it runs the tests, clippy, and the release build, so code can use only what 1.90 has even though your editor builds it on the newer one.
 
 ### Postgres tests
 
