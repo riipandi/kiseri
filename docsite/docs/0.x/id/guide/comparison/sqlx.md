@@ -27,8 +27,8 @@ Dicek terhadap SQLx 0.9.1 pada 2026-12-12. Setiap sel berasal dari README proyek
 | | Kiseri 0.2.0 | SQLx |
 | --- | --- | --- |
 | Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri | Async. tokio atau async-std, dipilih lewat feature |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect-nya dan driver di balik feature `driver` yang aktif secara default: `kiseri-sqlite` di atas `rusqlite`, dan `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support) | Disertakan. Driver Postgres dan MySQL sendiri dalam Rust, SQLite lewat `libsqlite3`. Pool ikut disertakan |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL hanya berjalan di tokio | Async. tokio atau async-std, dipilih lewat feature |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite dan Postgres menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Driver Postgres dan MySQL sendiri dalam Rust, SQLite lewat `libsqlite3`. Pool ikut disertakan |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Derive `FromRow`, `query_as`, atau record anonim dari `query!` |
 
 ## Migration dan tooling
@@ -50,4 +50,4 @@ Dicek pada 2026-12-12:
 
 - SQLx 0.9.1: [crates.io](https://crates.io/crates/sqlx), [README](https://github.com/transact-rs/sqlx), [README `sqlx-cli`](https://github.com/transact-rs/sqlx/blob/main/sqlx-cli/README.md), serta source `QueryBuilder` dan `SqlSafeStr` di `sqlx-core`. [Dokumentasi](https://docs.rs/sqlx/0.9.1/sqlx/).
 
-Kolom Kiseri berasal dari repositori pada 2026-12-13 dan rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.
+Kolom Kiseri berasal dari repositori pada 2026-12-18 dan rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.

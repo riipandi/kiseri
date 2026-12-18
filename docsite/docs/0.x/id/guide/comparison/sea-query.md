@@ -28,8 +28,8 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 | | Kiseri 0.2.0 | SeaQuery |
 | --- | --- | --- |
 | Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect-nya dan driver di balik feature `driver` yang aktif secara default: `kiseri-sqlite` di atas `rusqlite`, dan `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support) | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL hanya berjalan di tokio | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite dan Postgres menyimpan driver di balik feature `driver` yang aktif secara default | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Tidak ada di SeaQuery. SeaORM memetakan row ke entity |
 
 ## Migration dan tooling
@@ -43,7 +43,7 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 
 ## Kapan SeaQuery lebih baik
 
-Pilih SeaQuery kalau kamu menginginkan query builder dinamis yang sudah dirilis sekarang, atau berencana memakai SeaORM, yang dibangun di atasnya. SeaQuery membangun statement sebagai AST untuk MySQL, Postgres, dan SQLite, mencakup statement schema seperti create dan alter table, dan menyerahkan eksekusi ke driver yang sudah kamu pakai. Kiseri punya pandangan tree-first yang sama dan berbeda dalam cakupan: Kiseri menyertakan executor, driver, transaksi, schema builder, dan migrator bersama builder, ditambah CLI dan plugin, dengan SQLite dan Postgres sebagai dua database pertama.
+Pilih SeaQuery kalau kamu menginginkan query builder dinamis yang sudah dirilis sekarang, atau berencana memakai SeaORM, yang dibangun di atasnya. SeaQuery membangun statement sebagai AST untuk MySQL, Postgres, dan SQLite, mencakup statement schema seperti create dan alter table, dan menyerahkan eksekusi ke driver yang sudah kamu pakai. Kiseri punya pandangan tree-first yang sama dan berbeda dalam cakupan: Kiseri menyertakan executor, driver, transaksi, schema builder, dan migrator bersama builder, ditambah CLI dan plugin, dengan SQLite, Postgres, Turso, dan libSQL sebagai database yang berjalan sekarang.
 
 ## Sumber {#sources}
 
@@ -51,4 +51,4 @@ Dicek pada 2026-12-12:
 
 - SeaQuery 1.0.2: [crates.io](https://crates.io/crates/sea-query), [README](https://github.com/SeaQL/sea-query), dan [dokumentasinya](https://docs.rs/sea-query/1.0.2/sea_query/). Untuk migration, [`sea-orm-migration`](https://crates.io/crates/sea-orm-migration) 2.0.4 dan [README](https://github.com/SeaQL/sea-orm/tree/master/sea-orm-migration)-nya.
 
-Kolom Kiseri berasal dari repositori pada 2026-12-16 dan rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.
+Kolom Kiseri berasal dari repositori pada 2026-12-18 dan rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.

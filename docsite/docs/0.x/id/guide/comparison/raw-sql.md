@@ -5,9 +5,9 @@ description: Perbandingan Kiseri dengan string SQL tulis tangan di atas rusqlite
 
 # Kiseri dan SQL tulis tangan
 
-Alternatif paling sederhana dari query builder adalah tanpa builder: kamu menulis string SQL dan menjalankannya di driver database, `rusqlite` untuk SQLite atau `tokio-postgres` untuk Postgres. Driver Kiseri sendiri berjalan di atas dua crate yang sama, jadi halaman ini membandingkan lapisan yang ditambahkan Kiseri di atasnya. [Ikhtisar](/guide/comparison/) membahas pilihan lainnya.
+Alternatif paling sederhana dari query builder adalah tanpa builder: kamu menulis string SQL dan menjalankannya di driver database, `rusqlite` untuk SQLite atau `tokio-postgres` untuk Postgres. Driver SQLite dan Postgres milik Kiseri berjalan di atas dua crate yang sama, jadi halaman ini membandingkan lapisan yang ditambahkan Kiseri di atasnya. [Ikhtisar](/guide/comparison/) membahas pilihan lainnya.
 
-Sisi Kiseri menggambarkan v0.1.0. Dicek terhadap `rusqlite` 0.44.0 dan `tokio-postgres` 0.7.19, versi yang ada di lockfile Kiseri, pada 2026-12-14 (lihat [Sumber](#sources)). Setiap snippet di halaman ini sudah dikompilasi dan dijalankan terhadap database SQLite in-memory dan server Postgres 18. Apa pun tentang kedua crate itu yang tidak dikonfirmasi oleh dokumentasi atau source-nya dibuang.
+Sisi Kiseri menggambarkan v0.2.0. Dicek terhadap `rusqlite` 0.44.0 dan `tokio-postgres` 0.7.19, versi yang ada di lockfile Kiseri, pada 2026-12-14 (lihat [Sumber](#sources)). Setiap snippet di halaman ini sudah dikompilasi dan dijalankan terhadap database SQLite in-memory dan server Postgres 18, dan snippet Kiseri dijalankan lagi terhadap v0.2.0 pada 2026-12-18. Apa pun tentang kedua crate itu yang tidak dikonfirmasi oleh dokumentasi atau source-nya dibuang.
 
 ## Satu query, ditulis dua cara
 
@@ -253,4 +253,4 @@ Dicek pada 2026-12-14:
 - `tokio-postgres` 0.7.19: [crates.io](https://crates.io/crates/tokio-postgres), [dokumentasinya](https://docs.rs/tokio-postgres/0.7.19/tokio_postgres/), dan source-nya untuk `Client::transaction`, `Transaction`, `Client::prepare`, serta `Row::get` dan `Row::try_get`. Source kedua crate tidak punya fitur migration.
 - Kegagalan parameter `i32` dan `i64` di Postgres direproduksi terhadap server Postgres 18.
 
-Sisi Kiseri berasal dari repositori pada 2026-12-14: panduan [query builder](/guide/query-builder), [menjalankan query](/guide/running-queries), [transaksi](/guide/transactions), [migration](/guide/migrations), dan [driver](/guide/drivers), serta rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.
+Sisi Kiseri berasal dari repositori pada 2026-12-18: panduan [query builder](/guide/query-builder), [menjalankan query](/guide/running-queries), [transaksi](/guide/transactions), [migration](/guide/migrations), dan [driver](/guide/drivers), serta rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.
