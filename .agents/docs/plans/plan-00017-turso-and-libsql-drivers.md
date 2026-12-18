@@ -1,7 +1,7 @@
 ---
 status: awaiting-approval
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T11:00:47+07:00
+updated: 2026-12-18T11:30:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -95,11 +95,9 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 | T11 | Turso features beyond the driver | MVCC as a builder option; no `experimental_*` switches (attach, materialized views, vacuum, FTS stay off). |
 | T12 | Sync TLS backend | `tls-ring` only. |
 
-## Open picks
+## Open picks (all accepted as recommended, 2026-12-18)
 
-Each has a recommendation; the owner's reply records it here with the date.
-
-| ID | Question | Recommended |
+| ID | Question | Pick |
 | --- | --- | --- |
 | P1 | Where the CLI reads the libSQL auth token | The URL's `authToken` query parameter (the form libSQL clients use), else `TURSO_AUTH_TOKEN` from the environment or `.env` (the Turso CLI's name). The token is masked wherever the CLI prints a URL. |
 | P2 | The CLI's URL for an embedded Turso database | `turso:<path>`, `turso://<path>`, and `turso::memory:`, mirroring the `sqlite:` forms (`context.rs:295`). |
