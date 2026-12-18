@@ -21,6 +21,8 @@ use crate::channel::{self, Receiver};
 use crate::error::{map_error, worker_stopped};
 use crate::oneshot;
 use crate::sync::lock;
+#[cfg(feature = "sync")]
+use crate::turso_sync::{Runner, TursoSync};
 use crate::worker::{self, Command};
 
 /// How many chunks a stream buffers before the worker waits for the consumer.
@@ -106,6 +108,8 @@ impl TursoDriver {
             path: path.as_ref().to_path_buf(),
             encryption: None,
             mvcc: false,
+            #[cfg(feature = "sync")]
+            sync: None,
         }
     }
 
@@ -119,7 +123,25 @@ impl TursoDriver {
         self
     }
 
-    fn from_parts(database: turso::Database, connection: turso::Connection) -> Result<Self> {
+    /// The handle that syncs this driver's file with its remote database, or `None` when the driver
+    /// was not built with [`TursoDriverBuilder::sync`].
+    ///
+    /// Since v0.2.0.
+    #[cfg(feature = "sync")]
+    pub fn sync(&self) -> Option<TursoSync> {
+        self.inner
+            .sync
+            .clone()
+            .map(|(database, runner)| TursoSync::new(database, runner))
+    }
+
+    /// `keep` is the database object, which the worker thread holds beside the connection so both
+    /// close together.
+    fn from_parts(
+        keep: Box<dyn std::any::Any + Send>,
+        connection: turso::Connection,
+        #[cfg(feature = "sync")] sync: Option<(turso::sync::Database, Arc<Runner>)>,
+    ) -> Result<Self> {
         let interrupt = connection.clone();
         let (commands, receiver) = mpsc::channel::<Command>();
         let worker_gone = Arc::new(AtomicBool::new(false));
@@ -130,7 +152,7 @@ impl TursoDriver {
                 // Set on the way out, a panic included.
                 let _gone = gone;
                 // The database outlives its connection: both close when the last sender is dropped.
-                let _database = database;
+                let _database = keep;
                 let mut connection = connection;
                 while let Ok(command) = receiver.recv() {
                     command(&mut connection);
@@ -147,6 +169,8 @@ impl TursoDriver {
                 finished: AtomicU64::new(0),
                 worker_gone,
                 in_transaction: AtomicBool::new(false),
+                #[cfg(feature = "sync")]
+                sync,
             }),
             acquire_timeout: DEFAULT_ACQUIRE_TIMEOUT,
         })
@@ -161,6 +185,8 @@ pub struct TursoDriverBuilder {
     path: PathBuf,
     encryption: Option<(String, String)>,
     mvcc: bool,
+    #[cfg(feature = "sync")]
+    sync: Option<(String, String)>,
 }
 
 impl TursoDriverBuilder {
@@ -200,6 +226,39 @@ impl TursoDriverBuilder {
         self
     }
 
+    /// Makes the file a replica of the Turso database at `remote_url` (`https://`, `http://`,
+    /// `libsql://`, or `turso://`), authenticated with `auth_token`. If the file is empty, `build`
+    /// downloads the remote database into it. [`TursoDriver::sync`] then returns the handle that
+    /// pushes and pulls.
+    ///
+    /// A synced file cannot also be [`encryption`](Self::encryption) or [`mvcc`](Self::mvcc): `build`
+    /// fails for the combination. The token is a secret: the builder's `Debug` output leaves it and
+    /// the URL out, and no error of this crate carries them. Turso calls its sync a beta.
+    ///
+    /// ```no_run
+    /// # async fn run() -> kiseri::Result<()> {
+    /// use kiseri_turso::TursoDriver;
+    ///
+    /// let token = std::env::var("TURSO_AUTH_TOKEN").expect("a Turso auth token");
+    /// let driver = TursoDriver::builder("hogwarts.db")
+    ///     .sync("libsql://hogwarts-albus.turso.io", token)
+    ///     .build()
+    ///     .await?;
+    /// let sync = driver.sync().expect("built with sync");
+    /// sync.pull().await?;
+    /// // ... run queries through the driver, then send them:
+    /// sync.push().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Since v0.2.0.
+    #[cfg(feature = "sync")]
+    pub fn sync(mut self, remote_url: impl Into<String>, auth_token: impl Into<String>) -> Self {
+        self.sync = Some((remote_url.into(), auth_token.into()));
+        self
+    }
+
     /// Opens the database and starts the driver's worker thread. The engine needs no runtime to open
     /// a file.
     ///
@@ -211,6 +270,24 @@ impl TursoDriverBuilder {
                 "the database path is not valid UTF-8",
             )))
         })?;
+        #[cfg(feature = "sync")]
+        if let Some((remote_url, auth_token)) = self.sync {
+            if self.encryption.is_some() || self.mvcc {
+                return Err(Error::Driver(Arc::new(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "a synced database cannot also be encrypted or use MVCC",
+                ))));
+            }
+            let database = turso::sync::Builder::new_remote(path)
+                .with_remote_url(remote_url)
+                .with_auth_token(auth_token)
+                .build()
+                .await
+                .map_err(crate::turso_sync::map_sync_error)?;
+            let connection = database.connect().await.map_err(map_error)?;
+            let runner = Runner::start()?;
+            return TursoDriver::from_parts(Box::new(database.clone()), connection, Some((database, runner)));
+        }
         let mut builder = turso::Builder::new_local(path);
         if let Some((cipher, hexkey)) = self.encryption {
             builder = builder
@@ -231,7 +308,21 @@ impl TursoDriverBuilder {
                 ))));
             }
         }
-        TursoDriver::from_parts(database, connection)
+        TursoDriver::from_parts(
+            Box::new(database),
+            connection,
+            #[cfg(feature = "sync")]
+            None,
+        )
+    }
+}
+
+impl TursoDriverBuilder {
+    fn sync_configured(&self) -> bool {
+        #[cfg(feature = "sync")]
+        return self.sync.is_some();
+        #[cfg(not(feature = "sync"))]
+        false
     }
 }
 
@@ -241,6 +332,7 @@ impl fmt::Debug for TursoDriverBuilder {
             .field("path", &self.path)
             .field("cipher", &self.encryption.as_ref().map(|(cipher, _)| cipher))
             .field("mvcc", &self.mvcc)
+            .field("sync", &self.sync_configured())
             .finish()
     }
 }
@@ -309,6 +401,9 @@ struct Inner {
     worker_gone: Arc<AtomicBool>,
     /// Whether the connection was inside a transaction when the last command finished.
     in_transaction: AtomicBool,
+    /// The sync client of a database opened with [`TursoDriverBuilder::sync`].
+    #[cfg(feature = "sync")]
+    sync: Option<(turso::sync::Database, Arc<Runner>)>,
 }
 
 impl Inner {

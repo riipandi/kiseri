@@ -138,6 +138,39 @@ test-sqlite *args: kache
 test-turso *args: kache
     cargo test -p kiseri-turso --all-features {{ args }}
 
+[doc('Turso sync tests against a local sync server (a pinned, checksum-verified `tursodb` release)')]
+[group('quality')]
+test-turso-sync *args: kache
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version=v0.9.0-pre.9
+    case "$(uname -s)-$(uname -m)" in
+        Darwin-arm64) target=aarch64-apple-darwin; sum=2cfb0c9deb9dbd8c6afbd161efc771d8aa6f738957be7b0f55c94b8f5d7ccf83 ;;
+        Darwin-x86_64) target=x86_64-apple-darwin; sum=c9942f80e0d7bee597c57ce5084378142e41742afbc91bab4cb725b04f37fbfd ;;
+        Linux-aarch64 | Linux-arm64) target=aarch64-unknown-linux-gnu; sum=c097e4318ada41d437452bd5d56994f248a6c5276b1171f8b237dda5544f6958 ;;
+        Linux-x86_64) target=x86_64-unknown-linux-gnu; sum=7657eb8189093729a17a59e7569dd0f3d5073d0964eac2598c9d7d568e4d7980 ;;
+        *) echo "error: no tursodb release is pinned for $(uname -s)-$(uname -m)" >&2; exit 1 ;;
+    esac
+    cache="target/tursodb-$version"
+    if [ ! -x "$cache/tursodb" ]; then
+        mkdir -p "$cache"
+        archive="$cache/turso_cli-$target.tar.xz"
+        curl -fsSL -o "$archive" "https://github.com/tursodatabase/turso/releases/download/$version/turso_cli-$target.tar.xz"
+        echo "$sum  $archive" | shasum -a 256 -c - >/dev/null || { rm -f "$archive"; echo 'error: the tursodb archive does not match its pinned sha256' >&2; exit 1; }
+        tar -xJf "$archive" -C "$cache" --strip-components=1 "turso_cli-$target/tursodb"
+        rm -f "$archive"
+    fi
+    data="$(mktemp -d)"
+    port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+    "$cache/tursodb" --sync-dir "$data" --sync-server "127.0.0.1:$port" >"$data/server.log" 2>&1 &
+    server=$!
+    trap 'kill "$server" 2>/dev/null || true; rm -rf "$data"' EXIT
+    for _ in $(seq 50); do
+        (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break
+        sleep 0.2
+    done
+    KISERI_TURSO_SYNC_URL="http://127.0.0.1:$port" cargo test -p kiseri-turso --features sync --test sync {{ args }} -- --include-ignored
+
 [doc('Postgres integration tests against DATABASE_URL (see .env.example); the conformance suite runs on tokio and on smol')]
 [group('quality')]
 test-pg *args: kache

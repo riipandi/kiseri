@@ -39,9 +39,23 @@ let gryffindor = db
 - A refusal of a text with a second statement. Turso runs the first statement and drops the rest without an error, so the driver scans the text and fails with `Multiple statements provided`, as `kiseri-sqlite` does. The `begin ... end` body of a `create trigger` may hold `;`.
 - Encryption at rest: `TursoDriver::builder(path).encryption(cipher, hex_key)` creates and opens a file encrypted with one of Turso's eight ciphers (`aegis256`, `aes256gcm`, and the others). Every problem with the cipher or the key is an error from `build`, never from a later query, and neither the builder's `Debug` output nor an error repeats the key. Turso calls the feature experimental: the file header is not encrypted, the key cannot be rotated, and a plain file cannot be encrypted in place.
 - MVCC: `builder(path).mvcc(true)` switches the file to Turso's multi-version concurrency control, so connections can write at once with `begin concurrent`, sent as raw SQL. The mode stays in the file, and stock SQLite cannot read such a file. Two writers on the same row get `Error::Database` with the message `Write-write conflict`, and the loser's transaction is gone.
+- Sync with Turso Cloud (feature `sync`): `TursoDriver::builder(path).sync(remote_url, auth_token)` makes the file a replica of a remote database, and `driver.sync()` returns a handle with `push`, `pull`, `checkpoint`, and `stats`. Nothing leaves the machine until you call `push`, which sends the changes as statements, so when two replicas change the same row the last push wins. A `pull` or `checkpoint` waits for a transaction that is open on the file, so end it first. A synced file cannot also be encrypted or use MVCC. Turso calls its sync a beta.
+
+```rust
+let token = std::env::var("TURSO_AUTH_TOKEN")?;
+let driver = TursoDriver::builder("hogwarts.db")
+    .sync("libsql://hogwarts-albus.turso.io", token)
+    .build()
+    .await?;
+let sync = driver.sync().expect("built with sync");
+sync.pull().await?;
+// ... run queries through the driver, then send them:
+sync.push().await?;
+```
 
 ## Features
 
+- `sync`: Turso Cloud sync. Off by default, because it adds `tokio` (the engine's timers run on it), `hyper`, and `rustls` with `ring`; the driver itself stays free of any async runtime.
 - `json`, `uuid`, `jiff`: forward to `kiseri`, and store JSON as text, a UUID as a 16-byte blob, dates and times as ISO 8601 text, and timestamps as RFC 3339 text in UTC.
 
 ## License

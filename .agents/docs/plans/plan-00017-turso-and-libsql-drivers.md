@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T12:13:18+07:00
+updated: 2026-12-18T14:30:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -21,8 +21,8 @@ phases:
       note: encryption(cipher, hex_key) and mvcc(bool) on the builder; all eight ciphers round trip, bad keys fail at build, two connections write under MVCC and a clash is kind Other (K115)
     - id: 5
       title: Turso sync
-      status: pending
-      note: —
+      status: done
+      note: feature `sync` (turso/sync + turso/tls-ring, tokio rt+time); builder sync(remote_url, auth_token) and driver.sync() -> TursoSync with push, pull, checkpoint, stats on a thread of its own with a current-thread runtime (the engine panics outside tokio); `just test-turso-sync` runs a pinned, checksum-verified tursodb v0.9.0-pre.9 (no pre.10 release); K116
     - id: 6
       title: The libSQL driver
       status: pending
@@ -162,8 +162,23 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
    - **Validation.** `cargo +1.90.0 check --workspace --all-features --all-targets --locked`; `cargo publish --workspace --dry-run --locked` packages seven crates; the new jobs green on the PR.
    - _Commit: `ci: test Turso and libSQL and raise the MSRV to 1.90`._
 10. **Docsite and READMEs.**
-    - **Lands.** `drivers/official/turso.md` and `libsql.md` rewritten as shipped pages (install, connect, features, how each differs from SQLite, known limits from `research/turso.md` 10.4 and the libSQL traps), in both languages; installation table, drivers index, limitations, roadmap page (Turso and libSQL done in v0.2.0), comparison rows, FAQ, homepage copy, CLI pages for the new URLs and features; the release-notes entries under `## Unreleased`; the crate READMEs. Every Rust snippet runs.
+    - **Lands.** `drivers/official/turso.md` and `libsql.md` rewritten as shipped pages (install, connect, features, how each differs from SQLite, known limits from `research/turso.md` 10.4 and the libSQL traps), in both languages; installation table, drivers index, limitations, roadmap page (Turso and libSQL done in v0.2.0), comparison rows, FAQ, homepage copy, CLI pages for the new URLs and features; the release-notes entries under `## Unreleased`; the crate READMEs. The Acknowledgements (`README.md` "## Acknowledgements", and the credit paragraph of `docsite/docs/0.x/en/guide/introduction.md`, the Indonesian page translated) are rewritten to the list below; the licenses were checked against the `LICENSE` files and `Cargo.toml` of each project (SQLx and SeaQuery are MIT or Apache-2.0, Laravel for Rust is MIT):
+
+      ```markdown
+      ## Acknowledgements
+
+      Kiseri builds on ideas from these open-source projects:
+
+      - **[Kysely](https://github.com/kysely-org/kysely)** by Sami Koskimäki and contributors (MIT): the design reference, from the query tree compiled per dialect and the builder method names to plugins, the migrator, and introspection.
+      - **[SQLx](https://github.com/transact-rs/sqlx)** (MIT or Apache-2.0): the attributes of `#[derive(FromRow)]`, `AssertSqlSafe` for raw SQL, and migrations embedded at compile time.
+      - **[SeaQuery](https://github.com/SeaQL/sea-query)** (MIT or Apache-2.0): `and_where` as the filter method, since `where` is a Rust keyword.
+      - **[Laravel for Rust](https://github.com/laravel/rust-framework)** (MIT): namespaced CLI commands such as `migration:run`, migration batches that roll back together, and a per-migration transaction switch.
+      ```
+
+      Every Rust snippet runs.
+
     - **Validation.** `just docsite-build`, `rumdl check .`, `check-locales`; each new snippet run against memory Turso and the local `sqld`.
+
     - _Commit: `docs: document the Turso and libSQL drivers`._
 11. **Agent docs sync and ledger close.**
     - **Lands.** K-rows and D-rows, `shape.md` (crates, recipes, counts), `crates/AGENTS.md`, `index.md`, roadmap-00002 DR-7 and DR-8 landed, the plan archived, a handover.

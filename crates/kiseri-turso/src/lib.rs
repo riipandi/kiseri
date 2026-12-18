@@ -21,6 +21,10 @@
 //! `TursoDriver::builder(path)` also opens an encrypted file ([`encryption`](TursoDriverBuilder::encryption))
 //! and a file in Turso's MVCC mode ([`mvcc`](TursoDriverBuilder::mvcc)).
 //!
+//! Feature `sync` adds [`TursoDriverBuilder::sync`], which makes the file a replica of a database on
+//! Turso Cloud, and `TursoDriver::sync`, whose handle pushes and pulls changes. It pulls in `tokio`
+//! (its `rt` and `time` features) for the engine's own timers, and `rustls` for TLS.
+//!
 //! The `turso` crate is a beta database engine, and this crate pins it to an exact pre-release.
 //!
 //! Features `json`, `uuid`, and `jiff` forward to the features of `kiseri` that add the matching
@@ -34,9 +38,13 @@ mod error;
 mod oneshot;
 mod scan;
 mod sync;
+#[cfg(feature = "sync")]
+mod turso_sync;
 mod worker;
 
 pub use driver::{TursoDriver, TursoDriverBuilder};
+#[cfg(feature = "sync")]
+pub use turso_sync::{DatabaseSyncStats, TursoSync};
 
 /// The dialect that compiles Turso's SQL, from `kiseri-sqlite`: `SqliteDialect::new(driver)` joins it
 /// to a [`TursoDriver`], and `SqliteDialect::compile_only()` compiles without one.

@@ -95,6 +95,7 @@ Run the suite for one driver, or all of them:
 ```sh
 just test-sqlite                                          # SQLite
 just test-turso                                           # Turso, in memory and on a file
+just test-turso-sync                                      # Turso sync, against a pinned local tursodb server
 just test-pg                                              # Postgres, needs DATABASE_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
 cargo test -p kiseri-turso --all-features --test conformance --test conformance_file
