@@ -37,6 +37,8 @@ let gryffindor = db
 - Transactions and savepoints through `Kiseri::transaction` and `Kiseri::start_transaction`. The isolation level and access mode are ignored, as in `kiseri-sqlite`. A transaction dropped before it ends is rolled back before the connection is used again. A commit after an interrupted write returns `Error::TransactionAborted`.
 - Cancellation: a query whose future or stream is dropped mid-flight is stopped with `Connection::interrupt` (`CancelQuery`, the default, and `KillSession`, which an embedded database treats the same), or left to finish (`IgnoreQuery`).
 - A refusal of a text with a second statement. Turso runs the first statement and drops the rest without an error, so the driver scans the text and fails with `Multiple statements provided`, as `kiseri-sqlite` does. The `begin ... end` body of a `create trigger` may hold `;`.
+- Encryption at rest: `TursoDriver::builder(path).encryption(cipher, hex_key)` creates and opens a file encrypted with one of Turso's eight ciphers (`aegis256`, `aes256gcm`, and the others). Every problem with the cipher or the key is an error from `build`, never from a later query, and neither the builder's `Debug` output nor an error repeats the key. Turso calls the feature experimental: the file header is not encrypted, the key cannot be rotated, and a plain file cannot be encrypted in place.
+- MVCC: `builder(path).mvcc(true)` switches the file to Turso's multi-version concurrency control, so connections can write at once with `begin concurrent`, sent as raw SQL. The mode stays in the file, and stock SQLite cannot read such a file. Two writers on the same row get `Error::Database` with the message `Write-write conflict`, and the loser's transaction is gone.
 
 ## Features
 

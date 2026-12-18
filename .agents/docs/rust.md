@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-16T21:54:27+07:00
+updated: 2026-12-18T12:13:22+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
@@ -80,6 +80,7 @@ Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
   - The engine returns no extended result code: `error::map_error` reads the kind from the message of a `Constraint` error and `code()` is `None`. `turso::Error` is not `#[non_exhaustive]` and gains variants between pre-releases, so its `match` keeps a wildcard arm. The pin is exact (`=0.9.0-pre.10`) because the public API has changed between pre-release numbers.
   - The engine drops everything after the first statement of a text. `scan::has_second_statement` refuses it before `prepare`; a trigger body is one statement (`create [temp] trigger ... begin ...; end`, `case ... end` counted inside), after SQLite's `sqlite3_complete`. A change to the scanner needs a case for quotes, comments, and a trigger in `scan.rs` and in `tests/turso_specifics.rs`.
   - An interrupted write inside a transaction rolls back that statement only and leaves the transaction open; the next `commit` fails with `unfinished write statement was abandoned`, and `commit_transaction` maps that message to `TransactionAborted`. An interrupt when no statement runs is a no-op. `Connection::is_autocommit` returns a `Result`; a connection that cannot answer counts as outside a transaction.
+  - Encryption and MVCC are builder options (`TursoDriverBuilder::encryption`, `mvcc`). The engine checks the cipher and the key at `build` (`aegis*` and `aes*gcm`, 32 or 64 hex digits), so every failure is an open error; a file with no page written yet opens with any key, so a test of a wrong key writes a table first. The key must never reach a log or an error: the builder's `Debug` is written by hand, and a test checks that errors repeat no key. `mvcc(true)` runs the pragma on the connection before the worker thread takes it and checks the answer; the mode is stored in the file (`m.db-log` appears) and stock `sqlite3` refuses such a file. `begin concurrent` is raw SQL on the driver's one connection; two writers need two connections from `turso` itself.
   - Statements are prepared per call (`prepare`), not cached: the 113-case run that chose this design used `prepare`.
 - `turso` stays at an exact version with `default-features = false`: its default build fails on Rust 1.100 and installs a `mimalloc` global allocator into the user's binary.
 - The binary `kiseri` and the library `kiseri` share a name, so the bin target sets `doc = false`; otherwise `cargo doc` writes both to `target/doc/kiseri/` and fails at random.

@@ -8,8 +8,7 @@
 //!
 //! ```no_run
 //! use kiseri::Kiseri;
-//! use kiseri_turso::SqliteDialect;
-//! use kiseri_turso::TursoDriver;
+//! use kiseri_turso::{SqliteDialect, TursoDriver};
 //!
 //! # async fn run() -> kiseri::Result<()> {
 //! let driver = TursoDriver::in_memory().await?;
@@ -18,6 +17,9 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! `TursoDriver::builder(path)` also opens an encrypted file ([`encryption`](TursoDriverBuilder::encryption))
+//! and a file in Turso's MVCC mode ([`mvcc`](TursoDriverBuilder::mvcc)).
 //!
 //! The `turso` crate is a beta database engine, and this crate pins it to an exact pre-release.
 //!

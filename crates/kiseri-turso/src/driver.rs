@@ -104,6 +104,8 @@ impl TursoDriver {
     pub fn builder(path: impl AsRef<Path>) -> TursoDriverBuilder {
         TursoDriverBuilder {
             path: path.as_ref().to_path_buf(),
+            encryption: None,
+            mvcc: false,
         }
     }
 
@@ -117,8 +119,7 @@ impl TursoDriver {
         self
     }
 
-    fn from_database(database: turso::Database) -> Result<Self> {
-        let connection = database.connect().map_err(map_error)?;
+    fn from_parts(database: turso::Database, connection: turso::Connection) -> Result<Self> {
         let interrupt = connection.clone();
         let (commands, receiver) = mpsc::channel::<Command>();
         let worker_gone = Arc::new(AtomicBool::new(false));
@@ -155,12 +156,50 @@ impl TursoDriver {
 /// Builds a [`TursoDriver`].
 ///
 /// Since v0.2.0.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TursoDriverBuilder {
     path: PathBuf,
+    encryption: Option<(String, String)>,
+    mvcc: bool,
 }
 
 impl TursoDriverBuilder {
+    /// Encrypts the database file at rest with `cipher`, keyed by `hex_key`.
+    ///
+    /// The ciphers are `aegis128l`, `aegis128x2`, `aegis128x4`, `aegis256`, `aegis256x2`,
+    /// `aegis256x4`, `aes128gcm`, and `aes256gcm`; a 128-bit cipher takes a key of 32 hex digits and a
+    /// 256-bit cipher one of 64. The cipher stays a string, and the engine checks it, so a cipher Turso
+    /// adds needs no release here. Every problem (an unknown cipher, a key of the wrong length or not
+    /// hex, a key that does not open the file, a file written with another cipher) is an error from
+    /// [`build`](Self::build), never from a later query.
+    ///
+    /// Turso calls encryption experimental: the file header is not encrypted, a key cannot be
+    /// rotated, and a plain database cannot be encrypted in place, so create the file encrypted. Turso
+    /// does not store the key, so keep it elsewhere. The builder's `Debug` output leaves the key out,
+    /// and no error of this crate carries it.
+    ///
+    /// Since v0.2.0.
+    pub fn encryption(mut self, cipher: impl Into<String>, hex_key: impl Into<String>) -> Self {
+        self.encryption = Some((cipher.into(), hex_key.into()));
+        self
+    }
+
+    /// Opens the file with Turso's multi-version concurrency control when `enabled`
+    /// (`pragma journal_mode = 'mvcc'`), so connections can write at the same time with
+    /// `begin concurrent`, which you send as raw SQL; `kiseri` begins its own transactions with a
+    /// plain `begin`.
+    ///
+    /// The mode is stored in the file: it stays MVCC when reopened without this option, and no stock
+    /// SQLite can read it. Two concurrent writers that touch the same row get an `Error::Database`
+    /// of kind `Other` with the message `Write-write conflict`, and the losing transaction is gone.
+    /// Without this option a `begin concurrent` fails.
+    ///
+    /// Since v0.2.0.
+    pub fn mvcc(mut self, enabled: bool) -> Self {
+        self.mvcc = enabled;
+        self
+    }
+
     /// Opens the database and starts the driver's worker thread. The engine needs no runtime to open
     /// a file.
     ///
@@ -172,8 +211,37 @@ impl TursoDriverBuilder {
                 "the database path is not valid UTF-8",
             )))
         })?;
-        let database = turso::Builder::new_local(path).build().await.map_err(map_error)?;
-        TursoDriver::from_database(database)
+        let mut builder = turso::Builder::new_local(path);
+        if let Some((cipher, hexkey)) = self.encryption {
+            builder = builder
+                .experimental_encryption(true)
+                .with_encryption(turso::EncryptionOpts { cipher, hexkey });
+        }
+        let database = builder.build().await.map_err(map_error)?;
+        let connection = database.connect().map_err(map_error)?;
+        if self.mvcc {
+            let rows = connection
+                .pragma_update("journal_mode", "'mvcc'")
+                .await
+                .map_err(map_error)?;
+            let mode = rows.first().and_then(|row| row.get_value(0).ok());
+            if !matches!(mode, Some(turso::Value::Text(mode)) if mode.eq_ignore_ascii_case("mvcc")) {
+                return Err(Error::Driver(Arc::new(std::io::Error::other(
+                    "Turso did not switch the database to MVCC",
+                ))));
+            }
+        }
+        TursoDriver::from_parts(database, connection)
+    }
+}
+
+impl fmt::Debug for TursoDriverBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TursoDriverBuilder")
+            .field("path", &self.path)
+            .field("cipher", &self.encryption.as_ref().map(|(cipher, _)| cipher))
+            .field("mvcc", &self.mvcc)
+            .finish()
     }
 }
 

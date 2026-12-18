@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T11:45:00+07:00
+updated: 2026-12-18T12:13:18+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -17,8 +17,8 @@ phases:
       note: TursoDriver (open and in_memory are async, builder with build only) on turso =0.9.0-pre.10; 113 of 113 cases on memory and on a file; K113 and K114; the MSRV stays 1.89 (roaring 0.11.3), so T10 stays in Phase 9
     - id: 4
       title: Turso encryption and MVCC
-      status: pending
-      note: —
+      status: done
+      note: encryption(cipher, hex_key) and mvcc(bool) on the builder; all eight ciphers round trip, bad keys fail at build, two connections write under MVCC and a clash is kind Other (K115)
     - id: 5
       title: Turso sync
       status: pending
