@@ -13,7 +13,7 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)` at
 | --- | --- | --- | --- |
 | SQLite | `kiseri-sqlite` | `rusqlite`, dengan SQLite yang dibundel | Jalan |
 | Postgres | `kiseri-postgres` | `tokio-postgres`, di tokio atau smol atau runtime milikmu | Jalan |
-| Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan untuk v0.2.0: belum ada API |
+| Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan untuk v0.2.0: sudah ditulis, belum dipublikasikan |
 | Turso Cloud (jarak jauh) | `kiseri-libsql` | `libsql` | Direncanakan untuk v0.2.0: belum ada API |
 
 ## Di bagian ini

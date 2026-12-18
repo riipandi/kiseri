@@ -1,0 +1,186 @@
+//! What belongs to the remote libSQL driver alone: the pool, the timeouts, a stream the server
+//! forgets, and the checks that need no server. The tests that need one run against the server of
+//! `just test-libsql` and are ignored by default.
+
+mod common;
+
+use std::time::{Duration, Instant};
+
+use kiseri::Error;
+use kiseri::driver::{DatabaseConnection, Driver};
+use kiseri_libsql::LibsqlDriver;
+
+use common::{Namespace, builder, raw, seeded, seeded_with};
+
+const NEEDS_SERVER: &str = "needs the libsql server of `just test-libsql`";
+
+async fn count(connection: &mut dyn DatabaseConnection, sql: &'static str) -> i64 {
+    let result = connection.execute_query(&raw(sql)).await.unwrap();
+    result.rows[0].get::<i64>("n").unwrap()
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_connection_idle_past_the_servers_limit_still_works() {
+    let _ = NEEDS_SERVER;
+    let fixture = seeded().await;
+    // A read leaves a baton on the stream, which the server forgets after 10 seconds.
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    assert_eq!(count(connection.as_mut(), "select count(*) as n from house").await, 4);
+    fixture.driver.release_connection(connection).await.unwrap();
+
+    tokio::time::sleep(Duration::from_secs(11)).await;
+
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    assert_eq!(count(connection.as_mut(), "select count(*) as n from house").await, 4);
+    fixture.driver.release_connection(connection).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_stream_the_server_expired_fails_and_the_connection_is_not_reused() {
+    let fixture = seeded().await;
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    assert_eq!(count(connection.as_mut(), "select count(*) as n from house").await, 4);
+    // The caller keeps the connection past the server's limit, so no reset runs.
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    let error = connection
+        .execute_query(&raw("select count(*) as n from house"))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::Driver(_)), "{error:?}");
+    fixture.driver.release_connection(connection).await.unwrap();
+
+    // The pool gave the broken connection up and opens a fresh one.
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    assert_eq!(count(connection.as_mut(), "select count(*) as n from house").await, 4);
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_transaction_the_server_ended_is_aborted() {
+    let fixture = seeded().await;
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    connection.begin_transaction(Default::default()).await.unwrap();
+    connection
+        .execute_query(&raw("insert into house (id, name) values (100, 'Beauxbatons')"))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    let error = connection.commit_transaction().await.unwrap_err();
+    assert!(matches!(error, Error::TransactionAborted), "{error:?}");
+    fixture.driver.release_connection(connection).await.unwrap();
+
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    assert_eq!(
+        count(connection.as_mut(), "select count(*) as n from house where id = 100").await,
+        0
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_busy_pool_fails_the_waiting_caller_with_connection_busy() {
+    let fixture = seeded_with(|builder| builder.max_size(2).wait_timeout(Duration::from_millis(300))).await;
+    let first = fixture.driver.acquire_connection().await.unwrap();
+    let second = fixture.driver.acquire_connection().await.unwrap();
+    let started = Instant::now();
+    let third = fixture.driver.acquire_connection().await;
+    assert!(matches!(third, Err(Error::ConnectionBusy)));
+    assert!(started.elapsed() >= Duration::from_millis(250));
+    // A freed connection serves the next caller.
+    fixture.driver.release_connection(first).await.unwrap();
+    let again = fixture.driver.acquire_connection().await.unwrap();
+    fixture.driver.release_connection(again).await.unwrap();
+    fixture.driver.release_connection(second).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_request_past_its_timeout_fails_and_the_pool_recovers() {
+    let fixture = seeded_with(|builder| builder.request_timeout(Duration::from_millis(500))).await;
+    let started = Instant::now();
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    let error = connection
+        .execute_query(&raw(
+            "with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) as n from c",
+        ))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::Driver(_)), "{error:?}");
+    assert!(error.to_string().contains("did not finish within"), "{error}");
+    assert!(started.elapsed() < Duration::from_secs(5));
+
+    fixture.driver.release_connection(connection).await.unwrap();
+    let rows = fixture.db.select_from("house").select_all().execute().await.unwrap();
+    assert_eq!(rows.len(), 4);
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_server_that_cannot_be_reached_fails_the_first_request_without_echoing_the_token() {
+    let token = "a-token-nobody-should-see";
+    let driver = LibsqlDriver::connect("http://127.0.0.1:1", token).await.unwrap();
+    let mut connection = driver.acquire_connection().await.unwrap();
+    let error = connection.execute_query(&raw("select 1")).await.unwrap_err();
+    assert!(matches!(error, Error::Driver(_)), "{error:?}");
+    assert!(!format!("{error:?} {error}").contains(token));
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_text_with_a_second_statement_is_refused_and_the_connection_stays() {
+    let fixture = seeded().await;
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    let error = connection
+        .execute_query(&raw("select 1 as n; select 2 as n"))
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Multiple statements"), "{error}");
+    assert_eq!(count(connection.as_mut(), "select count(*) as n from house").await, 4);
+}
+
+#[tokio::test]
+async fn the_builders_debug_output_leaves_the_token_and_the_url_out() {
+    let text = format!(
+        "{:?}",
+        LibsqlDriver::builder("http://secret-host.example:8080").auth_token("secret-token")
+    );
+    assert!(!text.contains("secret"), "{text}");
+}
+
+#[tokio::test]
+async fn a_url_that_needs_tls_is_refused_with_the_way_out() {
+    for url in ["https://hogwarts.example", "libsql://hogwarts.example"] {
+        let error = LibsqlDriver::connect(url, "token").await.unwrap_err();
+        assert!(error.to_string().contains("with_database"), "{error}");
+        assert!(!error.to_string().contains("token"));
+    }
+}
+
+#[tokio::test]
+async fn a_pool_of_zero_is_refused() {
+    let error = LibsqlDriver::builder("http://127.0.0.1:8080")
+        .max_size(0)
+        .build()
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("max_size"), "{error}");
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_namespace_isolates_its_tables() {
+    let (first, second) = (Namespace::create(), Namespace::create());
+    let a = builder(&first.0).await.build().await.unwrap();
+    let b = builder(&second.0).await.build().await.unwrap();
+    let mut connection = a.acquire_connection().await.unwrap();
+    connection
+        .execute_query(&raw("create table owl (id integer)"))
+        .await
+        .unwrap();
+    a.release_connection(connection).await.unwrap();
+    let mut connection = b.acquire_connection().await.unwrap();
+    let error = connection.execute_query(&raw("select * from owl")).await.unwrap_err();
+    assert!(matches!(error, Error::Database(_)), "{error:?}");
+}

@@ -171,6 +171,11 @@ test-turso-sync *args: kache
     done
     KISERI_TURSO_SYNC_URL="http://127.0.0.1:$port" cargo test -p kiseri-turso --features sync --test sync {{ args }} -- --include-ignored
 
+[doc('libSQL integration tests against the libsql-server of `just compose-up` (namespaces enabled)')]
+[group('quality')]
+test-libsql *args: kache
+    cargo test -p kiseri-libsql --all-features {{ args }} -- --include-ignored
+
 [doc('Postgres integration tests against DATABASE_URL (see .env.example); the conformance suite runs on tokio and on smol')]
 [group('quality')]
 test-pg *args: kache

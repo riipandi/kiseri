@@ -30,6 +30,8 @@ just test-pg
 
 `just compose-cleanup` stops it and deletes its data.
 
+`just test-libsql` runs the libSQL suite against the `libsql` service of the same file (namespaces are on, so each case gets its own database).
+
 SQLite and Turso are embedded, so `just test`, `just test-sqlite`, and `just test-turso` need nothing else.
 
 ### The website
@@ -96,6 +98,7 @@ Run the suite for one driver, or all of them:
 just test-sqlite                                          # SQLite
 just test-turso                                           # Turso, in memory and on a file
 just test-turso-sync                                      # Turso sync, against a pinned local tursodb server
+just test-libsql                                          # libSQL, needs `just compose-up`
 just test-pg                                              # Postgres, needs DATABASE_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
 cargo test -p kiseri-turso --all-features --test conformance --test conformance_file

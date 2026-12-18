@@ -6,13 +6,13 @@ description: "The planned libSQL support in Kiseri: what it will be, and where i
 # libSQL (planned)
 
 :::warning Planned for v0.2.0
-No crate API exists yet, so nothing here can be used.
+The driver is written and tested in the repository, but the crate is not published, so you cannot add it from crates.io yet.
 :::
 
-Remote Turso Cloud databases, through the crate `kiseri-libsql` on `libsql`. Like Turso, it will take the SQLite dialect from `kiseri-sqlite` with `default-features = false` and add a driver for the `libsql` client.
+Remote libSQL databases (a `libsql-server` or Turso Cloud), through the crate `kiseri-libsql` on `libsql`. It takes the SQLite dialect from `kiseri-sqlite` without its driver and adds a driver for the `libsql` client.
 
 ## Supported versions
 
-No minimum is set, and nothing is tested. `kiseri-libsql` does not depend on `libsql` yet, and no server version is required or checked for a remote Turso Cloud database. The versions will be stated here, and in the [table of supported versions](/guide/limitations#supported-database-versions), when the driver has an API.
+No minimum is set. `kiseri-libsql` depends on `libsql` at the exact version `0.10.0`, and the driver is tested against that version and a recent `libsql-server` only. No server version is required or checked. The versions will be stated here, and in the [table of supported versions](/guide/limitations#supported-database-versions), when the crate is published.
 
 Until then, [Limitations](/guide/limitations) lists what this means for you. If you need a driver for another database or client library now, [Building your driver](/guide/drivers/building) shows how to write one.

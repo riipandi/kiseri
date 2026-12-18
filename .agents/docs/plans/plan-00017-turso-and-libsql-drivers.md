@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T16:00:00+07:00
+updated: 2026-12-18T18:00:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -25,8 +25,8 @@ phases:
       note: feature `sync` (turso/sync + turso/tls-ring, tokio rt+time); builder sync(remote_url, auth_token) and driver.sync() -> TursoSync with push, pull, checkpoint, stats on a thread of its own with a current-thread runtime (the engine panics outside tokio); `just test-turso-sync` runs a pinned, checksum-verified tursodb v0.9.0-pre.9 (no pre.10 release); K116; pull_timeout bounds pull (30 s)
     - id: 6
       title: The libSQL driver
-      status: pending
-      note: —
+      status: done
+      note: LibsqlDriver (connect, builder, with_database), own tokio pool, idle reset, STREAM_EXPIRED discards; 113 of 113 cases on libsql-server namespaces; K117 and K118; T13 and T14
     - id: 7
       title: The libSQL migration lock
       status: pending
@@ -94,6 +94,8 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 | T10 | MSRV | Raised to 1.90 (`roaring` 0.11.5, a `turso` dependency, needs it; Turso declares none). |
 | T11 | Turso features beyond the driver | MVCC as a builder option; no `experimental_*` switches (attach, materialized views, vacuum, FTS stay off). |
 | T12 | Sync TLS backend | `tls-ring` only. |
+| T13 | `libsql` advisory (2026-12-18) | `deny.toml` ignores RUSTSEC-2026-0258 (`h2` 0.3.27 through `libsql` 0.10.0 and `hyper` 0.14, low severity, patched only in `h2` 0.4.16); Phase 12 reviews it, and it goes when `libsql` moves to `hyper` 1. |
+| T14 | `libsql` connector (2026-12-18) | One new direct dependency, `hyper` 0.14 with `client` and `tcp`, for the plain-HTTP connector; `tokio` with `rt`, `sync`, and `time`; the user brings the TLS connector (as built into the `libsql::Database` passed to `LibsqlDriver::with_database`, because the closure first picked cannot name `libsql`'s private `Remote` type). |
 
 ## Open picks (all accepted as recommended, 2026-12-18)
 

@@ -37,7 +37,7 @@ Library dibagi menurut tugasnya, dan setiap crate ada di crates.io.
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, dan `seeds!`, di-re-export oleh `kiseri` lewat feature `macros` |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
-`kiseri-turso` dan `kiseri-libsql` ada di repositori, dan baru `kiseri-turso` yang punya API. Namanya sudah dicadangkan di crates.io pada 0.0.0 dan tidak mendapat 0.1.0; drivernya hadir di v0.2.0 (lihat [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` dan `kiseri-libsql` ada di repositori, dengan driver yang sudah ditulis dan diuji. Namanya sudah dicadangkan di crates.io pada 0.0.0 dan tidak mendapat 0.1.0; drivernya hadir di v0.2.0 (lihat [roadmap](/guide/roadmap#database-support)).
 
 ## Menambahkan library {#add-the-library}
 
