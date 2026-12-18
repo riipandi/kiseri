@@ -91,7 +91,7 @@ Di tempat driver berbeda dengan sengaja, perbedaannya adalah field `Profile` yan
 | `aborts_after_error` | Statement yang gagal membuat transaksi tidak bisa dipakai sampai rollback, dan commit mengembalikan `TransactionAborted` |
 | `temp_tables` | Driver bisa membuat tabel `temp`, yang hidup dan mati bersama koneksi yang membuatnya. Tanpa ini, case yang mengunci satu koneksi memakai tabel biasa, yang terlihat oleh semua koneksi |
 | `ignore_query_finishes` | Di bawah `CancelStrategy::IgnoreQuery`, statement yang di-drop tetap berjalan sampai selesai dan commit. Tanpa ini, database membatalkan statement saat pemanggilnya pergi, dan case meng-assert bahwa perubahannya tidak pernah masuk |
-| `migration_lock` | Dua migrator pada satu database berjalan bergantian, sehingga setiap migrasi berjalan sekali dan keduanya selesai (SQLite lewat koneksi tunggalnya, Postgres lewat advisory lock). Tanpa ini, case hanya meng-assert bahwa satu migrator selesai dan tidak ada migrasi yang tercatat dua kali |
+| `migration_lock` | Dua migrator pada satu database berjalan bergantian, sehingga setiap migrasi berjalan sekali dan keduanya selesai (SQLite lewat koneksi tunggalnya, Postgres lewat advisory lock). Tanpa ini, case hanya meng-assert bahwa setidaknya satu migrator selesai dan tidak ada migrasi yang tercatat dua kali |
 | `endless_number`, `slow_number` | Teks dialect: scalar subquery yang tidak pernah kembali, dan yang kembali setelah sejenak. Case pembatalan memakainya |
 
 Perbedaan yang tidak punya field di sini adalah pertanyaan untuk suite, bukan alasan untuk melewati sebuah case.

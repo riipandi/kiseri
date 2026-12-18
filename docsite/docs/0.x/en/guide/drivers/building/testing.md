@@ -91,7 +91,7 @@ Where drivers differ on purpose, the difference is a field of `Profile` that a c
 | `aborts_after_error` | A failed statement leaves the transaction unusable until a rollback, and a commit returns `TransactionAborted` |
 | `temp_tables` | The driver can create a `temp` table, which lives and dies with the connection that made it. Without it, the case that pins a connection uses a regular table, which every connection sees |
 | `ignore_query_finishes` | Under `CancelStrategy::IgnoreQuery` a dropped statement keeps running to its end and commits. Without it, the database cancels the statement when its caller goes away, and the case asserts that the change never lands |
-| `migration_lock` | Two migrators on one database serialize, so each migration runs once and both finish (SQLite through its single connection, Postgres through the advisory lock). Without it, the case asserts only that one migrator finishes and no migration is recorded twice |
+| `migration_lock` | Two migrators on one database serialize, so each migration runs once and both finish (SQLite through its single connection, Postgres through the advisory lock). Without it, the case asserts only that at least one migrator finishes and no migration is recorded twice |
 | `endless_number`, `slow_number` | Dialect text: a scalar subquery that never returns, and one that returns after a moment. The cancellation cases use them |
 
 A difference that has no field here is a question for the suite, not a reason to skip a case.
