@@ -135,5 +135,5 @@ Nama struct adalah nama tabel dalam Pascal case (`wizard_house` menjadi `WizardH
 ### Batasan
 
 - Tabel di bawah alias tidak bisa dijangkau lewat struct-nya: lihat [Typed query](/guide/typed-queries#strings-still-work).
-- Hanya SQLite dan Postgres yang dipetakan. Turso dan libSQL menunggu driver-nya.
+- Hanya type SQLite dan Postgres yang dipetakan. Database Turso atau libSQL dibaca sebagai SQLite.
 - Ia menulis struct. Ia tidak menulis migration dan tidak membandingkan struct dengan database.

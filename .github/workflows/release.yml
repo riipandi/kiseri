@@ -120,9 +120,9 @@ jobs:
       - name: Build
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            cargo zigbuild -p kiseri-cli --profile dist --locked --target "$TARGET.2.17"
+            cargo zigbuild -p kiseri-cli --features turso,libsql --profile dist --locked --target "$TARGET.2.17"
           else
-            cargo build -p kiseri-cli --profile dist --locked --target "$TARGET"
+            cargo build -p kiseri-cli --features turso,libsql --profile dist --locked --target "$TARGET"
           fi
           [ "$("target/$TARGET/dist/kiseri" --version)" = "kiseri $VERSION" ]
 

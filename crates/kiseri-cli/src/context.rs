@@ -12,7 +12,7 @@ use crate::dotenv;
 use crate::error::CliError;
 use crate::runner;
 use crate::session::Session;
-use crate::url::{Target, mask_url};
+use crate::url::{Target, Token, mask_url};
 
 const CONFIG_FILE: &str = "kiseri.toml";
 const ENV_FILE: &str = ".env";
@@ -20,6 +20,8 @@ const DEFAULT_MIGRATIONS_DIR: &str = "migrations";
 const DEFAULT_SEEDS_DIR: &str = "seeds";
 const DEFAULT_SCHEMA_OUTPUT: &str = "src/schema.rs";
 const DEFAULT_TABLE: &str = "kiseri_migration";
+/// The variable a libSQL auth token comes from when the URL has none (the Turso CLI's name).
+const TOKEN_VARIABLE: &str = "TURSO_AUTH_TOKEN";
 
 /// Everything a command needs to know about where it runs: the working directory, the config file
 /// and its settings, the `.env` beside it, and how to find the database. Build it with
@@ -292,9 +294,12 @@ impl Context {
     /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
     /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
     /// the environment. The scheme picks the driver (`postgres://`, `postgresql://`,
-    /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`); a relative SQLite path resolves
-    /// against the config directory. A driver this build compiled out fails and names its Cargo
-    /// feature. Nothing printed from here shows a password.
+    /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
+    /// `turso::memory:`, `http://`, `https://`, `libsql://`); a relative SQLite or Turso path
+    /// resolves against the config directory. A libSQL URL takes its auth token from the
+    /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`. A
+    /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
+    /// shows a password or a token.
     ///
     /// Since v0.1.0.
     pub fn connect(&self) -> Result<Kiseri, CliError> {
@@ -307,7 +312,18 @@ impl Context {
             Target::Postgres(url) => open_postgres(&url),
             Target::SqliteMemory => open_sqlite(None),
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
+            Target::TursoMemory => open_turso(None),
+            Target::TursoFile(path) => open_turso(Some(&path)),
+            Target::Libsql { url, token } => open_libsql(&url, self.libsql_token(token.as_ref())),
         }
+    }
+
+    /// The auth token of a libSQL URL: the one in the URL, else `TURSO_AUTH_TOKEN`. An empty one is none.
+    fn libsql_token<'a>(&'a self, from_url: Option<&'a Token>) -> Option<&'a str> {
+        from_url
+            .map(Token::expose)
+            .or_else(|| self.env.get(TOKEN_VARIABLE))
+            .filter(|token| !token.is_empty())
     }
 
     pub(crate) fn target(&self) -> Result<Target, CliError> {
@@ -394,7 +410,84 @@ fn open_sqlite(_: Option<&Path>) -> Result<Session, CliError> {
     Err(missing_driver("SQLite", "sqlite"))
 }
 
-#[cfg(any(not(feature = "postgres"), not(feature = "sqlite")))]
+/// Builds a driver on a runtime of its own on another thread. The one that runs the command is
+/// already running, and a runtime cannot start inside another; the finished driver does not depend
+/// on the runtime that built it.
+#[cfg(any(feature = "turso", feature = "libsql"))]
+fn built_off_runtime<F, Fut, T>(build: F) -> Result<T, CliError>
+where
+    F: FnOnce() -> Fut + Send,
+    Fut: std::future::Future<Output = kiseri::Result<T>>,
+    T: Send,
+{
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|error| CliError::io("cannot start the async runtime", error))?;
+                Ok(runtime.block_on(build())?)
+            })
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })
+}
+
+#[cfg(feature = "turso")]
+fn open_turso(path: Option<&Path>) -> Result<Session, CliError> {
+    use kiseri_turso::{SqliteDialect, TursoDriver};
+    let driver = built_off_runtime(|| async {
+        match path {
+            Some(path) => TursoDriver::open(path).await,
+            None => TursoDriver::in_memory().await,
+        }
+    })?;
+    Ok(Session::new(SqliteDialect::new(driver), crate::session::Engine::Sqlite))
+}
+
+#[cfg(not(feature = "turso"))]
+fn open_turso(_: Option<&Path>) -> Result<Session, CliError> {
+    Err(missing_driver("Turso", "turso"))
+}
+
+/// Opens a libSQL server. Only `http://` works: `libsql://` and `https://` need a TLS connector,
+/// which this build does not carry, so they are refused before anything connects.
+#[cfg(feature = "libsql")]
+fn open_libsql(url: &str, token: Option<&str>) -> Result<Session, CliError> {
+    use std::io::Write as _;
+
+    use kiseri_libsql::{LibsqlDialect, LibsqlDriver};
+
+    use crate::url::LibsqlAddress;
+    let address = LibsqlAddress::parse(url);
+    if address.tls {
+        return Err(CliError::config(
+            "`libsql://` and `https://` URLs need TLS, which this build of kiseri-cli does not carry yet; use an `http://` URL, such as a local `sqld` or a proxy in front of the database",
+        ));
+    }
+    if token.is_some() && !address.is_local() {
+        let _ = writeln!(
+            io::stderr(),
+            "warning: the auth token travels in clear text to {}, because the URL is `http://`",
+            address.host
+        );
+    }
+    let driver = built_off_runtime(|| LibsqlDriver::builder(url).auth_token(token.unwrap_or_default()).build())?;
+    Ok(Session::new(LibsqlDialect::new(driver), crate::session::Engine::Sqlite))
+}
+
+#[cfg(not(feature = "libsql"))]
+fn open_libsql(_: &str, _: Option<&str>) -> Result<Session, CliError> {
+    Err(missing_driver("libSQL", "libsql"))
+}
+
+#[cfg(any(
+    not(feature = "postgres"),
+    not(feature = "sqlite"),
+    not(feature = "turso"),
+    not(feature = "libsql")
+))]
 fn missing_driver(name: &str, feature: &str) -> CliError {
     CliError::config(format!(
         "this URL needs the {name} driver, which this build leaves out; enable the `{feature}` feature of kiseri-cli"

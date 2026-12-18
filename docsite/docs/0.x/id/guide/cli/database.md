@@ -23,7 +23,7 @@ created database /home/harry/hogwarts/hogwarts.db
 dropped database /home/harry/hogwarts/hogwarts.db
 ```
 
-`database:create` dan `database:drop` sama-sama menolak `sqlite::memory:`, yang hanya hidup di dalam satu process yang berjalan.
+`database:create` dan `database:drop` sama-sama menolak `sqlite::memory:` dan `turso::memory:`, yang hanya hidup di dalam satu process yang berjalan. File Turso bekerja seperti file SQLite, dan `database:drop` juga menghapus file `-log`-nya. Ketiga perintah menolak URL libSQL sebelum bertanya atau terhubung, karena server membuat dan menghapus database-nya sendiri: pakai `turso db create` dan `turso db destroy` di Turso Cloud, atau panggilan namespace di API admin `sqld`.
 
 ## database:reset {#databasereset}
 
@@ -31,9 +31,9 @@ dropped database /home/harry/hogwarts/hogwarts.db
 
 ## Konfirmasi pada perintah destruktif {#the-confirmation-on-destructive-commands}
 
-`migration:reset`, `migration:fresh`, `database:drop`, dan `database:reset` berhenti dan bertanya sebelum berjalan terhadap server Postgres jarak jauh. Database dianggap lokal, dan tidak butuh konfirmasi, kalau ia file SQLite atau `sqlite::memory:`, atau URL Postgres yang hanya bisa menjangkau mesin ini: setiap host (di URL dan di parameter `host=` apa pun) adalah `localhost`, alamat di `127.0.0.0/8`, `::1`, direktori Unix socket, atau tidak ada, dan setiap `hostaddr=` adalah alamat loopback. `kiseri` membaca URL seperti driver membacanya, dan URL yang tidak bisa ia baca dengan cara yang sama (`@` setelah kredensial, host yang cacat) dianggap jarak jauh.
+`migration:reset`, `migration:fresh`, `database:drop`, dan `database:reset` berhenti dan bertanya sebelum berjalan terhadap server Postgres atau libSQL jarak jauh. Database dianggap lokal, dan tidak butuh konfirmasi, kalau ia file SQLite atau Turso atau database in-memory, URL libSQL yang host-nya `localhost` atau alamat loopback, atau URL Postgres yang hanya bisa menjangkau mesin ini: setiap host (di URL dan di parameter `host=` apa pun) adalah `localhost`, alamat di `127.0.0.0/8`, `::1`, direktori Unix socket, atau tidak ada, dan setiap `hostaddr=` adalah alamat loopback. `kiseri` membaca URL seperti driver membacanya, dan URL yang tidak bisa ia baca dengan cara yang sama (`@` setelah kredensial, host yang cacat) dianggap jarak jauh.
 
-Terhadap host lain, perintah mencetak host dan database lalu menunggumu mengetik nama database. Nama yang tidak cocok tidak mengubah apa pun:
+Terhadap host lain, perintah mencetak host dan database lalu menunggumu mengetik nama database (untuk server libSQL, host-nya). Nama yang tidak cocok tidak mengubah apa pun:
 
 ```text
 About to drop the database `hogwarts` on db.example.com.

@@ -68,12 +68,14 @@ async fn main() -> ExitCode {
 
 ## Cargo features
 
-`kiseri-cli` has two features, both on by default:
+`kiseri-cli` has four features. `postgres` and `sqlite` are on by default; `turso` and `libsql` are off:
 
 | Feature | Adds |
 | --- | --- |
 | `postgres` | The Postgres driver, and the `postgres://` and `postgresql://` URLs |
 | `sqlite` | The SQLite driver, and the `sqlite:` URLs |
+| `turso` | The Turso driver, and the `turso:` URLs |
+| `libsql` | The libSQL driver, and the `http://` URLs of a libSQL server |
 
 A build with one feature left out does not compile that driver, and a URL for it fails naming the feature:
 
@@ -81,4 +83,4 @@ A build with one feature left out does not compile that driver, and a URL for it
 error: this URL needs the SQLite driver, which this build leaves out; enable the `sqlite` feature of kiseri-cli
 ```
 
-To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has both.
+To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has all four.

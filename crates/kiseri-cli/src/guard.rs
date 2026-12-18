@@ -3,11 +3,11 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 
 use crate::error::CliError;
-use crate::url::{PostgresAddress, Target};
+use crate::url::{LibsqlAddress, PostgresAddress, Target};
 
-/// Lets `action` run against `target`: at once for a local database (a SQLite file, memory, a
-/// Unix socket, `localhost`, `127.0.0.1`, `::1`) or with `force`; otherwise the user must type the
-/// database name. A stdin that is not a terminal cannot answer, so without `force` it fails
+/// Lets `action` run against `target`: at once for a local database (a SQLite or Turso file, memory,
+/// a Unix socket, `localhost`, `127.0.0.1`, `::1`) or with `force`; otherwise the user must type the
+/// database name (for a libSQL server, its host). A stdin that is not a terminal cannot answer, so without `force` it fails
 /// before the command connects.
 pub(crate) fn confirm(target: &Target, action: &str, force: bool) -> Result<(), CliError> {
     let stdin = io::stdin();
@@ -23,20 +23,36 @@ fn confirm_with(
     input: &mut impl BufRead,
     output: &mut impl Write,
 ) -> Result<(), CliError> {
-    let Target::Postgres(url) = target else {
-        return Ok(());
+    let (host, database, local) = match target {
+        Target::Postgres(url) => {
+            let address = PostgresAddress::parse(url);
+            (address.host_label(), address.database.clone(), address.is_local())
+        }
+        // A libSQL URL names a server, not a database, so the host is what the user types.
+        Target::Libsql { url, .. } => {
+            let address = LibsqlAddress::parse(url);
+            let host = if address.host.is_empty() {
+                "an address Kiseri cannot read".to_owned()
+            } else {
+                address.host.clone()
+            };
+            (
+                host,
+                Some(address.host.clone()).filter(|host| !host.is_empty()),
+                address.is_local(),
+            )
+        }
+        _ => return Ok(()),
     };
-    let address = PostgresAddress::parse(url);
-    if force || address.is_local() {
+    if force || local {
         return Ok(());
     }
-    let host = address.host_label();
     if !interactive {
         return Err(CliError::Refused(format!(
             "refusing to {action} on {host} without --force: the database is not local and there is no terminal to confirm on"
         )));
     }
-    let Some(database) = address.database else {
+    let Some(database) = database else {
         return Err(CliError::Refused(format!(
             "refusing to {action} on {host}: the URL names no database to confirm; pass --force"
         )));
@@ -76,6 +92,8 @@ mod tests {
         for target in [
             Target::SqliteMemory,
             Target::SqliteFile("/tmp/hogwarts.db".into()),
+            Target::TursoMemory,
+            Target::TursoFile("/tmp/hogwarts.db".into()),
             Target::Postgres("postgres://harry@localhost/hogwarts".to_owned()),
             Target::Postgres("postgres://harry@127.0.0.1/hogwarts".to_owned()),
             Target::Postgres("postgres://harry@[::1]/hogwarts".to_owned()),
@@ -92,6 +110,29 @@ mod tests {
         let message = result.unwrap_err().to_string();
         assert!(message.contains("--force") && message.contains("db.example.com"), "{message}");
         assert!(!message.contains("horcrux") && shown.is_empty());
+    }
+
+    #[test]
+    fn a_libsql_server_is_confirmed_by_its_host_and_never_shows_a_token() {
+        let local = Target::Libsql {
+            url: "http://127.0.0.1:8080".to_owned(),
+            token: None,
+        };
+        assert!(ask(&local, false, false, "").0.is_ok());
+        let remote = Target::Libsql {
+            url: "http://sqld.hogwarts.example.com:8080".to_owned(),
+            token: Some(crate::url::Token::from("Horcrux")),
+        };
+        let (result, _) = ask(&remote, false, false, "");
+        let message = result.unwrap_err().to_string();
+        assert!(
+            message.contains("sqld.hogwarts.example.com") && message.contains("--force"),
+            "{message}"
+        );
+        let (result, shown) = ask(&remote, false, true, "sqld.hogwarts.example.com\n");
+        assert!(result.is_ok() && !shown.contains("Horcrux"), "{shown}");
+        assert!(ask(&remote, false, true, "azkaban\n").0.is_err());
+        assert!(ask(&remote, true, false, "").0.is_ok());
     }
 
     #[test]

@@ -90,11 +90,18 @@ Skema memilih driver:
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | File SQLite. Path relatif dihitung dari direktori config |
 | `sqlite:///var/lib/hogwarts.db` | File SQLite di path absolut |
 | `sqlite::memory:` | Database SQLite in-memory |
+| `turso:hogwarts.db`, `turso://hogwarts.db`, `turso:///var/lib/hogwarts.db` | File Turso tertanam, dengan aturan path yang sama seperti `sqlite:`. Butuh feature `turso` |
+| `turso::memory:` | Database Turso in-memory |
+| `http://127.0.0.1:8080` | Server libSQL seperti `sqld`. Butuh feature `libsql`. URL `libsql://` dan `https://` ditolak untuk saat ini, karena CLI belum membawa connector TLS |
 
 Skema lain adalah error yang mendaftar yang didukung:
 
 ```text
-error: unsupported database URL `mysql://harry:***@db.example.com/hogwarts`; supported: postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:
+error: unsupported database URL `mysql://harry:***@db.example.com/hogwarts`; supported: postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
 Error menampilkan URL dengan password diganti `***`.
+
+### Token auth libSQL
+
+URL libSQL mengambil token auth dari parameter query `authToken`, misalnya `http://127.0.0.1:8080?authToken=...`, dan kalau tidak ada, dari `TURSO_AUTH_TOKEN` di environment atau `.env`. URL tidak boleh memuat user, password, atau fragment. Pilih variabelnya: URL di command line terlihat di daftar process. CLI mencetak token sebagai `***` di mana pun ia mencetak URL. Lewat `http://` ke host yang bukan lokal, token berjalan sebagai teks biasa, dan CLI memperingatkannya di stderr.

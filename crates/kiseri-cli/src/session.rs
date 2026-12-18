@@ -19,7 +19,11 @@ pub(crate) enum Engine {
     // A build without a driver feature constructs neither.
     #[cfg_attr(not(feature = "postgres"), allow(dead_code))]
     Postgres,
-    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
+    // Turso and libSQL speak SQLite's dialect, so they run as `Sqlite`.
+    #[cfg_attr(
+        not(any(feature = "sqlite", feature = "turso", feature = "libsql")),
+        allow(dead_code)
+    )]
     Sqlite,
 }
 
@@ -32,7 +36,10 @@ pub(crate) struct Session {
 }
 
 impl Session {
-    #[cfg_attr(not(any(feature = "postgres", feature = "sqlite")), allow(dead_code))]
+    #[cfg_attr(
+        not(any(feature = "postgres", feature = "sqlite", feature = "turso", feature = "libsql")),
+        allow(dead_code)
+    )]
     pub(crate) fn new(dialect: impl Dialect + 'static, engine: Engine) -> Self {
         let driver = dialect.create_driver();
         let compiler = dialect.create_query_compiler();

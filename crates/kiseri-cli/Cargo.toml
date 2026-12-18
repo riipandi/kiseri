@@ -26,8 +26,10 @@ path = "src/lib.rs"
 # compiled out fails and names the feature.
 [features]
 default = ["postgres", "sqlite"]
+libsql = ["dep:kiseri-libsql"]
 postgres = ["dep:kiseri-postgres", "kiseri-postgres/driver"]
 sqlite = ["dep:kiseri-sqlite", "kiseri-sqlite/driver"]
+turso = ["dep:kiseri-turso"]
 
 [dependencies]
 clap.workspace = true
@@ -35,8 +37,10 @@ clap_complete.workspace = true
 # The `json`, `uuid`, and `jiff` value types are always on: `kiseri sql` prints them, and a Postgres
 # `timestamptz`, `uuid`, or `jsonb` column fails to decode without them.
 kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
+kiseri-libsql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-postgres = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-sqlite = { workspace = true, optional = true }
+kiseri-turso = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

@@ -23,7 +23,7 @@ created database /home/harry/hogwarts/hogwarts.db
 dropped database /home/harry/hogwarts/hogwarts.db
 ```
 
-`database:create` and `database:drop` both refuse `sqlite::memory:`, which lives only inside one running process.
+`database:create` and `database:drop` both refuse `sqlite::memory:` and `turso::memory:`, which live only inside one running process. A Turso file works as a SQLite file does, and `database:drop` also removes its `-log` file. All three commands refuse a libSQL URL before they ask or connect, because a server makes and removes its databases itself: use `turso db create` and `turso db destroy` on Turso Cloud, or the namespace calls of the admin API on `sqld`.
 
 ## database:reset
 
@@ -31,9 +31,9 @@ dropped database /home/harry/hogwarts/hogwarts.db
 
 ## The confirmation on destructive commands
 
-`migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres server. A database counts as local, and needs no confirmation, when it is a SQLite file or `sqlite::memory:`, or a Postgres URL that can only reach this machine: every host (in the URL and in any `host=` parameter) is `localhost`, an address in `127.0.0.0/8`, `::1`, a Unix socket directory, or absent, and every `hostaddr=` is a loopback address. `kiseri` reads the URL the way the driver does, and a URL it cannot read the same way (an `@` after the credentials, a malformed host) counts as remote.
+`migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres or libSQL server. A database counts as local, and needs no confirmation, when it is a SQLite or Turso file or an in-memory database, a libSQL URL whose host is `localhost` or a loopback address, or a Postgres URL that can only reach this machine: every host (in the URL and in any `host=` parameter) is `localhost`, an address in `127.0.0.0/8`, `::1`, a Unix socket directory, or absent, and every `hostaddr=` is a loopback address. `kiseri` reads the URL the way the driver does, and a URL it cannot read the same way (an `@` after the credentials, a malformed host) counts as remote.
 
-Against any other host, the command prints the host and the database and waits for you to type the database name. A name that does not match changes nothing:
+Against any other host, the command prints the host and the database and waits for you to type the database name (for a libSQL server, its host). A name that does not match changes nothing:
 
 ```text
 About to drop the database `hogwarts` on db.example.com.

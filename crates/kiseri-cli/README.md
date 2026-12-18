@@ -36,7 +36,7 @@ Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FIL
 
 The database comes from `--database-url`, `database_url` in `kiseri.toml`, or `DATABASE_URL` in the environment or a `.env` file, in that order. `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` ask you to type the database name before they touch a remote Postgres server; `--force` skips the question. A folder with Rust migrations goes to your own binary, set in `[migrations] runner`, which calls `kiseri_cli::run`.
 
-Every command works on SQLite and Postgres. The CLI connects to Postgres in plain text, so use it against a local server, through an SSH tunnel, or inside a private network; a URL with `sslmode=require` fails.
+Every command works on SQLite and Postgres, and with the `turso` and `libsql` features on Turso files and libSQL servers over `http://` (`libsql://` and `https://` are refused until the CLI carries a TLS connector). The CLI connects to Postgres in plain text, so use it against a local server, through an SSH tunnel, or inside a private network; a URL with `sslmode=require` fails.
 
 ## As a library
 

@@ -351,6 +351,93 @@ fn connect_opens_sqlite_in_memory_and_creates_a_relative_file_beside_the_config(
     resolve(&root.0, &flag, &[]).unwrap().connect().unwrap();
 }
 
+fn libsql_context(root: &Scratch, url: &str, process: &[(&str, &str)]) -> Context {
+    let flag = GlobalArgs {
+        database_url: Some(url.into()),
+        ..GlobalArgs::default()
+    };
+    resolve(&root.0, &flag, process).unwrap()
+}
+
+#[test]
+fn a_libsql_token_comes_from_the_url_then_the_process_then_dotenv() {
+    let root = Scratch::new("libsql-token");
+    root.write(".env", "TURSO_AUTH_TOKEN=from_dotenv\n");
+    let url = "http://127.0.0.1:8080";
+    let process = [("TURSO_AUTH_TOKEN", "from_process")];
+    let in_url = crate::url::Token::from("from_url");
+
+    assert_eq!(
+        libsql_context(&root, url, &process).libsql_token(Some(&in_url)),
+        Some("from_url")
+    );
+    assert_eq!(libsql_context(&root, url, &process).libsql_token(None), Some("from_process"));
+    assert_eq!(libsql_context(&root, url, &[]).libsql_token(None), Some("from_dotenv"));
+    let bare = Scratch::new("libsql-no-token");
+    assert_eq!(libsql_context(&bare, url, &[]).libsql_token(None), None);
+    assert_eq!(libsql_context(&bare, url, &[("TURSO_AUTH_TOKEN", "")]).libsql_token(None), None);
+}
+
+#[test]
+fn the_debug_output_of_a_context_hides_a_libsql_token() {
+    let root = Scratch::new("libsql-debug");
+    let context = libsql_context(&root, "http://127.0.0.1:8080?authToken=Horcrux", &[]);
+    assert!(!format!("{context:?}").contains("Horcrux"));
+    let shown = format!("{:?}", context.target().unwrap());
+    assert!(!shown.contains("Horcrux"), "{shown}");
+}
+
+#[cfg(feature = "turso")]
+#[test]
+fn connect_opens_turso_in_memory_and_creates_a_relative_file_beside_the_config() {
+    let root = Scratch::new("connect-turso");
+    root.write("kiseri.toml", "database_url = \"turso:wizards.db\"\n");
+    let deep = root.dir("src");
+    ok(&deep, &[]).connect().unwrap();
+    assert!(root.0.join("wizards.db").is_file());
+    libsql_context(&root, "turso::memory:", &[]).connect().unwrap();
+}
+
+#[cfg(not(feature = "turso"))]
+#[test]
+fn a_compiled_out_turso_driver_names_its_feature() {
+    let root = Scratch::new("no-turso");
+    let shown = libsql_context(&root, "turso::memory:", &[])
+        .connect()
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(shown.contains("`turso` feature"), "{shown}");
+}
+
+#[cfg(feature = "libsql")]
+#[test]
+fn connect_builds_a_libsql_pool_without_reaching_the_server_and_refuses_tls_urls() {
+    let root = Scratch::new("connect-libsql");
+    libsql_context(&root, "http://127.0.0.1:1?authToken=Horcrux", &[])
+        .connect()
+        .unwrap();
+    for url in [
+        "libsql://hogwarts.turso.io?authToken=Horcrux",
+        "https://hogwarts.example.com",
+    ] {
+        let shown = libsql_context(&root, url, &[]).connect().err().unwrap().to_string();
+        assert!(shown.contains("need TLS") && !shown.contains("Horcrux"), "{shown}");
+    }
+}
+
+#[cfg(not(feature = "libsql"))]
+#[test]
+fn a_compiled_out_libsql_driver_names_its_feature() {
+    let root = Scratch::new("no-libsql");
+    let shown = libsql_context(&root, "http://127.0.0.1:8080", &[])
+        .connect()
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(shown.contains("`libsql` feature"), "{shown}");
+}
+
 #[cfg(feature = "postgres")]
 #[test]
 fn connect_builds_a_postgres_pool_without_reaching_the_server() {
