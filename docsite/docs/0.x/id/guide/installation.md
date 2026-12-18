@@ -27,17 +27,19 @@ kiseri --version
 
 ## Crate
 
-Library dibagi menurut tugasnya, dan setiap crate ada di crates.io.
+Library dibagi menurut tugasnya. Setiap crate ada di crates.io, kecuali `kiseri-turso` dan `kiseri-libsql`, yang datang bersama v0.2.0.
 
 | Crate | Isinya |
 | --- | --- |
 | `kiseri` | Query builder, trait `Dialect` beserta compiler default, row, transaksi, dan trait driver. Tidak menyebut database apa pun. Ditambah schema builder, introspeksi schema, dan migrator. Plugin (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
 | `kiseri-sqlite` | Dialect SQLite dan drivernya, di atas `rusqlite` |
 | `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu |
+| `kiseri-turso` | Dialect Turso dan drivernya, di atas engine `turso` embedded. Hadir di v0.2.0 |
+| `kiseri-libsql` | Dialect libSQL dan drivernya, di atas `libsql` lewat HTTP, untuk `libsql-server` atau Turso Cloud jarak jauh. Butuh tokio. Hadir di v0.2.0 |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, dan `seeds!`, di-re-export oleh `kiseri` lewat feature `macros` |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
-`kiseri-turso` dan `kiseri-libsql` ada di repositori, dengan driver yang sudah ditulis dan diuji. Namanya sudah dicadangkan di crates.io pada 0.0.0 dan tidak mendapat 0.1.0; drivernya hadir di v0.2.0 (lihat [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` dan `kiseri-libsql` ada di repositori, dengan driver yang sudah ditulis dan diuji. Namanya sudah dicadangkan di crates.io pada 0.0.0 dan tidak mendapat 0.1.0; keduanya hadir di v0.2.0, dan sampai saat itu kamu bergantung padanya lewat path (lihat di bawah). Halamannya menjelaskan apa yang dibutuhkan tiap driver: [Turso](/guide/drivers/official/turso) dan [libSQL](/guide/drivers/official/libsql).
 
 ## Menambahkan library {#add-the-library}
 
@@ -74,7 +76,7 @@ Postgres butuh server versi 17 atau lebih baru, dan driver SQLite membundel SQLi
 
 ### Feature {#features}
 
-Setiap crate driver punya satu feature default, `driver`, yang membangun driver beserta library yang dibungkusnya. Semua feature lain mati secara default dan menambahkan konversi, derive, atau logging:
+`kiseri-sqlite` dan `kiseri-postgres` punya satu feature default, `driver`, yang membangun driver beserta library yang dibungkusnya. Semua feature lain mati secara default dan menambahkan konversi, derive, atau logging:
 
 | Crate | Feature | Menambahkan |
 | --- | --- | --- |
@@ -87,7 +89,8 @@ Setiap crate driver punya satu feature default, `driver`, yang membangun driver 
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` dan `PostgresDriver::connect(url)`, yang berjalan di tokio |
 | `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, di atas `async-io` dan `async-net`. Boleh aktif bersama `runtime-tokio`; builder memilih salah satu. Matikan feature default untuk berjalan tanpa runtime tokio: lihat [Driver Postgres](/guide/drivers/official/postgres) |
 | `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, untuk connector dari `postgres-native-tls` atau `tokio-postgres-rustls`: lihat [Driver Postgres](/guide/drivers/official/postgres#tls) |
-| `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Mengaktifkan feature bernama sama di `kiseri`, dan membuat driver meng-bind serta men-decode nilai-nilai itu. Postgres memetakannya ke tipe native-nya, dan SQLite menyimpannya sebagai teks atau blob |
+| `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql` | `json`, `uuid`, `jiff` | Mengaktifkan feature bernama sama di `kiseri`, dan membuat driver meng-bind serta men-decode nilai-nilai itu. Postgres memetakannya ke tipe native-nya, dan yang lain menyimpannya sebagai teks atau blob |
+| `kiseri-turso` | `sync` | `TursoSync` dan `TursoDriverBuilder::sync`, yang menjaga file lokal tetap sejalan dengan database Turso jarak jauh. Menambah `tokio`, `hyper`, dan `rustls`: lihat [Driver Turso](/guide/drivers/official/turso#sync-with-turso-cloud) |
 
 Aktifkan feature nilai yang sama di `kiseri` dan di crate driver yang kamu pakai. Tanpa itu, varian `Value`-nya tidak ada.
 

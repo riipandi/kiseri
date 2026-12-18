@@ -11,7 +11,7 @@
   <a href="https://github.com/riipandi/kiseri/graphs/contributors"><img src="https://img.shields.io/badge/Contributions-welcome-gray.svg" alt="Contributions welcome"></a>
 </p>
 
-A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite or Postgres. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
+A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite, Postgres, Turso, or libSQL. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
 > [!WARNING]
 > Kiseri is in early, active development. v0.1.0 is the first release: it is usable, and its test suite runs against real SQLite and Postgres databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number, so read the [release notes][releases] before you update. The [installation guide][installation] shows how to add it, and [Limitations][limitations] lists what it does not do yet.
@@ -19,9 +19,9 @@ A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain meth
 ## Why Kiseri
 
 - **See the SQL.** Every query compiles to the exact SQL and parameters it will send, before anything runs.
-- **One API, two databases.** The same chain compiles for SQLite and Postgres.
+- **One API, many databases.** The same chain compiles for SQLite, Postgres, Turso, and libSQL.
 - **Safe by default.** Values are always bound, identifiers are always quoted, and raw SQL has to say so.
-- **Your runtime.** The core and the SQLite driver need no async runtime; the Postgres driver runs on tokio, smol, or your own.
+- **Your runtime.** The core and the SQLite and Turso drivers need no async runtime; the Postgres driver runs on tokio, smol, or your own, and the libSQL driver on tokio.
 - **Batteries for the schema.** Schema builders, migrations from SQL or Rust, and a `kiseri` command for the terminal.
 
 ## Get started
@@ -36,7 +36,12 @@ Questions and ideas are welcome in [issues](https://github.com/riipandi/kiseri/i
 
 ## Acknowledgements
 
-Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by Sami Koskimäki and contributors (MIT). It also borrows ideas from [SQLx](https://github.com/transact-rs/sqlx) and [Laravel for Rust](https://github.com/laravel/rust-framework).
+Kiseri builds on ideas from these open-source projects:
+
+- **[Kysely](https://github.com/kysely-org/kysely)** by Sami Koskimäki and contributors (MIT): the design reference, from the query tree compiled per dialect and the builder method names to plugins, the migrator, and introspection.
+- **[SQLx](https://github.com/transact-rs/sqlx)** (MIT or Apache-2.0): the attributes of `#[derive(FromRow)]`, `AssertSqlSafe` for raw SQL, and migrations embedded at compile time.
+- **[SeaQuery](https://github.com/SeaQL/sea-query)** (MIT or Apache-2.0): `and_where` as the filter method, since `where` is a Rust keyword.
+- **[Laravel for Rust](https://github.com/laravel/rust-framework)** (MIT): namespaced CLI commands such as `migration:run`, migration batches that roll back together, and a per-migration transaction switch.
 
 ## License
 

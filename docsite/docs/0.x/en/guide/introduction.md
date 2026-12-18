@@ -24,18 +24,23 @@ Kiseri v0.1.0 is the first release. It has the query builder, the SQLite and Pos
 - **Familiar names.** Builder methods keep the names you know from SQL and from Kysely, in snake_case: `select_from`, `inner_join`, `on_conflict`. A deliberate difference has a reason, and the reason is written down.
 - **SQL stays visible.** Every query can be compiled and inspected without a database. There are no implicit queries, lazy loading, or identity maps.
 - **Safe by construction.** Values are always bound as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.
-- **Dialects are plugins, not forks.** One query tree compiles to every dialect: SQLite and Postgres today, Turso and libSQL next. Adding a driver never means copying the compiler.
+- **Dialects are plugins, not forks.** One query tree compiles to every dialect: SQLite and Postgres today, Turso and libSQL from v0.2.0. Adding a driver never means copying the compiler.
 - **Untyped works, typed is opt-in.** The dynamic builder is complete on its own. The typed layer, `#[derive(Table)]` structs that you write or generate from the schema, checks a filter's value type and builds the same queries. See [Typed queries](/guide/typed-queries).
 
 ## What it will not do
 
 - It is not an ORM: no relations, change tracking, or model lifecycles.
 - It does not check handwritten SQL strings at compile time.
-- It does not support databases beyond SQLite and Postgres yet. The [roadmap](/guide/roadmap#database-support) sets the release each next one targets.
+- It does not support databases beyond SQLite, Postgres, Turso, and libSQL yet. The [roadmap](/guide/roadmap#database-support) sets the release each next one targets.
 
 ## Acknowledgements
 
-Kiseri's design is inspired by [Kysely](https://github.com/kysely-org/kysely) by Sami Koskimäki and contributors (MIT), the source of its query-tree concept and method names. It also borrows ideas from [SQLx](https://github.com/transact-rs/sqlx) and [Laravel for Rust](https://github.com/laravel/rust-framework).
+Kiseri builds on ideas from these open-source projects:
+
+- **[Kysely](https://github.com/kysely-org/kysely)** by Sami Koskimäki and contributors (MIT): the design reference, from the query tree compiled per dialect and the builder method names to plugins, the migrator, and introspection.
+- **[SQLx](https://github.com/transact-rs/sqlx)** (MIT or Apache-2.0): the attributes of `#[derive(FromRow)]`, `AssertSqlSafe` for raw SQL, and migrations embedded at compile time.
+- **[SeaQuery](https://github.com/SeaQL/sea-query)** (MIT or Apache-2.0): `and_where` as the filter method, since `where` is a Rust keyword.
+- **[Laravel for Rust](https://github.com/laravel/rust-framework)** (MIT): namespaced CLI commands such as `migration:run`, migration batches that roll back together, and a per-migration transaction switch.
 
 ## Next
 

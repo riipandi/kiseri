@@ -24,18 +24,23 @@ Kiseri v0.1.0 adalah rilis pertama. Isinya query builder, dialect SQLite dan Pos
 - **Nama yang familiar.** Method builder memakai nama yang sudah kamu kenal dari SQL dan Kysely, dalam snake_case: `select_from`, `inner_join`, `on_conflict`. Perbedaan yang disengaja punya alasan, dan alasannya dicatat.
 - **SQL tetap terlihat.** Setiap query bisa dikompilasi dan diperiksa tanpa database. Tidak ada query implisit, lazy loading, atau identity map.
 - **Aman sejak desain.** Nilai selalu di-bind sebagai parameter dan identifier selalu di-quote. Raw SQL tersedia, dan namanya sudah menyatakan itu.
-- **Dialect adalah plugin, bukan fork.** Satu query tree dikompilasi ke setiap dialect: saat ini SQLite dan Postgres, berikutnya Turso dan libSQL. Menambah driver tidak pernah berarti menyalin compiler.
+- **Dialect adalah plugin, bukan fork.** Satu query tree dikompilasi ke setiap dialect: saat ini SQLite dan Postgres, Turso dan libSQL mulai v0.2.0. Menambah driver tidak pernah berarti menyalin compiler.
 - **Tanpa tipe tetap bisa, bertipe itu opsional.** Builder dinamis sudah lengkap dengan sendirinya. Lapisan bertipe, yaitu struct `#[derive(Table)]` yang kamu tulis atau buat dari schema, memeriksa tipe nilai sebuah filter dan membangun query yang sama. Lihat [Typed query](/guide/typed-queries).
 
 ## Yang tidak dilakukan Kiseri
 
 - Kiseri bukan ORM: tidak ada relasi, pelacakan perubahan, atau siklus hidup model.
 - Kiseri tidak memeriksa string SQL tulis tangan saat kompilasi.
-- Kiseri belum mendukung database selain SQLite dan Postgres. [Roadmap](/guide/roadmap#database-support) menetapkan target rilis untuk tiap database berikutnya.
+- Kiseri belum mendukung database selain SQLite, Postgres, Turso, dan libSQL. [Roadmap](/guide/roadmap#database-support) menetapkan target rilis untuk tiap database berikutnya.
 
 ## Ucapan terima kasih
 
-Desain Kiseri terinspirasi dari [Kysely](https://github.com/kysely-org/kysely) karya Sami Koskimäki dan kontributor (MIT), sumber konsep query tree dan nama method-nya. Kiseri juga meminjam gagasan dari [SQLx](https://github.com/transact-rs/sqlx) dan [Laravel for Rust](https://github.com/laravel/rust-framework).
+Kiseri dibangun di atas gagasan dari proyek open source berikut:
+
+- **[Kysely](https://github.com/kysely-org/kysely)** karya Sami Koskimäki dan kontributor (MIT): acuan desainnya, mulai dari query tree yang dikompilasi per dialect dan nama method builder sampai plugin, migrator, dan introspeksi.
+- **[SQLx](https://github.com/transact-rs/sqlx)** (MIT atau Apache-2.0): atribut `#[derive(FromRow)]`, `AssertSqlSafe` untuk SQL mentah, dan migration yang disematkan saat kompilasi.
+- **[SeaQuery](https://github.com/SeaQL/sea-query)** (MIT atau Apache-2.0): `and_where` sebagai method filter, karena `where` adalah keyword Rust.
+- **[Laravel for Rust](https://github.com/laravel/rust-framework)** (MIT): perintah CLI ber-namespace seperti `migration:run`, batch migration yang di-rollback bersama, dan saklar transaksi per migration.
 
 ## Selanjutnya
 

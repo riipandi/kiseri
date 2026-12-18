@@ -19,15 +19,18 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | --- | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, dan 19 | `merge_into` dengan `returning`, `when_not_matched_by_source`, dan `merge_action()` butuh 17. Lihat [versi Postgres](/guide/drivers/official/postgres#supported-versions) |
 | SQLite | Tidak ditetapkan. Driver membundel 3.55.0 | 3.55.0, build bawaan | `rusqlite` membangun SQLite ke dalam binary-mu, jadi library sistem tidak berpengaruh. Beberapa clause butuh SQLite yang lebih baru kalau kamu mengompilasi dengan driver lain. Lihat [versi SQLite](/guide/drivers/official/sqlite#supported-versions) |
-| Turso | Tidak ditetapkan | `turso` 0.9.0-pre.10, versi yang dipatok persis; crate-nya belum dipublikasikan | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
-| libSQL | Tidak ditetapkan | `libsql` 0.10.0, pin persis, diuji terhadap `libsql-server`; crate-nya belum dipublikasikan | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
+| Turso | Tidak ditetapkan | `turso` 0.9.0-pre.10, versi yang dipatok persis; hadir di v0.2.0 | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
+| libSQL | Tidak ditetapkan | `libsql` 0.10.0, pin persis, diuji terhadap `libsql-server`; hadir di v0.2.0 | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite dan PostgreSQL.** Crate driver Turso dan libSQL belum dipublikasikan (direncanakan untuk v0.2.0), dan MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Hanya SQLite, PostgreSQL, Turso, dan libSQL.** Crate driver Turso dan libSQL hadir di v0.2.0, dan MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
+- **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
+- **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).
+- **Turso dan libSQL tidak melaporkan result code.** `DatabaseError::code()` bernilai `None`, dan kind kegagalan constraint dibaca dari pesan.
 - **Beberapa type Postgres tidak bisa di-decode.** Kolom dengan type yang tidak bisa dipegang `Value`, seperti array, interval, atau alamat jaringan, membuat row gagal dengan `Error::Decode`. Teks tidak bisa di-bind ke kolom `numeric`. Cast kolom seperti itu ke `text` di query, atau jangan sertakan. Lihat [Men-decode nilai](/guide/drivers/official/postgres#decoding-values), dan [roadmap](/guide/roadmap#not-scheduled-yet) untuk cakupan yang lebih luas.
 
 ## Query builder {#query-builder}
@@ -60,5 +63,5 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **Migration Rust dan seed Rust butuh binary-mu sendiri.** Binary `kiseri` tidak bisa memuat kode Rust, jadi folder dengan file `.rs` menyerahkan perintah ke `[migrations] runner`, binary milikmu yang memanggil `kiseri_cli::run`. Lihat [Seed](/guide/cli/seeds#rust-seeds).
 - **CLI tidak punya TLS ke Postgres.** Ia terhubung tanpa enkripsi, dan `sslmode=require` gagal. Pakai SSH tunnel atau jaringan privat. Feature `tls` milik library tidak terpengaruh. Lihat [Batasan yang diketahui](/guide/cli#known-limits) dan [roadmap](/guide/roadmap#not-scheduled-yet).
 - **Runner belum diuji di Windows.** Ia baru dijalankan di macOS dan Linux.
-- **URL Turso dan libSQL tidak diterima**, karena driver-nya belum ada.
+- **libSQL lewat TLS tidak diterima.** CLI menjangkau server libSQL lewat `http://` dan menolak URL `libsql://` dan `https://`, karena belum membawa konektor TLS. File Turso dan server `http://` berfungsi. Lihat [Batasan yang diketahui](/guide/cli#known-limits).
 - **`schema:generate` hanya memetakan SQLite dan Postgres**, dan menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).

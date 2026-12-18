@@ -7,14 +7,14 @@ description: Apa yang dilakukan driver Kiseri, database mana yang punya driver, 
 
 Driver menjalankan SQL yang dikompilasi sebuah dialect. Ia membuka koneksi ke database, mengirim setiap query beserta parameter yang di-bind, dan mengubah balasannya menjadi row dan jumlah. Crate core, `kiseri`, mendefinisikan dua trait yang diimplementasikan driver dan tidak mengenal database mana pun secara nama; setiap database punya satu crate yang memuat dialect sekaligus drivernya.
 
-Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)` atau `PostgresDialect::new(driver)`), dan memberikan dialect itu ke `Kiseri::new`. Untuk SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` adalah semua import yang kamu butuhkan.
+Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, atau `LibsqlDialect::new(driver)`), dan memberikan dialect itu ke `Kiseri::new`. Untuk SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` adalah semua import yang kamu butuhkan.
 
 | Database | Crate | Dibangun di atas | Status |
 | --- | --- | --- | --- |
 | SQLite | `kiseri-sqlite` | `rusqlite`, dengan SQLite yang dibundel | Jalan |
 | Postgres | `kiseri-postgres` | `tokio-postgres`, di tokio atau smol atau runtime milikmu | Jalan |
-| Turso (embedded) | `kiseri-turso` | `turso` | Direncanakan untuk v0.2.0: sudah ditulis, belum dipublikasikan |
-| Turso Cloud (jarak jauh) | `kiseri-libsql` | `libsql` | Direncanakan untuk v0.2.0: belum ada API |
+| Turso (embedded) | `kiseri-turso` | `turso`, tulis ulang SQLite dalam Rust | Hadir di v0.2.0 |
+| libSQL (jarak jauh) | `kiseri-libsql` | `libsql`, lewat HTTP, di tokio | Hadir di v0.2.0 |
 
 ## Di bagian ini
 
@@ -23,7 +23,8 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)` at
 | [Driver resmi](/guide/drivers/official) | Kamu ingin memilih driver, atau membandingkan driver yang disertakan Kiseri |
 | [SQLite](/guide/drivers/official/sqlite) | Kamu membuka file atau database in-memory, dan ingin tahu bagaimana nilai disimpan |
 | [Postgres](/guide/drivers/official/postgres) | Kamu terhubung ke server, memilih runtime dan pengaturan pool, atau mengaktifkan TLS |
-| [Turso](/guide/drivers/official/turso) dan [libSQL](/guide/drivers/official/libsql) | Kamu penasaran kapan keduanya tiba |
+| [Turso](/guide/drivers/official/turso) | Kamu membuka file Turso embedded, dan ingin enkripsi, MVCC, atau sinkronisasi dengan Turso Cloud |
+| [libSQL](/guide/drivers/official/libsql) | Kamu terhubung ke `libsql-server` atau Turso Cloud, dan ingin tahu soal pool, timeout, dan TLS |
 | [Membuat driver sendiri](/guide/drivers/building) | Kamu menulis driver dan dialect untuk database yang belum punya |
 
 ## Pemakaian compile-only tanpa driver {#compile-only-use-without-the-driver}

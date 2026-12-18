@@ -26,9 +26,9 @@ Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proy
 
 | | Kiseri 0.1.0 | Diesel |
 | --- | --- | --- |
-| Database | SQLite dan Postgres sudah jalan. Turso dan libSQL direncanakan untuk v0.2.0, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
+| Database | SQLite dan Postgres sudah jalan. Turso dan libSQL hadir di v0.2.0, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
 | Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect-nya dan driver di balik feature `driver` yang aktif secara default: `kiseri-sqlite` di atas `rusqlite`, dan `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri. Driver Turso dan libSQL direncanakan untuk v0.2.0, lainnya di [roadmap](/guide/roadmap#database-support) | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect-nya dan driver di balik feature `driver` yang aktif secara default: `kiseri-sqlite` di atas `rusqlite`, dan `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri. Driver `kiseri-turso` dan `kiseri-libsql` hadir di v0.2.0, lainnya di [roadmap](/guide/roadmap#database-support) | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Derive `Queryable`, `Selectable`, dan `QueryableByName` |
 
 ## Migration dan tooling

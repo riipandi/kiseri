@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T17:40:00+07:00
+updated: 2026-12-18T17:01:40+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -41,8 +41,8 @@ phases:
       note: the MSRV stayed 1.89 here and was raised to 1.90 in `ci: raise the MSRV to 1.90` (T10); publish = true, license files, docs.rs metadata, three CI jobs; cargo publish --workspace --dry-run --locked packages seven crates
     - id: 10
       title: Docsite and READMEs
-      status: pending
-      note: —
+      status: done
+      note: Turso and libSQL pages rewritten as shipped pages in both languages; installation, drivers index, official drivers, limitations, roadmap, comparison, FAQ, introduction, and homepage copy updated; release notes under Unreleased (MSRV 1.90 breaking); Acknowledgements list in README and introduction; every snippet run against memory and file Turso and a local sqld namespace
     - id: 11
       title: Agent docs sync and ledger close
       status: pending

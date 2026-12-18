@@ -27,17 +27,19 @@ kiseri --version
 
 ## The crates
 
-The library is split by job, and each crate is on crates.io.
+The library is split by job. Every crate is on crates.io, except `kiseri-turso` and `kiseri-libsql`, which arrive with v0.2.0.
 
 | Crate | What it is |
 | --- | --- |
 | `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
 | `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` |
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice |
+| `kiseri-turso` | The Turso dialect and its driver, on the embedded `turso` engine. Ships in v0.2.0 |
+| `kiseri-libsql` | The libSQL dialect and its driver, on `libsql` over HTTP, for a remote `libsql-server` or Turso Cloud. Needs tokio. Ships in v0.2.0 |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`, re-exported by `kiseri` with the `macros` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
-`kiseri-turso` and `kiseri-libsql` are in the repository, with their drivers written and tested. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; the drivers ship in v0.2.0 (see the [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` and `kiseri-libsql` are in the repository, with their drivers written and tested. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; both ship in v0.2.0, and until then you depend on them by path (see below). Their pages say what each driver needs: [Turso](/guide/drivers/official/turso) and [libSQL](/guide/drivers/official/libsql).
 
 ## Add the library
 
@@ -74,7 +76,7 @@ Postgres needs a server 17 or newer, and the SQLite driver bundles SQLite 3.55.0
 
 ### Features
 
-Each driver crate has one default feature, `driver`, which builds the driver and the library it wraps. Every other feature is off by default and adds a conversion, a derive, or logging:
+`kiseri-sqlite` and `kiseri-postgres` have one default feature, `driver`, which builds the driver and the library it wraps. Every other feature is off by default and adds a conversion, a derive, or logging:
 
 | Crate | Feature | Adds |
 | --- | --- | --- |
@@ -87,7 +89,8 @@ Each driver crate has one default feature, `driver`, which builds the driver and
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` and `PostgresDriver::connect(url)`, which runs on tokio |
 | `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, on `async-io` and `async-net`. It can be on beside `runtime-tokio`; the builder picks one. Turn off the default features to run with no tokio runtime: see [Postgres driver](/guide/drivers/official/postgres) |
 | `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, for a connector from `postgres-native-tls` or `tokio-postgres-rustls`: see [Postgres driver](/guide/drivers/official/postgres#tls) |
-| `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
+| `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and the others store them as text or blobs |
+| `kiseri-turso` | `sync` | `TursoSync` and `TursoDriverBuilder::sync`, which keep a local file in step with a remote Turso database. Adds `tokio`, `hyper`, and `rustls`: see [Turso driver](/guide/drivers/official/turso#sync-with-turso-cloud) |
 
 Turn on the same value features on `kiseri` and on the driver crate you use. Without one, its `Value` variant does not exist.
 
