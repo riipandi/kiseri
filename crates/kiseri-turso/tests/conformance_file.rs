@@ -9,8 +9,7 @@ use std::time::Duration;
 
 use kiseri::Kiseri;
 use kiseri_conformance::{Fixture, Harness, Profile, seed};
-use kiseri_sqlite::SqliteDialect;
-use kiseri_turso::TursoDriver;
+use kiseri_turso::{SqliteDialect, TursoDriver};
 
 /// Removes the directory that holds the case's database file, after the connections are gone.
 struct Directory(PathBuf);

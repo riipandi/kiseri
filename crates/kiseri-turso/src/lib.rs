@@ -2,13 +2,13 @@
 //! async runtime and no C library.
 //!
 //! [`TursoDriver`] runs queries on one connection to an embedded database, a file or memory, owned
-//! by a dedicated thread. The queries compile with `kiseri-sqlite`'s SQLite compiler, so the dialect
-//! is `kiseri_sqlite::SqliteDialect`, built with `default-features = false` so `rusqlite` stays out
-//! of the build:
+//! by a dedicated thread. The queries compile with `kiseri-sqlite`'s SQLite compiler, which this
+//! crate builds with `default-features = false` (no `rusqlite`, no C library) and re-exports as
+//! [`SqliteDialect`]:
 //!
 //! ```no_run
 //! use kiseri::Kiseri;
-//! use kiseri_sqlite::SqliteDialect;
+//! use kiseri_turso::SqliteDialect;
 //! use kiseri_turso::TursoDriver;
 //!
 //! # async fn run() -> kiseri::Result<()> {
@@ -35,3 +35,10 @@ mod sync;
 mod worker;
 
 pub use driver::{TursoDriver, TursoDriverBuilder};
+
+/// The dialect that compiles Turso's SQL, from `kiseri-sqlite`: `SqliteDialect::new(driver)` joins it
+/// to a [`TursoDriver`], and `SqliteDialect::compile_only()` compiles without one.
+///
+/// Since v0.2.0.
+#[doc(inline)]
+pub use kiseri_sqlite::SqliteDialect;

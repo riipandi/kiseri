@@ -6,19 +6,17 @@ The Turso driver for [Kiseri](https://crates.io/crates/kiseri), built on [`turso
 
 ## Usage
 
-Queries compile with the SQLite compiler, so the dialect is `SqliteDialect` from `kiseri-sqlite`. Build that crate with `default-features = false` to leave `rusqlite` out.
+Queries compile with the SQLite compiler, which this crate builds without `rusqlite` and re-exports as `SqliteDialect`, so one dependency is enough.
 
 ```toml
 [dependencies]
 kiseri = "0.1"
 kiseri-turso = "0.2"
-kiseri-sqlite = { version = "0.1", default-features = false }
 ```
 
 ```rust
 use kiseri::Kiseri;
-use kiseri_sqlite::SqliteDialect;
-use kiseri_turso::TursoDriver;
+use kiseri_turso::{SqliteDialect, TursoDriver};
 
 let db = Kiseri::new(SqliteDialect::new(TursoDriver::open("hogwarts.db").await?));
 let gryffindor = db

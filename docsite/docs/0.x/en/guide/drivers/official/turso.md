@@ -9,7 +9,7 @@ description: "The planned Turso support in Kiseri: what it will be, and where it
 The driver is written and tested in the repository, but the crate is not published, so you cannot add it from crates.io yet.
 :::
 
-An embedded Turso database (Turso's Rust rewrite of SQLite), through the crate `kiseri-turso` on `turso`. It takes the SQLite dialect from `kiseri-sqlite` without its driver: build that crate with `default-features = false` and you get the SQLite compiler, adapter, and introspector with no C library. `kiseri-turso` adds the driver.
+An embedded Turso database (Turso's Rust rewrite of SQLite), through the crate `kiseri-turso` on `turso`. It takes the SQLite dialect from `kiseri-sqlite` without its driver, so there is no C library to build, and re-exports it as `SqliteDialect`. `kiseri-turso` adds the driver.
 
 ## Supported versions
 

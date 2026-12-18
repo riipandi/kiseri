@@ -169,7 +169,7 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
     - **Lands.** K-rows and D-rows, `shape.md` (crates, recipes, counts), `crates/AGENTS.md`, `index.md`, roadmap-00002 DR-7 and DR-8 landed, the plan archived, a handover.
     - _Commit: `docs: record the Turso and libSQL drivers and close plan-00017`._
 12. **Final validation.**
-    - **Runs.** The test matrix; `rust-verify-harden`; `security-review` over `origin/main..HEAD` (token handling in the CLI and the driver, the second-statement scanner, the encryption key path); `cargo audit`; a `workflow_dispatch` release dry run with the CLI features on. The release itself (v0.2.0) is a separate `ship` run.
+    - **Runs.** The test matrix; `rust-verify-harden`; `security-review` over `origin/main..HEAD` (token handling in the CLI and the driver, the second-statement scanner, the encryption key path); `cargo audit`; a `workflow_dispatch` release dry run with the CLI features on. The release itself (v0.2.0) is a separate `ship` run. `deny.toml` ignores RUSTSEC-2026-0543 (`chrono`, unmaintained, pulled in by `turso_core`; owner-approved 2026-12-18): review it in the `cargo audit` run and drop the ignore if `turso` has moved off `chrono`.
     - _Commit: none if green._
 
 ## Test matrix

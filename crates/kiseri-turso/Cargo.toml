@@ -16,10 +16,10 @@ categories.workspace = true
 kiseri.workspace = true
 futures-core.workspace = true
 turso.workspace = true
+# The SQLite compiler, adapter, and introspector, without `rusqlite`; `SqliteDialect` is re-exported.
+kiseri-sqlite = { version = "0.1.0", path = "../kiseri-sqlite", default-features = false }
 
 [dev-dependencies]
-# The SQLite compiler, adapter, and introspector, without `rusqlite`: what the tests and examples build the dialect from.
-kiseri-sqlite = { version = "0.1.0", path = "../kiseri-sqlite", default-features = false }
 jiff.workspace = true
 kiseri-conformance.workspace = true
 kiseri = { workspace = true, features = ["macros"] }

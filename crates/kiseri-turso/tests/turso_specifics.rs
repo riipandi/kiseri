@@ -6,8 +6,7 @@ mod common;
 use std::sync::Arc;
 
 use kiseri::{DatabaseError, DatabaseErrorKind, Error, Kiseri, sql};
-use kiseri_sqlite::SqliteDialect;
-use kiseri_turso::TursoDriver;
+use kiseri_turso::{SqliteDialect, TursoDriver};
 
 use common::{block_on, seeded};
 

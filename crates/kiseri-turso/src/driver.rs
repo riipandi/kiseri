@@ -61,11 +61,11 @@ const DEFAULT_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 ///   a second statement, as `kiseri-sqlite` does. A `create trigger` body may hold `;`.
 ///
 /// Queries compile with the SQLite compiler: build the [`Kiseri`](kiseri::Kiseri) with
-/// `kiseri_sqlite::SqliteDialect::new(driver)`.
+/// [`SqliteDialect::new(driver)`](crate::SqliteDialect).
 ///
 /// ```no_run
 /// use kiseri::Kiseri;
-/// use kiseri_sqlite::SqliteDialect;
+/// use kiseri_turso::SqliteDialect;
 /// use kiseri_turso::TursoDriver;
 ///
 /// # async fn run() -> kiseri::Result<()> {
