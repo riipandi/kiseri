@@ -173,6 +173,7 @@ Dua salinan aplikasi yang menjalankan migration saat start, seperti pada rolling
 
 - **Postgres** mengambil advisory lock. Migrator kedua melakukan polling, menunggu 100 ms di antara percobaan, dan menyerah setelah satu jam dengan `MigrationError::LockTimeout`, yang menyebut berapa lama ia menunggu. Ketika yang pertama selesai, yang kedua mendapati tidak ada yang tersisa untuk dikerjakan. Polling, bukan satu panggilan yang memblokir, mencegah migrator yang menunggu membuat deadlock dengan yang lain ketika ia menjalankan `create index concurrently`.
 - **SQLite** punya satu koneksi, yang ditahan migrator selama run.
+- **libSQL** menyimpan lease 60 detik di sebuah tabel database, yang diperbarui migrator di awal setiap migrasi. Run yang lease-nya diambil alih run lain berhenti dengan `MigrationError::LockLost`. Lihat [libSQL](/guide/drivers/official/libsql#migrations).
 
 Kalau future sebuah run di-drop di tengah jalan, sesinya ditutup, jadi lock tidak pernah tertinggal. Men-drop sebuah run tidak membatalkan migration yang sudah selesai.
 

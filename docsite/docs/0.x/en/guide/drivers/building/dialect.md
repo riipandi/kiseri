@@ -84,8 +84,9 @@ Test the compiler the way the official ones are tested: build a query on `compil
 | --- | --- | --- |
 | `supports_returning()` | `false` | The database accepts `returning` on insert, update, and delete |
 | `supports_transactional_ddl()` | `false` | DDL runs inside a transaction and rolls back with it |
-| `acquire_migration_lock(db)` | No lock | Two migrators could run on one database at once, as on a pool. Take a lock on the connection the migrator holds |
-| `release_migration_lock(db)` | No lock | You took one |
+| `acquire_migration_lock(db)` | No lock | Two migrators could run on one database at once, as on a pool. Take a lock on the connection the migrator holds, and return a `MigrationLock` that holds your own state (an owner id, say), or `MigrationLock::none()` |
+| `renew_migration_lock(db, lock)` | Does nothing | Your lock can lapse. The migrator calls it as the first statement of every migration, inside the migration's transaction. Extend the lease, and fail with `MigrationError::LockLost` when another run owns the lock now |
+| `release_migration_lock(db, lock)` | No lock | You took one. Free only the lock `lock` names |
 
 The SQLite adapter overrides the first two and leaves the lock alone, because the migrator already holds SQLite's single connection. The Postgres adapter also takes a session-level advisory lock for the migrator.
 

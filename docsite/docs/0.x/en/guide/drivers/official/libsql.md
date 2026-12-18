@@ -96,15 +96,21 @@ A query whose future or stream is dropped in the middle discards its connection,
 
 ## Migrations
 
-A remote database has a pool of connections, and one of them holds no lock for the others, so the migrator keeps a lock in the database itself. It creates the table `kiseri_migration_lock` with one row, takes the lock before a run, and frees it after. The table has the columns `id`, `locked_at` (the server's time, in seconds, when the lock was taken, or 0), and `locked_by` (a random id of the dialect that holds the lock). A second migrator on the same database waits, trying again after a pause that grows from 250 milliseconds to 2 seconds, and gives up with a lock timeout after an hour.
+A remote database has a pool of connections, and one of them holds no lock for the others, so the migrator keeps a lock in the database itself. It creates the table `kiseri_migration_lock` with one row. The table has the columns `id`, `locked_at` (the server's time, in seconds, when the lock was last renewed, or 0 when it is free) and `locked_by` (a random id the server makes for each run).
 
-A run that dies, for example when you press Ctrl-C, leaves the lock behind. The next run takes it over once it is an hour old. To free it sooner, run this statement on the database:
+The lock is a lease of 60 seconds:
+
+- A run takes the lock when it is free or when its lease has lapsed, and renews the lease as the first statement of every migration, inside that migration's transaction. The check and the migration commit or roll back together.
+- A second migrator on the same database waits. It reads the row, and writes only when the lock is free or lapsed, trying again after a pause that grows from 250 milliseconds to 2 seconds. It gives up with a lock timeout after an hour.
+- A run that dies, for example when you press Ctrl-C, leaves the lock behind, and the next run takes it over after 60 seconds. To free it at once, run this statement on the database:
 
 ```sql
 update kiseri_migration_lock set locked_at = 0;
 ```
 
-A single migration that runs longer than an hour can lose its lock to another run, so split such a migration or run it alone. A run that lost its lock this way leaves the new owner's lock alone when it ends: only the owner named in `locked_by` can free it. The lock table is hidden from introspection.
+If another run took the lock over while this one was still working, the renewal finds that the lock is no longer yours. The run stops before the next migration with `MigrationError::LockLost`, as the cause of a `MigrationError::Failed` that names the migration that did not run. The migrations the run finished stay recorded, and its release leaves the new owner's lock alone.
+
+There is no heartbeat. The server rolls back a transaction that is older than 5 seconds when another connection writes, even a write that changes no row, so a background renewal would abort every long migration. The cost is that a single migration (or statement) that runs longer than the lease while another migrator waits can be taken over, and the server then rolls it back. Keep each migration under a minute, or run a long one when no other migrator is waiting. The lock table is hidden from introspection.
 
 ## Where it differs from SQLite
 

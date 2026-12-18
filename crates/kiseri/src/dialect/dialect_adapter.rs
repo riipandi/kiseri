@@ -1,7 +1,8 @@
 //! Mirrors Kysely's `dialect/dialect-adapter.ts`: the capability flags and the migration lock
-//! methods, without the lock options (Kiseri keeps no lock table) and the flags the schema
-//! builders do not read.
+//! methods, which pass a [`MigrationLock`] from the acquire to the renew and the release, and
+//! leave out the lock options and the flags the schema builders do not read.
 
+use std::any::Any;
 use std::future::ready;
 
 use crate::QueryCreator;
@@ -23,17 +24,85 @@ pub trait DialectAdapter: Send + Sync {
     }
 
     /// Takes the lock that keeps two migrators from running at once. `db` runs on the connection
-    /// the migrator holds for the whole run, and the lock is released on that connection by
-    /// [`release_migration_lock`](Self::release_migration_lock). The default takes none, which
-    /// is right for a database whose single connection the migrator already holds.
-    fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> {
+    /// the migrator holds for the whole run. The returned [`MigrationLock`] carries whatever the
+    /// adapter needs to know its own lock again (an owner id, say); the migrator hands it back to
+    /// [`renew_migration_lock`](Self::renew_migration_lock) and
+    /// [`release_migration_lock`](Self::release_migration_lock). The default takes no lock and
+    /// returns [`MigrationLock::none`], which is right for a database whose single connection the
+    /// migrator already holds.
+    fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<MigrationLock>> {
         let _ = db;
+        Box::pin(ready(Ok(MigrationLock::none())))
+    }
+
+    /// Proves the run still owns the lock, and extends a lease that has one. The migrator calls it
+    /// as the first statement of every migration, on the connection the migration runs on, inside
+    /// the migration's transaction when it has one, so the check and the migration commit or roll
+    /// back together. It fails with [`MigrationError::LockLost`](crate::migration::MigrationError::LockLost)
+    /// when another run took the lock over, which stops this run before the migration. The default
+    /// does nothing, which is right for a lock that cannot lapse while the connection lives (a
+    /// Postgres session lock).
+    ///
+    /// Since v0.2.0.
+    fn renew_migration_lock<'a>(&'a self, db: &'a QueryCreator, lock: &'a MigrationLock) -> BoxFuture<'a, Result<()>> {
+        let _ = (db, lock);
         Box::pin(ready(Ok(())))
     }
 
-    /// Releases the lock [`acquire_migration_lock`](Self::acquire_migration_lock) took.
-    fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> {
-        let _ = db;
+    /// Releases the lock [`acquire_migration_lock`](Self::acquire_migration_lock) took. Free only
+    /// what `lock` names: a run whose lock was taken over must leave the new owner's lock alone.
+    fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator, lock: MigrationLock) -> BoxFuture<'a, Result<()>> {
+        let _ = (db, lock);
         Box::pin(ready(Ok(())))
+    }
+}
+
+/// What an adapter keeps of the migration lock it took, between
+/// [`acquire_migration_lock`](DialectAdapter::acquire_migration_lock) and
+/// [`release_migration_lock`](DialectAdapter::release_migration_lock). Only the adapter that made
+/// it reads it, through [`state`](Self::state).
+///
+/// Since v0.2.0.
+pub struct MigrationLock(Option<Box<dyn Any + Send + Sync>>);
+
+impl MigrationLock {
+    /// A lock that holds nothing: what an adapter with no lock returns.
+    ///
+    /// Since v0.2.0.
+    pub fn none() -> Self {
+        Self(None)
+    }
+
+    /// A lock that holds `state`.
+    ///
+    /// Since v0.2.0.
+    pub fn new(state: impl Any + Send + Sync) -> Self {
+        Self(Some(Box::new(state)))
+    }
+
+    /// The state this lock holds, when it holds a `T`.
+    ///
+    /// Since v0.2.0.
+    pub fn state<T: Any>(&self) -> Option<&T> {
+        self.0.as_deref().and_then(|state| state.downcast_ref())
+    }
+}
+
+impl std::fmt::Debug for MigrationLock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MigrationLock").finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lock_gives_its_state_back_only_as_the_type_it_holds() {
+        let lock = MigrationLock::new(String::from("Hogwarts"));
+        assert_eq!(lock.state::<String>().map(String::as_str), Some("Hogwarts"));
+        assert!(lock.state::<u64>().is_none());
+        assert!(MigrationLock::none().state::<String>().is_none());
     }
 }

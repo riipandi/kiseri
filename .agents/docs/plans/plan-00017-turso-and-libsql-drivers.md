@@ -30,7 +30,7 @@ phases:
     - id: 7
       title: The libSQL migration lock
       status: done
-      note: LibsqlAdapter takes kiseri_migration_lock (K119; D24 amended); libSQL Profile migration_lock is true; tests for waiting on a held lock and taking over a two-hour-old one; the one-hour LockTimeout is untested; the security review added an owner id (`locked_by`, per adapter) that the release checks, a 250 ms to 2 s jittered backoff, and a test that a stale run's release leaves the new owner's lock alone (lease renewal needs a trait change and waits for the owner); the shared table_names helper leaves the lock table out
+      note: LibsqlAdapter takes kiseri_migration_lock (K119; D24 amended); libSQL Profile migration_lock is true; tests for waiting on a held lock and taking over a two-hour-old one; the one-hour LockTimeout is untested; the security review made it a 60 second lease with fencing: a per-run owner id, a renewal at the start of every migration (`LockLost` when another run took the lock), a release that frees only its own lock, a 250 ms to 2 s jittered backoff, and waiters that read instead of write (K121); the shared table_names helper leaves the lock table out
     - id: 8
       title: The CLI on Turso and libSQL
       status: done
@@ -86,7 +86,7 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 | T2 | Base crate for libSQL | `libsql =0.10.0`, `default-features = false`, feature `remote`; the user passes a TLS connector, as `kiseri-postgres` does. Embedded and replica modes are out: their C build clashes with rusqlite's bundled SQLite. |
 | T3 | The SQLite worker code | Copied into `kiseri-turso`; no new public item in `kiseri`. |
 | T4 | What the suite does with behavior a driver cannot match | A new `Profile` field per difference, asserted by its cases. |
-| T5 | libSQL migration lock | A lock row in a table the libSQL adapter owns, with an owner id (`locked_by`) that only the release of the run that took the lock can clear. The lease (one hour) is not renewed: renewing needs a hook the adapter trait lacks. |
+| T5 | libSQL migration lock | A lock row in a table the libSQL adapter owns, as a 60 second lease with fencing (owner, 2026-12-18): a per-run owner id (`locked_by`), a renewal as the first statement of every migration inside its transaction (`MigrationLock`, `renew_migration_lock`, `MigrationError::LockLost`, K121), a release that frees only its own lock, and reads (not writes) while waiting. No heartbeat: sqld gives its write slot to any connection that writes once a transaction is 5 seconds old, so a heartbeat would abort a long migration. A migration longer than the lease can be taken over by a waiting run. |
 | T6 | `DatabaseError::code()` without extended result codes | `None`; `kind()` still comes from the message. The `Profile` code fields become `Option<&'static str>`. |
 | T7 | Scope | CLI features `turso` and `libsql` (off by default), Turso encryption, Turso sync, and the Turso features Turso calls production-ready. |
 | T8 | `TransactionSettings` | Ignored by both drivers (plain `begin`), as in `kiseri-sqlite`. |

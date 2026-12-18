@@ -25,6 +25,23 @@ Kiseri runs on Turso and libSQL, and the `kiseri` command reaches both. The mini
 
 - Breaking: raise the minimum supported Rust version to 1.90, which the new dependencies need. Update your toolchain before you move to this release. ([#64](https://github.com/riipandi/kiseri/pull/64))
 
+**Schema and migrations**
+
+- Breaking: `DialectAdapter::acquire_migration_lock` now returns a `MigrationLock`, `release_migration_lock` takes it, and a new `renew_migration_lock` runs as the first statement of every migration, inside its transaction. A custom adapter that overrides the lock methods must change; one that overrides none needs nothing. The new `MigrationError::LockLost` says another run took the lock. ([#64](https://github.com/riipandi/kiseri/pull/64))
+
+```rust
+// Before
+fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> { /* ... */ }
+fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> { /* ... */ }
+
+// After: carry your own state in the lock, and check it when the migrator renews it
+fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<MigrationLock>> {
+    /* take the lock, then */ Box::pin(async move { Ok(MigrationLock::new(owner_id)) })
+}
+fn renew_migration_lock<'a>(&'a self, db: &'a QueryCreator, lock: &'a MigrationLock) -> BoxFuture<'a, Result<()>> { /* Err(MigrationError::LockLost.into()) when lost */ }
+fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator, lock: MigrationLock) -> BoxFuture<'a, Result<()>> { /* ... */ }
+```
+
 **Turso**
 
 - Add `kiseri-turso`, which runs Kiseri on an embedded Turso database (`turso` 0.9.0-pre.10) with `TursoDriver::open`, `in_memory`, and `builder`. It keeps one connection on a thread of its own, so it needs no async runtime, and it takes the SQLite dialect, which it re-exports as `SqliteDialect`. See [Turso driver](/guide/drivers/official/turso). ([#64](https://github.com/riipandi/kiseri/pull/64))
@@ -38,7 +55,7 @@ Kiseri runs on Turso and libSQL, and the `kiseri` command reaches both. The mini
 
 - Add `kiseri-libsql`, which runs Kiseri on a remote libSQL database (`libsql` 0.10.0) over HTTP with `LibsqlDriver::connect` and `builder`. It keeps a pool of its own (4 connections, a 5 second wait, and a 30 second request timeout, all adjustable) and needs tokio. See [libSQL driver](/guide/drivers/official/libsql). ([#64](https://github.com/riipandi/kiseri/pull/64))
 - Add `LibsqlDriver::with_database(database)`, which takes a `libsql::Database` you built. A TLS connector for `https://` and `libsql://` (Turso Cloud) and a namespace reach the driver this way, because the built-in connector speaks plain `http://` only. ([#64](https://github.com/riipandi/kiseri/pull/64))
-- Add a migration lock. The migrator keeps one row in the table `kiseri_migration_lock`, so two runs on the same database take turns. A run that dies leaves the lock, and the next run takes it over once it is an hour old. To free it sooner, run `update kiseri_migration_lock set locked_at = 0`. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add a migration lock. The migrator keeps one row in the table `kiseri_migration_lock`, so two runs on the same database take turns. The lock is a lease of 60 seconds that the migrator renews at the start of every migration, and a run whose lock another run took over stops with `MigrationError::LockLost` before it runs the next migration. A run that dies leaves the lock, and the next run takes it over after the lease lapses. To free it at once, run `update kiseri_migration_lock set locked_at = 0`. A migration that runs longer than the lease while another migrator waits can be taken over. See [libSQL](/guide/drivers/official/libsql#migrations). ([#64](https://github.com/riipandi/kiseri/pull/64))
 - Bound each request: one that passes the request timeout fails with `Error::Driver` and its connection is discarded. A transaction that the server ends (idle for 10 seconds, or older than 5 while another connection wants the write lock) fails with `Error::TransactionAborted`. ([#64](https://github.com/riipandi/kiseri/pull/64))
 
 **CLI**

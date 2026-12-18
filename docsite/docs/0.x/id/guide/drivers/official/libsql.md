@@ -94,17 +94,23 @@ Koneksi di pool yang menganggur selama 9 detik di-reset sebelum dipakai, karena 
 
 Query yang future atau stream-nya dibuang di tengah jalan membuang koneksinya, dan server menghentikan statement ketika koneksi itu hilang. `CancelStrategy::IgnoreQuery` tidak bisa membiarkannya selesai, dan `KillSession` sama dengan `CancelQuery`. Lihat [Pembatalan](/guide/operations/cancellation).
 
-## Migrasi
+## Migrasi {#migrations}
 
-Database jarak jauh punya pool koneksi, dan satu koneksi tidak menahan kunci untuk yang lain, jadi migrator menyimpan kuncinya di database itu sendiri. Ia membuat tabel `kiseri_migration_lock` dengan satu baris, mengambil kunci sebelum menjalankan, dan melepasnya sesudahnya. Tabel itu punya kolom `id`, `locked_at` (waktu server, dalam detik, saat kunci diambil, atau 0), dan `locked_by` (id acak dari dialect yang memegang kunci). Migrator kedua pada database yang sama menunggu, mencoba lagi setelah jeda yang tumbuh dari 250 milidetik sampai 2 detik, dan menyerah dengan lock timeout setelah satu jam.
+Database jarak jauh punya pool koneksi, dan satu koneksi tidak menahan kunci untuk yang lain, jadi migrator menyimpan kuncinya di database itu sendiri. Ia membuat tabel `kiseri_migration_lock` dengan satu baris. Tabel itu punya kolom `id`, `locked_at` (waktu server, dalam detik, saat kunci terakhir diperbarui, atau 0 saat kunci bebas), dan `locked_by` (id acak yang dibuat server untuk setiap run).
 
-Run yang mati, misalnya karena kamu menekan Ctrl-C, meninggalkan kuncinya. Run berikutnya mengambil alih kunci itu begitu umurnya satu jam. Untuk melepasnya lebih cepat, jalankan pernyataan ini di database:
+Kunci ini adalah lease selama 60 detik:
+
+- Sebuah run mengambil kunci saat kunci bebas atau lease-nya sudah lewat, dan memperbarui lease sebagai pernyataan pertama setiap migrasi, di dalam transaksi migrasi itu. Pengecekan dan migrasinya di-commit atau di-rollback bersama.
+- Migrator kedua pada database yang sama menunggu. Ia membaca baris itu, dan hanya menulis saat kunci bebas atau lewat, mencoba lagi setelah jeda yang tumbuh dari 250 milidetik sampai 2 detik. Ia menyerah dengan lock timeout setelah satu jam.
+- Run yang mati, misalnya karena kamu menekan Ctrl-C, meninggalkan kuncinya, dan run berikutnya mengambil alih setelah 60 detik. Untuk melepasnya seketika, jalankan pernyataan ini di database:
 
 ```sql
 update kiseri_migration_lock set locked_at = 0;
 ```
 
-Satu migrasi yang berjalan lebih dari satu jam bisa kehilangan kuncinya ke run lain, jadi pecah migrasi seperti itu atau jalankan sendirian. Run yang kehilangan kuncinya dengan cara ini tidak menyentuh kunci pemilik baru saat ia berakhir: hanya pemilik yang tercatat di `locked_by` yang bisa melepasnya. Tabel kunci disembunyikan dari introspeksi.
+Kalau run lain mengambil alih kunci saat run ini masih bekerja, pembaruan lease mendapati bahwa kunci itu bukan lagi milikmu. Run berhenti sebelum migrasi berikutnya dengan `MigrationError::LockLost`, sebagai penyebab dari `MigrationError::Failed` yang menyebut migrasi yang tidak berjalan. Migrasi yang sudah selesai tetap tercatat, dan pelepasan kunci run itu membiarkan kunci pemilik baru.
+
+Tidak ada heartbeat. Server me-rollback transaksi yang berumur lebih dari 5 detik saat koneksi lain menulis, bahkan tulisan yang tidak mengubah baris, jadi pembaruan di latar belakang akan menggagalkan setiap migrasi yang panjang. Harganya: satu migrasi (atau pernyataan) yang berjalan lebih lama dari lease saat migrator lain menunggu bisa diambil alih, lalu server me-rollback-nya. Jaga setiap migrasi di bawah satu menit, atau jalankan migrasi panjang saat tidak ada migrator lain yang menunggu. Tabel kunci disembunyikan dari introspeksi.
 
 ## Bedanya dari SQLite {#where-it-differs-from-sqlite}
 

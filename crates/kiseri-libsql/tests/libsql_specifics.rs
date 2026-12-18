@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use kiseri::driver::{BoxFuture, DatabaseConnection, Driver};
-use kiseri::migration::{Migration, Migrator};
+use kiseri::migration::{Migration, MigrationError, Migrator};
 use kiseri::{Error, Kiseri, QueryCreator};
 use kiseri_libsql::{LibsqlDialect, LibsqlDriver};
 
@@ -314,20 +314,30 @@ async fn lock_row(driver: &LibsqlDriver) -> (i64, Option<String>) {
     )
 }
 
+fn create_owl_second() -> Migration {
+    Migration::sql(
+        "00000002_create_owl_table.sql",
+        "-- +kiseri-up\ncreate table owl (id integer primary key, name text not null);\n",
+    )
+}
+
 #[tokio::test]
 #[ignore = "needs the libsql server of `just test-libsql`"]
-async fn a_run_that_lost_its_lock_does_not_free_the_lock_of_the_run_that_took_it() {
+async fn a_run_whose_lease_was_taken_over_stops_at_its_next_migration_and_leaves_the_new_owners_lock() {
     // Two migrators each pin a connection, and the test reads the lock row on a third.
     let fixture = seeded_with(|builder| builder.max_size(3)).await;
-    // Another process: its own dialect, so its own owner.
+    // Another process: its own dialect.
     let other = Kiseri::new(LibsqlDialect::new(fixture.driver.clone()));
     let first = Migrator::new(
         &fixture.db,
-        [Migration::rust("00000001_hold_first.rs", "first", hold_first).transaction(false)],
+        [
+            Migration::rust("00000001_hold_first.rs", "first", hold_first).transaction(false),
+            create_owl_second(),
+        ],
     );
     let second = Migrator::new(
         &other,
-        [Migration::rust("00000002_hold_second.rs", "second", hold_second).transaction(false)],
+        [Migration::rust("00000003_hold_second.rs", "second", hold_second).transaction(false)],
     );
 
     let first_run = async {
@@ -339,10 +349,10 @@ async fn a_run_that_lost_its_lock_does_not_free_the_lock_of_the_run_that_took_it
         wait_for(&FIRST_RUNNING).await;
         let (_, first_owner) = lock_row(&fixture.driver).await;
         assert!(first_owner.is_some_and(|owner| owner.len() == 32));
-        // The first run stalled past the lease, so the second takes the lock over.
+        // The first run stalled past its lease, so the second takes the lock over.
         run(
             &fixture.driver,
-            &["update kiseri_migration_lock set locked_at = unixepoch() - 7200"],
+            &["update kiseri_migration_lock set locked_at = unixepoch() - 61"],
         )
         .await
         .unwrap();
@@ -360,7 +370,103 @@ async fn a_run_that_lost_its_lock_does_not_free_the_lock_of_the_run_that_took_it
         SECOND_MAY_END.store(true, Ordering::SeqCst);
     };
     let (first_results, second_results, ()) = tokio::join!(first_run, second_run, control);
-    first_results.unwrap();
+
+    let Err(Error::Migration(failure)) = first_results else {
+        panic!("the first run finished");
+    };
+    let MigrationError::Failed {
+        migration,
+        cause,
+        completed,
+        ..
+    } = &*failure
+    else {
+        panic!("{failure:?}");
+    };
+    assert_eq!(migration, "00000002_create_owl_table");
+    assert!(matches!(&**cause, Error::Migration(lost) if matches!(**lost, MigrationError::LockLost)));
+    assert_eq!(completed.len(), 1);
     second_results.unwrap();
+    assert!(!owl_exists(&fixture.driver).await, "the run that lost its lock ran a migration");
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    assert_eq!(
+        count(
+            connection.as_mut(),
+            "select count(*) as n from kiseri_migration where name = '00000001_hold_first'"
+        )
+        .await,
+        1,
+        "the migration the first run finished stays recorded"
+    );
+    fixture.driver.release_connection(connection).await.unwrap();
     assert_eq!(lock_row(&fixture.driver).await, (0, None));
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_lease_that_is_still_valid_is_respected_and_one_that_lapsed_is_not() {
+    let fixture = seeded().await;
+    run(
+        &fixture.driver,
+        &[
+            "create table kiseri_migration_lock (id integer primary key, locked_at integer not null, locked_by text)",
+            "insert into kiseri_migration_lock (id, locked_at, locked_by) values (1, unixepoch() - 30, 'Gellert Grindelwald')",
+        ],
+    )
+    .await
+    .unwrap();
+
+    // Thirty seconds into a 60 second lease: the migrator waits and touches nothing.
+    let migrator = Migrator::new(&fixture.db, [owl()]);
+    let waited = tokio::time::timeout(Duration::from_secs(2), migrator.migrate_to_latest()).await;
+    assert!(waited.is_err(), "the migrator did not wait");
+    assert!(!owl_exists(&fixture.driver).await);
+    let (_, owner) = lock_row(&fixture.driver).await;
+    assert_eq!(owner.as_deref(), Some("Gellert Grindelwald"));
+
+    run(
+        &fixture.driver,
+        &["update kiseri_migration_lock set locked_at = unixepoch() - 61"],
+    )
+    .await
+    .unwrap();
+    assert_eq!(migrator.migrate_to_latest().await.unwrap().len(), 1);
+    assert_eq!(lock_row(&fixture.driver).await, (0, None));
+}
+
+static SLOW_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// A transaction that stays open longer than the 5 seconds after which the server gives its write
+/// slot to any connection that writes.
+fn slow_transaction(db: &QueryCreator) -> BoxFuture<'_, kiseri::Result<()>> {
+    Box::pin(async move {
+        db.schema()
+            .create_table("broom")
+            .add_column("name", "text")
+            .execute()
+            .await?;
+        SLOW_RUNNING.store(true, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(7)).await;
+        Ok(())
+    })
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_waiting_migrator_does_not_abort_a_migration_transaction_that_runs_long() {
+    let fixture = seeded_with(|builder| builder.max_size(3)).await;
+    let other = Kiseri::new(LibsqlDialect::new(fixture.driver.clone()));
+    let migrations = || [Migration::rust("00000001_create_broom.rs", "broom", slow_transaction)];
+    let first = Migrator::new(&fixture.db, migrations());
+    let second = Migrator::new(&other, migrations());
+
+    let waiting = async {
+        wait_for(&SLOW_RUNNING).await;
+        // It polls for the lock while the first run's transaction is open: reads only.
+        second.migrate_to_latest().await
+    };
+    let (first_results, second_results) = tokio::join!(first.migrate_to_latest(), waiting);
+
+    assert_eq!(first_results.unwrap().len(), 1);
+    assert!(second_results.unwrap().is_empty(), "the second run found the migration applied");
 }

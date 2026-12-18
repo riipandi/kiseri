@@ -23,8 +23,10 @@
 //! ships is old.
 //!
 //! A [`kiseri::migration::Migrator`] on this dialect serializes runs with the row of a
-//! `kiseri_migration_lock` table, because a stream holds no session lock. A run that dies leaves its
-//! lock, and the next run takes it over once it is an hour old.
+//! `kiseri_migration_lock` table, because a stream holds no session lock. The lock is a lease of 60
+//! seconds that the migrator renews at the start of every migration; a run that dies leaves its
+//! lock, and the next run takes it over after the lease lapses. A run whose lock was taken over stops
+//! with [`kiseri::migration::MigrationError::LockLost`].
 //!
 //! The crate uses `libsql` for remote access only: its embedded and replica modes build a C copy of
 //! SQLite that cannot link with `rusqlite`, which `kiseri-sqlite` uses.

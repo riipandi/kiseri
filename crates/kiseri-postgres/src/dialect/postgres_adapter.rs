@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use kiseri::dialect::DialectAdapter;
+use kiseri::dialect::{DialectAdapter, MigrationLock};
 use kiseri::driver::BoxFuture;
 use kiseri::introspection::query;
 use kiseri::migration::MigrationError;
@@ -43,7 +43,7 @@ impl DialectAdapter for PostgresAdapter {
     /// lock, so the cycle cannot form.
     ///
     /// `pg_sleep` returns `void`, which has no `Value`, so the statement selects a boolean from it.
-    fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> {
+    fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<MigrationLock>> {
         Box::pin(async move {
             let started = Instant::now();
             loop {
@@ -52,7 +52,7 @@ impl DialectAdapter for PostgresAdapter {
                     .first()
                     .is_some_and(|row| row.get::<bool>("locked").unwrap_or(false))
                 {
-                    return Ok(());
+                    return Ok(MigrationLock::none());
                 }
                 if started.elapsed() >= LOCK_TIMEOUT {
                     return Err(MigrationError::LockTimeout {
@@ -65,7 +65,9 @@ impl DialectAdapter for PostgresAdapter {
         })
     }
 
-    fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> {
+    /// The advisory lock belongs to the session and cannot lapse while the migrator holds it, so
+    /// there is nothing to renew.
+    fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator, _lock: MigrationLock) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move { query(db, AssertSqlSafe(UNLOCK_SQL), Vec::new()).await.map(drop) })
     }
 }
