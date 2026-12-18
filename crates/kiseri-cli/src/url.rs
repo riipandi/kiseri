@@ -1,11 +1,49 @@
 //! The database URL: which driver it names, and a form of it safe to print.
 
+use std::fmt;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 
 use crate::error::CliError;
 
-const SCHEMES: &str = "postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:";
+const SCHEMES: &str = "postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
+turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://";
+
+/// The query parameter that carries a libSQL auth token, as libSQL clients write it.
+const TOKEN_PARAMETER: &str = "authToken";
+
+/// Every query key a libSQL client reads a token from (`authToken` in the JavaScript client, the
+/// older `jwt` of the Hrana URLs, and the snake-case spelling some tools write); each one is
+/// taken out of the URL and masked like `authToken`.
+const TOKEN_PARAMETERS: [&str; 3] = [TOKEN_PARAMETER, "auth_token", "jwt"];
+
+fn is_token_key(key: &str) -> bool {
+    let key = percent_decode(key);
+    TOKEN_PARAMETERS.iter().any(|name| key.eq_ignore_ascii_case(name))
+}
+
+/// An auth token. It never prints: `Debug` shows `***`.
+#[derive(PartialEq, Eq)]
+pub(crate) struct Token(String);
+
+impl Token {
+    pub(crate) fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+#[cfg(test)]
+impl From<&str> for Token {
+    fn from(token: &str) -> Self {
+        Self(token.to_owned())
+    }
+}
+
+impl fmt::Debug for Token {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Token(***)")
+    }
+}
 
 /// Where a database URL points.
 #[derive(Debug, PartialEq, Eq)]
@@ -13,6 +51,14 @@ pub(crate) enum Target {
     Postgres(String),
     SqliteMemory,
     SqliteFile(PathBuf),
+    TursoMemory,
+    TursoFile(PathBuf),
+    /// A remote libSQL server. `url` has the `authToken` parameter taken out, so it is safe to
+    /// print; the token, when the URL carried one, is held apart.
+    Libsql {
+        url: String,
+        token: Option<Token>,
+    },
 }
 
 impl Target {
@@ -27,10 +73,23 @@ impl Target {
                     "the sqlite URL names no file; write sqlite:<path> or sqlite::memory:",
                 )),
                 ":memory:" => Ok(Self::SqliteMemory),
+                path if names_token(path) => Err(file_url_with_token()),
                 path => Ok(Self::SqliteFile(base.join(path))),
             };
         }
+        if let Some(rest) = url.strip_prefix("turso:") {
+            let path = rest.strip_prefix("//").unwrap_or(rest);
+            return match path {
+                "" => Err(CliError::config(
+                    "the turso URL names no file; write turso:<path> or turso::memory:",
+                )),
+                ":memory:" => Ok(Self::TursoMemory),
+                path if names_token(path) => Err(file_url_with_token()),
+                path => Ok(Self::TursoFile(base.join(path))),
+            };
+        }
         match url.split_once(':').map(|(scheme, _)| scheme) {
+            Some("http" | "https" | "libsql") if url.contains("://") => libsql_target(url),
             Some("postgres" | "postgresql") if url.contains("://") => Ok(Self::Postgres(url.to_owned())),
             _ if url.contains("://") => Err(CliError::config(format!(
                 "unsupported database URL `{}`; supported: {SCHEMES}",
@@ -43,6 +102,99 @@ impl Target {
                 "the database URL has no scheme; supported: {SCHEMES}"
             ))),
         }
+    }
+}
+
+/// Whether a `sqlite:` or `turso:` path carries a token parameter: it is a file name, so the
+/// token would land on disk and in every message that prints the path.
+fn names_token(path: &str) -> bool {
+    path.to_ascii_lowercase().contains("authtoken=")
+        || path
+            .split(['?', '&', '#'])
+            .any(|part| part.split_once('=').is_some_and(|(key, _)| is_token_key(key)))
+}
+
+fn file_url_with_token() -> CliError {
+    CliError::config(
+        "a `sqlite:` or `turso:` URL names a file, not a server, so it takes no auth token; for a remote database use a `libsql://` or `http://` URL",
+    )
+}
+
+/// Reads a libSQL URL: the token comes out of the query, and a URL with a user or a password is
+/// refused, since the token has its own place and a password there would print.
+fn libsql_target(url: &str) -> Result<Target, CliError> {
+    let (scheme, rest) = url.split_once("://").unwrap_or_default();
+    let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    if authority.contains('@') {
+        return Err(CliError::config(format!(
+            "a libSQL URL takes no user or password; pass the token as `?{TOKEN_PARAMETER}=` or in TURSO_AUTH_TOKEN"
+        )));
+    }
+    if authority.is_empty() {
+        return Err(CliError::config(format!("the {scheme}:// URL names no host")));
+    }
+    let (path, query) = tail.split_once('?').map_or((tail, ""), |(path, query)| (path, query));
+    // A token written after a `#` is no parameter, so it would stay in the printable URL; the
+    // fragment may follow the query.
+    if tail.contains('#') {
+        return Err(CliError::config(format!(
+            "a libSQL URL takes no fragment; pass the token as `?{TOKEN_PARAMETER}=` or in TURSO_AUTH_TOKEN"
+        )));
+    }
+    let mut token = None;
+    let mut kept = Vec::new();
+    for pair in query.split('&') {
+        match pair.split_once('=') {
+            Some((key, value)) if is_token_key(key) => {
+                // The last one wins, and an empty value is no token.
+                token = Some(percent_decode(value)).filter(|value| !value.is_empty()).map(Token);
+            }
+            _ if pair.is_empty() => {}
+            _ => kept.push(pair),
+        }
+    }
+    let mut url = format!("{scheme}://{authority}{path}");
+    if !kept.is_empty() {
+        url.push('?');
+        url.push_str(&kept.join("&"));
+    }
+    Ok(Target::Libsql { url, token })
+}
+
+/// What the guard and the warnings read of a libSQL URL: its scheme and host.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct LibsqlAddress {
+    pub(crate) host: String,
+    pub(crate) tls: bool,
+}
+
+impl LibsqlAddress {
+    /// `url` is the text of a `Target::Libsql`, which has a host. `libsql://` and `https://` use TLS.
+    pub(crate) fn parse(url: &str) -> Self {
+        let (scheme, rest) = url.split_once("://").unwrap_or_default();
+        let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+        Self {
+            host: host_of(authority).map(percent_decode).unwrap_or_default(),
+            tls: scheme != "http",
+        }
+    }
+
+    /// Whether the host is `localhost`, a name under `.localhost` (RFC 6761: a server such as `sqld`
+    /// reads its namespace from the first label of the host), or a loopback address. An unreadable
+    /// host is not local.
+    pub(crate) fn is_local(&self) -> bool {
+        let host = self.host.strip_suffix('.').unwrap_or(&self.host);
+        !host.is_empty()
+            && (is_local_host(host)
+                || host.len().checked_sub(".localhost".len()).is_some_and(|at| {
+                    at > 0 && host.is_char_boundary(at) && host[at..].eq_ignore_ascii_case(".localhost")
+                }))
+    }
+
+    /// Whether a token sent to this address crosses the network in clear text: it goes over `http://`
+    /// to a host that is not local.
+    pub(crate) fn sends_token_in_clear(&self, has_token: bool) -> bool {
+        has_token && !self.tls && !self.is_local()
     }
 }
 
@@ -235,8 +387,10 @@ fn percent_decode(text: &str) -> String {
 /// whole; a query value after an `@` hides with it. Text that is not a URL with `://` comes back
 /// as `<hidden>`, since it may be a key-value connection string.
 pub(crate) fn mask_url(url: &str) -> String {
+    // The token goes first: it may hold an `@`, which would end the userinfo early.
+    let url = &mask_token(url);
     let Some((scheme, rest)) = url.split_once("://") else {
-        return if url.starts_with("sqlite:") {
+        return if url.starts_with("sqlite:") || url.starts_with("turso:") {
             url.to_owned()
         } else {
             "<hidden>".to_owned()
@@ -251,6 +405,29 @@ pub(crate) fn mask_url(url: &str) -> String {
         return format!("{scheme}://{user}:***@{}", mask_query(after));
     }
     format!("{scheme}://{}", mask_query(rest))
+}
+
+/// Replaces the value of every token parameter (`authToken`, `auth_token`, `jwt`) after the first
+/// `?` or `#` with `***`. A `#` also ends a pair: a token written in a fragment stays hidden.
+fn mask_token(url: &str) -> String {
+    let Some(at) = url.find(['?', '#']) else {
+        return url.to_owned();
+    };
+    let (head, rest) = url.split_at(at + 1);
+    let masked = rest
+        .split_inclusive(['&', '#'])
+        .map(|piece| {
+            let (pair, delimiter) = match piece.strip_suffix(['&', '#']) {
+                Some(pair) => (pair, &piece[pair.len()..]),
+                None => (piece, ""),
+            };
+            match pair.split_once('=') {
+                Some((key, _)) if is_token_key(key) => format!("{key}=***{delimiter}"),
+                _ => piece.to_owned(),
+            }
+        })
+        .collect::<String>();
+    format!("{head}{masked}")
 }
 
 /// Hides every `password` value after the first `?`. A `#` is not a delimiter: the driver reads
@@ -322,6 +499,8 @@ mod tests {
 
     #[test]
     fn an_unsupported_scheme_lists_the_supported_ones_and_masks_the_password() {
+        let shown = message("ftp://db.example.com/hogwarts?authToken=Horcrux");
+        assert!(shown.contains("authToken=***") && !shown.contains("Horcrux"), "{shown}");
         let shown = message("mysql://snape:potions@db.example.com/hogwarts");
         assert!(shown.contains("mysql://snape:***@db.example.com/hogwarts"), "{shown}");
         assert!(!shown.contains("potions"));
@@ -384,6 +563,190 @@ mod tests {
             assert_eq!(shown, masked);
             assert!(!shown.contains("SECRETPW") && !shown.contains("pa/"), "{shown}");
         }
+    }
+
+    #[test]
+    fn turso_forms_resolve_against_the_base() {
+        assert_eq!(Target::parse("turso::memory:", &base()).unwrap(), Target::TursoMemory);
+        assert_eq!(Target::parse("turso://:memory:", &base()).unwrap(), Target::TursoMemory);
+        assert_eq!(
+            Target::parse("turso:wizards.db", &base()).unwrap(),
+            Target::TursoFile("/srv/hogwarts/wizards.db".into())
+        );
+        assert_eq!(
+            Target::parse("turso://data/wizards.db", &base()).unwrap(),
+            Target::TursoFile("/srv/hogwarts/data/wizards.db".into())
+        );
+        assert_eq!(
+            Target::parse("turso:///var/db/wizards.db", &base()).unwrap(),
+            Target::TursoFile("/var/db/wizards.db".into())
+        );
+        assert!(message("turso:").contains("names no file"));
+    }
+
+    fn libsql(url: &str) -> (String, Option<String>) {
+        match Target::parse(url, &base()).unwrap() {
+            Target::Libsql { url, token } => (url, token.map(|token| token.expose().to_owned())),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn libsql_urls_dispatch_and_the_token_comes_out_of_the_query() {
+        assert_eq!(libsql("http://127.0.0.1:8080"), ("http://127.0.0.1:8080".to_owned(), None));
+        assert_eq!(
+            libsql("libsql://hogwarts-harry.turso.io?authToken=Horcrux"),
+            ("libsql://hogwarts-harry.turso.io".to_owned(), Some("Horcrux".to_owned()))
+        );
+        assert_eq!(
+            libsql("https://hogwarts.example.com/v2?x=1&authtoken=Horcrux&y=2"),
+            ("https://hogwarts.example.com/v2?x=1&y=2".to_owned(), Some("Horcrux".to_owned()))
+        );
+        assert_eq!(
+            libsql("http://localhost:8080/?%61uthToken=a%40b"),
+            ("http://localhost:8080/".to_owned(), Some("a@b".to_owned()))
+        );
+        // An empty value is no token, so TURSO_AUTH_TOKEN can supply one.
+        assert_eq!(
+            libsql("http://localhost:8080?authToken="),
+            ("http://localhost:8080".to_owned(), None)
+        );
+    }
+
+    #[test]
+    fn a_libsql_url_with_a_password_or_no_host_is_refused_without_echoing_it() {
+        let shown = message("libsql://harry:Horcrux@hogwarts.turso.io");
+        assert!(
+            shown.contains("takes no user or password") && !shown.contains("Horcrux"),
+            "{shown}"
+        );
+        assert!(message("https://").contains("names no host"));
+        let shown = message("libsql://hogwarts.turso.io/#authToken=Horcrux");
+        assert!(shown.contains("takes no fragment") && !shown.contains("Horcrux"), "{shown}");
+    }
+
+    #[test]
+    fn a_fragment_after_the_query_is_refused_and_every_token_key_comes_out() {
+        for url in [
+            "http://hogwarts.example.com/?x=1#authToken=Horcrux",
+            "http://hogwarts.example.com?x=1#jwt=Horcrux",
+            "http://hogwarts.example.com#auth_token=Horcrux",
+        ] {
+            let shown = message(url);
+            assert!(shown.contains("takes no fragment") && !shown.contains("Horcrux"), "{shown}");
+        }
+        for key in ["authToken", "auth_token", "JWT", "%6Awt"] {
+            assert_eq!(
+                libsql(&format!("https://hogwarts.example.com/v2?x=1&{key}=Horcrux")),
+                ("https://hogwarts.example.com/v2?x=1".to_owned(), Some("Horcrux".to_owned())),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_url_with_a_token_is_refused_without_echoing_it() {
+        for url in [
+            "turso://hogwarts.example.com?authToken=Horcrux",
+            "turso:wizards.db?AUTHTOKEN=Horcrux",
+            "sqlite://hogwarts.example.com/db?x=1&authToken=Horcrux",
+            "sqlite:wizards.db?jwt=Horcrux",
+            "sqlite:wizards.db#auth_token=Horcrux",
+        ] {
+            let shown = message(url);
+            assert!(
+                shown.contains("takes no auth token") && shown.contains("libsql://") && !shown.contains("Horcrux"),
+                "{shown}"
+            );
+        }
+        // A file name that only looks close is a file.
+        assert_eq!(
+            Target::parse("sqlite:jwt.db", &base()).unwrap(),
+            Target::SqliteFile("/srv/hogwarts/jwt.db".into())
+        );
+    }
+
+    #[test]
+    fn a_target_never_prints_its_token() {
+        let target = Target::parse("http://localhost:8080?authToken=Horcrux", &base()).unwrap();
+        assert!(!format!("{target:?}").contains("Horcrux"));
+    }
+
+    #[test]
+    fn a_libsql_address_names_its_host_and_whether_it_uses_tls() {
+        let address = LibsqlAddress::parse("libsql://hogwarts-harry.turso.io");
+        assert_eq!(
+            (address.host.as_str(), address.tls, address.is_local()),
+            ("hogwarts-harry.turso.io", true, false)
+        );
+        let address = LibsqlAddress::parse("http://[::1]:8080/");
+        assert_eq!((address.host.as_str(), address.tls, address.is_local()), ("::1", false, true));
+        assert!(LibsqlAddress::parse("http://LOCALHOST:8080").is_local());
+        assert!(!LibsqlAddress::parse("http://127.0.0.1.example.com").is_local());
+    }
+
+    #[test]
+    fn a_name_under_dot_localhost_is_local() {
+        for url in [
+            "http://hogwarts.localhost:8080",
+            "http://a.b.LOCALHOST/",
+            "http://hogwarts.localhost.:8080",
+            "libsql://hogwarts.localhost",
+        ] {
+            assert!(LibsqlAddress::parse(url).is_local(), "{url}");
+        }
+        for url in [
+            "http://notlocalhost:8080",
+            "http://hogwarts-localhost:8080",
+            "http://localhost.example.com:8080",
+            "http://hogwarts.localhost.example.com",
+            "http://.localhost.evil.test",
+            "http://.localhost",
+        ] {
+            assert!(!LibsqlAddress::parse(url).is_local(), "{url}");
+        }
+    }
+
+    #[test]
+    fn only_a_token_over_http_to_a_remote_host_travels_in_clear_text() {
+        let clear = |url: &str, token| LibsqlAddress::parse(url).sends_token_in_clear(token);
+        assert!(clear("http://sqld.hogwarts.example.com:8080", true));
+        assert!(!clear("http://sqld.hogwarts.example.com:8080", false));
+        assert!(!clear("http://127.0.0.1:8080", true));
+        assert!(!clear("http://hogwarts.localhost:8080", true));
+        assert!(!clear("https://sqld.hogwarts.example.com", true));
+    }
+
+    #[test]
+    fn masking_hides_the_auth_token_wherever_it_sits() {
+        for (url, masked) in [
+            ("libsql://h.turso.io?authToken=SECRETPW", "libsql://h.turso.io?authToken=***"),
+            ("libsql://h.turso.io?x=1&jwt=SECRETPW", "libsql://h.turso.io?x=1&jwt=***"),
+            (
+                "libsql://h.turso.io?auth_token=SECRETPW&x=1",
+                "libsql://h.turso.io?auth_token=***&x=1",
+            ),
+            ("http://h/?x=1#authToken=SECRETPW", "http://h/?x=1#authToken=***"),
+            ("http://h/#jwt=SECRETPW", "http://h/#jwt=***"),
+            (
+                "https://h.example.com/v2?x=1&authtoken=SECRETPW&y=2",
+                "https://h.example.com/v2?x=1&authtoken=***&y=2",
+            ),
+            // An `@` in the token would otherwise end the userinfo early and show the rest.
+            (
+                "http://localhost:8080/?authToken=SECRETPW@tail",
+                "http://localhost:8080/?authToken=***",
+            ),
+            (
+                "http://localhost:8080/?%61uthToken=SECRETPW",
+                "http://localhost:8080/?%61uthToken=***",
+            ),
+        ] {
+            let shown = mask_url(url);
+            assert_eq!(shown, masked);
+            assert!(!shown.contains("SECRETPW") && !shown.contains("tail"), "{shown}");
+        }
+        assert_eq!(mask_url("turso:wizards.db"), "turso:wizards.db");
     }
 
     #[test]

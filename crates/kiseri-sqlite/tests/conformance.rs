@@ -18,12 +18,15 @@ impl Harness for Sqlite {
         Profile {
             reports_insert_id: true,
             native_value_types: false,
-            unique_violation_code: "2067",
-            primary_key_violation_code: "1555",
-            missing_table_code: "1",
+            unique_violation_code: Some("2067"),
+            primary_key_violation_code: Some("1555"),
+            missing_table_code: Some("1"),
             single_connection: true,
             transaction_settings: false,
             aborts_after_error: false,
+            temp_tables: true,
+            ignore_query_finishes: true,
+            migration_lock: true,
             endless_number: "(with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c)",
             slow_number: "(with recursive c(x) as (select 1 union all select x + 1 from c where x < 4000000) select count(*) from c)",
         }

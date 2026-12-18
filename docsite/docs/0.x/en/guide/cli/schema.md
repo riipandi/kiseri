@@ -135,5 +135,5 @@ A struct name is the table name in Pascal case (`wizard_house` is `WizardHouse`)
 ### Limits
 
 - A table under an alias is not reachable through its struct: see [Typed queries](/guide/typed-queries#strings-still-work).
-- Only SQLite and Postgres are mapped. Turso and libSQL wait for their drivers.
+- Only SQLite and Postgres types are mapped. A Turso or libSQL database is read as SQLite.
 - It writes structs. It does not write migrations or compare the structs with the database.

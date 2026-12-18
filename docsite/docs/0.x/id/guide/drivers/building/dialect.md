@@ -84,8 +84,9 @@ Uji compiler dengan cara yang sama seperti compiler resmi diuji: bangun query di
 | --- | --- | --- |
 | `supports_returning()` | `false` | Database menerima `returning` pada insert, update, dan delete |
 | `supports_transactional_ddl()` | `false` | DDL berjalan di dalam transaksi dan di-rollback bersamanya |
-| `acquire_migration_lock(db)` | Tanpa lock | Dua migrator bisa berjalan di satu database sekaligus, seperti pada pool. Ambil lock pada koneksi yang dipegang migrator |
-| `release_migration_lock(db)` | Tanpa lock | Kamu mengambil lock |
+| `acquire_migration_lock(db)` | Tanpa lock | Dua migrator bisa berjalan di satu database sekaligus, seperti pada pool. Ambil lock pada koneksi yang dipegang migrator, dan kembalikan `MigrationLock` yang menyimpan state-mu sendiri (misalnya id pemilik), atau `MigrationLock::none()` |
+| `renew_migration_lock(db, lock)` | Tidak melakukan apa-apa | Lock-mu bisa lewat waktu. Migrator memanggilnya sebagai pernyataan pertama setiap migrasi, di dalam transaksi migrasi itu. Perpanjang lease, dan gagal dengan `MigrationError::LockLost` kalau run lain kini memiliki lock |
+| `release_migration_lock(db, lock)` | Tanpa lock | Kamu mengambil lock. Lepaskan hanya lock yang disebut `lock` |
 
 Adapter SQLite meng-override dua yang pertama dan membiarkan lock, karena migrator sudah memegang satu-satunya koneksi SQLite. Adapter Postgres juga mengambil advisory lock tingkat sesi untuk migrator.
 

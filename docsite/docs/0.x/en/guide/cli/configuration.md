@@ -90,11 +90,18 @@ The scheme picks the driver:
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | A SQLite file. A relative path is relative to the config directory |
 | `sqlite:///var/lib/hogwarts.db` | A SQLite file at an absolute path |
 | `sqlite::memory:` | An in-memory SQLite database |
+| `turso:hogwarts.db`, `turso://hogwarts.db`, `turso:///var/lib/hogwarts.db` | An embedded Turso file, with the path rules of `sqlite:`. Needs the `turso` feature |
+| `turso::memory:` | An in-memory Turso database |
+| `http://127.0.0.1:8080` | A libSQL server such as `sqld`. Needs the `libsql` feature. `libsql://` and `https://` URLs are refused for now, because the CLI carries no TLS connector |
 
 Any other scheme is an error that lists the supported ones:
 
 ```text
-error: unsupported database URL `mysql://harry:***@db.example.com/hogwarts`; supported: postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:
+error: unsupported database URL `mysql://harry:***@db.example.com/hogwarts`; supported: postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
 An error shows a URL with its password replaced by `***`.
+
+### The libSQL auth token
+
+A libSQL URL takes its auth token from the `authToken` query parameter, such as `http://127.0.0.1:8080?authToken=...`, and otherwise from `TURSO_AUTH_TOKEN` in the environment or the `.env`. The URL may not carry a user, a password, or a fragment. Prefer the variable: a URL on the command line shows in the process list. The CLI prints the token as `***` wherever it prints a URL. The token from `TURSO_AUTH_TOKEN` goes only to a local host (`localhost`, a name under `.localhost`, or a loopback address) or over TLS; for any other `http://` host the CLI refuses to connect, since a variable set for one database must not leak to another. Write the token in the URL as `authToken=` to send it there anyway: it then travels in clear text, and the CLI warns about it on stderr. `sqlite:` and `turso:` URLs name a file, so an `authToken` in one is refused.

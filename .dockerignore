@@ -1,4 +1,5 @@
-# Only the sources the CLI build needs reach the Docker build context.
+# Only the sources the CLI build needs reach the Docker build context. `examples` stays in: the
+# workspace lists `examples/*` as members, and cargo fails to load the workspace without them.
 .git
 .github
 .agents
@@ -6,7 +7,6 @@
 .vscode
 .zed
 target
-examples
 docsite
 packaging
 *.md

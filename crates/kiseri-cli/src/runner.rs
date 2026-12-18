@@ -258,6 +258,10 @@ mod tests {
             "postgres://harry:***@db.example.com/hogwarts"
         );
         assert_eq!(shown_word("ftp://x"), "ftp://x");
+        assert_eq!(
+            shown_word("--database-url=libsql://hogwarts.turso.io?authToken=SECRETPW"),
+            "--database-url=libsql://hogwarts.turso.io?authToken=***"
+        );
     }
 
     #[test]

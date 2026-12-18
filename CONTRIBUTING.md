@@ -16,21 +16,23 @@ The `justfile` builds through [kache](https://github.com/kunobi-ninja/kache), a 
 
 ### Supported Rust
 
-The crates declare `rust-version = "1.89"`, the oldest Rust that compiles every crate with every feature, and CI checks it on every pull request (`cargo +1.89.0 check --workspace --all-features --all-targets --locked`). Raising it is a reviewed change that says why. The build toolchain in `rust-toolchain.toml` is newer; it runs the tests, clippy, and the release build, so code can use only what 1.89 has even though your editor builds it on the newer one.
+The crates declare `rust-version = "1.90"`, the oldest Rust that compiles every crate with every feature, and CI checks it on every pull request (`cargo +1.90.0 check --workspace --all-features --all-targets --locked`). `roaring` 0.11.5, a dependency of `turso`, needs 1.90, and a resolver that ignores `rust-version` would pick it. Raising it is a reviewed change that says why. The build toolchain in `rust-toolchain.toml` is newer; it runs the tests, clippy, and the release build, so code can use only what 1.90 has even though your editor builds it on the newer one.
 
 ### Postgres tests
 
 The Postgres suite needs a database you can throw away. `compose.yaml` at the repository root starts one with Docker:
 
 ```sh
-just compose-up         # Postgres on :5432 (PGSQL_PORT changes it)
+just compose-up         # Postgres on 127.0.0.1:5432 and libSQL on 127.0.0.1:8080 (PGSQL_PORT, LIBSQL_PORT change them)
 cp .env.example .env    # DATABASE_URL=postgres://kiseri:kiseri@localhost:5432/kiseri_test
 just test-pg
 ```
 
 `just compose-cleanup` stops it and deletes its data.
 
-SQLite and Turso are embedded, so `just test` and `just test-sqlite` need nothing else.
+`just test-libsql` runs the libSQL suite against the `libsql` service of the same file (namespaces are on, so each case gets its own database).
+
+SQLite and Turso are embedded, so `just test`, `just test-sqlite`, and `just test-turso` need nothing else.
 
 ### The website
 
@@ -93,9 +95,13 @@ Write a new case in `kiseri-conformance` when the behavior is one every driver s
 Run the suite for one driver, or all of them:
 
 ```sh
-just test-sqlite                                          # SQLite and Turso
+just test-sqlite                                          # SQLite
+just test-turso                                           # Turso, in memory and on a file
+just test-turso-sync                                      # Turso sync, against a pinned local tursodb server
+just test-libsql                                          # libSQL, needs `just compose-up`
 just test-pg                                              # Postgres, needs DATABASE_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
+cargo test -p kiseri-turso --all-features --test conformance --test conformance_file
 cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored
 ```
 

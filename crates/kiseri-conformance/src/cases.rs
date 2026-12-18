@@ -25,6 +25,8 @@ pub use typed::*;
 
 /// The tables the seed makes; a case that lists tables leaves them out.
 const SEED_TABLES: [&str; 4] = ["artifact", "house", "spell", "wizard"];
+/// The lock table of a dialect that locks migrators with a row; the other dialects have none.
+const LOCK_TABLE: &str = "kiseri_migration_lock";
 
 /// The tables and views of the case's own schema, as the introspector reports them.
 async fn tables_of(
@@ -40,7 +42,8 @@ async fn tables_of(
         .collect()
 }
 
-/// The sorted names of the tables and views the case made, the migration table included.
+/// The sorted names of the tables and views the case made, the migration table included and the lock
+/// table left out.
 async fn table_names(f: &Fixture) -> Vec<String> {
     let options = kiseri::introspection::DatabaseMetadataOptions {
         with_internal_tables: true,
@@ -50,7 +53,7 @@ async fn table_names(f: &Fixture) -> Vec<String> {
         .await
         .into_iter()
         .map(|table| table.name)
-        .filter(|name| !SEED_TABLES.contains(&name.as_str()))
+        .filter(|name| !SEED_TABLES.contains(&name.as_str()) && name != LOCK_TABLE)
         .collect();
     names.sort();
     names
@@ -1110,14 +1113,14 @@ pub async fn a_missing_table_is_a_database_error(f: &Fixture) {
     let error = f.db.select_from("owl").select_all().execute().await.unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::Other);
-    assert_eq!(database.code(), Some(f.profile.missing_table_code));
+    assert_eq!(database.code(), f.profile.missing_table_code);
 }
 
 pub async fn a_unique_violation_maps_to_its_kind(f: &Fixture) {
     let error = insert_wizard(&f.db, "Harry", "Potter", 1, 5).await.unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
-    assert_eq!(database.code(), Some(f.profile.unique_violation_code));
+    assert_eq!(database.code(), f.profile.unique_violation_code);
     assert_eq!(database.table(), Some("wizard"));
 
     // The connection is usable after a failed statement.
@@ -1133,7 +1136,7 @@ pub async fn a_primary_key_violation_maps_to_the_unique_kind(f: &Fixture) {
             .unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
-    assert_eq!(database.code(), Some(f.profile.primary_key_violation_code));
+    assert_eq!(database.code(), f.profile.primary_key_violation_code);
 }
 
 pub async fn a_foreign_key_violation_maps_to_its_kind(f: &Fixture) {

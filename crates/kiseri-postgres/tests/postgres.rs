@@ -462,7 +462,14 @@ async fn the_connector_is_asked_for_the_host_name_not_the_address_dialed() {
         panic!("DATABASE_URL must name a TCP host");
     };
     let port = real.get_ports().first().copied().unwrap_or(5432);
-    let address = (host.as_str(), port).to_socket_addrs().unwrap().next().unwrap().ip();
+    // `localhost` may resolve to `::1` first, and a test server that publishes its port on 127.0.0.1
+    // only answers on the IPv4 address.
+    let addresses: Vec<_> = (host.as_str(), port).to_socket_addrs().unwrap().collect();
+    let address = addresses
+        .iter()
+        .find(|address| address.is_ipv4())
+        .unwrap_or(&addresses[0])
+        .ip();
     let quoted = |text: Option<&str>| text.unwrap_or_default().replace('\\', "\\\\").replace('\'', "\\'");
     let password = real.get_password().map(String::from_utf8_lossy);
     // The host name is a name the address does not answer to: only a connector told the `host` of

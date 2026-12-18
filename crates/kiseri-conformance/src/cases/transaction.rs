@@ -326,12 +326,11 @@ pub async fn a_connection_block_pins_one_connection(f: &Fixture) {
     let (inside, outer) =
         f.db.connection(async |conn| {
             // A temporary table lives on the connection that made it.
-            conn.schema()
-                .create_table("owl")
-                .temporary()
-                .add_column("name", "text")
-                .execute()
-                .await?;
+            let mut owl = conn.schema().create_table("owl");
+            if f.profile.temp_tables {
+                owl = owl.temporary();
+            }
+            owl.add_column("name", "text").execute().await?;
             conn.insert_into("owl")
                 .values([("name", "Hedwig".into())])
                 .execute()
@@ -346,9 +345,12 @@ pub async fn a_connection_block_pins_one_connection(f: &Fixture) {
     assert_eq!(inside.len(), 1);
     if f.profile.single_connection {
         assert!(matches!(outer, Err(Error::ConnectionBusy)));
-    } else {
+    } else if f.profile.temp_tables {
         // Another connection does not have the table: the block held its own.
         assert!(matches!(outer, Err(Error::Database(_))));
+    } else {
+        // No connection-bound state: the regular table the block made is the same for every connection.
+        assert_eq!(outer.unwrap().len(), 1);
     }
     // The connection went back when the block ended.
     assert_eq!(count(&f.db, "spell").await, 3);

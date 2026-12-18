@@ -1,6 +1,6 @@
 # Rust drivers and support libraries
 
-updated: 2026-12-11T23:00:00+07:00
+updated: 2026-12-18T11:17:08+07:00
 
 Versions from the crates.io API on 2026-12-11; sources unpacked and built on aarch64-apple-darwin with Rust 1.100.1 (scratch, not in the repo). Every crate below has an MSRV at or under the workspace's `1.100` (highest: `async-sqlite` 1.95, `rusqlite` and `uuid` 1.89). Not run against a live Postgres; the Linux glibc 2.17 target was not built.
 
@@ -33,25 +33,33 @@ Traps:
 
 The worker kiseri needs: a `std::thread` owns the `Connection`; commands arrive as `Box<dyn FnOnce(&mut Connection) + Send>` over `std::sync::mpsc`; replies go through a oneshot; rows stream through a bounded channel. Runtime-neutral pieces: `futures-channel` 0.3.34 oneshot, `oneshot` 0.2.1, `flume` 0.12.0, `async-channel` 2.5.0, or `tokio::sync` (documented as runtime-agnostic, feature `sync` only).
 
-`rusqlite` with `bundled` and `turso` link into one binary without clashes: built and run together (SQLite 3.55.0 and 3.50.4), one `_sqlite3_open` symbol, because `turso` is pure Rust with no `links` key. Not checked for `libsql`, whose `libsql-ffi` compiles a C SQLite fork.
+`rusqlite` with `bundled` and `turso` link into one binary without clashes: built and run together (SQLite 3.55.0 and 3.50.4), one `_sqlite3_open` symbol, because `turso` is pure Rust with no `links` key. `libsql` is the opposite: with its `core` feature, `libsql-ffi` compiles a C SQLite fork that cannot link with bundled `rusqlite` (checked 2026-12-18, below).
 
-## Turso
+## Turso and libSQL
+
+Revised 2026-12-18 from `research/turso.md` and `research/libsql.md`, which hold the evidence (sources of the locked versions, scratch drivers that ran the conformance suite: 113 of 113 on `turso`, 106 of 113 on `libsql` against a local `sqld`). The owner's picks are in plan-00017 and `architecture.md` (D75). What this file said on 2026-12-11 and those notes overturn: the `turso =0.8.4` pin (now `=0.9.0-pre.10`), `COMPAT.md` as a guide to SQL support (it lags the code), and the C-build clash of `libsql` with `rusqlite` (unchecked then, confirmed now).
 
 | | `turso` | `libsql` |
 | --- | --- | --- |
-| Latest | 0.8.4 (2026-11-20); 0.9.0-pre.9 (2026-12-07) | 0.10.0 (2026-10-13) |
-| Status | "not yet 1.0", in production at several organizations; partial 3.50.4 parity (`COMPAT.md`) | maintained; new features go to Turso |
-| Runtime | runtime-neutral: tokio only behind the optional `sync` feature (`Cargo.toml` 36-50); ran under a `std` `block_on` with no tokio in the tree | tokio |
-| API | `Builder::new_local(path).build().await`, `db.connect()?`, `execute`, `query`, `prepare`, `rows.next().await`, `row.get_value(i)`; `Value` is `Null`, `Integer`, `Real`, `Text`, `Blob`; `Statement::columns()` with `decl_type()` | `new_local`, `new_remote(url, token)`, embedded replicas |
-| Transactions | `Connection::transaction()` with `TransactionBehavior`; drop rolls back | |
-| Savepoints | no helper ("we don't have support for savepoints yet", `transaction.rs:543`); `COMPAT.md` lists `SAVEPOINT` and `RELEASE` as SQL | |
-| Cancel | none in 0.8.4; 0.9.0-pre adds `interrupt()` and `set_query_timeout` (`connection.rs:526-560`) | |
-| Remote | `sync` feature replicates a local file to Turso Cloud (push, pull); it does not run SQL on a remote server | remote SQL over HTTP/Hrana |
+| Latest | 0.8.4 (2026-11-20); 0.9.0-pre.10 (2026-12-14) | 0.10.0 (2026-10-13) |
+| Status | beta ("not yet 1.0"), in production at several organizations; many open engine bugs (`research/turso.md`, section 8) | maintained; new features go to Turso |
+| Runtime | runtime-neutral: tokio only behind the optional `sync` feature; ran under a `std` `block_on` with no tokio in the tree | tokio only (panics without a reactor) |
+| API | `Builder::new_local(path).build().await`, `db.connect()?`, `execute`, `query`, `prepare`, `rows.next().await`, `row.get_value(i)`; `Value` is `Null`, `Integer`, `Real`, `Text`, `Blob` | `Builder::new_remote(url, token)`; embedded and replica modes need the `core` feature |
+| Transactions | `Connection::transaction()` with `TransactionBehavior`; drop rolls back | `transaction()` sends `BEGIN` on its own stream; a nested one panics |
+| Savepoints | no helper; `SAVEPOINT`, `RELEASE`, `ROLLBACK TO` run as SQL | run inside a transaction |
+| Cancel | `interrupt()` and `set_query_timeout` in 0.9.0-pre (`connection.rs:520-564`); none in 0.8.4's public API | none; dropping the future makes `sqld` stop the statement, and the connection must then be discarded |
+| Remote | the `sync` feature replicates a local file to Turso Cloud (push, pull); it does not run SQL on a remote server | remote SQL over HTTP (Hrana v3), the `remote` feature |
+| Errors | a message, no extended result code | a message, no extended code; the server sends only the primary code name |
 
 Traps:
 
-- 0.8.4 does not build with default features on Rust 1.100.1 (E0308 in `turso_core` `index_method/fts/directory.rs:345`, upstream issue #12747). `default-features = false` builds, and also removes the `mimalloc` global allocator the default feature installs into the whole binary. 0.9.0-pre.9 builds with defaults.
-- A second write on a connection returns `SQLITE_BUSY` while a write statement is still being read (`COMPAT.md` 160-180), including `SAVEPOINT`: an `INSERT ... RETURNING` stream must be drained before the next write. A write dropped half-way makes the transaction rollback-only (192-202).
+- 0.8.4 does not build with default features on Rust 1.100.1 (E0308 in `turso_core` `index_method/fts/directory.rs:345`, upstream issue #12747, still open 2026-12-18). `default-features = false` builds, and also removes the `mimalloc` global allocator the default feature installs into the whole binary. 0.9.0-pre.10 builds with defaults, but `default-features = false` stays the pick for the allocator.
+- `COMPAT.md` is not authoritative: it lags the code (`WITH RECURSIVE`, window functions, and `FILTER` run although the `v0.8.4` file lists them as missing). Trust a probe, not the table.
+- A second write on a connection returns `SQLITE_BUSY` while a write statement is still being read, including `SAVEPOINT`: an `INSERT ... RETURNING` stream must be drained before the next write. A write dropped half-way can make the transaction rollback-only, depending on whether the engine opened a statement savepoint (`COMPAT.md` 192-202; confirmed in part on pre.10).
+- Both engines run the first statement of a text and drop the rest without an error, so each driver checks for a second statement itself.
+- `turso` declares no MSRV; `roaring` 0.11.5, in its graph, needs Rust 1.90.
+- `libsql` 0.10.0 ships the old TLS stack (`rustls` 0.22, `hyper` 0.14, `h2` 0.3.27) with 8 open advisories (2026-12-18), so `kiseri-libsql` does not forward its `tls` feature and the user passes a connector.
+- `libsql` `remote` only: the C fork of the `core` feature fails to link beside bundled `rusqlite` (multiple definitions on Linux, a silent override of SQLite's version on macOS), and any crate in the graph that enables a default feature re-enables `core`. With `remote` alone both build and each reports its own SQLite version.
 
 ## Support libraries
 
@@ -83,8 +91,11 @@ Traps:
 | `deadpool-postgres` | dropped (`architecture.md`, D67; was adopted in D2) | calls `tokio::spawn`, so it ties Postgres to tokio |
 | `deadpool` (core, no runtime) | adopt (`architecture.md`, D67) | the pool kiseri's own `Manager` plugs into; its timeouts need a runtime enum, so the wait timeout is raced against `Runtime::sleep` instead |
 | Hand-rolled SQLite worker over a wrapper crate | adopt | wrappers trail rusqlite and do not stream |
-| `turso` with `default-features = false`, exact pin | adopt | the default build is broken and installs a global allocator |
-| `libsql` | adopt in its own crate, deferred (D1, D2) | only for remote SQL |
+| `turso` `=0.9.0-pre.10` with `default-features = false` | adopt (`architecture.md`, D75; replaces the `=0.8.4` pin of D2) | the first version with `interrupt()`; no global allocator; the suite passes on it |
+| `turso` `sync` with `tls-ring` | adopt behind a Cargo feature (D75) | pulls tokio, hyper, and rustls, so it stays off by default; ring needs no C toolchain |
+| `libsql` `=0.10.0`, `default-features = false`, feature `remote` | adopt in its own crate (D1, D75) | the only way to avoid the C build that clashes with `rusqlite`; the user passes the TLS connector |
+| `libsql` `core`, `replication`, `sync`, `encryption` | reject | the C fork clashes with bundled `rusqlite`; Turso steers local and sync work to `turso` |
+| `turso_serverless` as the remote base | reject (D75) | no release since 2026-09-04, a heavier graph (`reqwest`, `aws-lc-sys`), and the same message matching for errors |
 | `syn` 3 for the macro crate | adopt | shared with clap |
 | `chrono` as the date type | reject | deprecated in rusqlite 0.44 |
 | `testcontainers` | reject | compose and the CI service already cover it |

@@ -7,14 +7,14 @@ description: What a Kiseri driver does, which databases have one, and how to use
 
 A driver runs the SQL that a dialect compiles. It opens the connection to the database, sends each query with its bound parameters, and turns the reply into rows and counts. The core crate, `kiseri`, defines the two traits a driver implements and knows no database by name; each database has one crate that holds both its dialect and its driver.
 
-You build a driver, give it to the dialect (`SqliteDialect::new(driver)` or `PostgresDialect::new(driver)`), and give the dialect to `Kiseri::new`. For SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` is all the imports you need.
+You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, or `LibsqlDialect::new(driver)`), and give the dialect to `Kiseri::new`. For SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` is all the imports you need.
 
 | Database | Crate | Built on | Status |
 | --- | --- | --- | --- |
 | SQLite | `kiseri-sqlite` | `rusqlite`, with bundled SQLite | Works |
 | Postgres | `kiseri-postgres` | `tokio-postgres`, on tokio or smol or a runtime of yours | Works |
-| Turso (embedded) | `kiseri-turso` | `turso` | Planned for v0.2.0: no API yet |
-| Turso Cloud (remote) | `kiseri-libsql` | `libsql` | Planned for v0.2.0: no API yet |
+| Turso (embedded) | `kiseri-turso` | `turso`, a Rust rewrite of SQLite | Ships in v0.2.0 |
+| libSQL (remote) | `kiseri-libsql` | `libsql`, over HTTP, on tokio | Ships in v0.2.0 |
 
 ## In this section
 
@@ -23,7 +23,8 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)` or `Pos
 | [Official drivers](/guide/drivers/official) | You want to pick a driver, or compare the ones that ship with Kiseri |
 | [SQLite](/guide/drivers/official/sqlite) | You open a file or an in-memory database, and want to know how values are stored |
 | [Postgres](/guide/drivers/official/postgres) | You connect to a server, choose a runtime and pool settings, or turn on TLS |
-| [Turso](/guide/drivers/official/turso) and [libSQL](/guide/drivers/official/libsql) | You wonder when those two arrive |
+| [Turso](/guide/drivers/official/turso) | You open an embedded Turso file, and want encryption, MVCC, or sync with Turso Cloud |
+| [libSQL](/guide/drivers/official/libsql) | You connect to a `libsql-server` or Turso Cloud, and want the pool, timeouts, and TLS |
 | [Building your driver](/guide/drivers/building) | You write a driver and a dialect for a database that has none |
 
 ## Compile-only use without the driver

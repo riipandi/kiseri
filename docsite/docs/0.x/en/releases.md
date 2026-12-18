@@ -12,6 +12,60 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+Kiseri runs on Turso and libSQL, and the `kiseri` command reaches both. The minimum Rust version is now 1.90.
+
+**Highlights**
+
+- Run queries on an embedded Turso database, with encryption at rest, MVCC, and sync with Turso Cloud: [Turso driver](/guide/drivers/official/turso).
+- Run queries on a remote libSQL database, a `libsql-server` or Turso Cloud, through a pool with timeouts: [libSQL driver](/guide/drivers/official/libsql).
+- Point the `kiseri` command at a Turso file or a libSQL server: [The `kiseri` command](/guide/cli).
+- Kiseri needs Rust 1.90 or later, up from 1.89 (a breaking change: see General).
+
+**General**
+
+- Breaking: raise the minimum supported Rust version to 1.90, which the new dependencies need. Update your toolchain before you move to this release. ([#64](https://github.com/riipandi/kiseri/pull/64))
+
+**Schema and migrations**
+
+- Breaking: `DialectAdapter::acquire_migration_lock` now returns a `MigrationLock`, `release_migration_lock` takes it, and a new `renew_migration_lock` runs as the first statement of every migration, inside its transaction. A custom adapter that overrides the lock methods must change; one that overrides none needs nothing. The new `MigrationError::LockLost` says another run took the lock. ([#64](https://github.com/riipandi/kiseri/pull/64))
+
+```rust
+// Before
+fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> { /* ... */ }
+fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<()>> { /* ... */ }
+
+// After: carry your own state in the lock, and check it when the migrator renews it
+fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<MigrationLock>> {
+    /* take the lock, then */ Box::pin(async move { Ok(MigrationLock::new(owner_id)) })
+}
+fn renew_migration_lock<'a>(&'a self, db: &'a QueryCreator, lock: &'a MigrationLock) -> BoxFuture<'a, Result<()>> { /* Err(MigrationError::LockLost.into()) when lost */ }
+fn release_migration_lock<'a>(&'a self, db: &'a QueryCreator, lock: MigrationLock) -> BoxFuture<'a, Result<()>> { /* ... */ }
+```
+
+**Turso**
+
+- Add `kiseri-turso`, which runs Kiseri on an embedded Turso database (`turso` 0.9.0-pre.10) with `TursoDriver::open`, `in_memory`, and `builder`. It keeps one connection on a thread of its own, so it needs no async runtime, and it takes the SQLite dialect, which it re-exports as `SqliteDialect`. See [Turso driver](/guide/drivers/official/turso). ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add `TursoDriverBuilder::encryption(cipher, hex_key)`, which creates and opens a file encrypted at rest. A bad cipher or key fails `build`, and the key stays out of `Debug` output and errors. Turso calls the feature experimental: the file header is not encrypted, and the key cannot be rotated. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add `TursoDriverBuilder::mvcc(true)`, which switches the file to multi-version concurrency control. Start a concurrent transaction with `begin concurrent`; two writers on the same row get a `Write-write conflict` error. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add the `sync` feature, with `TursoDriverBuilder::sync(url, token)` and `pull_timeout`, and `TursoSync` (`pull`, `push`, `checkpoint`, `stats`), which keep a local file in step with a remote Turso database. `pull_timeout` is 30 seconds by default. The feature adds `tokio`, `hyper`, and `rustls`. The tests ran against a local sync server, never Turso Cloud. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add `acquire_timeout` for a caller that waits for the connection. A second caller past it gets `Error::ConnectionBusy`. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Pin `turso` to the pre-release `=0.9.0-pre.10`, the first one that can interrupt a running statement. Turso calls its engine a beta, so a release of it can change behavior. ([#64](https://github.com/riipandi/kiseri/pull/64))
+
+**libSQL**
+
+- Add `kiseri-libsql`, which runs Kiseri on a remote libSQL database (`libsql` 0.10.0) over HTTP with `LibsqlDriver::connect` and `builder`. It keeps a pool of its own (4 connections, a 5 second wait, and a 30 second request timeout, all adjustable) and needs tokio. See [libSQL driver](/guide/drivers/official/libsql). ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add `LibsqlDriver::with_database(database)`, which takes a `libsql::Database` you built. A TLS connector for `https://` and `libsql://` (Turso Cloud) and a namespace reach the driver this way, because the built-in connector speaks plain `http://` only. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add a migration lock. The migrator keeps one row in the table `kiseri_migration_lock`, so two runs on the same database take turns. The lock is a lease of 60 seconds that the migrator renews at the start of every migration, and a run whose lock another run took over stops with `MigrationError::LockLost` before it runs the next migration. A run that dies leaves the lock, and the next run takes it over after the lease lapses. To free it at once, run `update kiseri_migration_lock set locked_at = 0`. A migration that runs longer than the lease while another migrator waits can be taken over. See [libSQL](/guide/drivers/official/libsql#migrations). ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Bound each request: one that passes the request timeout fails with `Error::Driver` and its connection is discarded. A transaction that the server ends (idle for 10 seconds, or older than 5 while another connection wants the write lock) fails with `Error::TransactionAborted`. ([#64](https://github.com/riipandi/kiseri/pull/64))
+
+**CLI**
+
+- Add the CLI image on GHCR: `ghcr.io/riipandi/kiseri` for `linux/amd64` and `linux/arm64`, tagged `X.Y.Z`, `X.Y`, and `latest` (the newest release), pushed by each release tag. See [Docker](/guide/installation#docker). ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add the Cargo features `turso` and `libsql` to `kiseri-cli`. They are off by default, and the release binary and the Docker image have both on. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add Turso URLs: `turso:<path>`, `turso://<path>`, and `turso::memory:`. `database:create`, `database:drop`, and `database:reset` work on a Turso file. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Add libSQL URLs over `http://`, with the token from `TURSO_AUTH_TOKEN` (environment or `.env`) or an `authToken` query parameter. The token never shows in output, and a URL that holds a user, a password, or a fragment is refused, as is an `authToken` in a `sqlite:` or `turso:` URL. The `TURSO_AUTH_TOKEN` variable is sent only to a local host (`localhost`, `*.localhost`, or a loopback address) or over TLS, and an `http://` URL to any other host is refused. The command warns when an `authToken` in the URL goes in clear text to such a host. `database:create`, `database:drop`, and `database:reset` refuse a libSQL URL. ([#64](https://github.com/riipandi/kiseri/pull/64))
+- Refuse `libsql://` and `https://` URLs with a message that says the build carries no TLS connector. This waits until `libsql` moves to `hyper` 1. ([#64](https://github.com/riipandi/kiseri/pull/64))
+
 ## v0.1.0
 
 _Dec 18, 2026_

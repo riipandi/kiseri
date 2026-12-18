@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.1.0
 ```
 
-Binary membawa kedua driver. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
+Binary sebuah rilis membawa empat driver: Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
 
 ## Percobaan pertama
 
@@ -176,7 +176,7 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 - **`migration:run --seed` di `sqlite::memory:` memakai database kedua.** `migration:run` menjalankan seed di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file, atau `migration:fresh --seed`, yang menjalankan seed di koneksi yang sama dengan migrasinya.
 - **Seed Rust butuh binary-mu sendiri.** Binary `kiseri` menjalankan seed SQL sendiri dan menyerahkan seed Rust ke `[migrations] runner`, seperti pada migration Rust ([Seed](/guide/cli/seeds#rust-seeds)).
 - **Runner belum diuji di Windows.** Penyerahan migration dan seed Rust ke `[migrations] runner` baru dijalankan di macOS dan Linux.
-- **Turso dan libSQL belum didukung.** Crate driver mereka belum punya API, jadi tidak ada skema URL yang memilihnya.
+- **libSQL lewat TLS belum didukung.** URL `libsql://` dan `https://` ditolak, karena CLI belum membawa connector TLS. Pakai URL `http://`, seperti `sqld` lokal atau proxy di depan database.
 
 ## Langkah berikutnya
 

@@ -83,8 +83,8 @@ fn plan(dir: &Path) -> Result<Vec<Rename>, CliError> {
 /// creates a SQLite file, and never fails the command: the rename is the command's work.
 async fn recorded_names(context: &Context) -> Result<Vec<String>, String> {
     match context.target() {
-        Ok(Target::SqliteMemory) => return Ok(Vec::new()),
-        Ok(Target::SqliteFile(path)) if !path.exists() => return Ok(Vec::new()),
+        Ok(Target::SqliteMemory | Target::TursoMemory) => return Ok(Vec::new()),
+        Ok(Target::SqliteFile(path) | Target::TursoFile(path)) if !path.exists() => return Ok(Vec::new()),
         Err(_) => return Ok(Vec::new()),
         Ok(_) => {}
     }

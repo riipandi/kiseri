@@ -25,19 +25,31 @@ kiseri --version
 
 [The `kiseri` command](/guide/cli) lists every command, the `kiseri.toml` keys, and how the binary finds the database.
 
+### Docker {#docker}
+
+Each release also puts the command in an image on GitHub Container Registry, for `linux/amd64` and `linux/arm64`. Mount your project at `/work`, where the image runs:
+
+```sh
+docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.2 migration:run
+```
+
+The tags are `X.Y.Z`, `X.Y`, and `latest`, the newest release, and none has a `v`. The image runs SQL migrations and seeds itself. Rust migrations and Rust seeds need your own binary and cargo, which the image does not carry: see [Seeds](/guide/cli/seeds#rust-seeds).
+
 ## The crates
 
-The library is split by job, and each crate is on crates.io.
+The library is split by job. Every crate is on crates.io, except `kiseri-turso` and `kiseri-libsql`, which arrive with v0.2.0.
 
 | Crate | What it is |
 | --- | --- |
 | `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
 | `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` |
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice |
+| `kiseri-turso` | The Turso dialect and its driver, on the embedded `turso` engine. Ships in v0.2.0 |
+| `kiseri-libsql` | The libSQL dialect and its driver, on `libsql` over HTTP, for a remote `libsql-server` or Turso Cloud. Needs tokio. Ships in v0.2.0 |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`, re-exported by `kiseri` with the `macros` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
-`kiseri-turso` and `kiseri-libsql` are in the repository with no API. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; the drivers ship in v0.2.0 (see the [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` and `kiseri-libsql` are in the repository, with their drivers written and tested. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; both ship in v0.2.0, and until then you depend on them by path (see below). Their pages say what each driver needs: [Turso](/guide/drivers/official/turso) and [libSQL](/guide/drivers/official/libsql).
 
 ## Add the library
 
@@ -64,7 +76,7 @@ kiseri-postgres = { version = "0.1", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Kiseri needs Rust 1.89 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.1"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
+Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.1"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
 
 The pages describe the `main` branch, which can be ahead of the release you use. To try what is on `main`, clone the repository next to your project (`git clone https://github.com/riipandi/kiseri`, Git 2.29 or later) and depend on it by path, for example `kiseri = { path = "../kiseri/crates/kiseri" }`. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories.
 
@@ -74,7 +86,7 @@ Postgres needs a server 17 or newer, and the SQLite driver bundles SQLite 3.55.0
 
 ### Features
 
-Each driver crate has one default feature, `driver`, which builds the driver and the library it wraps. Every other feature is off by default and adds a conversion, a derive, or logging:
+`kiseri-sqlite` and `kiseri-postgres` have one default feature, `driver`, which builds the driver and the library it wraps. Every other feature is off by default and adds a conversion, a derive, or logging:
 
 | Crate | Feature | Adds |
 | --- | --- | --- |
@@ -87,7 +99,8 @@ Each driver crate has one default feature, `driver`, which builds the driver and
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` and `PostgresDriver::connect(url)`, which runs on tokio |
 | `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, on `async-io` and `async-net`. It can be on beside `runtime-tokio`; the builder picks one. Turn off the default features to run with no tokio runtime: see [Postgres driver](/guide/drivers/official/postgres) |
 | `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, for a connector from `postgres-native-tls` or `tokio-postgres-rustls`: see [Postgres driver](/guide/drivers/official/postgres#tls) |
-| `kiseri-sqlite`, `kiseri-postgres` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and SQLite stores them as text or blobs |
+| `kiseri-sqlite`, `kiseri-postgres`, `kiseri-turso`, `kiseri-libsql` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, and the others store them as text or blobs |
+| `kiseri-turso` | `sync` | `TursoSync` and `TursoDriverBuilder::sync`, which keep a local file in step with a remote Turso database. Adds `tokio`, `hyper`, and `rustls`: see [Turso driver](/guide/drivers/official/turso#sync-with-turso-cloud) |
 
 Turn on the same value features on `kiseri` and on the driver crate you use. Without one, its `Value` variant does not exist.
 

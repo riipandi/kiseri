@@ -16,7 +16,7 @@ WORKDIR /usr/src
 COPY --link . .
 RUN --mount=type=cache,id=kiseri-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=kiseri-cargo-target,target=/usr/src/target \
-    cargo build --profile dist --locked -p kiseri-cli \
+    cargo build --profile dist --locked -p kiseri-cli --features turso,libsql \
     && cp target/dist/kiseri /usr/local/bin/kiseri
 
 # Distroless: glibc and CA certificates, no shell or package manager.

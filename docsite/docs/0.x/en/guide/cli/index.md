@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.1.0
 ```
 
-The binary carries both drivers. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
+The binary of a release carries four drivers: Postgres, SQLite, Turso, and libSQL over `http://`. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
 
 ## A first run
 
@@ -176,7 +176,7 @@ Four flags work on every command, before or after its name.
 - **`migration:run --seed` on `sqlite::memory:` uses a second database.** `migration:run` seeds on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file, or `migration:fresh --seed`, which seeds on the connection it migrated on.
 - **A Rust seed needs your own binary.** The `kiseri` binary runs SQL seeds itself and hands Rust seeds to `[migrations] runner`, as it does Rust migrations ([Seeds](/guide/cli/seeds#rust-seeds)).
 - **The runner is untested on Windows.** Handing Rust migrations and seeds to `[migrations] runner` has been run only on macOS and Linux.
-- **Turso and libSQL are not supported.** Their driver crates have no API yet, so no URL scheme selects them.
+- **libSQL over TLS is not supported.** `libsql://` and `https://` URLs are refused, because the CLI carries no TLS connector yet. Use an `http://` URL, such as a local `sqld` or a proxy in front of the database.
 
 ## Where to go next
 

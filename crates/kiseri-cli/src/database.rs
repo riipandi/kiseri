@@ -21,16 +21,25 @@ const MAINTENANCE_DATABASE: &str = "postgres";
 /// SQLite keeps these beside the database file.
 const SQLITE_SIDE_FILES: [&str; 3] = ["-wal", "-shm", "-journal"];
 
+/// Turso keeps the same, and a database in MVCC mode adds a `-log` file.
+const TURSO_SIDE_FILES: [&str; 4] = ["-wal", "-shm", "-journal", "-log"];
+
 pub(crate) async fn execute(command: &DatabaseCommand, context: &Context, source: &Source) -> Result<(), CliError> {
     match command {
-        DatabaseCommand::Create => create(&context.target()?).await,
+        DatabaseCommand::Create => {
+            let target = context.target()?;
+            manageable(&target, "create")?;
+            create(&target).await
+        }
         DatabaseCommand::Drop { force } => {
             let target = context.target()?;
+            manageable(&target, "drop")?;
             guard::confirm(&target, "drop the database", *force)?;
             drop_database(&target).await
         }
         DatabaseCommand::Reset { force } => {
             let target = context.target()?;
+            manageable(&target, "reset")?;
             guard::confirm(&target, "drop, create, and migrate the database", *force)?;
             drop_database(&target).await?;
             create(&target).await?;
@@ -39,10 +48,23 @@ pub(crate) async fn execute(command: &DatabaseCommand, context: &Context, source
     }
 }
 
+/// Refuses, before anything asks or connects, a database the CLI cannot create or drop: a libSQL
+/// server has no statement for it, and its databases belong to the server's own tools.
+fn manageable(target: &Target, verb: &str) -> Result<(), CliError> {
+    match target {
+        Target::Libsql { .. } => Err(CliError::Invalid(format!(
+            "cannot {verb} a libSQL database: a server makes and removes its databases itself (`turso db create` and `turso db destroy` on Turso Cloud, the namespace calls of the admin API on `sqld`)"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 async fn create(target: &Target) -> Result<(), CliError> {
     match target {
-        Target::SqliteMemory => Err(in_memory("create")),
-        Target::SqliteFile(path) => create_file(path),
+        Target::SqliteMemory => Err(in_memory("sqlite", "create")),
+        Target::TursoMemory => Err(in_memory("turso", "create")),
+        Target::SqliteFile(path) | Target::TursoFile(path) => create_file(path),
+        Target::Libsql { .. } => manageable(target, "create"),
         Target::Postgres(url) => {
             let name = database_name(url)?;
             let admin = open_postgres(&maintenance_url(url))?;
@@ -57,8 +79,11 @@ async fn create(target: &Target) -> Result<(), CliError> {
 
 async fn drop_database(target: &Target) -> Result<(), CliError> {
     match target {
-        Target::SqliteMemory => Err(in_memory("drop")),
-        Target::SqliteFile(path) => drop_file(path),
+        Target::SqliteMemory => Err(in_memory("sqlite", "drop")),
+        Target::TursoMemory => Err(in_memory("turso", "drop")),
+        Target::SqliteFile(path) => drop_file(path, &SQLITE_SIDE_FILES),
+        Target::TursoFile(path) => drop_file(path, &TURSO_SIDE_FILES),
+        Target::Libsql { .. } => manageable(target, "drop"),
         Target::Postgres(url) => {
             let name = database_name(url)?;
             if name == MAINTENANCE_DATABASE {
@@ -94,9 +119,9 @@ fn database_name(url: &str) -> Result<String, CliError> {
         .ok_or_else(|| CliError::Invalid("the database URL names no database".to_owned()))
 }
 
-fn in_memory(verb: &str) -> CliError {
+fn in_memory(scheme: &str, verb: &str) -> CliError {
     CliError::Invalid(format!(
-        "`sqlite::memory:` exists only inside one running process, so there is no database to {verb}"
+        "`{scheme}::memory:` exists only inside one running process, so there is no database to {verb}"
     ))
 }
 
@@ -141,12 +166,12 @@ fn require_sqlite_file(path: &Path) -> Result<(), CliError> {
     }
 }
 
-/// Removes the database file and the files SQLite keeps beside it, after checking the file is a
-/// SQLite database.
-fn drop_file(path: &Path) -> Result<(), CliError> {
+/// Removes the database file and the files kept beside it (`side_files` are suffixes), after
+/// checking the file is a SQLite database. A Turso file has the same header.
+fn drop_file(path: &Path, side_files: &[&str]) -> Result<(), CliError> {
     require_sqlite_file(path)?;
     let mut removed = false;
-    let beside = SQLITE_SIDE_FILES.iter().map(|suffix| {
+    let beside = side_files.iter().map(|suffix| {
         let mut name = OsString::from(path.as_os_str());
         name.push(suffix);
         name.into()
@@ -286,9 +311,9 @@ mod tests {
         for suffix in ["-wal", "-shm"] {
             fs::write(dir.join(format!("data/hogwarts.db{suffix}")), "").unwrap();
         }
-        drop_file(&path).unwrap();
+        drop_file(&path, &SQLITE_SIDE_FILES).unwrap();
         assert!(fs::read_dir(dir.join("data")).unwrap().next().is_none());
-        drop_file(&path).unwrap();
+        drop_file(&path, &SQLITE_SIDE_FILES).unwrap();
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -297,21 +322,50 @@ mod tests {
         let dir = scratch("foreign");
         let notes = dir.join("notes.txt");
         fs::write(&notes, "the Marauder's Map").unwrap();
-        let error = drop_file(&notes).unwrap_err().to_string();
+        let error = drop_file(&notes, &SQLITE_SIDE_FILES).unwrap_err().to_string();
         assert!(error.contains("not a SQLite database"), "{error}");
         assert_eq!(fs::read_to_string(&notes).unwrap(), "the Marauder's Map");
 
         let short = dir.join("short.db");
         fs::write(&short, "SQLite").unwrap();
-        assert!(drop_file(&short).is_err() && short.is_file());
+        assert!(drop_file(&short, &SQLITE_SIDE_FILES).is_err() && short.is_file());
 
         let real = dir.join("hogwarts.db");
         let mut bytes = SQLITE_HEADER.to_vec();
         bytes.extend_from_slice(&[0; 100]);
         fs::write(&real, bytes).unwrap();
-        drop_file(&real).unwrap();
+        drop_file(&real, &SQLITE_SIDE_FILES).unwrap();
         assert!(!real.exists());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_turso_file_goes_with_its_log() {
+        let dir = scratch("turso");
+        let path = dir.join("hogwarts.db");
+        create_file(&path).unwrap();
+        fs::write(dir.join("hogwarts.db-log"), "").unwrap();
+        fs::write(dir.join("hogwarts.db-notes"), "").unwrap();
+        drop_file(&path, &TURSO_SIDE_FILES).unwrap();
+        let left: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["hogwarts.db-notes"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_libsql_database_cannot_be_created_or_dropped() {
+        let target = Target::Libsql {
+            url: "http://127.0.0.1:8080".to_owned(),
+            token: None,
+        };
+        for verb in ["create", "drop", "reset"] {
+            let error = manageable(&target, verb).unwrap_err().to_string();
+            assert!(error.contains(&format!("cannot {verb} a libSQL database")), "{error}");
+        }
+        assert!(manageable(&Target::TursoMemory, "create").is_ok());
     }
 
     #[test]

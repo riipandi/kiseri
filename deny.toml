@@ -11,7 +11,15 @@ all-features = true
 
 # Each ignored advisory names its reason here.
 [advisories]
-ignore = []
+ignore = [
+    # `chrono` is unmaintained and `turso_core` depends on it; no upgrade exists and no known vulnerability
+    # affects it. `kiseri-turso` is the only crate that reaches it. Drop this when `turso` moves off it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; a dependency of turso_core with no fix" },
+    # `h2` 0.3.27 comes in through `libsql` 0.10.0 and its `hyper` 0.14, which only `kiseri-libsql` reaches. The advisory is
+    # low severity (a server can make a client queue empty DATA frames) and is patched only in `h2` 0.4.16, which
+    # `hyper` 0.14 cannot use. Drop this when `libsql` moves to `hyper` 1.
+    { id = "RUSTSEC-2026-0258", reason = "h2 0.3.27 via libsql 0.10.0 and hyper 0.14; low severity, patched only in h2 0.4.16" },
+]
 
 # Every crate is published under `MIT OR Apache-2.0`, so a dependency must be compatible with both.
 [licenses]

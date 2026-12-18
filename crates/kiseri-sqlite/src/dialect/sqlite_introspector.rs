@@ -16,10 +16,14 @@ use kiseri::{Error, QueryCreator, Result, Value};
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SqliteIntrospector;
 
-// `\_` keeps a table named `sqliteer` visible: only SQLite's own `sqlite_` tables are left out.
+/// The table the libSQL adapter keeps its migration lock row in.
+const MIGRATION_LOCK_TABLE: &str = "kiseri_migration_lock";
+
+// `\_` keeps a table named `sqliteer` visible: only SQLite's own `sqlite_` tables are left out, and
+// Turso's `__turso_internal_` tables, which a SQLite database never has.
 macro_rules! table_filter {
     () => {
-        r"type in ('table', 'view') and name not like 'sqlite\_%' escape '\'"
+        r"type in ('table', 'view') and name not like 'sqlite\_%' escape '\' and name not like '\_\_turso\_internal\_%' escape '\'"
     };
 }
 
@@ -47,39 +51,43 @@ macro_rules! columns_sql {
     };
 }
 
-fn tables_sql(hidden: &Option<String>) -> &'static str {
-    if hidden.is_some() {
-        tables_sql!(" and name != ?")
-    } else {
-        tables_sql!("")
+fn tables_sql(hidden: &[String]) -> &'static str {
+    match hidden.len() {
+        0 => tables_sql!(""),
+        1 => tables_sql!(" and name != ?"),
+        _ => tables_sql!(" and name not in (?, ?)"),
     }
 }
 
-fn columns_sql(hidden: &Option<String>) -> &'static str {
-    if hidden.is_some() {
-        columns_sql!(" and name != ?")
-    } else {
-        columns_sql!("")
+fn columns_sql(hidden: &[String]) -> &'static str {
+    match hidden.len() {
+        0 => columns_sql!(""),
+        1 => columns_sql!(" and name != ?"),
+        _ => columns_sql!(" and name not in (?, ?)"),
     }
 }
 
-/// The table `get_tables` leaves out, if any. `main` is the only schema read, so a name qualified
-/// with any other schema hides nothing; the name is bound, never put in the statement.
-fn hidden_table(options: &DatabaseMetadataOptions) -> Result<Option<String>> {
+/// The tables `get_tables` leaves out: the migration table and the lock table. `main` is the only
+/// schema read, so a migration table qualified with any other schema hides nothing; the names are
+/// bound, never put in the statement.
+fn hidden_tables(options: &DatabaseMetadataOptions) -> Result<Vec<String>> {
     if options.with_internal_tables {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let reference = options.migration_table.as_deref().unwrap_or(DEFAULT_MIGRATION_TABLE);
     let parts: Vec<&str> = reference.split('.').map(str::trim).collect();
-    match parts[..] {
-        [name] if !name.is_empty() => Ok(Some(name.to_owned())),
+    let migration = match parts[..] {
+        [name] if !name.is_empty() => Some(name.to_owned()),
         [schema, name] if !schema.is_empty() && !name.is_empty() => {
-            Ok(schema.eq_ignore_ascii_case("main").then(|| name.to_owned()))
+            schema.eq_ignore_ascii_case("main").then(|| name.to_owned())
         }
-        _ => Err(Error::InvalidReference {
-            reference: reference.to_owned(),
-        }),
-    }
+        _ => {
+            return Err(Error::InvalidReference {
+                reference: reference.to_owned(),
+            });
+        }
+    };
+    Ok(migration.into_iter().chain([MIGRATION_LOCK_TABLE.to_owned()]).collect())
 }
 
 struct Column {
@@ -112,7 +120,7 @@ impl DatabaseIntrospector for SqliteIntrospector {
         options: DatabaseMetadataOptions,
     ) -> BoxFuture<'a, Result<Vec<TableMetadata>>> {
         Box::pin(async move {
-            let hidden = hidden_table(&options)?;
+            let hidden = hidden_tables(&options)?;
             let parameters = || hidden.iter().map(|name| Value::from(name.as_str())).collect();
             let tables = query(db, AssertSqlSafe(tables_sql(&hidden)), parameters()).await?;
             let rows = query(db, AssertSqlSafe(columns_sql(&hidden)), parameters()).await?;
@@ -170,7 +178,35 @@ impl DatabaseIntrospector for SqliteIntrospector {
 
 #[cfg(test)]
 mod tests {
-    use super::find_autoincrement;
+    use super::{columns_sql, find_autoincrement, tables_sql};
+
+    #[test]
+    fn the_catalog_queries_leave_out_internal_tables() {
+        let none: [String; 0] = [];
+        let one = ["kiseri_migration".to_owned()];
+        let two = ["kiseri_migration".to_owned(), "kiseri_migration_lock".to_owned()];
+        let filter = r"type in ('table', 'view') and name not like 'sqlite\_%' escape '\' and name not like '\_\_turso\_internal\_%' escape '\'";
+        assert_eq!(
+            tables_sql(&none),
+            format!("select name, sql, type from sqlite_master where {filter} order by name")
+        );
+        assert_eq!(
+            tables_sql(&one),
+            format!("select name, sql, type from sqlite_master where {filter} and name != ? order by name")
+        );
+        assert_eq!(
+            tables_sql(&two),
+            format!("select name, sql, type from sqlite_master where {filter} and name not in (?, ?) order by name")
+        );
+        assert_eq!(
+            columns_sql(&two),
+            format!(
+                "with table_list as (select name from sqlite_master where {filter} and name not in (?, ?)) \
+                 select tl.name as \"table\", p.cid, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk \
+                 from table_list as tl, pragma_table_info(tl.name) as p order by tl.name, p.cid"
+            )
+        );
+    }
 
     #[test]
     fn finds_the_column_that_autoincrements() {

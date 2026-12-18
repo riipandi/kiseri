@@ -7,10 +7,41 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 authors.workspace = true
-publish = false
 keywords = ["sql", "query-builder", "database", "turso", "sqlite"]
 categories.workspace = true
+
+# docs.rs builds every feature, so the optional items are documented, each labelled with its feature.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+futures-core.workspace = true
+kiseri.workspace = true
+# The SQLite compiler, adapter, and introspector, without `rusqlite`; `SqliteDialect` is re-exported.
+kiseri-sqlite = { version = "0.1.0", path = "../kiseri-sqlite", default-features = false }
+# `rt` and `time` run the sync client's calls on a thread of their own, whatever runtime the caller has.
+tokio = { workspace = true, optional = true, features = ["rt", "time"] }
+turso.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+kiseri = { workspace = true, features = ["macros"] }
+kiseri-conformance.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+[features]
+# `TursoSync` and `TursoDriverBuilder::sync`: a local file that syncs with a remote Turso database. It
+# turns on `turso`'s sync client, which needs tokio, hyper, and rustls (with `ring`, no C toolchain).
+sync = ["dep:tokio", "turso/sync", "turso/tls-ring"]
+# Each forwards to the feature of `kiseri` that adds the `Value` variants.
+json = ["kiseri/json"]
+uuid = ["kiseri/uuid"]
+jiff = ["kiseri/jiff"]
 
 [lints]
 workspace = true

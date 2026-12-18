@@ -12,6 +12,7 @@ use super::{
     DEFAULT_MIGRATION_TABLE, Migration, MigrationDirection, MigrationError, MigrationInfo, MigrationResult,
     MigrationState, MigrationStatus,
 };
+use crate::dialect::MigrationLock;
 use crate::executor::{Pinned, PinnedGuard};
 use crate::operation_node::{ExpressionNode, RawNode, RootNode};
 use crate::parser::table_parser::parse_table;
@@ -263,14 +264,17 @@ impl Migrator {
         let adapter = Arc::clone(&self.db.context.adapter);
 
         let mut held = HeldLock(Some(Arc::clone(&pinned)));
-        if let Err(error) = adapter.acquire_migration_lock(&creator).await {
-            // The lock may be taken even though reading its answer failed.
-            held.0 = None;
-            pinned.kill_session();
-            return Err(error);
-        }
-        let outcome = self.run_locked(&creator, &pinned, &migrations, operation).await;
-        let released = adapter.release_migration_lock(&creator).await;
+        let lock = match adapter.acquire_migration_lock(&creator).await {
+            Ok(lock) => lock,
+            Err(error) => {
+                // The lock may be taken even though reading its answer failed.
+                held.0 = None;
+                pinned.kill_session();
+                return Err(error);
+            }
+        };
+        let outcome = self.run_locked(&creator, &pinned, &lock, &migrations, operation).await;
+        let released = adapter.release_migration_lock(&creator, lock).await;
         held.0 = None;
         if released.is_err() {
             // The server frees a session lock when the session ends; do not hand the connection
@@ -286,13 +290,14 @@ impl Migrator {
         &self,
         creator: &QueryCreator,
         pinned: &Arc<Pinned>,
+        lock: &MigrationLock,
         migrations: &[Migration],
         operation: Operation,
     ) -> Result<Vec<MigrationResult>> {
         self.ensure_table(creator).await?;
         let applied = self.read_applied(creator).await?;
         let steps = self.plan(migrations, &applied, &operation)?;
-        self.execute(creator, pinned, steps).await
+        self.execute(creator, pinned, lock, steps).await
     }
 
     async fn ensure_table(&self, creator: &QueryCreator) -> Result<()> {
@@ -469,6 +474,7 @@ impl Migrator {
         &self,
         creator: &QueryCreator,
         pinned: &Arc<Pinned>,
+        lock: &MigrationLock,
         steps: Vec<Step<'_>>,
     ) -> Result<Vec<MigrationResult>> {
         let transactional = self.db.context.adapter.supports_transactional_ddl();
@@ -483,7 +489,7 @@ impl Migrator {
             if let Some(hook) = &self.on_migrating {
                 hook(&info);
             }
-            match self.run_step(creator, pinned, &step, transactional).await {
+            match self.run_step(creator, pinned, lock, &step, transactional).await {
                 Ok(duration) => {
                     let result = MigrationResult {
                         name: info.name,
@@ -514,11 +520,12 @@ impl Migrator {
     }
 
     /// Runs one migration and writes its row, in one transaction when the database and the
-    /// migration allow it. Returns how long the migration itself took.
+    /// migration allow it, after the adapter confirms the run still holds the lock. Returns how long the migration itself took.
     async fn run_step(
         &self,
         creator: &QueryCreator,
         pinned: &Arc<Pinned>,
+        lock: &MigrationLock,
         step: &Step<'_>,
         transactional: bool,
     ) -> Result<Duration> {
@@ -528,6 +535,9 @@ impl Migrator {
             pinned.begin_in_place(strategy).await?;
         }
         let outcome = async {
+            // The first statement of the migration, so inside its transaction: a lost lock stops
+            // the run before the migration, and the check commits or rolls back with it.
+            self.db.context.adapter.renew_migration_lock(creator, lock).await?;
             let started = Instant::now();
             run_body(creator, step).await?;
             let elapsed = started.elapsed();

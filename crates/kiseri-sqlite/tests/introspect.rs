@@ -206,6 +206,56 @@ fn sqlite_internal_tables_are_left_out_even_when_internal_tables_are_asked_for()
 }
 
 #[test]
+fn turso_internal_tables_and_the_lock_table_are_left_out() {
+    let (driver, db) = castle();
+    block_on(run(
+        &driver,
+        &[
+            "create table __turso_internal_change_log (id integer)",
+            "create table my__turso_internal_log (id integer)",
+            "create table kiseri_migration_lock (id integer primary key)",
+        ],
+    ))
+    .unwrap();
+    let names = |options: DatabaseMetadataOptions| -> Vec<String> {
+        block_on(db.introspection().get_tables_with(options))
+            .unwrap()
+            .into_iter()
+            .map(|table| table.name)
+            .collect()
+    };
+    // The prefix is anchored: a table that only contains the words stays visible.
+    assert_eq!(
+        names(DatabaseMetadataOptions::default()),
+        ["broom", "broom_names", "my__turso_internal_log", "owl", "wizard"]
+    );
+    // `with_internal_tables` lists the lock table; the engine's own `__turso_internal_` tables stay out,
+    // as `sqlite_` ones do.
+    assert_eq!(
+        names(DatabaseMetadataOptions {
+            with_internal_tables: true,
+            ..Default::default()
+        }),
+        [
+            "broom",
+            "broom_names",
+            "kiseri_migration_lock",
+            "my__turso_internal_log",
+            "owl",
+            "wizard"
+        ]
+    );
+    // A renamed migration table hides the lock table too.
+    assert_eq!(
+        names(DatabaseMetadataOptions {
+            migration_table: Some("owl".to_owned()),
+            ..Default::default()
+        }),
+        ["broom", "broom_names", "my__turso_internal_log", "wizard"]
+    );
+}
+
+#[test]
 fn a_dialect_without_a_driver_cannot_introspect() {
     let db = Kiseri::new(SqliteDialect::compile_only());
     assert!(matches!(

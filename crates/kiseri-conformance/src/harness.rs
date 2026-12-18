@@ -19,12 +19,13 @@ pub struct Profile {
     /// as a 16-byte blob) and come back as text or bytes, which `FromValue` parses.
     pub native_value_types: bool,
     /// `DatabaseError::code` of a unique constraint violation (SQLite's extended result code,
-    /// Postgres's SQLSTATE).
-    pub unique_violation_code: &'static str,
-    /// `DatabaseError::code` of a primary key violation.
-    pub primary_key_violation_code: &'static str,
-    /// `DatabaseError::code` of a statement naming a table that does not exist.
-    pub missing_table_code: &'static str,
+    /// Postgres's SQLSTATE). `None` for a driver whose database sends no codes: the case then asserts
+    /// that `code()` is `None` and still checks `kind()`.
+    pub unique_violation_code: Option<&'static str>,
+    /// `DatabaseError::code` of a primary key violation, or `None` as above.
+    pub primary_key_violation_code: Option<&'static str>,
+    /// `DatabaseError::code` of a statement naming a table that does not exist, or `None` as above.
+    pub missing_table_code: Option<&'static str>,
     /// The outer `Kiseri` finds no connection while a transaction or a `connection` block holds the
     /// only one, and fails with `ConnectionBusy` after the driver's acquire timeout (SQLite; Kysely
     /// hangs there). With a pool it takes another connection (Postgres).
@@ -37,6 +38,19 @@ pub struct Profile {
     /// and a commit returns `TransactionAborted` (Postgres, where a bare `COMMIT` would pass for a
     /// rollback). Without it the transaction goes on after an ordinary failure (SQLite).
     pub aborts_after_error: bool,
+    /// The driver can create a `temp` table, which lives and dies with the connection that made it
+    /// (SQLite, Postgres). Without it the database refuses one (libSQL over HTTP has no
+    /// connection-bound state), and the case that pins a connection with a table uses a regular
+    /// table, which every connection sees.
+    pub temp_tables: bool,
+    /// Under `CancelStrategy::IgnoreQuery` a dropped statement keeps running to its end and commits
+    /// (SQLite, Postgres). Without it the database cancels the statement when its caller goes away
+    /// (libSQL's server), and the case asserts that the change never lands.
+    pub ignore_query_finishes: bool,
+    /// Two migrators on one database serialize, so each migration runs once and both finish: SQLite
+    /// through its single connection, Postgres through the advisory lock. Without it the migrators
+    /// race, and the case asserts only that one of them finishes and no migration is recorded twice.
+    pub migration_lock: bool,
     /// A scalar subquery in this dialect that never returns, to compare an id against
     /// (`id < <expression>`). The long-query cases drop it and expect the connection back.
     /// Dialect text, not a behavior difference.

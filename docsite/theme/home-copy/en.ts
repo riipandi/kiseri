@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Database-agnostic',
-        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite and Postgres run today; Turso and libSQL follow in v0.2.0.',
+        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite and Postgres run today; Turso and libSQL ship in v0.2.0.',
         links: [{ text: 'One query, two dialects', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {
@@ -90,7 +90,7 @@ export const copy = {
       { tag: 'Works', live: true, text: 'Schema builders and migrations', href: '/guide/migrations' },
       { tag: 'Works', live: true, text: 'Typed queries: table handles, insert and update structs, and schema:generate', href: '/guide/typed-queries' },
       { tag: 'Works', live: true, text: 'The kiseri command', href: '/guide/cli' },
-      { tag: 'Planned', live: false, text: 'Turso and libSQL drivers, v0.2.0', href: '/guide/roadmap' },
+      { tag: 'Next', live: false, text: 'Turso and libSQL drivers, in the repository for v0.2.0', href: '/guide/drivers/official' },
       { tag: 'Limits', live: false, text: 'What Kiseri does not do yet, and the trade-offs it makes on purpose', href: '/guide/limitations' },
     ],
     stepsTitle: 'Run an example in a minute',

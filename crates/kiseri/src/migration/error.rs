@@ -96,7 +96,7 @@ pub enum MigrationError {
         name: String,
     },
     /// Another migrator held the migration lock for the whole wait, so this run gave up before
-    /// it touched the database. Only Postgres waits for the lock; SQLite has one connection.
+    /// it touched the database. Postgres and libSQL wait for the lock; SQLite has one connection.
     ///
     /// Since v0.1.0.
     #[error("waited {waited:?} for the migration lock and gave up: another migrator holds it")]
@@ -104,6 +104,14 @@ pub enum MigrationError {
         /// How long the run waited.
         waited: std::time::Duration,
     },
+    /// Another migrator took the migration lock after this run's lease lapsed, so this run
+    /// stopped before the migration it was about to run. It is the `cause` of the
+    /// [`Failed`](Self::Failed) that names that migration. The migrations the run finished stay
+    /// recorded; the run that took the lock carries on from there.
+    ///
+    /// Since v0.2.0.
+    #[error("another migrator took the migration lock after this run's lease lapsed, so this run stopped")]
+    LockLost,
     /// A migration folder or file could not be read.
     #[error("cannot read `{path}`: {source}")]
     Io {
@@ -129,6 +137,14 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "waited 3600s for the migration lock and gave up: another migrator holds it"
+        );
+    }
+
+    #[test]
+    fn a_lost_lock_says_the_run_stopped() {
+        assert_eq!(
+            MigrationError::LockLost.to_string(),
+            "another migrator took the migration lock after this run's lease lapsed, so this run stopped"
         );
     }
 }

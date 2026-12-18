@@ -31,7 +31,7 @@ house (view: false)
 
 A column carries `name`, `data_type`, `data_type_schema`, `is_nullable`, `is_auto_incrementing`, `has_default_value`, and `comment`. The type is the name the database reports, so Postgres says `int4` where you wrote `integer`. A table carries `name`, `schema`, `is_view`, `is_foreign`, and `columns`.
 
-`get_tables()` leaves out the migrator's own table (`kiseri_migration`) and SQLite's internal `sqlite_` tables. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() })` includes them. The call runs through whichever handle you call it on, so `trx.introspection()` sees the uncommitted changes of a transaction.
+`get_tables()` leaves out the migrator's own table (`kiseri_migration`) and SQLite's internal `sqlite_` tables. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() })` includes the migrator's table; the `sqlite_` tables stay out either way. The call runs through whichever handle you call it on, so `trx.introspection()` sees the uncommitted changes of a transaction.
 
 If you renamed the migrator's table with `.table(...)`, tell the introspector the same name through `migration_table`, or it lists that table like any other. It takes `table` or `schema.table`, as `.table(...)` does:
 
