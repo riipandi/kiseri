@@ -33,6 +33,8 @@ const STREAM_BUFFER_CHUNKS: usize = 2;
 const ABANDONED_WRITE: &str = "unfinished write statement was abandoned";
 
 const DEFAULT_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
+#[cfg(feature = "sync")]
+const DEFAULT_PULL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The Turso driver: one connection to an embedded Turso database, owned by a dedicated thread.
 ///
@@ -111,6 +113,8 @@ impl TursoDriver {
             mvcc: false,
             #[cfg(feature = "sync")]
             sync: None,
+            #[cfg(feature = "sync")]
+            pull_timeout: DEFAULT_PULL_TIMEOUT,
         }
     }
 
@@ -133,7 +137,7 @@ impl TursoDriver {
         self.inner
             .sync
             .clone()
-            .map(|(database, runner)| TursoSync::new(database, runner))
+            .map(|(database, runner, pull_timeout)| TursoSync::new(database, runner, pull_timeout))
     }
 
     /// `keep` is the database object, which the worker thread holds beside the connection so both
@@ -141,7 +145,7 @@ impl TursoDriver {
     fn from_parts(
         keep: Box<dyn std::any::Any + Send>,
         connection: turso::Connection,
-        #[cfg(feature = "sync")] sync: Option<(turso::sync::Database, Arc<Runner>)>,
+        #[cfg(feature = "sync")] sync: Option<(turso::sync::Database, Arc<Runner>, Duration)>,
     ) -> Result<Self> {
         let interrupt = connection.clone();
         let (commands, receiver) = mpsc::channel::<Command>();
@@ -188,6 +192,8 @@ pub struct TursoDriverBuilder {
     mvcc: bool,
     #[cfg(feature = "sync")]
     sync: Option<(String, String)>,
+    #[cfg(feature = "sync")]
+    pull_timeout: Duration,
 }
 
 impl TursoDriverBuilder {
@@ -228,6 +234,18 @@ impl TursoDriverBuilder {
     /// Since v0.2.0.
     pub fn mvcc(mut self, enabled: bool) -> Self {
         self.mvcc = enabled;
+        self
+    }
+
+    /// Sets how long [`TursoSync::pull`] waits before it gives up and returns an error. The default
+    /// is 30 seconds. The wait covers the download and the wait for a write that is open on the
+    /// file. A timeout that cannot be added to the current time, such as `Duration::MAX`, means no
+    /// bound.
+    ///
+    /// Since v0.2.0.
+    #[cfg(feature = "sync")]
+    pub fn pull_timeout(mut self, timeout: Duration) -> Self {
+        self.pull_timeout = timeout;
         self
     }
 
@@ -291,7 +309,11 @@ impl TursoDriverBuilder {
                 .map_err(crate::turso_sync::map_sync_error)?;
             let connection = database.connect().await.map_err(map_error)?;
             let runner = Runner::start()?;
-            return TursoDriver::from_parts(Box::new(database.clone()), connection, Some((database, runner)));
+            return TursoDriver::from_parts(
+                Box::new(database.clone()),
+                connection,
+                Some((database, runner, self.pull_timeout)),
+            );
         }
         let mut builder = turso::Builder::new_local(path);
         if let Some((cipher, hexkey)) = self.encryption {
@@ -411,7 +433,7 @@ struct Inner {
     in_transaction: AtomicBool,
     /// The sync client of a database opened with [`TursoDriverBuilder::sync`].
     #[cfg(feature = "sync")]
-    sync: Option<(turso::sync::Database, Arc<Runner>)>,
+    sync: Option<(turso::sync::Database, Arc<Runner>, Duration)>,
 }
 
 impl Inner {

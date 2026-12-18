@@ -22,7 +22,8 @@
 //! and a file in Turso's MVCC mode ([`mvcc`](TursoDriverBuilder::mvcc)).
 //!
 //! Feature `sync` adds [`TursoDriverBuilder::sync`], which makes the file a replica of a database on
-//! Turso Cloud, and `TursoDriver::sync`, whose handle pushes and pulls changes. It pulls in `tokio`
+//! Turso Cloud, and `TursoDriver::sync`, whose handle pushes and pulls changes (a pull gives up after
+//! [`TursoDriverBuilder::pull_timeout`]). It pulls in `tokio`
 //! (its `rt` and `time` features) for the engine's own timers, and `rustls` for TLS.
 //!
 //! The `turso` crate is a beta database engine, and this crate pins it to an exact pre-release.

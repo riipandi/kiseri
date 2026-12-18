@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T14:30:00+07:00
+updated: 2026-12-18T16:00:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -22,7 +22,7 @@ phases:
     - id: 5
       title: Turso sync
       status: done
-      note: feature `sync` (turso/sync + turso/tls-ring, tokio rt+time); builder sync(remote_url, auth_token) and driver.sync() -> TursoSync with push, pull, checkpoint, stats on a thread of its own with a current-thread runtime (the engine panics outside tokio); `just test-turso-sync` runs a pinned, checksum-verified tursodb v0.9.0-pre.9 (no pre.10 release); K116
+      note: feature `sync` (turso/sync + turso/tls-ring, tokio rt+time); builder sync(remote_url, auth_token) and driver.sync() -> TursoSync with push, pull, checkpoint, stats on a thread of its own with a current-thread runtime (the engine panics outside tokio); `just test-turso-sync` runs a pinned, checksum-verified tursodb v0.9.0-pre.9 (no pre.10 release); K116; pull_timeout bounds pull (30 s)
     - id: 6
       title: The libSQL driver
       status: pending
