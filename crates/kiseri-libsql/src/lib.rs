@@ -22,6 +22,10 @@
 //! [`LibsqlDriver::with_database`]: the crate brings no TLS stack, because the one `libsql` 0.10.0
 //! ships is old.
 //!
+//! A [`kiseri::migration::Migrator`] on this dialect serializes runs with the row of a
+//! `kiseri_migration_lock` table, because a stream holds no session lock. A run that dies leaves its
+//! lock, and the next run takes it over once it is an hour old.
+//!
 //! The crate uses `libsql` for remote access only: its embedded and replica modes build a C copy of
 //! SQLite that cannot link with `rusqlite`, which `kiseri-sqlite` uses.
 //!

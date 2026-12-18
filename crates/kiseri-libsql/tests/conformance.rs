@@ -26,7 +26,7 @@ impl Harness for Libsql {
             temp_tables: false,
             // The server stops a statement when its client goes away.
             ignore_query_finishes: false,
-            migration_lock: false,
+            migration_lock: true,
             endless_number: "(with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c)",
             slow_number: "(with recursive c(x) as (select 1 union all select x + 1 from c where x < 4000000) select count(*) from c)",
         }

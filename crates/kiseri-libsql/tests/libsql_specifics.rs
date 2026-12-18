@@ -8,9 +8,10 @@ use std::time::{Duration, Instant};
 
 use kiseri::Error;
 use kiseri::driver::{DatabaseConnection, Driver};
+use kiseri::migration::{Migration, Migrator};
 use kiseri_libsql::LibsqlDriver;
 
-use common::{Namespace, builder, raw, seeded, seeded_with};
+use common::{Namespace, builder, raw, run, seeded, seeded_with};
 
 const NEEDS_SERVER: &str = "needs the libsql server of `just test-libsql`";
 
@@ -183,4 +184,86 @@ async fn a_namespace_isolates_its_tables() {
     let mut connection = b.acquire_connection().await.unwrap();
     let error = connection.execute_query(&raw("select * from owl")).await.unwrap_err();
     assert!(matches!(error, Error::Database(_)), "{error:?}");
+}
+
+fn owl() -> Migration {
+    Migration::sql(
+        "00000001_create_owl_table.sql",
+        "-- +kiseri-up\ncreate table owl (id integer primary key, name text not null);\n",
+    )
+}
+
+async fn owl_exists(driver: &LibsqlDriver) -> bool {
+    let mut connection = driver.acquire_connection().await.unwrap();
+    let n = count(
+        connection.as_mut(),
+        "select count(*) as n from sqlite_schema where name = 'owl'",
+    )
+    .await;
+    driver.release_connection(connection).await.unwrap();
+    n == 1
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_migrator_waits_for_a_held_lock_and_runs_after_its_release() {
+    let fixture = seeded().await;
+    run(
+        &fixture.driver,
+        &[
+            "create table kiseri_migration_lock (id integer primary key, locked_at integer not null)",
+            "insert into kiseri_migration_lock (id, locked_at) values (1, unixepoch())",
+        ],
+    )
+    .await
+    .unwrap();
+
+    let migrator = Migrator::new(&fixture.db, [owl()]);
+    let release = async {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(!owl_exists(&fixture.driver).await, "the migrator ran while the lock was held");
+        run(
+            &fixture.driver,
+            &["update kiseri_migration_lock set locked_at = 0 where id = 1"],
+        )
+        .await
+        .unwrap();
+    };
+    let (results, ()) = tokio::join!(migrator.migrate_to_latest(), release);
+
+    assert_eq!(results.unwrap().len(), 1);
+    assert!(owl_exists(&fixture.driver).await);
+}
+
+#[tokio::test]
+#[ignore = "needs the libsql server of `just test-libsql`"]
+async fn a_lock_older_than_the_timeout_is_taken_over() {
+    let fixture = seeded().await;
+    // A run that died two hours ago left its lock behind.
+    run(
+        &fixture.driver,
+        &[
+            "create table kiseri_migration_lock (id integer primary key, locked_at integer not null)",
+            "insert into kiseri_migration_lock (id, locked_at) values (1, unixepoch() - 7200)",
+        ],
+    )
+    .await
+    .unwrap();
+
+    let started = Instant::now();
+    let results = Migrator::new(&fixture.db, [owl()]).migrate_to_latest().await.unwrap();
+
+    assert_eq!(results.len(), 1);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // The run released the lock it took.
+    let mut connection = fixture.driver.acquire_connection().await.unwrap();
+    assert_eq!(
+        count(
+            connection.as_mut(),
+            "select count(*) as n from kiseri_migration_lock where locked_at = 0"
+        )
+        .await,
+        1
+    );
+    fixture.driver.release_connection(connection).await.unwrap();
 }

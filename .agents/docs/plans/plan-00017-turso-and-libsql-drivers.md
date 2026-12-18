@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T18:00:00+07:00
+updated: 2026-12-18T21:00:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -29,8 +29,8 @@ phases:
       note: LibsqlDriver (connect, builder, with_database), own tokio pool, idle reset, STREAM_EXPIRED discards; 113 of 113 cases on libsql-server namespaces; K117 and K118; T13 and T14
     - id: 7
       title: The libSQL migration lock
-      status: pending
-      note: —
+      status: done
+      note: LibsqlAdapter takes kiseri_migration_lock (K119; D24 amended); libSQL Profile migration_lock is true; tests for waiting on a held lock and taking over a two-hour-old one; the one-hour LockTimeout is untested; the shared table_names helper leaves the lock table out
     - id: 8
       title: The CLI on Turso and libSQL
       status: pending
