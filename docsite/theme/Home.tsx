@@ -1,8 +1,8 @@
 import { useLang } from '@rspress/core/runtime';
 import { Link } from '@rspress/core/theme-original';
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
-import { copy as en } from './home-copy/en';
-import { copy as id } from './home-copy/id';
+import { copy as en } from './home-text/en';
+import { copy as id } from './home-text/id';
 import { useLocalePath } from './localePath';
 
 const repo = 'https://github.com/riipandi/kiseri';

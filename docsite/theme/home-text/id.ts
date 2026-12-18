@@ -1,4 +1,4 @@
-// Teks halaman beranda. home-copy/en.ts punya key, panjang array, dan href yang sama; hanya katanya yang
+// Teks halaman beranda. home-text/en.ts punya key, panjang array, dan href yang sama; hanya katanya yang
 // berbeda. Setiap href adalah path situs tanpa bahasa, dan Home.tsx menambahkan bahasanya.
 export const copy = {
   hero: {

@@ -1,5 +1,5 @@
 // Fails when the English and Indonesian docs drift apart: a page in one language only, a code block
-// that differs, a sidebar entry that differs beyond its label, or home-copy modules with other shapes.
+// that differs, a sidebar entry that differs beyond its label, or home-text modules with other shapes.
 // A page listed in `english-only.json` is the exception: it exists in English only, and the theme serves it under
 // the other language's route (`english-only.ts`), so the check fails if the other language has a copy of it.
 // No dependency; run from anywhere: `node docsite/scripts/check-locales.mjs`.
@@ -83,24 +83,24 @@ for (const version of fs.readdirSync(docsDir, { withFileTypes: true }).filter((e
 
 // The two copy modules are plain object literals, so a data: URL loads them without a TypeScript step.
 const loadCopy = async (lang) => {
-  const source = fs.readFileSync(path.join(root, 'theme/home-copy', `${lang}.ts`), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'theme/home-text', `${lang}.ts`), 'utf8');
   const code = source.replace('export const copy =', 'export default');
   return (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
 };
 
 const compare = (a, b, where) => {
-  if (Array.isArray(a) !== Array.isArray(b) || typeof a !== typeof b) return fail(`home-copy ${where}: another shape`);
+  if (Array.isArray(a) !== Array.isArray(b) || typeof a !== typeof b) return fail(`home-text ${where}: another shape`);
   if (Array.isArray(a)) {
-    if (a.length !== b.length) fail(`home-copy ${where}: ${a.length} items in English, ${b.length} in Indonesian`);
+    if (a.length !== b.length) fail(`home-text ${where}: ${a.length} items in English, ${b.length} in Indonesian`);
     a.forEach((item, i) => i < b.length && compare(item, b[i], `${where}[${i}]`));
   } else if (a && typeof a === 'object') {
     const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
     for (const key of keys) {
-      if (!(key in a) || !(key in b)) fail(`home-copy ${where}.${key}: missing in ${key in a ? 'Indonesian' : 'English'}`);
+      if (!(key in a) || !(key in b)) fail(`home-text ${where}.${key}: missing in ${key in a ? 'Indonesian' : 'English'}`);
       else compare(a[key], b[key], `${where}.${key}`);
     }
   } else if (/href$/i.test(where) || typeof a !== 'string') {
-    if (a !== b) fail(`home-copy ${where}: ${JSON.stringify(a)} is ${JSON.stringify(b)} in Indonesian`);
+    if (a !== b) fail(`home-text ${where}: ${JSON.stringify(a)} is ${JSON.stringify(b)} in Indonesian`);
   }
 };
 compare(await loadCopy('en'), await loadCopy('id'), 'copy');

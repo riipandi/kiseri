@@ -1,4 +1,4 @@
-// The text of the landing page. home-copy/id.ts has the same keys, array lengths, and hrefs; only the
+// The text of the landing page. home-text/id.ts has the same keys, array lengths, and hrefs; only the
 // words differ. Every href is a site path without the language, and Home.tsx adds the language.
 export const copy = {
   hero: {

@@ -1,9 +1,9 @@
-import './index.css';
-import './layout.css';
-import './home.css';
-import './releases.css';
-import './flow.css';
-import './motion.css';
+import '../assets/index.css';
+import '../assets/layout.css';
+import '../assets/home.css';
+import '../assets/releases.css';
+import '../assets/flow.css';
+import '../assets/motion.css';
 import { useHead } from '@rspress/core/runtime';
 import { useEffect } from 'react';
 import { Layout as BaseLayout } from '@rspress/core/theme-original';
