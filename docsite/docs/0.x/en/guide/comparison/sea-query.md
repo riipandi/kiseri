@@ -28,8 +28,8 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 | | Kiseri 0.2.0 | SeaQuery |
 | --- | --- | --- |
 | Databases | SQLite, Postgres, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server under SeaORM X |
-| Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own | None: it builds SQL and parameters and runs nothing |
-| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support) | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
+| Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL driver runs on tokio only | None: it builds SQL and parameters and runs nothing |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support). The SQLite and Postgres crates keep the driver behind a default `driver` feature | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | Not in SeaQuery. SeaORM maps rows to entities |
 
 ## Migrations and tooling
@@ -43,7 +43,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 
 ## When SeaQuery is the better choice
 
-Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, transactions, schema builders, and a migrator with the builder, a CLI, and plugins with it, with SQLite and Postgres as the first two databases.
+Pick SeaQuery when you want a released, dynamic query builder today, or when you plan to use SeaORM, which is built on it. It builds statements as an AST for MySQL, Postgres, and SQLite, covers schema statements such as create and alter table, and leaves execution to the driver you already use. Kiseri takes the same tree-first view and differs in scope: it ships the executor, drivers, transactions, schema builders, and a migrator with the builder, a CLI, and plugins with it, with SQLite, Postgres, Turso, and libSQL as the databases it runs today.
 
 ## Sources
 
@@ -51,4 +51,4 @@ Checked on 2026-12-12:
 
 - SeaQuery 1.0.2: [crates.io](https://crates.io/crates/sea-query), the [README](https://github.com/SeaQL/sea-query), and the [docs](https://docs.rs/sea-query/1.0.2/sea_query/). For migrations, [`sea-orm-migration`](https://crates.io/crates/sea-orm-migration) 2.0.4 and its [README](https://github.com/SeaQL/sea-orm/tree/master/sea-orm-migration).
 
-The Kiseri column comes from the repository on 2026-12-16 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-18 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

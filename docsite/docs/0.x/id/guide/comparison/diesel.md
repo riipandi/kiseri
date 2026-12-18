@@ -27,8 +27,8 @@ Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proy
 | | Kiseri 0.2.0 | Diesel |
 | --- | --- | --- |
 | Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect-nya dan driver di balik feature `driver` yang aktif secara default: `kiseri-sqlite` di atas `rusqlite`, dan `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support) | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL hanya berjalan di tokio | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite dan Postgres menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Derive `Queryable`, `Selectable`, dan `QueryableByName` |
 
 ## Migration dan tooling
@@ -50,4 +50,4 @@ Dicek pada 2026-12-12:
 
 - Diesel 2.4.1: [crates.io](https://crates.io/crates/diesel), [README](https://github.com/diesel-rs/diesel), [dokumentasi](https://docs.rs/diesel/2.4.1/diesel/) (termasuk [`MultiConnection`](https://docs.rs/diesel/2.4.1/diesel/derive.MultiConnection.html)), [`diesel_migrations` 2.4.0](https://docs.rs/diesel_migrations/2.4.0/diesel_migrations/), dan [README `diesel_cli`](https://github.com/diesel-rs/diesel/blob/main/diesel_cli/README.md).
 
-Kolom Kiseri berasal dari repositori pada 2026-12-13 dan rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.
+Kolom Kiseri berasal dari repositori pada 2026-12-18 dan rencana proyek sendiri, yang tercantum di [roadmap](/guide/roadmap) dan bisa berubah sebelum apa pun dirilis.

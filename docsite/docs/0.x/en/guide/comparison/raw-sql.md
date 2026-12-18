@@ -5,9 +5,9 @@ description: How Kiseri compares with SQL strings written by hand on rusqlite an
 
 # Kiseri and hand-written SQL
 
-The simplest alternative to a query builder is no builder: you write SQL strings and run them on the database driver, `rusqlite` for SQLite or `tokio-postgres` for Postgres. Kiseri's own drivers run on those same two crates, so this page compares the layer Kiseri adds on top of them. The [overview](/guide/comparison/) covers the other options.
+The simplest alternative to a query builder is no builder: you write SQL strings and run them on the database driver, `rusqlite` for SQLite or `tokio-postgres` for Postgres. Kiseri's SQLite and Postgres drivers run on those same two crates, so this page compares the layer Kiseri adds on top of them. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri's side describes v0.1.0. Checked against `rusqlite` 0.44.0 and `tokio-postgres` 0.7.19, the versions in Kiseri's lockfile, on 2026-12-14 (see [Sources](#sources)). Every snippet on this page was compiled and run against an in-memory SQLite database and a Postgres 18 server. Anything about the two crates that their docs or source do not confirm is left out.
+Kiseri's side describes v0.2.0. Checked against `rusqlite` 0.44.0 and `tokio-postgres` 0.7.19, the versions in Kiseri's lockfile, on 2026-12-14 (see [Sources](#sources)). Every snippet on this page was compiled and run against an in-memory SQLite database and a Postgres 18 server, and the Kiseri snippets again against v0.2.0 on 2026-12-18. Anything about the two crates that their docs or source do not confirm is left out.
 
 ## One query, written both ways
 
@@ -253,4 +253,4 @@ Checked on 2026-12-14:
 - `tokio-postgres` 0.7.19: [crates.io](https://crates.io/crates/tokio-postgres), the [docs](https://docs.rs/tokio-postgres/0.7.19/tokio_postgres/), and its source for `Client::transaction`, `Transaction`, `Client::prepare`, and `Row::get` and `Row::try_get`. Neither crate's source has a migration feature.
 - The `i32` and `i64` parameter failure on Postgres was reproduced against a Postgres 18 server.
 
-The Kiseri side comes from the repository on 2026-12-14: the [query builder](/guide/query-builder), [running queries](/guide/running-queries), [transactions](/guide/transactions), [migrations](/guide/migrations), and [drivers](/guide/drivers) guides, and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri side comes from the repository on 2026-12-18: the [query builder](/guide/query-builder), [running queries](/guide/running-queries), [transactions](/guide/transactions), [migrations](/guide/migrations), and [drivers](/guide/drivers) guides, and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

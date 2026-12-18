@@ -27,8 +27,8 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 | | Kiseri 0.2.0 | SQLx |
 | --- | --- | --- |
 | Databases | SQLite, Postgres, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
-| Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own | Async. tokio or async-std, chosen by a feature |
-| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support) | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
+| Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL driver runs on tokio only | Async. tokio or async-std, chosen by a feature |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support). The SQLite and Postgres crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `FromRow` derive, `query_as`, or anonymous records from `query!` |
 
 ## Migrations and tooling
@@ -50,4 +50,4 @@ Checked on 2026-12-12:
 
 - SQLx 0.9.1: [crates.io](https://crates.io/crates/sqlx), the [README](https://github.com/transact-rs/sqlx), the [`sqlx-cli` README](https://github.com/transact-rs/sqlx/blob/main/sqlx-cli/README.md), and the source of `QueryBuilder` and `SqlSafeStr` in `sqlx-core`. [Docs](https://docs.rs/sqlx/0.9.1/sqlx/).
 
-The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-18 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.

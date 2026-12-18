@@ -27,8 +27,8 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 | | Kiseri 0.2.0 | Diesel |
 | --- | --- | --- |
 | Databases | SQLite, Postgres, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
-| Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
-| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support) | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
+| Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL driver runs on tokio only | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support). The SQLite and Postgres crates keep the driver behind a default `driver` feature | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `Queryable`, `Selectable`, and `QueryableByName` derives |
 
 ## Migrations and tooling
@@ -50,4 +50,4 @@ Checked on 2026-12-12:
 
 - Diesel 2.4.1: [crates.io](https://crates.io/crates/diesel), the [README](https://github.com/diesel-rs/diesel), the [docs](https://docs.rs/diesel/2.4.1/diesel/) (including [`MultiConnection`](https://docs.rs/diesel/2.4.1/diesel/derive.MultiConnection.html)), [`diesel_migrations` 2.4.0](https://docs.rs/diesel_migrations/2.4.0/diesel_migrations/), and the [`diesel_cli` README](https://github.com/diesel-rs/diesel/blob/main/diesel_cli/README.md).
 
-The Kiseri column comes from the repository on 2026-12-13 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
+The Kiseri column comes from the repository on 2026-12-18 and the project's own plans, which are listed on the [roadmap](/guide/roadmap) and can change before anything ships.
