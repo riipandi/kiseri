@@ -39,12 +39,15 @@ services:
 
   libsql:
     <<: *common
-    image: ghcr.io/tursodatabase/libsql-server:${LIBSQL_VERSION:-latest}
+    # The tag is a commit of tursodatabase/libsql (the image has no release tags); a moving `latest` would
+    # change the server under the tests.
+    image: ghcr.io/tursodatabase/libsql-server:${LIBSQL_VERSION:-ebdb7b6}
     hostname: libsql
     # Namespaces give each test case its own database, created and deleted through the admin API.
     # The flag has no environment variable, so the command is overridden.
     command: ["/bin/sqld", "--enable-namespaces", "--admin-listen-addr", "0.0.0.0:8081"]
-    ports: ["${LIBSQL_PORT:-8080}:8080", "${LIBSQL_ADMIN_PORT:-8081}:8081"]
+    # Loopback only: the admin API creates and deletes databases and takes no token.
+    ports: ["127.0.0.1:${LIBSQL_PORT:-8080}:8080", "127.0.0.1:${LIBSQL_ADMIN_PORT:-8081}:8081"]
     volumes: ["libsql_data:/var/lib/sqld:rw"]
     environment:
       SQLD_NODE: primary
