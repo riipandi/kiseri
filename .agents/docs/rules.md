@@ -95,3 +95,11 @@ Every made-up value (test fixtures, doc examples, table and column names in snap
 - Never print a secret; never rewrite a `.env` file without consent.
 - The Postgres credentials in `.env.example` and `.github/workflows/ci-rust.yml` (`kiseri`/`kiseri`, database `kiseri_test`) are throwaway test values, committed on purpose. An audit does not report them.
 - Tests create and drop only their own objects (a schema or a database named for the test run); they never touch a database they did not create.
+
+## Turso tools
+
+- The owner's machine has the Turso CLI (`turso`, Homebrew) and the local engine (`tursodb`, under `~/.turso`); see <https://docs.turso.tech/local-development>. Check `turso --version` and `tursodb --version` before relying on a feature: `tursodb` can be older than the `turso` crate the workspace pins.
+- Test against local tools first: an embedded file or `:memory:`, `tursodb` (its sync server for sync tests), and the libSQL server in `compose.yaml`.
+- A test against Turso Cloud runs only when no local tool can show the behavior. The CLI is logged in to the owner's account; if `turso auth whoami` fails, stop and ask the owner to run `turso auth login`. Never log in, log out, or change the account's settings.
+- Cloud databases go in the `apac` group (`aws-ap-southeast-1`, Singapore). Create only scratch databases named `kiseri-test-<purpose>`, destroy each one in the same turn, and list what was created and destroyed in the report. Never touch a database, group, or token you did not create.
+- A token from `turso db tokens create` is a secret: pass it through an environment variable, never print it, never write it to a tracked file or a `.env` without consent, and revoke it (or destroy its database) when done.
