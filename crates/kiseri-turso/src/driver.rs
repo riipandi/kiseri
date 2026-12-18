@@ -16,6 +16,7 @@ use kiseri::driver::{
 };
 use kiseri::{CompiledQuery, Error, Result};
 use turso::{Connection, Value as SqlValue};
+use zeroize::Zeroizing;
 
 use crate::channel::{self, Receiver};
 use crate::error::{map_error, worker_stopped};
@@ -183,7 +184,7 @@ impl TursoDriver {
 #[derive(Clone)]
 pub struct TursoDriverBuilder {
     path: PathBuf,
-    encryption: Option<(String, String)>,
+    encryption: Option<(String, Zeroizing<String>)>,
     mvcc: bool,
     #[cfg(feature = "sync")]
     sync: Option<(String, String)>,
@@ -204,9 +205,13 @@ impl TursoDriverBuilder {
     /// does not store the key, so keep it elsewhere. The builder's `Debug` output leaves the key out,
     /// and no error of this crate carries it.
     ///
+    /// The builder wipes its own copy of the key from memory when it is dropped, whether or not
+    /// `build` ran. The engine keeps copies of its own that it does not wipe (a bug upstream,
+    /// tursodatabase/turso#12841), so the key can outlive the builder in the memory of the process.
+    ///
     /// Since v0.2.0.
     pub fn encryption(mut self, cipher: impl Into<String>, hex_key: impl Into<String>) -> Self {
-        self.encryption = Some((cipher.into(), hex_key.into()));
+        self.encryption = Some((cipher.into(), Zeroizing::new(hex_key.into())));
         self
     }
 
@@ -292,7 +297,10 @@ impl TursoDriverBuilder {
         if let Some((cipher, hexkey)) = self.encryption {
             builder = builder
                 .experimental_encryption(true)
-                .with_encryption(turso::EncryptionOpts { cipher, hexkey });
+                .with_encryption(turso::EncryptionOpts {
+                    cipher,
+                    hexkey: hexkey.to_string(),
+                });
         }
         let database = builder.build().await.map_err(map_error)?;
         let connection = database.connect().map_err(map_error)?;
@@ -780,6 +788,15 @@ mod tests {
             thread::sleep(Duration::from_millis(10));
         }
         condition()
+    }
+
+    #[test]
+    fn the_builder_keeps_the_encryption_key_in_wiped_memory() {
+        let key = "a".repeat(64);
+        let builder = TursoDriver::builder("hogwarts.db").encryption("aegis256", key.as_str());
+        let held: &Zeroizing<String> = &builder.encryption.as_ref().expect("a key is set").1;
+        assert_eq!(held.as_str(), key);
+        assert!(!format!("{builder:?}").contains(&key));
     }
 
     #[test]
