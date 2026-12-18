@@ -95,7 +95,7 @@ The bump (`references/release.md`, "Version"): before 1.0, any `### Added`, `###
 
 ## 10. Release
 
-Follow `references/release.md` step by step: the `release/vX.Y.Z` branch with the release notes section, its PR through steps 4 to 8, the tag on the merged default branch, and the release workflow that tag runs (archives, GitHub Release, Homebrew tap, crates.io) with that section as its notes. Verify the release page shows the tag and the notes before calling the release done.
+Follow `references/release.md` step by step: the `release/vX.Y.Z` branch with the release notes section, its PR through steps 4 to 8, the tag on the merged default branch, and the release workflow that tag runs (archives, GitHub Release, Homebrew tap, crates.io) with that section as its notes. Once the run is green, rewrite the release body in the format of `references/github-release.md` (summary, release notes by kind with a bold area prefix, then breakings, compatibility, known issues, and new contributors when there are any, the PR list folded under What's Changed, and the full changelog link). Verify the release page shows the tag and the rewritten notes before calling the release done.
 
 ## Report
 
