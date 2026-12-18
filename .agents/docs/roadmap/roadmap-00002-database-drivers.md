@@ -1,18 +1,20 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-17T03:00:00+07:00
-references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, roadmap-00001-port-phases.md
+updated: 2026-12-18T09:49:07+07:00
+references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
 # Roadmap: more database drivers
 
-> Databases the owner wants Kiseri to support after the ones it ships today (SQLite, Postgres) and the planned ones (Turso, libSQL, roadmap-00001). Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
+> Databases the owner wants Kiseri to support after the ones it ships today (SQLite, Postgres) and the next ones (Turso and libSQL, DR-7 and DR-8). Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
 
 ## Status
 
 | ID | Entry | Status | Where | Updated |
 | --- | --- | --- | --- | --- |
+| DR-7 | Turso | parked (target v0.2.0; unlock: research done; research started 2026-12-18) | this file | 2026-12-18 |
+| DR-8 | libSQL | parked (target v0.2.0; unlock: research done; research started 2026-12-18) | this file | 2026-12-18 |
 | DR-1 | Neon | parked (target v0.7.0; unlock: research done) | this file | 2026-12-17 |
 | DR-2 | DuckDB | parked (target v0.4.0; unlock: research done) | this file | 2026-12-17 |
 | DR-3 | ClickHouse | parked (target v0.6.0; unlock: research done) | this file | 2026-12-17 |
@@ -26,7 +28,7 @@ Owner decision, 2026-12-17. v0.1.0 ships SQLite and Postgres only.
 
 | Release | Databases |
 | --- | --- |
-| v0.2.0 | Turso, libSQL (crates `kiseri-turso`, `kiseri-libsql`; roadmap-00001) |
+| v0.2.0 | Turso, libSQL (DR-7, DR-8; crates `kiseri-turso`, `kiseri-libsql`) |
 | v0.3.0 | MySQL, MariaDB (DR-5, DR-4) |
 | v0.4.0 | DuckDB (DR-2) |
 | v0.5.0 | MSSQL (DR-6) |
@@ -38,6 +40,26 @@ A target is the release an entry aims for; research still comes first, and a fin
 ## What every entry builds on
 
 A database in Kiseri is a `Dialect` (compiler, adapter, introspector) and a `Driver`, in a crate of its own (`kiseri-sqlite`, `kiseri-postgres`). The Postgres driver already takes a TLS connector through the `tls` feature and `PostgresDriverBuilder::tls` (`crates/kiseri-postgres/Cargo.toml:46-49`, roadmap-00001 RI-4). A new crate, a new dependency, and a new dialect are each ask-first (`AGENTS.md`), so every entry below goes through a plan.
+
+## SQLite family
+
+The crates `kiseri-turso` and `kiseri-libsql` exist with no API and `publish = false` (plan-00016, pick R1); both would reuse the SQLite dialect from `kiseri-sqlite` built with `default-features = false`. Phase 1 of the port deferred them until SQLite and Postgres shipped, which v0.1.0 did. `research/rust-drivers.md` holds the first findings on both crates.
+
+### DR-7: Turso
+
+- status: parked (target v0.2.0; unlock: research done; research started 2026-12-18) · updated 2026-12-18
+
+An embedded database on the `turso` crate, Turso's Rust rewrite of SQLite. The owner's reference is <https://docs.turso.tech/llms.txt>. `research/rust-drivers.md` found that `turso` 0.8.4 does not build with default features on Rust 1.100 and installs a global allocator by default (unverified for later versions).
+
+**Unlock:** research done and the owner picks it. **First move:** research the crate against the driver contract and run the conformance suite through a scratch harness.
+
+### DR-8: libSQL
+
+- status: parked (target v0.2.0; unlock: research done; research started 2026-12-18) · updated 2026-12-18
+
+Remote libSQL databases (Turso Cloud, `libsql://` URLs with an auth token) on the `libsql` crate, and possibly its local and embedded-replica modes. The owner's reference is <https://docs.turso.tech/llms.txt>. Whether `libsql-ffi`'s C build can share a binary with rusqlite's bundled SQLite is unchecked (`research/rust-drivers.md`).
+
+**Unlock:** research done and the owner picks it. **First move:** research the crate's remote mode against the driver contract and find a local server for tests.
 
 ## Postgres-compatible
 

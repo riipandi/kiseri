@@ -1,13 +1,15 @@
 ---
 status: living
 created: 2026-12-11T20:00:00+07:00
-updated: 2026-12-18T00:00:00+07:00
+updated: 2026-12-18T09:49:07+07:00
 references: research/kysely.md, research/laravel-rust-migrations.md, research/sqlx.md, architecture.md
 ---
 
 # Roadmap: porting Kysely
 
 > Phases of the port, in order. Each phase becomes a plan in `plans/` before any code; a plan runs only on the owner's go-ahead.
+>
+> **Closed 2026-12-18.** Phases 0 to 5 and RI-1 to RI-6 landed and shipped in v0.1.0 (tag `v0.1.0`, `dd2a84d`). The parked entries RI-7 to RI-10 moved, unchanged, to roadmap-00003; the Turso and libSQL drivers, which Phase 1 deferred, are DR-7 and DR-8 in roadmap-00002.
 
 ## Status
 
@@ -19,16 +21,16 @@ references: research/kysely.md, research/laravel-rust-migrations.md, research/sq
 | Phase 3 | CLI | landed (plan-00004, 678eeec) | `archive/plan-00004-cli-commands.md` | 2026-12-14 |
 | Phase 4 | Surface parity | landed (plan-00012, PR #41) | `archive/plan-00012-surface-parity.md` | 2026-12-16 |
 | Phase 5 | Typed layer | landed (plan-00014, PR #50; ships in v0.1.0) | `archive/plan-00014-typed-layer.md` | 2026-12-16 |
-| RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-12 |
+| RI-1 | `transaction_with` | landed as `Kiseri::transaction()` returning a `TransactionBuilder` (plan-00012 phase 9) | `architecture.md` D47 | 2026-12-16 |
 | RI-2 | A dropped stream emits `cancelled` | landed (plan-00013 phase 1) | `architecture.md` D22 | 2026-12-16 |
 | RI-3 | `PostgresDriver::connect_with` | landed as `PostgresDriver::builder` (plan-00008, f361d8a) | `architecture.md` D67 | 2026-12-15 |
 | RI-4 | Postgres TLS in `connect` | landed as the `tls` feature and `PostgresDriverBuilder::tls` (plan-00008, f361d8a); `connect` stays TLS-free | `architecture.md` D67 | 2026-12-15 |
-| RI-5 | `Display` for `QueryId` | landed (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-12 |
+| RI-5 | `Display` for `QueryId` | landed (plan-00012 phase 7) | `architecture.md` D22 | 2026-12-16 |
 | RI-6 | Rust seeds | landed (plan-00013 phase 2) | `architecture.md` D71 | 2026-12-16 |
-| RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
-| RI-8 | Views, schemas, and custom types in the schema builders | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | `architecture.md` K34 | 2026-12-18 |
-| RI-9 | TLS in the `kiseri` CLI | parked (owner-deferred 2026-12-18; unlock: the owner approves a TLS crate) | this file | 2026-12-18 |
-| RI-10 | Postgres `numeric`, array, `interval`, and `inet` values | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | this file | 2026-12-18 |
+| RI-7 | Windows runner testing | moved to roadmap-00003 (2026-12-18) | `roadmap/roadmap-00003-after-first-release.md` | 2026-12-18 |
+| RI-8 | Views, schemas, and custom types in the schema builders | moved to roadmap-00003 (2026-12-18) | `roadmap/roadmap-00003-after-first-release.md` | 2026-12-18 |
+| RI-9 | TLS in the `kiseri` CLI | moved to roadmap-00003 (2026-12-18) | `roadmap/roadmap-00003-after-first-release.md` | 2026-12-18 |
+| RI-10 | Postgres `numeric`, array, `interval`, and `inet` values | moved to roadmap-00003 (2026-12-18) | `roadmap/roadmap-00003-after-first-release.md` | 2026-12-18 |
 
 ## Phase 0: AST and compiler (no I/O)
 
@@ -114,7 +116,7 @@ The CLI's runner has been run on macOS and Linux only; each entry names what wou
 
 ### RI-7: Windows runner testing
 
-- status: parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) · updated 2026-12-15
+- status: moved to roadmap-00003 (2026-12-18), unchanged · updated 2026-12-18
 
 The runner that hands Rust migrations to the user's binary (`crates/kiseri-cli/src/runner.rs`) splits its command line without a shell and starts the program with `std::process::Command`. The tests have run on macOS and Linux only; Windows path and quoting rules are unchecked.
 
@@ -126,7 +128,7 @@ The owner left these three out of v0.1.0 on 2026-12-18 (plan-00016, picks R2, R4
 
 ### RI-8: Views, schemas, and custom types in the schema builders
 
-- status: parked (owner-deferred 2026-12-18; unlock: the owner picks it) · updated 2026-12-18
+- status: moved to roadmap-00003 (2026-12-18), unchanged · updated 2026-12-18
 
 The schema builders cover tables and indexes (`create_table`, `alter_table`, `create_index`, `drop_*`); `crates/kiseri/src/schema/` has no builder for a view, a schema, a type, or a comment. Kysely has them (`create_view`, `create_schema`, `create_type`), and K34 records the gap. The introspectors already read views. Until then a raw statement (`sql::raw(..).execute(&db)`, plan-00016 R3), a SQL migration file, or `kiseri sql` runs that DDL.
 
@@ -134,7 +136,7 @@ The schema builders cover tables and indexes (`create_table`, `alter_table`, `cr
 
 ### RI-9: TLS in the `kiseri` CLI
 
-- status: parked (owner-deferred 2026-12-18; unlock: the owner approves a TLS crate) · updated 2026-12-18
+- status: moved to roadmap-00003 (2026-12-18), unchanged · updated 2026-12-18
 
 The CLI connects to Postgres through `PostgresDriver::connect`, which builds its pool with `NoTls` (`crates/kiseri-postgres/src/pool.rs:137`), so a URL with `sslmode=require` fails. The library already takes a connector through the `tls` feature and `PostgresDriverBuilder::tls` (RI-4); the binary bundles none, and bundling one is a new dependency (`rules.md`, "Dependencies").
 
@@ -142,7 +144,7 @@ The CLI connects to Postgres through `PostgresDriver::connect`, which builds its
 
 ### RI-10: Postgres `numeric`, array, `interval`, and `inet` values
 
-- status: parked (owner-deferred 2026-12-18; unlock: the owner picks it) · updated 2026-12-18
+- status: moved to roadmap-00003 (2026-12-18), unchanged · updated 2026-12-18
 
 `Value` has no decimal, array, interval, or network variant (`crates/kiseri/src/value.rs:12-47`). A `numeric` column reads as its exact decimal text (`crates/kiseri-postgres/src/decode.rs:68`); an array, `interval`, or `inet` column fails the row with `Error::Decode`. Text does not bind to a `numeric` column. A new `Value` variant touches every dialect, `FromRow`, and `schema:generate`.
 
