@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T23:00:00+07:00
+updated: 2026-12-19T00:30:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -36,9 +36,9 @@ phases:
       status: done
       note: features turso and libsql, URL dispatch, token rules, database refusals, K120; libsql:// and https:// are refused because the approved hyper-rustls 0.24 graph brings seven advisories (T15), so the TLS connector waits for an owner decision
     - id: 9
-      title: MSRV 1.90, packaging, and CI
-      status: pending
-      note: —
+      title: MSRV, packaging, and CI
+      status: done
+      note: the MSRV stays 1.89 (T10 amended: the workspace checks on 1.89.0 with every feature, and roaring 0.11.5 is the only 1.90 dependency, which a rust-version-aware resolve keeps at 0.11.3); publish = true, license files, docs.rs metadata, three CI jobs; cargo publish --workspace --dry-run --locked packages seven crates
     - id: 10
       title: Docsite and READMEs
       status: pending
@@ -91,7 +91,7 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 | T7 | Scope | CLI features `turso` and `libsql` (off by default), Turso encryption, Turso sync, and the Turso features Turso calls production-ready. |
 | T8 | `TransactionSettings` | Ignored by both drivers (plain `begin`), as in `kiseri-sqlite`. |
 | T9 | New dependencies | Approved: `turso =0.9.0-pre.10`, `libsql =0.10.0` (`remote`), and the sync stack (`turso/sync` + `turso/tls-ring`: tokio, hyper, rustls 0.23, ring; 278 crates, `cargo audit` clean). |
-| T10 | MSRV | Raised to 1.90 (`roaring` 0.11.5, a `turso` dependency, needs it; Turso declares none). |
+| T10 | MSRV | Raised to 1.90 (`roaring` 0.11.5, a `turso` dependency, needs it; Turso declares none). Amended in Phase 9: kept at 1.89 (the owner's rule: raise only if 1.89 stops building with `--all-features --locked`; it builds, and a rust-version-aware resolve keeps `roaring` at 0.11.3). |
 | T11 | Turso features beyond the driver | MVCC as a builder option; no `experimental_*` switches (attach, materialized views, vacuum, FTS stay off). |
 | T12 | Sync TLS backend | `tls-ring` only. |
 | T13 | `libsql` advisory (2026-12-18) | `deny.toml` ignores RUSTSEC-2026-0258 (`h2` 0.3.27 through `libsql` 0.10.0 and `hyper` 0.14, low severity, patched only in `h2` 0.4.16); Phase 12 reviews it, and it goes when `libsql` moves to `hyper` 1. |
@@ -160,10 +160,10 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
    - **Lands.** Features `turso` and `libsql` on `kiseri-cli`, off by default; URL dispatch for `turso:` and `libsql://`/`http(s)://` with the token rules of P1; `database:create`/`drop` refuse with a clear message where the backend cannot do them; the release archives and Homebrew formula build with both features on, so the shipped binary reaches every database.
    - **Validation.** A live run of `init`, `migration:run`, `migration:status`, `sql`, and `schema:generate` against a scratch Turso file under `/tmp` and against the local `sqld`; `cargo build -p kiseri-cli --no-default-features --features turso` and the same for `libsql`.
    - _Commit: `feat(cli): reach Turso and libSQL databases`._
-9. **MSRV 1.90, packaging, and CI (T10).**
-   - **Lands.** `rust-version = "1.90"`, the MSRV job on 1.90.0, `CONTRIBUTING.md` and the README badge; `publish = true`, license files, `[package.metadata.docs.rs]` on both crates; CI jobs for `test-turso`, `test-turso-sync`, and `test-libsql`; `cargo hack` covers the new features.
-   - **Validation.** `cargo +1.90.0 check --workspace --all-features --all-targets --locked`; `cargo publish --workspace --dry-run --locked` packages seven crates; the new jobs green on the PR.
-   - _Commit: `ci: test Turso and libSQL and raise the MSRV to 1.90`._
+9. **MSRV, packaging, and CI (T10).**
+   - **Lands.** The MSRV stays 1.89 (see T10; the raise to `1.90`, the MSRV job on 1.90.0, `CONTRIBUTING.md`, and the README badge are dropped); `publish = true`, license files, `[package.metadata.docs.rs]` on both crates; CI jobs for `test-turso`, `test-turso-sync`, and `test-libsql`; `cargo hack` covers the new features.
+   - **Validation.** `cargo +1.89.0 check --workspace --all-features --all-targets --locked`; `cargo publish --workspace --dry-run --locked` packages seven crates; the new jobs green on the PR.
+   - _Commit: `ci: test Turso and libSQL and publish their crates`._
 10. **Docsite and READMEs.**
     - **Lands.** `drivers/official/turso.md` and `libsql.md` rewritten as shipped pages (install, connect, features, how each differs from SQLite, known limits from `research/turso.md` 10.4 and the libSQL traps), in both languages; installation table, drivers index, limitations, roadmap page (Turso and libSQL done in v0.2.0), comparison rows, FAQ, homepage copy, CLI pages for the new URLs and features; the release-notes entries under `## Unreleased`; the crate READMEs. The Acknowledgements (`README.md` "## Acknowledgements", and the credit paragraph of `docsite/docs/0.x/en/guide/introduction.md`, the Indonesian page translated) are rewritten to the list below; the licenses were checked against the `LICENSE` files and `Cargo.toml` of each project (SQLx and SeaQuery are MIT or Apache-2.0, Laravel for Rust is MIT):
 
@@ -198,7 +198,7 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 | Conformance | `just test-sqlite`, `just test-pg`, `just test-turso`, `just test-libsql` | Every case on every driver, no skips |
 | Turso extras | `just test-turso-sync`, the encryption and MVCC tests | Push and pull against the local server; wrong key fails at open |
 | Features | `just hack`, the CI job | Every feature of every crate builds |
-| MSRV | the 1.90 job | Workspace with all features |
+| MSRV | the 1.89 job | Workspace with all features |
 | Packaging | `cargo publish --workspace --dry-run --locked` | Seven crates, each with both license files |
 | CLI | Live runs (Phase 8) | Both databases, both feature-only builds |
 | Docs | `just docsite-build`, `rumdl check .`, `check-locales` | No dead links, both languages |
@@ -215,4 +215,4 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 
 ## Undo
 
-Phases 1 to 11 are commits on one PR and revert cleanly. Phase 9's MSRV raise is the one users feel; reverting it means holding `roaring` at 0.11.3 in the lockfile instead. Nothing here publishes; v0.2.0 is cut by `ship` after the merge.
+Phases 1 to 11 are commits on one PR and revert cleanly. Phase 9 keeps the MSRV at 1.89, so no raise reaches users; a user whose resolver ignores `rust-version` can still get `roaring` 0.11.5 through `turso`, which needs Rust 1.90. Nothing here publishes; v0.2.0 is cut by `ship` after the merge.

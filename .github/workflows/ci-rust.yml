@@ -2,8 +2,9 @@
 
 # The Rust gate: format, clippy, tests, docs, and the supply-chain check (the cargo half of
 # `just verify`), a check of every feature of every crate on its own, a check on the oldest supported
-# Rust, then the Postgres suite (on tokio and on smol) against a service container. SQLite and Turso are
-# embedded, so their suites run in the gate job. The toolchain and both caches (downloaded crates
+# Rust, then the Postgres suite (on tokio and on smol) against a service container, the Turso suites
+# (embedded, and a sync server downloaded and checksum-verified), and the libSQL suite against the
+# `libsql` service of `compose.yaml`. SQLite and Turso's embedded tests also run in the gate job. The toolchain and both caches (downloaded crates
 # and kache's compiler cache) come from `.github/actions/setup-sdk-rust`.
 # `cargo check` is not a separate step: clippy compiles every target and fails on a build error.
 name: CI - Rust
@@ -19,6 +20,8 @@ on:
       - 'rust-toolchain.toml'
       - 'deny.toml'
       - '.cargo/**'
+      - 'compose.yaml'
+      - 'justfile'
       - '.github/workflows/ci-rust.yml'
       - '.github/actions/setup-sdk-rust/**'
   pull_request:
@@ -165,3 +168,68 @@ jobs:
       # `--all-features` turns on both runtimes, so the conformance suite runs on tokio and on smol.
       - name: Run the Postgres and CLI suites, ignored tests included
         run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored
+
+  # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
+  turso:
+    name: Turso integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Run the Turso suites
+        run: cargo test -p kiseri-turso --all-features --locked
+
+  # `just test-turso-sync` downloads the pinned `tursodb` release, checks its sha256, and starts it as the
+  # sync server.
+  turso-sync:
+    name: Turso sync integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Run the sync suite against a local sync server
+        run: just test-turso-sync
+
+  # The service is `compose.yaml`'s, because a service container cannot take the `--enable-namespaces`
+  # command. `--wait` returns when its health check passes.
+  libsql:
+    name: libSQL integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Start the libSQL server
+        run: docker compose up --detach --wait libsql
+
+      - name: Run the libSQL suites, ignored tests included
+        run: cargo test -p kiseri-libsql --all-features --locked -- --include-ignored
+
+      - name: Show the server log when a test failed
+        if: failure()
+        run: docker compose logs libsql
