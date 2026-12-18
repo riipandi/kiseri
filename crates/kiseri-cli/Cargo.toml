@@ -9,7 +9,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
-keywords.workspace = true
+keywords = ["sql", "cli", "migrations", "database", "seeds"]
 categories = ["database", "command-line-utilities"]
 
 # `cargo binstall kiseri-cli` downloads the release archive instead of compiling.
@@ -30,17 +30,17 @@ postgres = ["dep:kiseri-postgres", "kiseri-postgres/driver"]
 sqlite = ["dep:kiseri-sqlite", "kiseri-sqlite/driver"]
 
 [dependencies]
+clap.workspace = true
+clap_complete.workspace = true
 # The `json`, `uuid`, and `jiff` value types are always on: `kiseri sql` prints them, and a Postgres
 # `timestamptz`, `uuid`, or `jsonb` column fails to decode without them.
 kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
 kiseri-postgres = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-sqlite = { workspace = true, optional = true }
-clap.workspace = true
-clap_complete.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-toml.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
+toml.workspace = true
 
 # The unit test that checks the Rust seed template embeds the fixture with `seeds!`.
 [dev-dependencies]

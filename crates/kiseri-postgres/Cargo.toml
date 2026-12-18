@@ -9,7 +9,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
-keywords.workspace = true
+keywords = ["sql", "query-builder", "postgres", "postgresql", "database"]
 categories.workspace = true
 
 # docs.rs builds every feature, so the optional items are documented, each labelled with its feature.
@@ -18,26 +18,26 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-kiseri.workspace = true
-futures-core = { workspace = true, optional = true }
-tokio-postgres = { workspace = true, optional = true }
-deadpool = { workspace = true, optional = true }
-# The `AsyncRead` and `AsyncWrite` traits of `Socket`; the runtime itself is behind `runtime-tokio`.
-tokio = { workspace = true, optional = true }
-# The TCP keepalive and user timeout of a connection (`TcpOptions`), applied to a socket by either runtime.
-socket2 = { workspace = true, optional = true }
 async-io = { workspace = true, optional = true }
 async-net = { workspace = true, optional = true }
+deadpool = { workspace = true, optional = true }
+futures-core = { workspace = true, optional = true }
+kiseri.workspace = true
+# The TCP keepalive and user timeout of a connection (`TcpOptions`), applied to a socket by either runtime.
+socket2 = { workspace = true, optional = true }
+# The `AsyncRead` and `AsyncWrite` traits of `Socket`; the runtime itself is behind `runtime-tokio`.
+tokio = { workspace = true, optional = true }
+tokio-postgres = { workspace = true, optional = true }
 
 [dev-dependencies]
+jiff.workspace = true
 # `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
 kiseri = { workspace = true, features = ["macros"] }
-serde_json.workspace = true
-uuid = { workspace = true, features = ["v4"] }
-jiff.workspace = true
 kiseri-conformance.workspace = true
+serde_json.workspace = true
 # The runtime tests and the integration tests (`#[tokio::test]`, a tokio mutex, timers).
 tokio = { workspace = true, features = ["macros", "rt", "io-util", "net", "sync", "time"] }
+uuid = { workspace = true, features = ["v4"] }
 
 [features]
 default = ["driver", "runtime-tokio"]

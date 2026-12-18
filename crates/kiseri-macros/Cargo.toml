@@ -9,7 +9,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
-keywords.workspace = true
+keywords = ["sql", "query-builder", "derive", "macros", "migrations"]
 categories.workspace = true
 
 [lib]
@@ -19,6 +19,6 @@ proc-macro = true
 workspace = true
 
 [dependencies]
-syn.workspace = true
-quote.workspace = true
 proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true

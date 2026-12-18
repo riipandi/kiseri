@@ -13,12 +13,12 @@ publish = false
 # The cases for the value types and `#[derive(FromRow)]` always compile; a driver's tests run them only
 # when its own feature of the same name is on (`conformance_tests!` gates them).
 futures-core.workspace = true
-kiseri = { workspace = true, features = ["macros", "json", "uuid", "jiff", "tracing"] }
 jiff.workspace = true
+kiseri = { workspace = true, features = ["macros", "json", "uuid", "jiff", "tracing"] }
 serde_json.workspace = true
-uuid.workspace = true
 # Catches the query events of `kiseri`; a case reads them.
 tracing.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true
