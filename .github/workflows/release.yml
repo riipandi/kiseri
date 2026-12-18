@@ -190,7 +190,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.tar.gz.sha256 dist/kiseri.rb \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Kiseri $VERSION" \
+            --title "v$VERSION" \
             --notes-file "$RUNNER_TEMP/notes/notes.md" \
             --verify-tag
 
