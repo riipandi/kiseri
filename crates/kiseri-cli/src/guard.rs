@@ -114,11 +114,13 @@ mod tests {
 
     #[test]
     fn a_libsql_server_is_confirmed_by_its_host_and_never_shows_a_token() {
-        let local = Target::Libsql {
-            url: "http://127.0.0.1:8080".to_owned(),
-            token: None,
-        };
-        assert!(ask(&local, false, false, "").0.is_ok());
+        for url in ["http://127.0.0.1:8080", "http://hogwarts.localhost:8080"] {
+            let local = Target::Libsql {
+                url: url.to_owned(),
+                token: None,
+            };
+            assert!(ask(&local, false, false, "").0.is_ok(), "{url}");
+        }
         let remote = Target::Libsql {
             url: "http://sqld.hogwarts.example.com:8080".to_owned(),
             token: Some(crate::url::Token::from("Horcrux")),

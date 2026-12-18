@@ -151,9 +151,24 @@ impl LibsqlAddress {
         }
     }
 
-    /// Whether the host is `localhost` or a loopback address. An unreadable host is not local.
+    /// Whether the host is `localhost`, a name under `.localhost` (RFC 6761: a server such as `sqld`
+    /// reads its namespace from the first label of the host), or a loopback address. An unreadable
+    /// host is not local.
     pub(crate) fn is_local(&self) -> bool {
-        !self.host.is_empty() && is_local_host(&self.host)
+        let host = self.host.strip_suffix('.').unwrap_or(&self.host);
+        !host.is_empty()
+            && (is_local_host(host)
+                || host.len().checked_sub(".localhost".len()).is_some_and(|at| {
+                    at > 0 && host.is_char_boundary(at) && host[at..].eq_ignore_ascii_case(".localhost")
+                }))
+    }
+
+    /// Whether a token sent to this address crosses the network in clear text: it goes over `http://`
+    /// to a host that is not local.
+    // Only the libSQL driver warns; a build without it keeps the rule for its tests.
+    #[cfg_attr(not(feature = "libsql"), allow(dead_code))]
+    pub(crate) fn sends_token_in_clear(&self, has_token: bool) -> bool {
+        has_token && !self.tls && !self.is_local()
     }
 }
 
@@ -594,6 +609,38 @@ mod tests {
         assert_eq!((address.host.as_str(), address.tls, address.is_local()), ("::1", false, true));
         assert!(LibsqlAddress::parse("http://LOCALHOST:8080").is_local());
         assert!(!LibsqlAddress::parse("http://127.0.0.1.example.com").is_local());
+    }
+
+    #[test]
+    fn a_name_under_dot_localhost_is_local() {
+        for url in [
+            "http://hogwarts.localhost:8080",
+            "http://a.b.LOCALHOST/",
+            "http://hogwarts.localhost.:8080",
+            "libsql://hogwarts.localhost",
+        ] {
+            assert!(LibsqlAddress::parse(url).is_local(), "{url}");
+        }
+        for url in [
+            "http://notlocalhost:8080",
+            "http://hogwarts-localhost:8080",
+            "http://localhost.example.com:8080",
+            "http://hogwarts.localhost.example.com",
+            "http://.localhost.evil.test",
+            "http://.localhost",
+        ] {
+            assert!(!LibsqlAddress::parse(url).is_local(), "{url}");
+        }
+    }
+
+    #[test]
+    fn only_a_token_over_http_to_a_remote_host_travels_in_clear_text() {
+        let clear = |url: &str, token| LibsqlAddress::parse(url).sends_token_in_clear(token);
+        assert!(clear("http://sqld.hogwarts.example.com:8080", true));
+        assert!(!clear("http://sqld.hogwarts.example.com:8080", false));
+        assert!(!clear("http://127.0.0.1:8080", true));
+        assert!(!clear("http://hogwarts.localhost:8080", true));
+        assert!(!clear("https://sqld.hogwarts.example.com", true));
     }
 
     #[test]

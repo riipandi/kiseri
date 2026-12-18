@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-19T00:30:00+07:00
+updated: 2026-12-18T17:10:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -34,7 +34,7 @@ phases:
     - id: 8
       title: The CLI on Turso and libSQL
       status: done
-      note: features turso and libsql, URL dispatch, token rules, database refusals, K120; libsql:// and https:// are refused because the approved hyper-rustls 0.24 graph brings seven advisories (T15), so the TLS connector waits for an owner decision
+      note: features turso and libsql, URL dispatch, token rules, database refusals, K120; libsql:// and https:// are refused because the approved hyper-rustls 0.24 graph brings seven advisories (T15), so the TLS connector waits until `libsql` moves to `hyper` 1 (owner, 2026-12-18; issue-00009)
     - id: 9
       title: MSRV, packaging, and CI
       status: done
@@ -96,7 +96,7 @@ Research: `research/turso.md` (a throwaway driver passed 113 of 113 cases on `tu
 | T12 | Sync TLS backend | `tls-ring` only. |
 | T13 | `libsql` advisory (2026-12-18) | `deny.toml` ignores RUSTSEC-2026-0258 (`h2` 0.3.27 through `libsql` 0.10.0 and `hyper` 0.14, low severity, patched only in `h2` 0.4.16); Phase 12 reviews it, and it goes when `libsql` moves to `hyper` 1. |
 | T14 | `libsql` connector (2026-12-18) | One new direct dependency, `hyper` 0.14 with `client` and `tcp`, for the plain-HTTP connector; `tokio` with `rt`, `sync`, and `time`; the user brings the TLS connector (as built into the `libsql::Database` passed to `LibsqlDriver::with_database`, because the closure first picked cannot name `libsql`'s private `Remote` type). |
-| T15 | The CLI's TLS connector (2026-12-18) | Approved for `kiseri-cli`'s `libsql` feature only: `hyper-rustls` 0.24 (`http1`, `tls12`, `webpki-tokio`; ring through `rustls` 0.21; embedded web roots over native roots). Not added: `cargo deny` and `cargo audit` with that graph report seven advisories (`rustls` 0.21.12, `rustls-webpki` 0.101.7, `webpki-roots` 0.25.4; D75), and the rule is to stop and ask before ignoring them. Until then the CLI refuses `libsql://` and `https://`. |
+| T15 | The CLI's TLS connector (2026-12-18) | Approved for `kiseri-cli`'s `libsql` feature only: `hyper-rustls` 0.24 (`http1`, `tls12`, `webpki-tokio`; ring through `rustls` 0.21; embedded web roots over native roots). Not added: `cargo deny` and `cargo audit` with that graph report seven advisories (`rustls` 0.21.12, `rustls-webpki` 0.101.7, `webpki-roots` 0.25.4; D75), and the rule is to stop and ask before ignoring them. The owner chose to wait (2026-12-18): no dependency and no ignore until `libsql` moves to `hyper` 1, and the CLI refuses `libsql://` and `https://` meanwhile (`issue-00009`). |
 
 ## Open picks (all accepted as recommended, 2026-12-18)
 

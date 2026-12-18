@@ -104,4 +104,4 @@ An error shows a URL with its password replaced by `***`.
 
 ### The libSQL auth token
 
-A libSQL URL takes its auth token from the `authToken` query parameter, such as `http://127.0.0.1:8080?authToken=...`, and otherwise from `TURSO_AUTH_TOKEN` in the environment or the `.env`. The URL may not carry a user, a password, or a fragment. Prefer the variable: a URL on the command line shows in the process list. The CLI prints the token as `***` wherever it prints a URL. Over `http://` to a host that is not local, the token travels in clear text, and the CLI warns about it on stderr.
+A libSQL URL takes its auth token from the `authToken` query parameter, such as `http://127.0.0.1:8080?authToken=...`, and otherwise from `TURSO_AUTH_TOKEN` in the environment or the `.env`. The URL may not carry a user, a password, or a fragment. Prefer the variable: a URL on the command line shows in the process list. The CLI prints the token as `***` wherever it prints a URL. Over `http://` to a host that is not local (`localhost`, a name under `.localhost`, or a loopback address), the token travels in clear text, and the CLI warns about it on stderr.

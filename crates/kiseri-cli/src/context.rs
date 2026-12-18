@@ -466,7 +466,7 @@ fn open_libsql(url: &str, token: Option<&str>) -> Result<Session, CliError> {
             "`libsql://` and `https://` URLs need TLS, which this build of kiseri-cli does not carry yet; use an `http://` URL, such as a local `sqld` or a proxy in front of the database",
         ));
     }
-    if token.is_some() && !address.is_local() {
+    if address.sends_token_in_clear(token.is_some()) {
         let _ = writeln!(
             io::stderr(),
             "warning: the auth token travels in clear text to {}, because the URL is `http://`",

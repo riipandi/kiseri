@@ -104,4 +104,4 @@ Error menampilkan URL dengan password diganti `***`.
 
 ### Token auth libSQL
 
-URL libSQL mengambil token auth dari parameter query `authToken`, misalnya `http://127.0.0.1:8080?authToken=...`, dan kalau tidak ada, dari `TURSO_AUTH_TOKEN` di environment atau `.env`. URL tidak boleh memuat user, password, atau fragment. Pilih variabelnya: URL di command line terlihat di daftar process. CLI mencetak token sebagai `***` di mana pun ia mencetak URL. Lewat `http://` ke host yang bukan lokal, token berjalan sebagai teks biasa, dan CLI memperingatkannya di stderr.
+URL libSQL mengambil token auth dari parameter query `authToken`, misalnya `http://127.0.0.1:8080?authToken=...`, dan kalau tidak ada, dari `TURSO_AUTH_TOKEN` di environment atau `.env`. URL tidak boleh memuat user, password, atau fragment. Pilih variabelnya: URL di command line terlihat di daftar process. CLI mencetak token sebagai `***` di mana pun ia mencetak URL. Lewat `http://` ke host yang bukan lokal (`localhost`, nama di bawah `.localhost`, atau alamat loopback), token berjalan sebagai teks biasa, dan CLI memperingatkannya di stderr.
