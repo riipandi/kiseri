@@ -11,8 +11,8 @@ Each official driver is a crate that holds a database's dialect and its driver. 
 
 - **[SQLite](/guide/drivers/official/sqlite)**, crate `kiseri-sqlite`. Built on `rusqlite` with bundled SQLite 3.55.0. Open it with `SqliteDriver::open(path)` or `SqliteDriver::in_memory()`.
 - **[Postgres](/guide/drivers/official/postgres)**, crate `kiseri-postgres`. Built on `tokio-postgres` with a pool of its own, tested on Postgres 17, 18, and 19. Open it with `PostgresDriver::connect(url)` or `PostgresDriver::builder(url)`.
-- **[Turso](/guide/drivers/official/turso)**, crate `kiseri-turso`. An embedded database on the `turso` crate, a Rust rewrite of SQLite, with encryption, MVCC, and sync with Turso Cloud. Open it with `TursoDriver::open(path)` or `TursoDriver::in_memory()`. Ships in v0.2.0.
-- **[libSQL](/guide/drivers/official/libsql)**, crate `kiseri-libsql`. A remote `libsql-server` or Turso Cloud database on `libsql`, over HTTP, with a pool of its own. Open it with `LibsqlDriver::connect(url, token)` or `LibsqlDriver::builder(url)`. Ships in v0.2.0.
+- **[Turso](/guide/drivers/official/turso)**, crate `kiseri-turso`. An embedded database on the `turso` crate, a Rust rewrite of SQLite, with encryption, MVCC, and sync with Turso Cloud. Open it with `TursoDriver::open(path)` or `TursoDriver::in_memory()`.
+- **[libSQL](/guide/drivers/official/libsql)**, crate `kiseri-libsql`. A remote `libsql-server` or Turso Cloud database on `libsql`, over HTTP, with a pool of its own. Open it with `LibsqlDriver::connect(url, token)` or `LibsqlDriver::builder(url)`.
 
 ## How they differ
 

@@ -11,8 +11,8 @@ Setiap driver resmi adalah crate yang memuat dialect sebuah database beserta dri
 
 - **[SQLite](/guide/drivers/official/sqlite)**, crate `kiseri-sqlite`. Dibangun di atas `rusqlite` dengan SQLite 3.55.0 bawaan. Buka dengan `SqliteDriver::open(path)` atau `SqliteDriver::in_memory()`.
 - **[Postgres](/guide/drivers/official/postgres)**, crate `kiseri-postgres`. Dibangun di atas `tokio-postgres` dengan pool sendiri, diuji di Postgres 17, 18, dan 19. Buka dengan `PostgresDriver::connect(url)` atau `PostgresDriver::builder(url)`.
-- **[Turso](/guide/drivers/official/turso)**, crate `kiseri-turso`. Database embedded di atas crate `turso`, tulis ulang SQLite dalam Rust, dengan enkripsi, MVCC, dan sinkronisasi dengan Turso Cloud. Buka dengan `TursoDriver::open(path)` atau `TursoDriver::in_memory()`. Hadir di v0.2.0.
-- **[libSQL](/guide/drivers/official/libsql)**, crate `kiseri-libsql`. Database `libsql-server` atau Turso Cloud jarak jauh di atas `libsql`, lewat HTTP, dengan pool sendiri. Buka dengan `LibsqlDriver::connect(url, token)` atau `LibsqlDriver::builder(url)`. Hadir di v0.2.0.
+- **[Turso](/guide/drivers/official/turso)**, crate `kiseri-turso`. Database embedded di atas crate `turso`, tulis ulang SQLite dalam Rust, dengan enkripsi, MVCC, dan sinkronisasi dengan Turso Cloud. Buka dengan `TursoDriver::open(path)` atau `TursoDriver::in_memory()`.
+- **[libSQL](/guide/drivers/official/libsql)**, crate `kiseri-libsql`. Database `libsql-server` atau Turso Cloud jarak jauh di atas `libsql`, lewat HTTP, dengan pool sendiri. Buka dengan `LibsqlDriver::connect(url, token)` atau `LibsqlDriver::builder(url)`.
 
 ## Perbedaannya {#how-they-differ}
 

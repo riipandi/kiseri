@@ -9,7 +9,7 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 
 ## Status rilis
 
-- **v0.1.0 adalah rilis pertama.** Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya. [Instalasi](/guide/installation#add-the-library) menunjukkan cara menambahkannya.
+- **Kiseri belum 1.0.** Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya. [Instalasi](/guide/installation#add-the-library) menunjukkan cara menambahkannya.
 - **Dependency `git` tidak jalan.** Repositori memakai object ID SHA-256, dan Cargo hanya bisa mengambil repositori SHA-1, jadi untuk mencoba `main` kamu bergantung pada sebuah clone lewat path.
 - **Rust 1.90 atau lebih baru** diperlukan.
 
@@ -19,14 +19,14 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | --- | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, dan 19 | `merge_into` dengan `returning`, `when_not_matched_by_source`, dan `merge_action()` butuh 17. Lihat [versi Postgres](/guide/drivers/official/postgres#supported-versions) |
 | SQLite | Tidak ditetapkan. Driver membundel 3.55.0 | 3.55.0, build bawaan | `rusqlite` membangun SQLite ke dalam binary-mu, jadi library sistem tidak berpengaruh. Beberapa clause butuh SQLite yang lebih baru kalau kamu mengompilasi dengan driver lain. Lihat [versi SQLite](/guide/drivers/official/sqlite#supported-versions) |
-| Turso | Tidak ditetapkan | `turso` 0.9.0-pre.10, versi yang dipatok persis; hadir di v0.2.0 | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
-| libSQL | Tidak ditetapkan | `libsql` 0.10.0, pin persis, diuji terhadap `libsql-server`; hadir di v0.2.0 | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
+| Turso | Tidak ditetapkan | `turso` 0.9.0-pre.10, versi yang dipatok persis | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
+| libSQL | Tidak ditetapkan | `libsql` 0.10.0, pin persis, diuji terhadap `libsql-server` | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, dan libSQL.** Crate driver Turso dan libSQL hadir di v0.2.0, dan MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Hanya SQLite, PostgreSQL, Turso, dan libSQL.** MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).

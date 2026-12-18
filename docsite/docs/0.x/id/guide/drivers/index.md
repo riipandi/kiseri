@@ -13,8 +13,8 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | --- | --- | --- | --- |
 | SQLite | `kiseri-sqlite` | `rusqlite`, dengan SQLite yang dibundel | Jalan |
 | Postgres | `kiseri-postgres` | `tokio-postgres`, di tokio atau smol atau runtime milikmu | Jalan |
-| Turso (embedded) | `kiseri-turso` | `turso`, tulis ulang SQLite dalam Rust | Hadir di v0.2.0 |
-| libSQL (jarak jauh) | `kiseri-libsql` | `libsql`, lewat HTTP, di tokio | Hadir di v0.2.0 |
+| Turso (embedded) | `kiseri-turso` | `turso`, tulis ulang SQLite dalam Rust | Jalan |
+| libSQL (jarak jauh) | `kiseri-libsql` | `libsql`, lewat HTTP, di tokio | Jalan |
 
 ## Di bagian ini
 
@@ -33,8 +33,8 @@ Driver adalah feature Cargo default `driver` pada `kiseri-sqlite` dan `kiseri-po
 
 ```toml
 [dependencies]
-kiseri = "0.1"
-kiseri-postgres = { version = "0.1", default-features = false }
+kiseri = "0.2"
+kiseri-postgres = { version = "0.2", default-features = false }
 ```
 
 ```rust

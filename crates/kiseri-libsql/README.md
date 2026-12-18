@@ -2,7 +2,7 @@
 
 The libSQL driver for [Kiseri](https://crates.io/crates/kiseri), built on [`libsql`](https://crates.io/crates/libsql). It runs queries on a remote libSQL database, a `libsql-server` (`sqld`) or a database on Turso Cloud, over HTTP. It needs a tokio runtime.
 
-> **Status:** early development, not yet published (v0.2.0 is the first release). It pins `libsql` to the exact version `=0.10.0` and uses only its `remote` mode. Its tests run against a real `libsql-server`, but it has not been proven in production.
+> **Status:** early development (v0.2.0 is the first release of this crate). It pins `libsql` to the exact version `=0.10.0` and uses only its `remote` mode. Its tests run against a real `libsql-server`, but it has not been proven in production.
 
 ## Usage
 
@@ -10,8 +10,9 @@ Queries compile with the SQLite compiler, which this crate builds without `rusql
 
 ```toml
 [dependencies]
-kiseri = "0.1"
+kiseri = "0.2"
 kiseri-libsql = "0.2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
 ```rust

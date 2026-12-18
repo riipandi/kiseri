@@ -13,8 +13,8 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `Postg
 | --- | --- | --- | --- |
 | SQLite | `kiseri-sqlite` | `rusqlite`, with bundled SQLite | Works |
 | Postgres | `kiseri-postgres` | `tokio-postgres`, on tokio or smol or a runtime of yours | Works |
-| Turso (embedded) | `kiseri-turso` | `turso`, a Rust rewrite of SQLite | Ships in v0.2.0 |
-| libSQL (remote) | `kiseri-libsql` | `libsql`, over HTTP, on tokio | Ships in v0.2.0 |
+| Turso (embedded) | `kiseri-turso` | `turso`, a Rust rewrite of SQLite | Works |
+| libSQL (remote) | `kiseri-libsql` | `libsql`, over HTTP, on tokio | Works |
 
 ## In this section
 
@@ -33,8 +33,8 @@ The driver is the default Cargo feature `driver` of `kiseri-sqlite` and `kiseri-
 
 ```toml
 [dependencies]
-kiseri = "0.1"
-kiseri-postgres = { version = "0.1", default-features = false }
+kiseri = "0.2"
+kiseri-postgres = { version = "0.2", default-features = false }
 ```
 
 ```rust

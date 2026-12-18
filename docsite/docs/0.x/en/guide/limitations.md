@@ -9,7 +9,7 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 
 ## Release status
 
-- **v0.1.0 is the first release.** Below 1.0, a release that changes the API raises the minor number, so read the [release notes](/releases) before you move to the next minor. [Installation](/guide/installation#add-the-library) shows how to add it.
+- **Kiseri is below 1.0.** Below 1.0, a release that changes the API raises the minor number, so read the [release notes](/releases) before you move to the next minor. [Installation](/guide/installation#add-the-library) shows how to add it.
 - **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories, so to try `main` you depend on a clone by path.
 - **Rust 1.90 or later** is required.
 
@@ -19,14 +19,14 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | --- | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, and 19 | `merge_into` with `returning`, `when_not_matched_by_source`, and `merge_action()` need 17. See [Postgres versions](/guide/drivers/official/postgres#supported-versions) |
 | SQLite | None set. The driver bundles 3.55.0 | 3.55.0, the bundled build | `rusqlite` builds SQLite into your binary, so the system library does not matter. A few clauses need a newer SQLite if you compile with another driver. See [SQLite versions](/guide/drivers/official/sqlite#supported-versions) |
-| Turso | None set | `turso` 0.9.0-pre.10, an exact pin; ships in v0.2.0 | See [Turso](/guide/drivers/official/turso#supported-versions) |
-| libSQL | None set | `libsql` 0.10.0, an exact pin, tested against `libsql-server`; ships in v0.2.0 | See [libSQL](/guide/drivers/official/libsql#supported-versions) |
+| Turso | None set | `turso` 0.9.0-pre.10, an exact pin | See [Turso](/guide/drivers/official/turso#supported-versions) |
+| libSQL | None set | `libsql` 0.10.0, an exact pin, tested against `libsql-server` | See [libSQL](/guide/drivers/official/libsql#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, and libSQL only.** The Turso and libSQL driver crates ship in v0.2.0, and MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **SQLite, PostgreSQL, Turso, and libSQL only.** MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).

@@ -224,7 +224,7 @@ By choosing Kiseri over hand-written SQL, you give up:
 
 - The SQL text in front of you. The query is a method chain, and you read the SQL with `compile()`.
 - The most direct path to the driver. Features of `rusqlite` or `tokio-postgres` that Kiseri does not expose are out of reach through it.
-- A stable API. Kiseri is at v0.1.0, and a release below 1.0 can change names and signatures. `rusqlite` and `tokio-postgres` have been published for longer.
+- A stable API. Kiseri is at v0.2.0, and a release below 1.0 can change names and signatures. `rusqlite` and `tokio-postgres` have been published for longer.
 
 You gain:
 

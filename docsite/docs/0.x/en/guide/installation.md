@@ -5,7 +5,7 @@ description: Install the Kiseri command, see which crates make up the library, a
 
 # Installation
 
-Kiseri v0.1.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite and Postgres compilers, and drivers that run queries on both. [Below](#add-the-library) is how to add it to a project.
+Kiseri v0.2.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, Turso, and libSQL compilers, and drivers that run queries on all four. [Below](#add-the-library) is how to add it to a project.
 
 ## The CLI
 
@@ -37,19 +37,19 @@ The tags are `X.Y.Z`, `X.Y`, and `latest`, the newest release, and none has a `v
 
 ## The crates
 
-The library is split by job. Every crate is on crates.io, except `kiseri-turso` and `kiseri-libsql`, which arrive with v0.2.0.
+The library is split by job. Every crate is on crates.io.
 
 | Crate | What it is |
 | --- | --- |
 | `kiseri` | The query builders, the `Dialect` traits and the default compiler, rows, transactions, and the driver traits. It names no database. The schema builders, schema introspection, and the migrator. Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
 | `kiseri-sqlite` | The SQLite dialect and its driver, on `rusqlite` |
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice |
-| `kiseri-turso` | The Turso dialect and its driver, on the embedded `turso` engine. Ships in v0.2.0 |
-| `kiseri-libsql` | The libSQL dialect and its driver, on `libsql` over HTTP, for a remote `libsql-server` or Turso Cloud. Needs tokio. Ships in v0.2.0 |
+| `kiseri-turso` | The Turso dialect and its driver, on the embedded `turso` engine. |
+| `kiseri-libsql` | The libSQL dialect and its driver, on `libsql` over HTTP, for a remote `libsql-server` or Turso Cloud. Needs tokio |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`, re-exported by `kiseri` with the `macros` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
-`kiseri-turso` and `kiseri-libsql` are in the repository, with their drivers written and tested. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; both ship in v0.2.0, and until then you depend on them by path (see below). Their pages say what each driver needs: [Turso](/guide/drivers/official/turso) and [libSQL](/guide/drivers/official/libsql).
+Their pages say what each driver needs: [Turso](/guide/drivers/official/turso) and [libSQL](/guide/drivers/official/libsql).
 
 ## Add the library
 
@@ -63,20 +63,35 @@ Or write the dependencies in `Cargo.toml` and pick the features you need:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.1", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.2", features = ["json", "uuid", "jiff"] }
 ```
 
 For Postgres, swap the driver. It runs on tokio by default (`runtime-tokio`), so add tokio for your `main`. The SQLite driver runs on a thread of its own and needs no async runtime:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.1", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.2", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.1"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
+For Turso, add `kiseri-turso`; it needs no async runtime. For libSQL, add `kiseri-libsql` and tokio, because the `libsql` client panics without a tokio reactor:
+
+```toml title="Cargo.toml"
+[dependencies]
+kiseri = "0.2"
+kiseri-turso = "0.2"
+```
+
+```toml title="Cargo.toml"
+[dependencies]
+kiseri = "0.2"
+kiseri-libsql = "0.2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+```
+
+Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.2"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
 
 The pages describe the `main` branch, which can be ahead of the release you use. To try what is on `main`, clone the repository next to your project (`git clone https://github.com/riipandi/kiseri`, Git 2.29 or later) and depend on it by path, for example `kiseri = { path = "../kiseri/crates/kiseri" }`. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories.
 

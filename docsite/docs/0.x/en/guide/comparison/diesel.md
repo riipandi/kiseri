@@ -7,13 +7,13 @@ description: How Kiseri compares with Diesel, a schema-typed ORM and query build
 
 Diesel is a released ORM and query builder with a typed DSL over a generated schema, and it includes its own drivers, migrations, and CLI. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri's column describes v0.1.0, checked against the repository on 2026-12-13. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in v0.1.0.
+Kiseri's column describes v0.2.0, checked against the repository on 2026-12-18. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in v0.2.0.
 
 Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
 ## Writing queries
 
-| | Kiseri 0.1.0 | Diesel |
+| | Kiseri 0.2.0 | Diesel |
 | --- | --- | --- |
 | Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | ORM and query builder with a typed DSL |
 | How a query is written | Method chains with string table and column names | `users::table.filter(...)` over a generated schema module |
@@ -24,21 +24,21 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 
 ## Running queries
 
-| | Kiseri 0.1.0 | Diesel |
+| | Kiseri 0.2.0 | Diesel |
 | --- | --- | --- |
-| Databases | SQLite and Postgres run today. Turso and libSQL ship in v0.2.0, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
+| Databases | SQLite, Postgres, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
 | Async and runtime | Async. The core needs no runtime. The SQLite driver runs on a thread of its own and needs none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
-| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own. `kiseri-turso` and `kiseri-libsql` drivers ship in v0.2.0, more on the [roadmap](/guide/roadmap#database-support) | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
+| Drivers | Included as separate crates, each with its dialect and a driver behind a default `driver` feature: `kiseri-sqlite` on `rusqlite`, and `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support) | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `Queryable`, `Selectable`, and `QueryableByName` derives |
 
 ## Migrations and tooling
 
-| | Kiseri 0.1.0 | Diesel |
+| | Kiseri 0.2.0 | Diesel |
 | --- | --- | --- |
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code. Each runs in its own transaction by default |
 | Rollback | The last batch, the last N, or back to a named migration | `diesel migration revert` runs the most recent `down.sql`. `redo` reverts and reapplies it |
 | CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
-| Maturity | v0.1.0, the first release. The tree, the dialects, the SQLite and Postgres drivers, the schema builders, the migrator, and the CLI are in it | 2.4.1, published 2026-12-04 |
+| Maturity | v0.2.0. The tree, the dialects, the SQLite, Postgres, Turso, and libSQL drivers, the schema builders, the migrator, and the CLI are in it | 2.4.1, published 2026-12-04 |
 
 ## When Diesel is the better choice
 

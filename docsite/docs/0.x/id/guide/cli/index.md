@@ -31,7 +31,7 @@ kiseri --version
 ```
 
 ```text
-kiseri 0.1.0
+kiseri 0.2.0
 ```
 
 Binary sebuah rilis membawa empat driver: Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
@@ -181,5 +181,5 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 ## Langkah berikutnya
 
 - [Migration](/guide/migrations) membahas format file, `Migrator`, batch, checksum, dan tabel migration yang dikerjakan setiap perintah di atas.
-- [Driver](/guide/drivers) menjelaskan driver SQLite dan Postgres yang dibuka perintah-perintah itu.
+- [Driver](/guide/drivers) menjelaskan driver yang dibuka perintah-perintah itu.
 - [Instalasi](/guide/installation) mendaftar channel instalasi dan crate-nya.
