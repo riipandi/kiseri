@@ -1110,14 +1110,14 @@ pub async fn a_missing_table_is_a_database_error(f: &Fixture) {
     let error = f.db.select_from("owl").select_all().execute().await.unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::Other);
-    assert_eq!(database.code(), Some(f.profile.missing_table_code));
+    assert_eq!(database.code(), f.profile.missing_table_code);
 }
 
 pub async fn a_unique_violation_maps_to_its_kind(f: &Fixture) {
     let error = insert_wizard(&f.db, "Harry", "Potter", 1, 5).await.unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
-    assert_eq!(database.code(), Some(f.profile.unique_violation_code));
+    assert_eq!(database.code(), f.profile.unique_violation_code);
     assert_eq!(database.table(), Some("wizard"));
 
     // The connection is usable after a failed statement.
@@ -1133,7 +1133,7 @@ pub async fn a_primary_key_violation_maps_to_the_unique_kind(f: &Fixture) {
             .unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
-    assert_eq!(database.code(), Some(f.profile.primary_key_violation_code));
+    assert_eq!(database.code(), f.profile.primary_key_violation_code);
 }
 
 pub async fn a_foreign_key_violation_maps_to_its_kind(f: &Fixture) {

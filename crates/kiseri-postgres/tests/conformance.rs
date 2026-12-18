@@ -13,12 +13,15 @@ fn profile() -> Profile {
     Profile {
         reports_insert_id: false,
         native_value_types: true,
-        unique_violation_code: "23505",
-        primary_key_violation_code: "23505",
-        missing_table_code: "42P01",
+        unique_violation_code: Some("23505"),
+        primary_key_violation_code: Some("23505"),
+        missing_table_code: Some("42P01"),
         single_connection: false,
         transaction_settings: true,
         aborts_after_error: true,
+        temp_tables: true,
+        ignore_query_finishes: true,
+        migration_lock: true,
         endless_number: "(select 1000000 + count(*) from pg_sleep(30))",
         slow_number: "(select 1000000 + count(*) from pg_sleep(1.2))",
     }

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T11:17:08+07:00
+updated: 2026-12-18T11:26:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -9,8 +9,8 @@ phases:
       note: rust-drivers.md revised; D1 and D2 amended and D75 records T1 to T12 and P1 to P5; research notes marked answered
     - id: 2
       title: Conformance profile for the new differences
-      status: pending
-      note: —
+      status: done
+      note: Profile code fields are Option; temp_tables, ignore_query_finishes, migration_lock added and asserted; the SQLite introspector hides __turso_internal_ tables and kiseri_migration_lock
     - id: 3
       title: The Turso driver
       status: pending

@@ -43,12 +43,15 @@ impl Harness for Sqlite {
         Profile {
             reports_insert_id: true,
             native_value_types: false,
-            unique_violation_code: "2067",
-            primary_key_violation_code: "1555",
-            missing_table_code: "1",
+            unique_violation_code: Some("2067"),
+            primary_key_violation_code: Some("1555"),
+            missing_table_code: Some("1"),
             single_connection: true,
             transaction_settings: false,
             aborts_after_error: false,
+            temp_tables: true,
+            ignore_query_finishes: true,
+            migration_lock: true,
             endless_number: "(with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c)",
             slow_number: "(with recursive c(x) as (select 1 union all select x + 1 from c where x < 4000000) select count(*) from c)",
         }
@@ -82,10 +85,13 @@ Where drivers differ on purpose, the difference is a field of `Profile` that a c
 | --- | --- |
 | `reports_insert_id` | An insert reports the new row's id in `InsertResult::insert_id` (SQLite does, Postgres does not) |
 | `native_value_types` | JSON, UUID, and dates come back as their own `Value` variants rather than as text or bytes (Postgres) |
-| `unique_violation_code`, `primary_key_violation_code`, `missing_table_code` | These are the `DatabaseError::code` values your database gives for those failures |
+| `unique_violation_code`, `primary_key_violation_code`, `missing_table_code` | These are `Option<&str>`: the `DatabaseError::code` your database gives for those failures as `Some`, or `None` when it sends no codes. The cases then assert that `code()` is `None` and still check `kind()` |
 | `single_connection` | The outer `Kiseri` finds no connection while a transaction holds the only one, and fails with `ConnectionBusy` after the driver's timeout |
 | `transaction_settings` | `set_isolation_level` and `set_access_mode` reach the database, so a read-only transaction refuses writes |
 | `aborts_after_error` | A failed statement leaves the transaction unusable until a rollback, and a commit returns `TransactionAborted` |
+| `temp_tables` | The driver can create a `temp` table, which lives and dies with the connection that made it. Without it, the case that pins a connection uses a regular table, which every connection sees |
+| `ignore_query_finishes` | Under `CancelStrategy::IgnoreQuery` a dropped statement keeps running to its end and commits. Without it, the database cancels the statement when its caller goes away, and the case asserts that the change never lands |
+| `migration_lock` | Two migrators on one database serialize, so each migration runs once and both finish (SQLite through its single connection, Postgres through the advisory lock). Without it, the case asserts only that one migrator finishes and no migration is recorded twice |
 | `endless_number`, `slow_number` | Dialect text: a scalar subquery that never returns, and one that returns after a moment. The cancellation cases use them |
 
 A difference that has no field here is a question for the suite, not a reason to skip a case.

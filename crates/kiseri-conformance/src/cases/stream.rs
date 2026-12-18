@@ -345,17 +345,32 @@ pub async fn ignore_query_lets_the_statement_finish(f: &Fixture) {
             .cancel_strategy(CancelStrategy::IgnoreQuery);
     poll_for(update.execute(), STARTED).await;
     drop(update);
+    let done = async || {
+        f.db.select_from("spell")
+            .select("id")
+            .and_where("incantation", "=", "Done")
+            .execute()
+            .await
+    };
+    if !f.profile.ignore_query_finishes {
+        // The database cancels the statement with its caller: wait past the time the slow statement
+        // needs, and the change never lands.
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(3) {
+            match done().await {
+                Ok(rows) => assert!(rows.is_empty(), "the statement finished"),
+                Err(Error::ConnectionBusy) => {}
+                Err(error) => panic!("{error:?}"),
+            }
+            poll_for(std::future::pending::<()>(), Duration::from_millis(100)).await;
+        }
+        return;
+    }
     // The statement runs on and commits. Where one connection serves everyone, the next caller waits
     // behind it; with a pool the change shows once it commits.
     let started = Instant::now();
     loop {
-        let done =
-            f.db.select_from("spell")
-                .select("id")
-                .and_where("incantation", "=", "Done")
-                .execute()
-                .await;
-        match done {
+        match done().await {
             Ok(rows) if rows.len() == 3 => break,
             Ok(_) | Err(Error::ConnectionBusy) => {}
             Err(error) => panic!("{error:?}"),

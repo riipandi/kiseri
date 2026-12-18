@@ -571,9 +571,17 @@ pub async fn two_migrators_at_once_apply_each_migration_once(f: &Fixture) {
     let make = || Migrator::new(&f.db, [owl(), broom(), cauldron()]);
     let (first, second) = (make(), make());
     let (a, b) = join2(first.migrate_to_latest(), second.migrate_to_latest()).await;
-    let (a, b) = (a.unwrap(), b.unwrap());
-    assert_eq!(a.len() + b.len(), 3, "each migration ran once: {a:?} {b:?}");
-    assert_eq!(recorded(f).await.len(), 3);
+    if f.profile.migration_lock {
+        let (a, b) = (a.unwrap(), b.unwrap());
+        assert_eq!(a.len() + b.len(), 3, "each migration ran once: {a:?} {b:?}");
+        assert_eq!(recorded(f).await.len(), 3);
+    } else {
+        // Without a lock the run that comes second may fail on a table the first made.
+        assert!(a.is_ok() || b.is_ok(), "neither migrator finished: {a:?} {b:?}");
+        let recorded = recorded(f).await;
+        let names: std::collections::BTreeSet<_> = recorded.iter().map(|(name, _)| name).collect();
+        assert_eq!(names.len(), recorded.len(), "a migration was recorded twice: {recorded:?}");
+    }
 }
 
 async fn create_portrait(f: &Fixture) {

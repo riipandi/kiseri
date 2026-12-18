@@ -43,12 +43,15 @@ impl Harness for Sqlite {
         Profile {
             reports_insert_id: true,
             native_value_types: false,
-            unique_violation_code: "2067",
-            primary_key_violation_code: "1555",
-            missing_table_code: "1",
+            unique_violation_code: Some("2067"),
+            primary_key_violation_code: Some("1555"),
+            missing_table_code: Some("1"),
             single_connection: true,
             transaction_settings: false,
             aborts_after_error: false,
+            temp_tables: true,
+            ignore_query_finishes: true,
+            migration_lock: true,
             endless_number: "(with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c)",
             slow_number: "(with recursive c(x) as (select 1 union all select x + 1 from c where x < 4000000) select count(*) from c)",
         }
@@ -82,10 +85,13 @@ Di tempat driver berbeda dengan sengaja, perbedaannya adalah field `Profile` yan
 | --- | --- |
 | `reports_insert_id` | Insert melaporkan id row baru di `InsertResult::insert_id` (SQLite melakukannya, Postgres tidak) |
 | `native_value_types` | JSON, UUID, dan tanggal kembali sebagai varian `Value`-nya sendiri, bukan teks atau byte (Postgres) |
-| `unique_violation_code`, `primary_key_violation_code`, `missing_table_code` | Ini adalah nilai `DatabaseError::code` yang diberikan databasemu untuk kegagalan tersebut |
+| `unique_violation_code`, `primary_key_violation_code`, `missing_table_code` | Tipenya `Option<&str>`: `DatabaseError::code` yang diberikan databasemu untuk kegagalan tersebut sebagai `Some`, atau `None` bila databasemu tidak mengirim kode. Case lalu meng-assert bahwa `code()` adalah `None` dan tetap memeriksa `kind()` |
 | `single_connection` | `Kiseri` luar tidak menemukan koneksi selama transaksi memegang satu-satunya koneksi, dan gagal dengan `ConnectionBusy` setelah timeout driver |
 | `transaction_settings` | `set_isolation_level` dan `set_access_mode` sampai ke database, sehingga transaksi read-only menolak write |
 | `aborts_after_error` | Statement yang gagal membuat transaksi tidak bisa dipakai sampai rollback, dan commit mengembalikan `TransactionAborted` |
+| `temp_tables` | Driver bisa membuat tabel `temp`, yang hidup dan mati bersama koneksi yang membuatnya. Tanpa ini, case yang mengunci satu koneksi memakai tabel biasa, yang terlihat oleh semua koneksi |
+| `ignore_query_finishes` | Di bawah `CancelStrategy::IgnoreQuery`, statement yang di-drop tetap berjalan sampai selesai dan commit. Tanpa ini, database membatalkan statement saat pemanggilnya pergi, dan case meng-assert bahwa perubahannya tidak pernah masuk |
+| `migration_lock` | Dua migrator pada satu database berjalan bergantian, sehingga setiap migrasi berjalan sekali dan keduanya selesai (SQLite lewat koneksi tunggalnya, Postgres lewat advisory lock). Tanpa ini, case hanya meng-assert bahwa satu migrator selesai dan tidak ada migrasi yang tercatat dua kali |
 | `endless_number`, `slow_number` | Teks dialect: scalar subquery yang tidak pernah kembali, dan yang kembali setelah sejenak. Case pembatalan memakainya |
 
 Perbedaan yang tidak punya field di sini adalah pertanyaan untuk suite, bukan alasan untuk melewati sebuah case.
