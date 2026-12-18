@@ -6,3 +6,10 @@
 !docs/**
 .DS_Store
 .DS_Store?
+
+# pnpm
+/rspress-best-practices
+/rspress-custom-theme
+/rspress-description-generator
+/rspress-docs-generator
+# pnpm end

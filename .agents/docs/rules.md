@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-15T02:12:51+07:00
+updated: 2026-12-18T20:11:25+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -44,7 +44,7 @@ The docsite is English (default) and Indonesian (D73). The owner's picks of 2026
 - Every page exists in both `docs/0.x/en/` and `docs/0.x/id/` with the same path; the Indonesian release notes page is a short note that links to the English one.
 - Indonesian prose is natural Indonesian (the `clarity` skill, `references/indonesian.md`): sentence case, "kamu" for the reader, no em dash. Code, identifiers, and the technical terms of a Rust developer stay English (query builder, migration, driver, dialect, plugin, stream, row, placeholder, schema, runtime, commit); "transaction" is "transaksi". "Kiseri" keeps its capital K.
 - A code block is byte-identical in both languages, comments included. A heading that another page links to keeps its English slug in the Indonesian page (`## Heading {#english-slug}`).
-- The landing text is two modules (`theme/home-copy/en.ts`, `id.ts`) and the short theme strings are in `docsite/i18n.json`; a theme link goes through `useLocalePath()`.
+- The landing text is two modules (`theme/home-text/en.ts`, `id.ts`) and the short theme strings are in `docsite/i18n.json`; a theme link goes through `useLocalePath()`.
 
 ## Dependencies
 
