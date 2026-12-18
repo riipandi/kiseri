@@ -297,7 +297,8 @@ impl Context {
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
     /// `turso::memory:`, `http://`, `https://`, `libsql://`); a relative SQLite or Turso path
     /// resolves against the config directory. A libSQL URL takes its auth token from the
-    /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`. A
+    /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`, which
+    /// goes only to a local host (any other `http://` host is refused). A
     /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
     /// shows a password or a token.
     ///
@@ -314,16 +315,32 @@ impl Context {
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
             Target::TursoMemory => open_turso(None),
             Target::TursoFile(path) => open_turso(Some(&path)),
-            Target::Libsql { url, token } => open_libsql(&url, self.libsql_token(token.as_ref())),
+            Target::Libsql { url, token } => {
+                let token = self.libsql_token(&url, token.as_ref())?;
+                open_libsql(&url, token)
+            }
         }
     }
 
-    /// The auth token of a libSQL URL: the one in the URL, else `TURSO_AUTH_TOKEN`. An empty one is none.
-    fn libsql_token<'a>(&'a self, from_url: Option<&'a Token>) -> Option<&'a str> {
-        from_url
-            .map(Token::expose)
-            .or_else(|| self.env.get(TOKEN_VARIABLE))
-            .filter(|token| !token.is_empty())
+    /// The auth token of a libSQL URL: the one in the URL, else `TURSO_AUTH_TOKEN`. An empty one is
+    /// none. The ambient token goes only to a local host or over TLS: an `http://` URL to any other
+    /// host is refused, since a variable set for one database must not leak to another. A token
+    /// written in the URL is the owner's choice and passes (with a warning when it opens).
+    fn libsql_token<'a>(&'a self, url: &str, from_url: Option<&'a Token>) -> Result<Option<&'a str>, CliError> {
+        if let Some(token) = from_url.map(Token::expose).filter(|token| !token.is_empty()) {
+            return Ok(Some(token));
+        }
+        let Some(token) = self.env.get(TOKEN_VARIABLE).filter(|token| !token.is_empty()) else {
+            return Ok(None);
+        };
+        let address = crate::url::LibsqlAddress::parse(url);
+        if address.sends_token_in_clear(true) {
+            return Err(CliError::config(format!(
+                "refusing to send {TOKEN_VARIABLE} to {} over plain `http://`: the token would cross the network in clear text. Use a `libsql://` or `https://` URL, or write the token in this URL as `?authToken=` if you accept that",
+                address.host
+            )));
+        }
+        Ok(Some(token))
     }
 
     pub(crate) fn target(&self) -> Result<Target, CliError> {

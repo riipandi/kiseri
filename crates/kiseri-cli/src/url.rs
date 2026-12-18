@@ -12,6 +12,16 @@ turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://";
 /// The query parameter that carries a libSQL auth token, as libSQL clients write it.
 const TOKEN_PARAMETER: &str = "authToken";
 
+/// Every query key a libSQL client reads a token from (`authToken` in the JavaScript client, the
+/// older `jwt` of the Hrana URLs, and the snake-case spelling some tools write); each one is
+/// taken out of the URL and masked like `authToken`.
+const TOKEN_PARAMETERS: [&str; 3] = [TOKEN_PARAMETER, "auth_token", "jwt"];
+
+fn is_token_key(key: &str) -> bool {
+    let key = percent_decode(key);
+    TOKEN_PARAMETERS.iter().any(|name| key.eq_ignore_ascii_case(name))
+}
+
 /// An auth token. It never prints: `Debug` shows `***`.
 #[derive(PartialEq, Eq)]
 pub(crate) struct Token(String);
@@ -63,6 +73,7 @@ impl Target {
                     "the sqlite URL names no file; write sqlite:<path> or sqlite::memory:",
                 )),
                 ":memory:" => Ok(Self::SqliteMemory),
+                path if names_token(path) => Err(file_url_with_token()),
                 path => Ok(Self::SqliteFile(base.join(path))),
             };
         }
@@ -73,6 +84,7 @@ impl Target {
                     "the turso URL names no file; write turso:<path> or turso::memory:",
                 )),
                 ":memory:" => Ok(Self::TursoMemory),
+                path if names_token(path) => Err(file_url_with_token()),
                 path => Ok(Self::TursoFile(base.join(path))),
             };
         }
@@ -93,6 +105,21 @@ impl Target {
     }
 }
 
+/// Whether a `sqlite:` or `turso:` path carries a token parameter: it is a file name, so the
+/// token would land on disk and in every message that prints the path.
+fn names_token(path: &str) -> bool {
+    path.to_ascii_lowercase().contains("authtoken=")
+        || path
+            .split(['?', '&', '#'])
+            .any(|part| part.split_once('=').is_some_and(|(key, _)| is_token_key(key)))
+}
+
+fn file_url_with_token() -> CliError {
+    CliError::config(
+        "a `sqlite:` or `turso:` URL names a file, not a server, so it takes no auth token; for a remote database use a `libsql://` or `http://` URL",
+    )
+}
+
 /// Reads a libSQL URL: the token comes out of the query, and a URL with a user or a password is
 /// refused, since the token has its own place and a password there would print.
 fn libsql_target(url: &str) -> Result<Target, CliError> {
@@ -107,8 +134,9 @@ fn libsql_target(url: &str) -> Result<Target, CliError> {
         return Err(CliError::config(format!("the {scheme}:// URL names no host")));
     }
     let (path, query) = tail.split_once('?').map_or((tail, ""), |(path, query)| (path, query));
-    // A token written after a `#` is no parameter, so it would stay in the printable URL.
-    if path.contains('#') {
+    // A token written after a `#` is no parameter, so it would stay in the printable URL; the
+    // fragment may follow the query.
+    if tail.contains('#') {
         return Err(CliError::config(format!(
             "a libSQL URL takes no fragment; pass the token as `?{TOKEN_PARAMETER}=` or in TURSO_AUTH_TOKEN"
         )));
@@ -117,7 +145,7 @@ fn libsql_target(url: &str) -> Result<Target, CliError> {
     let mut kept = Vec::new();
     for pair in query.split('&') {
         match pair.split_once('=') {
-            Some((key, value)) if percent_decode(key).eq_ignore_ascii_case(TOKEN_PARAMETER) => {
+            Some((key, value)) if is_token_key(key) => {
                 // The last one wins, and an empty value is no token.
                 token = Some(percent_decode(value)).filter(|value| !value.is_empty()).map(Token);
             }
@@ -165,8 +193,6 @@ impl LibsqlAddress {
 
     /// Whether a token sent to this address crosses the network in clear text: it goes over `http://`
     /// to a host that is not local.
-    // Only the libSQL driver warns; a build without it keeps the rule for its tests.
-    #[cfg_attr(not(feature = "libsql"), allow(dead_code))]
     pub(crate) fn sends_token_in_clear(&self, has_token: bool) -> bool {
         has_token && !self.tls && !self.is_local()
     }
@@ -381,20 +407,27 @@ pub(crate) fn mask_url(url: &str) -> String {
     format!("{scheme}://{}", mask_query(rest))
 }
 
-/// Replaces the value of every `authToken` parameter after the first `?` with `***`.
+/// Replaces the value of every token parameter (`authToken`, `auth_token`, `jwt`) after the first
+/// `?` or `#` with `***`. A `#` also ends a pair: a token written in a fragment stays hidden.
 fn mask_token(url: &str) -> String {
-    let Some((head, query)) = url.split_once('?') else {
+    let Some(at) = url.find(['?', '#']) else {
         return url.to_owned();
     };
-    let query = query
-        .split('&')
-        .map(|pair| match pair.split_once('=') {
-            Some((key, _)) if percent_decode(key).eq_ignore_ascii_case(TOKEN_PARAMETER) => format!("{key}=***"),
-            _ => pair.to_owned(),
+    let (head, rest) = url.split_at(at + 1);
+    let masked = rest
+        .split_inclusive(['&', '#'])
+        .map(|piece| {
+            let (pair, delimiter) = match piece.strip_suffix(['&', '#']) {
+                Some(pair) => (pair, &piece[pair.len()..]),
+                None => (piece, ""),
+            };
+            match pair.split_once('=') {
+                Some((key, _)) if is_token_key(key) => format!("{key}=***{delimiter}"),
+                _ => piece.to_owned(),
+            }
         })
-        .collect::<Vec<_>>()
-        .join("&");
-    format!("{head}?{query}")
+        .collect::<String>();
+    format!("{head}{masked}")
 }
 
 /// Hides every `password` value after the first `?`. A `#` is not a delimiter: the driver reads
@@ -593,6 +626,47 @@ mod tests {
     }
 
     #[test]
+    fn a_fragment_after_the_query_is_refused_and_every_token_key_comes_out() {
+        for url in [
+            "http://hogwarts.example.com/?x=1#authToken=Horcrux",
+            "http://hogwarts.example.com?x=1#jwt=Horcrux",
+            "http://hogwarts.example.com#auth_token=Horcrux",
+        ] {
+            let shown = message(url);
+            assert!(shown.contains("takes no fragment") && !shown.contains("Horcrux"), "{shown}");
+        }
+        for key in ["authToken", "auth_token", "JWT", "%6Awt"] {
+            assert_eq!(
+                libsql(&format!("https://hogwarts.example.com/v2?x=1&{key}=Horcrux")),
+                ("https://hogwarts.example.com/v2?x=1".to_owned(), Some("Horcrux".to_owned())),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_url_with_a_token_is_refused_without_echoing_it() {
+        for url in [
+            "turso://hogwarts.example.com?authToken=Horcrux",
+            "turso:wizards.db?AUTHTOKEN=Horcrux",
+            "sqlite://hogwarts.example.com/db?x=1&authToken=Horcrux",
+            "sqlite:wizards.db?jwt=Horcrux",
+            "sqlite:wizards.db#auth_token=Horcrux",
+        ] {
+            let shown = message(url);
+            assert!(
+                shown.contains("takes no auth token") && shown.contains("libsql://") && !shown.contains("Horcrux"),
+                "{shown}"
+            );
+        }
+        // A file name that only looks close is a file.
+        assert_eq!(
+            Target::parse("sqlite:jwt.db", &base()).unwrap(),
+            Target::SqliteFile("/srv/hogwarts/jwt.db".into())
+        );
+    }
+
+    #[test]
     fn a_target_never_prints_its_token() {
         let target = Target::parse("http://localhost:8080?authToken=Horcrux", &base()).unwrap();
         assert!(!format!("{target:?}").contains("Horcrux"));
@@ -647,6 +721,13 @@ mod tests {
     fn masking_hides_the_auth_token_wherever_it_sits() {
         for (url, masked) in [
             ("libsql://h.turso.io?authToken=SECRETPW", "libsql://h.turso.io?authToken=***"),
+            ("libsql://h.turso.io?x=1&jwt=SECRETPW", "libsql://h.turso.io?x=1&jwt=***"),
+            (
+                "libsql://h.turso.io?auth_token=SECRETPW&x=1",
+                "libsql://h.turso.io?auth_token=***&x=1",
+            ),
+            ("http://h/?x=1#authToken=SECRETPW", "http://h/?x=1#authToken=***"),
+            ("http://h/#jwt=SECRETPW", "http://h/#jwt=***"),
             (
                 "https://h.example.com/v2?x=1&authtoken=SECRETPW&y=2",
                 "https://h.example.com/v2?x=1&authtoken=***&y=2",

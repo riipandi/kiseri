@@ -368,14 +368,64 @@ fn a_libsql_token_comes_from_the_url_then_the_process_then_dotenv() {
     let in_url = crate::url::Token::from("from_url");
 
     assert_eq!(
-        libsql_context(&root, url, &process).libsql_token(Some(&in_url)),
+        libsql_context(&root, url, &process)
+            .libsql_token(url, Some(&in_url))
+            .unwrap(),
         Some("from_url")
     );
-    assert_eq!(libsql_context(&root, url, &process).libsql_token(None), Some("from_process"));
-    assert_eq!(libsql_context(&root, url, &[]).libsql_token(None), Some("from_dotenv"));
+    assert_eq!(
+        libsql_context(&root, url, &process).libsql_token(url, None).unwrap(),
+        Some("from_process")
+    );
+    assert_eq!(
+        libsql_context(&root, url, &[]).libsql_token(url, None).unwrap(),
+        Some("from_dotenv")
+    );
     let bare = Scratch::new("libsql-no-token");
-    assert_eq!(libsql_context(&bare, url, &[]).libsql_token(None), None);
-    assert_eq!(libsql_context(&bare, url, &[("TURSO_AUTH_TOKEN", "")]).libsql_token(None), None);
+    assert_eq!(libsql_context(&bare, url, &[]).libsql_token(url, None).unwrap(), None);
+    assert_eq!(
+        libsql_context(&bare, url, &[("TURSO_AUTH_TOKEN", "")])
+            .libsql_token(url, None)
+            .unwrap(),
+        None
+    );
+}
+
+#[test]
+fn the_ambient_libsql_token_goes_only_to_a_local_host_or_over_tls() {
+    let root = Scratch::new("libsql-ambient");
+    let process = [("TURSO_AUTH_TOKEN", "Horcrux")];
+    for url in [
+        "http://localhost:8080",
+        "http://hogwarts.localhost:8080",
+        "http://127.0.0.1:8080",
+        "http://[::1]:8080",
+        "libsql://hogwarts-harry.turso.io",
+        "https://hogwarts.example.com",
+    ] {
+        let context = libsql_context(&root, url, &process);
+        assert_eq!(context.libsql_token(url, None).unwrap(), Some("Horcrux"), "{url}");
+    }
+    let remote = "http://db.example.com:8080";
+    let shown = libsql_context(&root, remote, &process)
+        .libsql_token(remote, None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        shown.contains("refusing") && shown.contains("db.example.com") && shown.contains("?authToken="),
+        "{shown}"
+    );
+    assert!(!shown.contains("Horcrux"), "{shown}");
+    // No ambient token, nothing to refuse.
+    assert_eq!(libsql_context(&root, remote, &[]).libsql_token(remote, None).unwrap(), None);
+    // A token written in the URL is the owner's choice.
+    let in_url = crate::url::Token::from("Horcrux");
+    assert_eq!(
+        libsql_context(&root, remote, &process)
+            .libsql_token(remote, Some(&in_url))
+            .unwrap(),
+        Some("Horcrux")
+    );
 }
 
 #[test]
@@ -424,6 +474,12 @@ fn connect_builds_a_libsql_pool_without_reaching_the_server_and_refuses_tls_urls
         let shown = libsql_context(&root, url, &[]).connect().err().unwrap().to_string();
         assert!(shown.contains("need TLS") && !shown.contains("Horcrux"), "{shown}");
     }
+    let shown = libsql_context(&root, "http://db.example.com:8080", &[("TURSO_AUTH_TOKEN", "Horcrux")])
+        .connect()
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(shown.contains("refusing") && !shown.contains("Horcrux"), "{shown}");
 }
 
 #[cfg(not(feature = "libsql"))]
