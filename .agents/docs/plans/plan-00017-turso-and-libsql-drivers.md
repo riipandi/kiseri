@@ -1,12 +1,12 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T11:30:00+07:00
+updated: 2026-12-18T11:17:08+07:00
 phases:
     - id: 1
       title: Research and decision records
-      status: pending
-      note: —
+      status: done
+      note: rust-drivers.md revised; D1 and D2 amended and D75 records T1 to T12 and P1 to P5; research notes marked answered
     - id: 2
       title: Conformance profile for the new differences
       status: pending

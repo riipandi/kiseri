@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-18T04:15:00+07:00
+updated: 2026-12-18T11:17:08+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -167,13 +167,15 @@ Every place kiseri's concept, behavior, emitted SQL, API shape, or error handlin
 
 Rejected: a `kiseri-core` plus facade crate (nothing to re-export yet); remote Turso as a `libsql` feature of `kiseri-turso` (two libraries, and possibly two bundled SQLite builds, behind one crate).
 
-### D2. Drivers and runtime (owner, 2026-12-11; the Postgres and runtime clauses superseded by D67)
+*Confirmed 2026-12-18 (D75):* the "two bundled SQLite builds" concern holds. `libsql` with its `core` feature compiles a C SQLite fork (`libsql-ffi`) that fails to link beside the bundled SQLite of `rusqlite` (multiple definitions on Linux; on macOS a silent override of the SQLite version), and any crate in the graph that enables a `libsql` default feature turns `core` back on. `kiseri-libsql` therefore uses the `remote` feature only (`research/libsql.md`, section 6). `turso` has no such clash: it is pure Rust and links beside bundled `rusqlite` (`research/turso.md`).
+
+### D2. Drivers and runtime (owner, 2026-12-11; the Postgres and runtime clauses superseded by D67; the Turso and libSQL clauses amended by D75)
 
 - **Postgres:** `tokio-postgres` with `default-features = false` plus the features used. *Superseded by D67: pooled by `deadpool`'s core with kiseri's own manager, on a `Runtime` of the user's choice; it no longer requires tokio.* kiseri binds `Value` through its own `ToSql` that matches the server's parameter type, because `i64` binds only to `INT8` (`research/rust-drivers.md`).
 - **SQLite:** `rusqlite`, synchronous, owned by a dedicated `std::thread` that takes commands over a channel and streams rows through a bounded channel; runtime-neutral. `Value` converts to `rusqlite::types::Value` and binds with `params_from_iter` (rusqlite 0.44 changed `ToSql`).
-- **Turso:** `turso` pinned `=0.8.4` with `default-features = false`: the default build fails on Rust 1.100 and installs a `mimalloc` global allocator. Runtime-neutral.
-- **libSQL:** `libsql`, for SQL against a remote Turso Cloud database.
-- **Runtime:** `kiseri`, `kiseri-sqlite`, and `kiseri-turso` depend on no async runtime; `kiseri-postgres` takes its runtime from a `Runtime` trait (D67, which supersedes "requires tokio"); `kiseri-cli` runs on tokio.
+- **Turso:** `turso` pinned `=0.8.4` with `default-features = false`: the default build fails on Rust 1.100 and installs a `mimalloc` global allocator. Runtime-neutral. *Amended 2026-12-18 by D75 (T1, T9, T12): the pin is `=0.9.0-pre.10`, because 0.8.4's public API has no `interrupt()` and so no way to honor `CancelStrategy`; `default-features = false` stands, and the driver is runtime-neutral until its opt-in `sync` feature (`turso/sync` and `turso/tls-ring`), which adds tokio, hyper, and rustls.*
+- **libSQL:** `libsql`, for SQL against a remote Turso Cloud database. *Amended 2026-12-18 by D75 (T2, T9): `libsql =0.10.0` with `default-features = false` and feature `remote` only; the driver runs on tokio and the user passes the TLS connector.*
+- **Runtime:** `kiseri`, `kiseri-sqlite`, and `kiseri-turso` depend on no async runtime (`kiseri-turso` with its `sync` feature on pulls tokio, D75; `kiseri-libsql` requires tokio, D75); `kiseri-postgres` takes its runtime from a `Runtime` trait (D67, which supersedes "requires tokio"); `kiseri-cli` runs on tokio.
 - **Order:** SQLite and Postgres first. v0.1.0 ships those two. Release targets (owner, 2026-12-17): Turso and libSQL v0.2.0, MySQL and MariaDB v0.3.0, DuckDB v0.4.0, MSSQL v0.5.0, ClickHouse v0.6.0, Neon v0.7.0 (roadmap-00002).
 
 Rejected: `sqlx` (its `Encode` model, and `query!` pulls users from the builder); tokio optional in every crate (a hand-rolled Postgres pool and a feature matrix to test); tokio mandatory in every driver (shuts out other runtimes for no gain on SQLite and Turso); `bb8-postgres` (adapter unreleased for a year).
@@ -925,3 +927,39 @@ The first release ships SQLite and Postgres. The nine picks, each the recommende
 - **R9, a tag run fails without a publish secret (extended).** Extended the same day with a preflight: the first job of `release.yml` (`Require the publish secrets`) fails a tag push when `HOMEBREW_TAP_TOKEN` or `CARGO_REGISTRY_TOKEN` is empty, before anything is built or released, so a release cannot stop half done on a missing secret. A `workflow_dispatch` run skips it and never publishes. The per-job checks in the tap and crates.io jobs were removed as redundant, since a run's secrets do not change. The check tests for an empty value only; a wrong or expired token still fails its own job.
 
 Differences from Kysely: K34 and K112. The rest are release scope, not differences.
+
+### D75. What the Turso and libSQL drivers are: twelve and five owner picks (owner, 2026-12-18; plan-00017 T1 to T12, P1 to P5)
+
+`kiseri-turso` and `kiseri-libsql` ship in v0.2.0. They look alike and are not: Turso is an embedded engine in Rust, libSQL here is a remote server spoken to over HTTP. The evidence is `research/turso.md` (a throwaway driver passed 113 of 113 conformance cases on `turso 0.9.0-pre.10`, memory and file) and `research/libsql.md` (106 of 113 against a local `sqld`, the seven failures explained). Every pick below is the recommended option of those notes, accepted on 2026-12-18; each lists what it rejected. The Kysely differences these picks cause get their K-rows in the phase that lands the behavior.
+
+Two crates, two shapes. Turso follows the SQLite driver: one worker thread per connection and interrupt-based cancel, because a statement without I/O never returns `Pending`, so an inline design cannot honor `CancelStrategy`. libSQL follows the Postgres driver's pool shape on tokio, because `libsql` is tokio-only and has no pool.
+
+- **T1, the `turso` version.** `=0.9.0-pre.10`, `default-features = false`; the pin moves to 0.9.0 final if it ships before v0.2.0, otherwise the release notes say the pre-release pin is shipped. It is the first version with `interrupt()` and it builds on Rust 1.100. Cost: a published crate with an exact pre-release dependency forces every user of both crates onto that version. Rejected: waiting for 0.9.0 final (a caret range, but v0.2.0 may slip, and no date is announced); `=0.8.4` (no `interrupt` in `turso::Connection`, no way to stop a long statement, and the default build is broken).
+- **T2, the base crate for libSQL.** `libsql =0.10.0`, `default-features = false`, feature `remote`; the user passes a TLS connector, as `kiseri-postgres` does, which keeps the 8 advisories of its old TLS stack (`rustls` 0.22, `hyper` 0.14) out of the default graph. Embedded and replica modes are out (the C-build clash, D1). Rejected: `turso_serverless` (no release since 2026-09-04, 148 crates and a C build through `aws-lc-sys`, and `sqld` sends no extended code to it either); the `tls` feature forwarded by default (the advisories); `core`, `replication`, `sync`, `encryption` (the clash).
+- **T3, the SQLite worker code.** Copied into `kiseri-turso` (about 700 lines: `channel.rs`, `oneshot.rs`, the gate and timer of `driver.rs`); no new public item in `kiseri`. Cost: two copies that can drift, reviewed twice. Rejected: moving it into `kiseri` as a public module (a new `pub` surface and a K-row, worth it only if a third driver needs it; `kiseri-libsql` does not, being async); depending on `kiseri-sqlite` internals (breaks "a driver depends on `kiseri` only", `crates/AGENTS.md`).
+- **T4, behavior a driver cannot match.** A new `Profile` field per difference (`temp_tables`, `ignore_query_finishes`, `migration_lock`), asserted by the cases that depend on it; a case is never skipped. Rejected: skipping the case on that driver; changing the case to avoid the construct (`research/libsql.md` names it for temp tables), which stops the case proving what it was written to prove.
+- **T5, the libSQL migration lock.** A lock row in a table the libSQL adapter owns, taken by a conditional `update` and polled until a timeout (`LockTimeout`, as Postgres). It amends D24 for libSQL: the SQLite adapter takes no lock because one connection is held, which is false for a pool of HTTP streams. Rejected: `begin immediate` (the other option `research/libsql.md` names; the lock would live in a transaction on one HTTP stream, which the server ends after 10 s idle).
+- **T6, `DatabaseError::code()`.** `None` for both drivers, since neither engine sends an extended result code; `kind()` still comes from the message. The `Profile` code fields become `Option<&'static str>`. Rejected: synthesizing SQLite primary codes from the error variant (users would match codes the engine never sent); always `Other` (loses `kind()`).
+- **T7, scope.** CLI features `turso` and `libsql` (off by default), Turso encryption, Turso sync, and the Turso features Turso calls production-ready.
+- **T8, `TransactionSettings`.** Ignored by both drivers (a plain `begin`), as in `kiseri-sqlite`. Rejected: `IsolationLevel::Snapshot` starting `begin concurrent` (a public API that cannot be taken back, and conflicts surface with no kind); a driver-level `begin_mode` option.
+- **T9, new dependencies.** `turso =0.9.0-pre.10`, `libsql =0.10.0` (`remote`), and the sync stack (`turso/sync` and `turso/tls-ring`: tokio, hyper, rustls 0.23, ring; 278 crates, `cargo audit` clean).
+- **T10, the MSRV.** Raised to 1.90: `roaring` 0.11.5, a dependency of `turso`, needs it, and `turso` declares none. Rejected: holding `roaring` at 0.11.3 in the lockfile (a pin against a dependency that declares no MSRV of its own; it is the undo if the raise is reverted).
+- **T11, Turso features beyond the driver.** MVCC as a builder option (`TursoDriverBuilder::mvcc(true)` opens the file with `journal_mode = mvcc`; `begin concurrent` runs through `sql::raw`); no `experimental_*` switch (attach, materialized views, vacuum, FTS stay off). Rejected: an `experimental(set)` method, or one for only `attach` and `index_method` (methods to maintain over flags Turso still changes). Cost: a `sql::raw` user who needs `attach` gets the engine's "experimental feature" error and no way to enable it (`research/turso.md`).
+- **T12, the sync TLS backend.** `tls-ring` only: no C toolchain beyond ring's assembly, and it builds under zigbuild for glibc 2.17 in 34 to 53 s. Rejected: also offering `tls-aws-lc` as a second feature (C, a 3 minute zigbuild, one more build matrix).
+- **P1, where the CLI reads the libSQL token.** The URL's `authToken` query parameter, else `TURSO_AUTH_TOKEN` from the environment or `.env`; masked wherever the CLI prints a URL.
+- **P2, the CLI's URL for an embedded Turso database.** `turso:<path>`, `turso://<path>`, and `turso::memory:`, mirroring the `sqlite:` forms.
+- **P3, where the Turso internal-table filter lives.** In the shared SQLite introspector, one more `name not like '\_\_turso\_internal\_%' escape '\'` clause: no SQLite database has such names, and no `pub` item changes. Rejected: a Turso introspector (needs the filter exposed from `kiseri-sqlite`, a `pub` change); documenting it only (`Introspect` would list Turso internals as user tables).
+- **P4, the libSQL pool.** `LibsqlDriver::builder(url)` with `max_size` (4), `wait_timeout` (5 s, then `ConnectionBusy`), and `request_timeout` (30 s, enforced with the tokio timer because `libsql` sets none); `connect(url, token)` takes the defaults.
+- **P5, the sync surface.** Cargo feature `sync` on `kiseri-turso`; `TursoDriver::builder(path).sync(remote_url, auth_token)` builds a synced database and `driver.sync()` returns a `TursoSync` handle with `push`, `pull`, `checkpoint`, and `stats`. Rejected: leaving sync out until 0.9.0 final (misses the owner's scope).
+
+Also decided in the plan (2026-12-18):
+
+- **Encryption.** `TursoDriverBuilder::encryption(cipher: &str, hex_key: &str)`; the cipher stays a string so a cipher Turso adds needs no release, and every error arrives at open. Rejected: a `TursoCipher` enum (breaks when Turso adds a cipher); waiting until Turso drops the "experimental" label.
+- **Each driver rejects a second statement itself.** Both engines run the first statement and drop the rest without an error; the driver scans the text (quotes, comments, and the `begin ... end` of a trigger body) and fails as `kiseri-sqlite` does. Rejected: trusting the engine.
+- **libSQL connection health.** A pooled connection idle past 9 s is `reset()` before use; a `STREAM_EXPIRED` mid-call discards it; a transaction the server ended returns `TransactionAborted`.
+- **One crate each, no feature merge.** D1 stands.
+- **No change to the SQL any builder emits.** P3 touches only the introspection query.
+
+Not settled by the picks, left to the phase that builds it: how many connections `kiseri-turso` opens (the research suggests one, as `kiseri-sqlite`, with MVCC tested on two) and which `DatabaseErrorKind` a MVCC write-write conflict maps to (a new kind only if Kysely has one; Phase 4).
+
+Differences from Kysely: none recorded yet. The picks imply rows for no extended codes (T6), the second-statement check, a tokio-only driver, the libSQL lock table (against K28 and D24), sync, and encryption; each lands with its phase.

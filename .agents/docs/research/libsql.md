@@ -1,6 +1,6 @@
 # libSQL driver (`libsql` crate)
 
-updated: 2026-12-18T11:00:00+07:00
+updated: 2026-12-18T11:17:08+07:00
 
 Versions from the crates.io API on 2026-12-18. Sources: `libsql` 0.10.0 and `libsql-hrana` 0.10.0 from the registry (the locked version wins), `tursodatabase/libsql` `main` at `ebdb7b6` (2026-12-16) for the server and for unreleased changes. Built and run on aarch64-apple-darwin with Rust 1.100.0; one build on 1.89.0 and one on Linux x86_64 (Docker `rust:1`, glibc target via `cargo zigbuild`). Servers: Homebrew `sqld 0.24.32` and the image `ghcr.io/tursodatabase/libsql-server:latest` (`sqld 0.24.33 (ebdb7b6d 2026-12-16)`, SQLite 3.47.0). Never run against Turso Cloud: everything about Cloud below comes from its docs and is marked so. The experiments and the draft driver (`proto/`) lived in a session scratch directory outside the repo and are not kept. The owner's picks on the open questions are recorded in plan-00017.
 
@@ -99,7 +99,7 @@ The same compiler as `kiseri-sqlite` (D65). Server SQLite is 3.47.0 in both `sql
 | `a_second_statement_in_one_query_is_rejected`, `a_raw_statement_creates_a_view_that_reads_back` | the second statement is dropped silently, no error (it does not run, so nothing is damaged) | the driver must detect a second statement (its own scanner, or `libsql-sqlite3-parser` as a new dependency), or the suite learns a Profile field |
 | `a_connection_block_pins_one_connection` | uses `create temp table`: refused client-side | a Profile field (the database has no connection-bound state), or a different table in the case |
 | `a_unique_violation_maps_to_its_kind`, `a_not_null_violation_maps_to_its_kind` | `DatabaseError::table()` is read from the message in `kiseri-sqlite`; the draft did not copy it | copy `SqliteError::table()` (`crates/kiseri-sqlite/src/error.rs:42`), not a server limit |
-| `two_migrators_at_once_apply_each_migration_once` | the SQLite adapter takes no migration lock (`crates/kiseri/src/dialect/dialect_adapter.rs:26-29`: "right for a database whose single connection the migrator already holds"); two streams race and the second `create table` fails | an adapter lock for libSQL (a row in a lock table, or `begin immediate`), a design question below |
+| `two_migrators_at_once_apply_each_migration_once` | the SQLite adapter takes no migration lock (`crates/kiseri/src/dialect/dialect_adapter.rs:26-29`: "right for a database whose single connection the migrator already holds"); two streams race and the second `create table` fails | an adapter lock for libSQL (a row in a lock table, or `begin immediate`), plan-00017 T5 picked the lock row (`architecture.md` D75) |
 | `ignore_query_lets_the_statement_finish` | the server cancels the statement when the client drops it | a Profile field, or a spawned task per statement |
 
 Not run: the CLI, Turso Cloud, an auth-token path (`sqld` without a JWT key ignores the token; `--auth-jwt-key-file` was not tried).
@@ -173,4 +173,4 @@ Embedded replica run, for the record (`libsql` `replication`, `sqld` 0.24.32 and
 | `libsql` `tls` feature | do not forward by default | 8 advisories in its TLS graph; let the user pass a connector, as `kiseri-postgres`'s `tls(connector)` does; offer the feature as an opt-in only until 0.10.1 |
 | `libsql` `core`, `replication`, `sync`, `encryption` | reject | C fork clashes with `rusqlite` bundled; Turso steers new local and sync work to `turso` |
 | Own pool and own error mapping | adopt | the crate has neither; both are small and tested by the suite |
-| `turso_serverless` as the base instead | open, see design questions | simpler API and maintained for Cloud; not yet in the owner's picks |
+| `turso_serverless` as the base instead | rejected by the owner (plan-00017 T2, `architecture.md` D75) | no release since 2026-09-04 and a heavier graph; the pick is `libsql` `remote` with the user's connector |

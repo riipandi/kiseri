@@ -1,6 +1,6 @@
 # Turso (`turso` crate) as a Kiseri driver
 
-updated: 2026-12-18
+updated: 2026-12-18T11:17:08+07:00
 
 Research behind plan-00017; the owner's picks on its open questions are recorded there. Versions from the crates.io API on 2026-12-18; sources read from the downloaded `.crate` files of `turso` 0.8.4 and 0.9.0-pre.10 (with `turso_core` and `turso_sdk_kit` of the same versions), each unpacked in its own directory; upstream docs from <https://docs.turso.tech/llms.txt> (checked 2026-12-18) and upstream `COMPAT.md` at the tags `v0.8.4`, `v0.9.0-pre.10`, and `main` (`d2823a9`, 2026-12-18). Built and run on aarch64-apple-darwin with Rust 1.100.0; zigbuild and Docker (centos:7, glibc 2.17) for Linux. `Cargo.lock` of the repo has no `turso` entry yet, so "locked source" here means the pre.10 sources above. Scratch (outside the repo): `scratchpad/research-turso/` (`probe/`, `conf/`, `msrv/`, logs).
 
@@ -339,6 +339,8 @@ Not emitted by Kiseri today; each verified or taken from COMPAT as marked.
 
 ## Open design questions
 
+Answered 2026-12-18: the owner's picks are in plan-00017 (T1 to T12, P1 to P5) and recorded in `architecture.md` D75; the blocks below are the question as asked, not open.
+
 Unclear: which `turso` version to depend on. A wrong pick means a pre-release pin on a published crate, or a driver without cancellation.
 
 1. `=0.9.0-pre.10` now, `default-features = false`: gets `interrupt`, builds on 1.89 and 1.100, the suite passes; published crate carries an exact pre-release pin. [recommended: only version with the cancel API]
@@ -415,6 +417,8 @@ Unclear: the introspector. A wrong pick means `Introspect` lists Turso internals
 - `generator` 0.8.16 (rust-version 1.95) is in the graph only through `loom` under `--target all`; not in the host or Linux build of the normal graph checked here.
 
 ## Owner check
+
+Answered 2026-12-18: see plan-00017 and `architecture.md` D75; items 5 and 6 landed as T10 (MSRV 1.90) and the D2 and `rust-drivers.md` amendments of that record. Item 7 (a real Turso Cloud sync check) stays with the owner, listed in plan-00017 Phase 12.
 
 1. Pick the `turso` pin (question 1) and whether `kiseri-turso` may depend on a pre-release exact pin; it is a new dependency (`turso`, MIT, no tokio without `sync`, 209 crates, about 17 MB stripped), so it needs your approval under `rules.md`. `sync` adds tokio, hyper, hyper-rustls, rustls, ring (or aws-lc-sys), rustls-native-certs (278 crates) and needs the same approval.
 2. Pick where the worker plumbing lives (question 3); core `pub` items are ask-first.
