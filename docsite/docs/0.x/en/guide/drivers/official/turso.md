@@ -79,14 +79,14 @@ let driver = TursoDriver::builder("hogwarts.db")
 
 The ciphers are `aegis128l`, `aegis128x2`, `aegis128x4`, `aegis256`, `aegis256x2`, `aegis256x4`, `aes128gcm`, and `aes256gcm`. A 128-bit cipher takes a key of 32 hex digits and a 256-bit one takes 64. The cipher is a string that the engine checks, so a cipher Turso adds works without a new release here.
 
-Every problem with the cipher or the key is an error from `build`, never from a later query: an unknown cipher, a key of the wrong length or not in hex, a key that does not open the file, or a file written with another cipher. The builder's `Debug` output leaves the key out, and no error of the crate repeats it.
+Every problem with the cipher or the key is an error from `build`, never from a later query: an unknown cipher, a key of the wrong length or not in hex, a key that does not open the file, or a file written with another cipher. Kiseri checks the key itself before the engine sees it (hex digits in whole bytes, and the length the cipher needs), and a bad key fails with a fixed message that holds no part of it. The builder's `Debug` output leaves the key out, and no error of the crate repeats it.
 
 Turso calls this feature experimental, and it has limits you should know before you use it:
 
 - The file header is not encrypted.
 - You cannot rotate the key, and you cannot encrypt a plain file in place. Create the file encrypted.
 - Turso does not store the key. Keep it somewhere else, because a lost key means a lost file.
-- The builder wipes its own copy of the key from memory when it is dropped. The engine keeps copies of its own that it does not wipe (an upstream bug, [tursodatabase/turso#12841](https://github.com/tursodatabase/turso/issues/12841)), so the key can outlive the builder in the memory of the process.
+- The builder wipes the key from memory when it is dropped without `build`. `build` hands the key string to the engine without a second copy, and the engine keeps copies of its own that it does not wipe (an upstream bug, [tursodatabase/turso#12841](https://github.com/tursodatabase/turso/issues/12841)), so the key can outlive the builder in the memory of the process.
 
 ## MVCC
 

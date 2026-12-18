@@ -196,6 +196,38 @@ pub struct TursoDriverBuilder {
     pull_timeout: Duration,
 }
 
+/// The number of hex digits the key of `cipher` has, for a cipher the engine knows (it reads the
+/// names case-insensitively, and with `-` or `_` between the parts).
+fn key_digits(cipher: &str) -> Option<usize> {
+    match cipher.to_ascii_lowercase().replace(['-', '_'], "").as_str() {
+        "aes128gcm" | "aegis128l" | "aegis128x2" | "aegis128x4" => Some(32),
+        "aes256gcm" | "aegis256" | "aegis256x2" | "aegis256x4" => Some(64),
+        _ => None,
+    }
+}
+
+/// Refuses a key the engine would reject, before the engine sees it: the engine's own message names
+/// the character that failed and its position. The message here is fixed and never holds a part of
+/// the key. An unknown cipher is left to the engine, which names the cipher and not the key.
+fn check_key(cipher: &str, hex_key: &str) -> Result<()> {
+    // The engine trims the key too, so a trailing newline from a file is fine.
+    let digits = hex_key.trim();
+    let message = if digits.is_empty()
+        || !digits.len().is_multiple_of(2)
+        || !digits.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        "the encryption key must be hex digits, two for each byte"
+    } else if key_digits(cipher).is_some_and(|length| length != digits.len()) {
+        "the encryption key has the wrong length for the cipher: 32 hex digits for a 128-bit cipher, 64 for a 256-bit one"
+    } else {
+        return Ok(());
+    };
+    Err(Error::Driver(Arc::new(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        message,
+    ))))
+}
+
 impl TursoDriverBuilder {
     /// Encrypts the database file at rest with `cipher`, keyed by `hex_key`.
     ///
@@ -211,9 +243,14 @@ impl TursoDriverBuilder {
     /// does not store the key, so keep it elsewhere. The builder's `Debug` output leaves the key out,
     /// and no error of this crate carries it.
     ///
-    /// The builder wipes its own copy of the key from memory when it is dropped, whether or not
-    /// `build` ran. The engine keeps copies of its own that it does not wipe (a bug upstream,
-    /// tursodatabase/turso#12841), so the key can outlive the builder in the memory of the process.
+    /// The key is checked before it reaches the engine (hex digits only, in whole bytes, with the
+    /// length the cipher needs), and a bad one fails with a fixed message that holds no part of it.
+    ///
+    /// The builder wipes the key from memory when it is dropped without `build`. `build` moves the
+    /// key string to the engine without a second copy, and the engine does not wipe the copies it
+    /// keeps (a bug upstream, tursodatabase/turso#12841). The caller's own copy (the `String` or
+    /// `&str` passed in) is the caller's to wipe, so the key can outlive the builder in the memory
+    /// of the process.
     ///
     /// Since v0.2.0.
     pub fn encryption(mut self, cipher: impl Into<String>, hex_key: impl Into<String>) -> Self {
@@ -316,12 +353,14 @@ impl TursoDriverBuilder {
             );
         }
         let mut builder = turso::Builder::new_local(path);
-        if let Some((cipher, hexkey)) = self.encryption {
+        if let Some((cipher, mut hexkey)) = self.encryption {
+            check_key(&cipher, &hexkey)?;
+            // The key moves to the engine as it is, so this crate makes no second copy.
             builder = builder
                 .experimental_encryption(true)
                 .with_encryption(turso::EncryptionOpts {
                     cipher,
-                    hexkey: hexkey.to_string(),
+                    hexkey: std::mem::take(&mut *hexkey),
                 });
         }
         let database = builder.build().await.map_err(map_error)?;

@@ -41,9 +41,21 @@ pub(crate) fn has_second_statement(sql: &str) -> bool {
                 continue;
             }
             b if b.is_ascii_whitespace() => {}
+            // A parameter (`$name`, `@name`, `:name`, `#name`) is one token, so a `case` or `end`
+            // inside its name is no keyword.
+            b'$' | b'@' | b':' | b'#' if bytes.get(i + 1).is_some_and(|&next| is_word_byte(next)) => {
+                i += 1;
+                while i < bytes.len() && is_word_byte(bytes[i]) {
+                    i += 1;
+                }
+                if scan.other() {
+                    return true;
+                }
+                continue;
+            }
             b if b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80 => {
                 let start = i;
-                while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] >= 0x80) {
+                while i < bytes.len() && is_word_byte(bytes[i]) {
                     i += 1;
                 }
                 if scan.word(&sql[start..i]) {
@@ -60,6 +72,12 @@ pub(crate) fn has_second_statement(sql: &str) -> bool {
         i += 1;
     }
     false
+}
+
+/// A byte that continues a word: SQLite's lexer counts `$` as an identifier character after the
+/// first one, so `a$case` is one word.
+fn is_word_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'$' || byte >= 0x80
 }
 
 /// The index after the quoted run that starts at `start`; a doubled quote inside stays in the run.
@@ -210,5 +228,29 @@ mod tests {
         // "ending" is a word of its own, not `end`.
         let trigger = "create trigger t after insert on x begin select ending; select 1; end";
         assert!(!second(trigger));
+    }
+
+    #[test]
+    fn a_dollar_sign_belongs_to_the_word_it_sits_in() {
+        let hidden = "create trigger t after insert on wizard begin select 1 as a$case; end; drop table wizard";
+        assert!(second(hidden));
+        let one = "create trigger t after insert on wizard begin select 1 as a$case; end";
+        assert!(!second(one));
+        assert!(!second(&format!("{one};")));
+        // The `end` in `$end` would close the body early if `$` split the word.
+        assert!(!second(
+            "create trigger t after insert on x begin select 1 as a$end; select 2; end"
+        ));
+    }
+
+    #[test]
+    fn a_parameter_is_one_token() {
+        for name in ["$case", "@case", ":case", "#case"] {
+            let trigger = format!("create trigger t after insert on wizard begin select {name}; select 1; end");
+            assert!(!second(&trigger), "{name}");
+            assert!(second(&format!("{trigger}; drop table wizard")), "{name}");
+        }
+        assert!(!second("select $house, @spell, :patronus, #horcrux from wizard"));
+        assert!(second("select :end; drop table wizard"));
     }
 }

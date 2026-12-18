@@ -137,13 +137,47 @@ fn a_bad_cipher_or_key_fails_at_open_without_echoing_the_key() {
     ];
     for (cipher, hex_key) in cases {
         let error = open_encrypted(&directory.file(), cipher, &hex_key).unwrap_err();
-        assert!(matches!(error, Error::Database(_)), "{cipher} {hex_key}: {error:?}");
+        assert!(
+            matches!(error, Error::Database(_) | Error::Driver(_)),
+            "{cipher} {hex_key}: {error:?}"
+        );
         let text = format!("{error:?} {error}");
         assert!(
             hex_key.is_empty() || !text.contains(&hex_key),
             "the error repeats the key: {text}"
         );
     }
+}
+
+#[test]
+fn a_key_that_is_not_hex_fails_with_a_fixed_message_that_holds_none_of_it() {
+    let directory = Directory::new();
+    // A letter that appears nowhere in the fixed messages, at a position the engine would name.
+    let mut hex_key = key(64, 'a');
+    hex_key.replace_range(17..18, "Q");
+    let wrong_length = format!("{}ab", key(64, 'c'));
+    let cases = [
+        ("aegis256", hex_key.clone()),
+        ("aegis256", "Q".to_owned()),
+        ("aegis128l", key(33, 'f')),
+        ("aegis128l", key(64, 'f')),
+        ("AES-256-GCM", key(32, 'f')),
+        ("aegis256", wrong_length),
+    ];
+    for (cipher, key) in cases {
+        let error = open_encrypted(&directory.file(), cipher, &key).unwrap_err();
+        let text = format!("{error:?} {error}");
+        assert!(matches!(error, Error::Driver(_)), "{cipher}: {text}");
+        assert!(text.contains("encryption key"), "{text}");
+        assert!(!text.contains('Q'), "the error repeats a character of the key: {text}");
+        assert!(!text.contains("position") && !text.contains("Invalid hex"), "{text}");
+    }
+    let text = open_encrypted(&directory.file(), "aegis256", &hex_key)
+        .unwrap_err()
+        .to_string();
+    assert!(text.contains("must be hex digits"), "{text}");
+    // A trailing newline from a key file is fine.
+    open_encrypted(&directory.file(), "aegis256", &format!("{}\n", key(64, 'a'))).unwrap();
 }
 
 #[test]

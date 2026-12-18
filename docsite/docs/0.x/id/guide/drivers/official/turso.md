@@ -79,14 +79,14 @@ let driver = TursoDriver::builder("hogwarts.db")
 
 Cipher-nya adalah `aegis128l`, `aegis128x2`, `aegis128x4`, `aegis256`, `aegis256x2`, `aegis256x4`, `aes128gcm`, dan `aes256gcm`. Cipher 128-bit memakai kunci 32 digit hex dan cipher 256-bit memakai 64. Cipher berupa string yang dicek engine, jadi cipher yang ditambahkan Turso berfungsi tanpa rilis baru di sini.
 
-Setiap masalah pada cipher atau kunci adalah error dari `build`, bukan dari query berikutnya: cipher yang tidak dikenal, kunci dengan panjang salah atau bukan hex, kunci yang tidak membuka file, atau file yang ditulis dengan cipher lain. Output `Debug` builder tidak memuat kunci, dan tidak ada error crate yang mengulanginya.
+Setiap masalah pada cipher atau kunci adalah error dari `build`, bukan dari query berikutnya: cipher yang tidak dikenal, kunci dengan panjang salah atau bukan hex, kunci yang tidak membuka file, atau file yang ditulis dengan cipher lain. Kiseri memeriksa sendiri kuncinya sebelum engine melihatnya (digit hex dalam byte utuh, dan panjang yang dibutuhkan cipher), dan kunci yang salah gagal dengan pesan tetap yang tidak memuat bagian apa pun darinya. Output `Debug` builder tidak memuat kunci, dan tidak ada error crate yang mengulanginya.
 
 Turso menyebut fitur ini eksperimental, dan ia punya batas yang perlu kamu ketahui sebelum memakainya:
 
 - Header file tidak dienkripsi.
 - Kamu tidak bisa merotasi kunci, dan tidak bisa mengenkripsi file biasa di tempat. Buat file-nya terenkripsi sejak awal.
 - Turso tidak menyimpan kuncinya. Simpan di tempat lain, karena kunci yang hilang berarti file yang hilang.
-- Builder menghapus salinan kuncinya sendiri dari memori saat dibuang. Engine menyimpan salinan sendiri yang tidak ia hapus (bug upstream, [tursodatabase/turso#12841](https://github.com/tursodatabase/turso/issues/12841)), jadi kunci bisa bertahan lebih lama dari builder di memori proses.
+- Builder menghapus kunci dari memori saat dibuang tanpa `build`. `build` menyerahkan string kunci ke engine tanpa salinan kedua, dan engine menyimpan salinan sendiri yang tidak ia hapus (bug upstream, [tursodatabase/turso#12841](https://github.com/tursodatabase/turso/issues/12841)), jadi kunci bisa bertahan lebih lama dari builder di memori proses.
 
 ## MVCC {#mvcc}
 
