@@ -7,15 +7,15 @@ description: Run Kiseri on a remote libSQL database, a libsql-server or Turso Cl
 
 `kiseri-libsql` runs Kiseri on a remote libSQL database: a `libsql-server` (`sqld`) or a database hosted on Turso Cloud. It takes the SQLite compiler and introspector from `kiseri-sqlite` without `rusqlite`, and adds a driver for the `libsql` client. The driver speaks HTTP, keeps a bounded pool of connections of its own, and runs on tokio.
 
-:::warning Ships in v0.2.0
-The crate is in the repository and passes the whole driver suite, but it is not on crates.io until v0.2.0. The TLS connector you need for Turso Cloud is yours to bring: see [TLS and Turso Cloud](#tls-and-turso-cloud).
+:::warning Bring your own TLS connector
+The TLS connector you need for Turso Cloud is yours to bring: see [TLS and Turso Cloud](#tls-and-turso-cloud).
 :::
 
 ## Install
 
 ```toml
 [dependencies]
-kiseri = "0.1"
+kiseri = "0.2"
 kiseri-libsql = "0.2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```

@@ -7,15 +7,15 @@ description: Open an embedded Turso database, encrypt it, run it with MVCC, sync
 
 `kiseri-turso` runs Kiseri on an embedded Turso database, a file or memory inside your process. Turso is a rewrite of SQLite in Rust, so there is no C library to build, and the crate needs no async runtime. It takes the SQLite dialect from `kiseri-sqlite` without `rusqlite` and re-exports it as `SqliteDialect`, so one dependency is enough.
 
-:::warning Ships in v0.2.0
-The crate is in the repository and passes the whole driver suite, but it is not on crates.io until v0.2.0. Turso calls its engine a beta, and `kiseri-turso` pins it to an exact pre-release.
+:::warning Beta engine
+Turso calls its engine a beta, and `kiseri-turso` pins it to an exact pre-release.
 :::
 
 ## Install
 
 ```toml
 [dependencies]
-kiseri = "0.1"
+kiseri = "0.2"
 kiseri-turso = "0.2"
 ```
 

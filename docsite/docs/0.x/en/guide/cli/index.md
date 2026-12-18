@@ -31,7 +31,7 @@ kiseri --version
 ```
 
 ```text
-kiseri 0.1.0
+kiseri 0.2.0
 ```
 
 The binary of a release carries four drivers: Postgres, SQLite, Turso, and libSQL over `http://`. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
@@ -181,5 +181,5 @@ Four flags work on every command, before or after its name.
 ## Where to go next
 
 - [Migrations](/guide/migrations) covers the file format, the `Migrator`, batches, checksums, and the migration table that every command above works on.
-- [Drivers](/guide/drivers) explains the SQLite and Postgres drivers the commands open.
+- [Drivers](/guide/drivers) explains the drivers the commands open.
 - [Installation](/guide/installation) lists the install channels and the crates.

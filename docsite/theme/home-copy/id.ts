@@ -3,10 +3,10 @@
 export const copy = {
   hero: {
     lines: ['Tulis query di Rust.', 'Lihat SQL yang dijalankan.'],
-    tagline: 'Query builder untuk SQLite dan Postgres, tanpa ORM dan tanpa query tersembunyi.',
+    tagline: 'Query builder untuk SQLite, Postgres, Turso, dan libSQL, tanpa ORM dan tanpa query tersembunyi.',
     getStarted: 'Mulai',
-    release: 'v0.1.0',
-    releaseTitle: 'Rilis pertama, ada di crates.io.',
+    release: 'v0.2.0',
+    releaseTitle: 'Rilis terbaru, ada di crates.io.',
     factsLabel: 'Fakta singkat',
   },
   // Setiap fakta menaut ke halaman yang mendukungnya.
@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Netral soal database',
-        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite dan Postgres sudah jalan; Turso dan libSQL hadir di v0.2.0.',
+        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite, Postgres, Turso, dan libSQL sudah jalan.',
         links: [{ text: 'Satu query, dua dialect', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {
@@ -81,16 +81,16 @@ export const copy = {
     ],
   },
   try: {
-    title: 'Isi v0.1.0',
-    lead: 'Semua yang berlabel Jalan ada di v0.1.0, di crates.io.',
+    title: 'Isi v0.2.0',
+    lead: 'Semua yang berlabel Jalan ada di v0.2.0, di crates.io.',
     status: [
-      { tag: 'Jalan', live: true, text: 'Query builder (join, CTE, window function, upsert, JSON, merge), dengan compiler SQLite dan Postgres', href: '/guide/query-builder' },
+      { tag: 'Jalan', live: true, text: 'Query builder (join, CTE, window function, upsert, JSON, merge), dengan compiler SQLite, Postgres, Turso, dan libSQL', href: '/guide/query-builder' },
       { tag: 'Jalan', live: true, text: 'Plugin: schema, camelCase, parsing JSON, dan join ganda, atau buat sendiri', href: '/guide/plugins' },
       { tag: 'Jalan', live: true, text: 'Driver: transaksi, stream, pembatalan, FromRow', href: '/guide/running-queries' },
       { tag: 'Jalan', live: true, text: 'Schema builder dan migration', href: '/guide/migrations' },
       { tag: 'Jalan', live: true, text: 'Typed query: table handle, struct insert dan update, serta schema:generate', href: '/guide/typed-queries' },
       { tag: 'Jalan', live: true, text: 'Perintah kiseri', href: '/guide/cli' },
-      { tag: 'Berikutnya', live: false, text: 'Driver Turso dan libSQL, ada di repositori untuk v0.2.0', href: '/guide/drivers/official' },
+      { tag: 'Jalan', live: true, text: 'Driver Turso dan libSQL', href: '/guide/drivers/official' },
       { tag: 'Batasan', live: false, text: 'Apa yang belum bisa dilakukan Kiseri, dan kompromi yang sengaja diambil', href: '/guide/limitations' },
     ],
     stepsTitle: 'Jalankan contoh dalam semenit',
@@ -119,7 +119,7 @@ export const copy = {
   },
   // Versi teks biasa halaman ini, untuk llms.txt.
   markdown: {
-    release: 'Kiseri v0.1.0 ada di crates.io.',
+    release: 'Kiseri v0.2.0 ada di crates.io.',
     installLink: { text: 'Cara memasangnya', href: '/guide/installation#add-the-library' },
     builtAround: 'Dibangun di atas',
     worksToday: 'Yang sudah jalan',

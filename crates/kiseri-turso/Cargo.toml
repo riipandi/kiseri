@@ -21,7 +21,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 futures-core.workspace = true
 kiseri.workspace = true
 # The SQLite compiler, adapter, and introspector, without `rusqlite`; `SqliteDialect` is re-exported.
-kiseri-sqlite = { version = "0.1.0", path = "../kiseri-sqlite", default-features = false }
+kiseri-sqlite = { version = "0.2.0", path = "../kiseri-sqlite", default-features = false }
 # `rt` and `time` run the sync client's calls on a thread of their own, whatever runtime the caller has.
 tokio = { workspace = true, optional = true, features = ["rt", "time"] }
 turso.workspace = true

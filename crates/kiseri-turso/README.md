@@ -2,7 +2,7 @@
 
 The Turso driver for [Kiseri](https://crates.io/crates/kiseri), built on [`turso`](https://crates.io/crates/turso), Turso's Rust rewrite of SQLite. It opens a database file or an in-memory database inside your process, with no C library to build and no async runtime.
 
-> **Status:** early development, not yet published (v0.2.0 is the first release). The `turso` engine is itself a beta, and this crate pins it to an exact pre-release, `=0.9.0-pre.10`, the first version that can interrupt a running statement. Its tests run against real Turso databases, but it has not been proven in production.
+> **Status:** early development (v0.2.0 is the first release of this crate). The `turso` engine is itself a beta, and this crate pins it to an exact pre-release, `=0.9.0-pre.10`, the first version that can interrupt a running statement. Its tests run against real Turso databases, but it has not been proven in production.
 
 ## Usage
 
@@ -10,7 +10,7 @@ Queries compile with the SQLite compiler, which this crate builds without `rusql
 
 ```toml
 [dependencies]
-kiseri = "0.1"
+kiseri = "0.2"
 kiseri-turso = "0.2"
 ```
 

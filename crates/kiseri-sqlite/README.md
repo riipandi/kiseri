@@ -2,7 +2,7 @@
 
 The SQLite dialect for [Kiseri](https://crates.io/crates/kiseri), and its driver, built on [`rusqlite`](https://crates.io/crates/rusqlite) with a bundled SQLite.
 
-> **Status:** v0.1.0, the first release, in early and active development. It is usable, and its tests run against real SQLite and Postgres databases, but it has not been proven in production yet.
+> **Status:** v0.2.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, Turso, and libSQL databases, but it has not been proven in production yet.
 
 ## Install
 
@@ -43,7 +43,7 @@ let gryffindor = db
 
 ```toml
 # The dialect alone, for compile-only use:
-kiseri-sqlite = { version = "0.1", default-features = false }
+kiseri-sqlite = { version = "0.2", default-features = false }
 ```
 
 ## Documentation

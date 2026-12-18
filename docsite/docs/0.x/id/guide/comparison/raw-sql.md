@@ -224,7 +224,7 @@ Dengan memilih Kiseri daripada SQL tulis tangan, kamu melepas:
 
 - Teks SQL di depan matamu. Query adalah method chain, dan kamu membaca SQL-nya dengan `compile()`.
 - Jalur paling langsung ke driver. Fitur `rusqlite` atau `tokio-postgres` yang tidak diekspos Kiseri tidak terjangkau lewatnya.
-- API yang stabil. Kiseri ada di v0.1.0, dan rilis di bawah 1.0 bisa mengubah nama dan signature. `rusqlite` dan `tokio-postgres` sudah dipublikasikan lebih lama.
+- API yang stabil. Kiseri ada di v0.2.0, dan rilis di bawah 1.0 bisa mengubah nama dan signature. `rusqlite` dan `tokio-postgres` sudah dipublikasikan lebih lama.
 
 Yang kamu dapat:
 

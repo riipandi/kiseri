@@ -5,7 +5,7 @@ description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library
 
 # Instalasi
 
-Kiseri v0.1.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite dan Postgres, serta driver yang menjalankan query di keduanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
+Kiseri v0.2.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, Turso, dan libSQL, serta driver yang menjalankan query di keempatnya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
@@ -37,19 +37,19 @@ Tag-nya `X.Y.Z`, `X.Y`, dan `latest`, rilis terbaru, dan tidak ada yang memakai 
 
 ## Crate
 
-Library dibagi menurut tugasnya. Setiap crate ada di crates.io, kecuali `kiseri-turso` dan `kiseri-libsql`, yang datang bersama v0.2.0.
+Library dibagi menurut tugasnya. Setiap crate ada di crates.io.
 
 | Crate | Isinya |
 | --- | --- |
 | `kiseri` | Query builder, trait `Dialect` beserta compiler default, row, transaksi, dan trait driver. Tidak menyebut database apa pun. Ditambah schema builder, introspeksi schema, dan migrator. Plugin (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) |
 | `kiseri-sqlite` | Dialect SQLite dan drivernya, di atas `rusqlite` |
 | `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu |
-| `kiseri-turso` | Dialect Turso dan drivernya, di atas engine `turso` embedded. Hadir di v0.2.0 |
-| `kiseri-libsql` | Dialect libSQL dan drivernya, di atas `libsql` lewat HTTP, untuk `libsql-server` atau Turso Cloud jarak jauh. Butuh tokio. Hadir di v0.2.0 |
+| `kiseri-turso` | Dialect Turso dan drivernya, di atas engine `turso` embedded. |
+| `kiseri-libsql` | Dialect libSQL dan drivernya, di atas `libsql` lewat HTTP, untuk `libsql-server` atau Turso Cloud jarak jauh. Butuh tokio |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, dan `seeds!`, di-re-export oleh `kiseri` lewat feature `macros` |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
-`kiseri-turso` dan `kiseri-libsql` ada di repositori, dengan driver yang sudah ditulis dan diuji. Namanya sudah dicadangkan di crates.io pada 0.0.0 dan tidak mendapat 0.1.0; keduanya hadir di v0.2.0, dan sampai saat itu kamu bergantung padanya lewat path (lihat di bawah). Halamannya menjelaskan apa yang dibutuhkan tiap driver: [Turso](/guide/drivers/official/turso) dan [libSQL](/guide/drivers/official/libsql).
+Halamannya menjelaskan apa yang dibutuhkan tiap driver: [Turso](/guide/drivers/official/turso) dan [libSQL](/guide/drivers/official/libsql).
 
 ## Menambahkan library {#add-the-library}
 
@@ -63,20 +63,35 @@ Atau tulis dependency-nya di `Cargo.toml` dan pilih feature yang kamu butuhkan:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.1", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.2", features = ["json", "uuid", "jiff"] }
 ```
 
 Untuk Postgres, ganti drivernya. Driver ini berjalan di tokio secara default (`runtime-tokio`), jadi tambahkan tokio untuk `main`-mu. Driver SQLite berjalan di thread-nya sendiri dan tidak butuh runtime async:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.1", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.1", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.2", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.1"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
+Untuk Turso, tambahkan `kiseri-turso`; ia tidak butuh runtime async. Untuk libSQL, tambahkan `kiseri-libsql` dan tokio, karena client `libsql` panic tanpa reactor tokio:
+
+```toml title="Cargo.toml"
+[dependencies]
+kiseri = "0.2"
+kiseri-turso = "0.2"
+```
+
+```toml title="Cargo.toml"
+[dependencies]
+kiseri = "0.2"
+kiseri-libsql = "0.2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+```
+
+Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.2"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
 
 Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 

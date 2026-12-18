@@ -7,15 +7,15 @@ description: "Jalankan Kiseri di atas database libSQL jarak jauh, baik libsql-se
 
 `kiseri-libsql` menjalankan Kiseri di atas database libSQL jarak jauh: `libsql-server` (`sqld`) atau database yang di-host di Turso Cloud. Crate ini memakai compiler dan introspector SQLite dari `kiseri-sqlite` tanpa `rusqlite`, dan menambahkan driver untuk client `libsql`. Driver berbicara HTTP, menyimpan pool koneksi terbatas miliknya sendiri, dan berjalan di tokio.
 
-:::warning Rilis di v0.2.0
-Crate-nya sudah ada di repositori dan lulus seluruh suite driver, tetapi belum ada di crates.io sampai v0.2.0. Konektor TLS yang kamu butuhkan untuk Turso Cloud kamu bawa sendiri: lihat [TLS dan Turso Cloud](#tls-and-turso-cloud).
+:::warning Bawa konektor TLS sendiri
+Konektor TLS yang kamu butuhkan untuk Turso Cloud kamu bawa sendiri: lihat [TLS dan Turso Cloud](#tls-and-turso-cloud).
 :::
 
 ## Instalasi
 
 ```toml
 [dependencies]
-kiseri = "0.1"
+kiseri = "0.2"
 kiseri-libsql = "0.2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```

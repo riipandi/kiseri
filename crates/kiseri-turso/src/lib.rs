@@ -32,6 +32,8 @@
 //! [`Value`](kiseri::Value) variants, and bind them as text or blobs the way `kiseri-sqlite` does
 //! (JSON as text, UUID as a 16-byte blob, dates as ISO 8601 text, timestamps as RFC 3339 text in
 //! UTC).
+//!
+//! Since v0.2.0.
 
 // docs.rs builds with `--cfg docsrs` on nightly, which labels each item with the feature it needs.
 #![cfg_attr(docsrs, feature(doc_cfg))]

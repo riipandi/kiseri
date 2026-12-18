@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T17:04:20+07:00
+updated: 2026-12-18T23:30:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -46,11 +46,11 @@ phases:
     - id: 11
       title: Agent docs sync and ledger close
       status: done
-      note: K1 to K120 and D75 current; shape.md, rust.md counts, crates/AGENTS.md, index.md, roadmap-00002 DR-7 and DR-8 landed, handover-00015; the plan stays in plans/ (not archived) until Phase 12
+      note: K1 to K120 and D75 current; shape.md, rust.md counts, crates/AGENTS.md, index.md, roadmap-00002 DR-7 and DR-8 landed, handover-00015; the plan was archived after Phase 12
     - id: 12
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: matrix green at bc3556c (verify, sqlite, pg, turso, turso-sync, libsql, hack, Rust 1.90, publish dry run of seven crates, docsite); release.yml dry run green; security review found no critical or high, and its findings landed in d9febe2 to be3e537 (CLI token rules, scanner `$`, key check, fenced lease lock, loopback compose); cargo audit keeps both deny.toml ignores (chrono via turso_core, h2 via libsql 0.10.0, no newer upstream release)
 ---
 
 # Ship the Turso and libSQL drivers in v0.2.0
