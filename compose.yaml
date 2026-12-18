@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json
 
-# The databases the integration suites run against: `just compose-up`, then `just test-pg`.
-# SQLite and Turso are embedded and need no service. The credentials match `.env.example` and
-# CI's service container; they are throwaway test values.
+# The databases the integration suites run against: `just compose-up`, then `just test-pg` (and
+# the libSQL suite). SQLite and Turso are embedded and need no service. The credentials match
+# `.env.example` and CI's service container; they are throwaway test values.
 
 name: kiseri
 
@@ -37,6 +37,26 @@ services:
       timeout: 5s
       retries: 5
 
+  libsql:
+    <<: *common
+    image: ghcr.io/tursodatabase/libsql-server:${LIBSQL_VERSION:-latest}
+    hostname: libsql
+    # Namespaces give each test case its own database, created and deleted through the admin API.
+    # The flag has no environment variable, so the command is overridden.
+    command: ["/bin/sqld", "--enable-namespaces", "--admin-listen-addr", "0.0.0.0:8081"]
+    ports: ["${LIBSQL_PORT:-8080}:8080", "${LIBSQL_ADMIN_PORT:-8081}:8081"]
+    volumes: ["libsql_data:/var/lib/sqld:rw"]
+    environment:
+      SQLD_NODE: primary
+    mem_limit: 512m
+    healthcheck:
+      # The image has no curl or wget; bash's /dev/tcp asks for `/health` instead.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
 configs:
   pgsql_multidb:
     content: |
@@ -52,6 +72,7 @@ configs:
 
 volumes:
   pgsql_data:
+  libsql_data:
 
 networks:
   intranet:
