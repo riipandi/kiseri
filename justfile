@@ -128,10 +128,15 @@ test *args: kache
     @if command -v cargo-nextest >/dev/null; then cargo nextest run --workspace --all-features --no-tests=pass {{ args }}; else cargo test --workspace --all-features {{ args }}; fi
     @if command -v cargo-nextest >/dev/null; then cargo test --workspace --all-features --doc -q; fi
 
-[doc('SQLite and Turso integration tests (both engines are embedded)')]
+[doc('SQLite integration tests (the engine is embedded)')]
 [group('quality')]
 test-sqlite *args: kache
-    cargo test -p kiseri-sqlite -p kiseri-turso --all-features {{ args }}
+    cargo test -p kiseri-sqlite --all-features {{ args }}
+
+[doc('Turso integration tests, in memory and on a file (the engine is embedded)')]
+[group('quality')]
+test-turso *args: kache
+    cargo test -p kiseri-turso --all-features {{ args }}
 
 [doc('Postgres integration tests against DATABASE_URL (see .env.example); the conformance suite runs on tokio and on smol')]
 [group('quality')]

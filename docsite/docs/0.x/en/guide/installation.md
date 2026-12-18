@@ -37,7 +37,7 @@ The library is split by job, and each crate is on crates.io.
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`, re-exported by `kiseri` with the `macros` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
-`kiseri-turso` and `kiseri-libsql` are in the repository with no API. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; the drivers ship in v0.2.0 (see the [roadmap](/guide/roadmap#database-support)).
+`kiseri-turso` and `kiseri-libsql` are in the repository, and only `kiseri-turso` has an API so far. Their names are reserved on crates.io at 0.0.0 and get no 0.1.0; the drivers ship in v0.2.0 (see the [roadmap](/guide/roadmap#database-support)).
 
 ## Add the library
 

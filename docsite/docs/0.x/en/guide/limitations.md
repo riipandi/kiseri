@@ -19,14 +19,14 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | --- | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, and 19 | `merge_into` with `returning`, `when_not_matched_by_source`, and `merge_action()` need 17. See [Postgres versions](/guide/drivers/official/postgres#supported-versions) |
 | SQLite | None set. The driver bundles 3.55.0 | 3.55.0, the bundled build | `rusqlite` builds SQLite into your binary, so the system library does not matter. A few clauses need a newer SQLite if you compile with another driver. See [SQLite versions](/guide/drivers/official/sqlite#supported-versions) |
-| Turso | None set | Nothing: the crate has no API yet | See [Turso](/guide/drivers/official/turso#supported-versions) |
+| Turso | None set | `turso` 0.9.0-pre.10, an exact pin; the crate is not published yet | See [Turso](/guide/drivers/official/turso#supported-versions) |
 | libSQL | None set | Nothing: the crate has no API yet | See [libSQL](/guide/drivers/official/libsql#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 
 ## Databases
 
-- **SQLite and PostgreSQL only.** The Turso and libSQL driver crates have no API yet (planned for v0.2.0), and MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **SQLite and PostgreSQL only.** The Turso and libSQL driver crates are not published yet (planned for v0.2.0), and MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. Cast such a column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values), and the [roadmap](/guide/roadmap#not-scheduled-yet) for wider coverage.
 

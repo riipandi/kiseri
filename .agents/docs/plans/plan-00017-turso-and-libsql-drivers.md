@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-18T11:00:47+07:00
-updated: 2026-12-18T11:26:00+07:00
+updated: 2026-12-18T11:45:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -13,8 +13,8 @@ phases:
       note: Profile code fields are Option; temp_tables, ignore_query_finishes, migration_lock added and asserted; the SQLite introspector hides __turso_internal_ tables and kiseri_migration_lock
     - id: 3
       title: The Turso driver
-      status: pending
-      note: —
+      status: done
+      note: TursoDriver (open and in_memory are async, builder with build only) on turso =0.9.0-pre.10; 113 of 113 cases on memory and on a file; K113 and K114; the MSRV stays 1.89 (roaring 0.11.3), so T10 stays in Phase 9
     - id: 4
       title: Turso encryption and MVCC
       status: pending

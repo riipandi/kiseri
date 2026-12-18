@@ -30,7 +30,7 @@ just test-pg
 
 `just compose-cleanup` stops it and deletes its data.
 
-SQLite and Turso are embedded, so `just test` and `just test-sqlite` need nothing else.
+SQLite and Turso are embedded, so `just test`, `just test-sqlite`, and `just test-turso` need nothing else.
 
 ### The website
 
@@ -93,9 +93,11 @@ Write a new case in `kiseri-conformance` when the behavior is one every driver s
 Run the suite for one driver, or all of them:
 
 ```sh
-just test-sqlite                                          # SQLite and Turso
+just test-sqlite                                          # SQLite
+just test-turso                                           # Turso, in memory and on a file
 just test-pg                                              # Postgres, needs DATABASE_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
+cargo test -p kiseri-turso --all-features --test conformance --test conformance_file
 cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored
 ```
 

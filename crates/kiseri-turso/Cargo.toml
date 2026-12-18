@@ -12,5 +12,25 @@ publish = false
 keywords = ["sql", "query-builder", "database", "turso", "sqlite"]
 categories.workspace = true
 
+[dependencies]
+kiseri.workspace = true
+futures-core.workspace = true
+turso.workspace = true
+
+[dev-dependencies]
+# The SQLite compiler, adapter, and introspector, without `rusqlite`: what the tests and examples build the dialect from.
+kiseri-sqlite = { version = "0.1.0", path = "../kiseri-sqlite", default-features = false }
+jiff.workspace = true
+kiseri-conformance.workspace = true
+kiseri = { workspace = true, features = ["macros"] }
+serde_json.workspace = true
+uuid.workspace = true
+
+[features]
+# Each forwards to the feature of `kiseri` that adds the `Value` variants.
+json = ["kiseri/json"]
+uuid = ["kiseri/uuid"]
+jiff = ["kiseri/jiff"]
+
 [lints]
 workspace = true

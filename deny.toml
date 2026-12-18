@@ -11,7 +11,11 @@ all-features = true
 
 # Each ignored advisory names its reason here.
 [advisories]
-ignore = []
+ignore = [
+    # `chrono` is unmaintained and `turso_core` depends on it; no upgrade exists and no known vulnerability
+    # affects it. `kiseri-turso` is the only crate that reaches it. Drop this when `turso` moves off it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; a dependency of turso_core with no fix" },
+]
 
 # Every crate is published under `MIT OR Apache-2.0`, so a dependency must be compatible with both.
 [licenses]
