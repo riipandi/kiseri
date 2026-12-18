@@ -25,6 +25,16 @@ kiseri --version
 
 [The `kiseri` command](/guide/cli) lists every command, the `kiseri.toml` keys, and how the binary finds the database.
 
+### Docker {#docker}
+
+Each release also puts the command in an image on GitHub Container Registry, for `linux/amd64` and `linux/arm64`. Mount your project at `/work`, where the image runs:
+
+```sh
+docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.2 migration:run
+```
+
+The tags are `X.Y.Z`, `X.Y`, and `latest`, the newest release, and none has a `v`. The image runs SQL migrations and seeds itself. Rust migrations and Rust seeds need your own binary and cargo, which the image does not carry: see [Seeds](/guide/cli/seeds#rust-seeds).
+
 ## The crates
 
 The library is split by job. Every crate is on crates.io, except `kiseri-turso` and `kiseri-libsql`, which arrive with v0.2.0.

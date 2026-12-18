@@ -232,6 +232,8 @@ Rejected: SQL only; Rust only; `.up.sql` and `.down.sql` pairs (two files per mi
 
 A `vX.Y.Z` tag runs `release.yml`: four archives, a GitHub Release, the formula pushed to `riipandi/homebrew-tap` with `HOMEBREW_TAP_TOKEN`, and `cargo publish --workspace` with `CARGO_REGISTRY_TOKEN` (both repository secrets, set 2026-12-11). `[package.metadata.binstall]` points cargo-binstall at the same archives.
 
+The CLI image (`packaging/docker/Dockerfile`) goes to `ghcr.io/riipandi/kiseri` from `docker.yml` (owner, 2026-12-18): a `v*` tag, or a manual run with a `tag` input that builds the Dockerfile of that tag, which is how v0.1.0 gets an image. Each platform (`linux/amd64`, `linux/arm64`) builds on its own native runner and is pushed by digest, and a merge job joins the digests into one manifest list tagged `X.Y.Z` and `X.Y` (no `v`), plus `latest` only when the tag is the highest release (`git tag --sort=-v:refname`), so a backfill never takes `latest`. Provenance (`mode=max`) and an SBOM come from buildx. It uses `GITHUB_TOKEN` with `packages: write`, no extra secret, and only `docker/*` actions beside the ones the other workflows use; the actions are pinned by major tag, as in every other workflow. It is separate from `release.yml`, so a failed image never blocks the archives, the tap, or crates.io. Rejected: QEMU for arm64 (a Rust build under emulation takes hours) and one job with a matrix of platforms built together (no native build).
+
 Rejected: pushing the tap by hand from the `ship` skill (a manual step every release).
 
 ### D10. The CLI parses arguments with `clap`, with shell completions (owner, 2026-12-11)

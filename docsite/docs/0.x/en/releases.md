@@ -43,6 +43,7 @@ Kiseri runs on Turso and libSQL, and the `kiseri` command reaches both. The mini
 
 **CLI**
 
+- Add the CLI image on GHCR: `ghcr.io/riipandi/kiseri` for `linux/amd64` and `linux/arm64`, tagged `X.Y.Z`, `X.Y`, and `latest` (the newest release), pushed by each release tag. See [Docker](/guide/installation#docker). ([#64](https://github.com/riipandi/kiseri/pull/64))
 - Add the Cargo features `turso` and `libsql` to `kiseri-cli`. They are off by default, and the release binary and the Docker image have both on. ([#64](https://github.com/riipandi/kiseri/pull/64))
 - Add Turso URLs: `turso:<path>`, `turso://<path>`, and `turso::memory:`. `database:create`, `database:drop`, and `database:reset` work on a Turso file. ([#64](https://github.com/riipandi/kiseri/pull/64))
 - Add libSQL URLs over `http://`, with the token from `TURSO_AUTH_TOKEN` (environment or `.env`) or an `authToken` query parameter. The token never shows in output, and a URL that holds a user, a password, or a fragment is refused. The command warns when it sends a token in clear text to a host that is not local (`localhost`, `*.localhost`, or a loopback address). `database:create`, `database:drop`, and `database:reset` refuse a libSQL URL. ([#64](https://github.com/riipandi/kiseri/pull/64))

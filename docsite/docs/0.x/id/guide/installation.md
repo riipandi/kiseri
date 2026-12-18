@@ -25,6 +25,16 @@ kiseri --version
 
 [Perintah `kiseri`](/guide/cli) memuat semua perintah, key `kiseri.toml`, dan cara binary menemukan database.
 
+### Docker {#docker}
+
+Setiap rilis juga menaruh perintahnya di image pada GitHub Container Registry, untuk `linux/amd64` dan `linux/arm64`. Mount proyekmu di `/work`, tempat image berjalan:
+
+```sh
+docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.2 migration:run
+```
+
+Tag-nya `X.Y.Z`, `X.Y`, dan `latest`, rilis terbaru, dan tidak ada yang memakai `v`. Image menjalankan migration SQL dan seed sendiri. Migration Rust dan seed Rust butuh binary-mu sendiri beserta cargo, yang tidak ada di image: lihat [Seed](/guide/cli/seeds#rust-seeds).
+
 ## Crate
 
 Library dibagi menurut tugasnya. Setiap crate ada di crates.io, kecuali `kiseri-turso` dan `kiseri-libsql`, yang datang bersama v0.2.0.
