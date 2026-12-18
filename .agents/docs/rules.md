@@ -103,3 +103,9 @@ Every made-up value (test fixtures, doc examples, table and column names in snap
 - A test against Turso Cloud runs only when no local tool can show the behavior. The CLI is logged in to the owner's account; if `turso auth whoami` fails, stop and ask the owner to run `turso auth login`. Never log in, log out, or change the account's settings.
 - Cloud databases go in the `apac` group (`aws-ap-southeast-1`, Singapore). Create only scratch databases named `kiseri-test-<purpose>`, destroy each one in the same turn, and list what was created and destroyed in the report. Never touch a database, group, or token you did not create.
 - A token from `turso db tokens create` is a secret: pass it through an environment variable, never print it, never write it to a tracked file or a `.env` without consent, and revoke it (or destroy its database) when done.
+
+## Local HTTPS
+
+- When a local test or a live run needs HTTPS (a TLS connector, an `https://` or `libsql://` URL against a local server), use `mkcert` (Homebrew, on the owner's machine). Reference recipe: <https://github.com/riipandi/saka/blob/main/scripts/task-utilities.just> (`cert-generate`, `cert-trust`).
+- Generate certificates into an ignored path (`/tmp/` in the tree, or a scratch directory), never a tracked one: `mkcert -key-file <dir>/localhost_key.pem -cert-file <dir>/localhost_crt.pem localhost 127.0.0.1 ::1`. A test that needs the CA passes `$(mkcert -CAROOT)/rootCA.pem`; never copy `rootCA-key.pem` anywhere.
+- The generated key is a secret (see "Secrets and test credentials"). `mkcert -install` changes the machine's trust store: ask the owner to run it (`! mkcert -install`) instead of running it yourself.
