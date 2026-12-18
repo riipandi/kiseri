@@ -23,7 +23,7 @@ The crates declare `rust-version = "1.90"`, the oldest Rust that compiles every 
 The Postgres suite needs a database you can throw away. `compose.yaml` at the repository root starts one with Docker:
 
 ```sh
-just compose-up         # Postgres on :5432 and libSQL on 127.0.0.1:8080 (PGSQL_PORT, LIBSQL_PORT change them)
+just compose-up         # Postgres on 127.0.0.1:5432 and libSQL on 127.0.0.1:8080 (PGSQL_PORT, LIBSQL_PORT change them)
 cp .env.example .env    # DATABASE_URL=postgres://kiseri:kiseri@localhost:5432/kiseri_test
 just test-pg
 ```

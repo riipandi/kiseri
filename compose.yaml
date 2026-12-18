@@ -18,7 +18,8 @@ services:
     <<: *common
     image: docker.io/postgres:${PGSQL_VERSION:-18-trixie}
     hostname: pgsql
-    ports: ["${PGSQL_PORT:-5432}:5432"]
+    # Loopback only: the throwaway credentials are in the repository.
+    ports: ["127.0.0.1:${PGSQL_PORT:-5432}:5432"]
     volumes: ["pgsql_data:/var/lib/postgresql:rw"]
     environment:
       POSTGRES_DB: kiseri_test
