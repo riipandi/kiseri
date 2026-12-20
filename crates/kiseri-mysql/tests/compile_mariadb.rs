@@ -1,6 +1,6 @@
 //! The SQL `MariadbDialect` compiles: the text and the parameters of what MariaDB runs and MySQL
 //! does not (`returning` on an insert and a delete, `if exists` on an index), the clauses it
-//! refuses (`returning` on an update, a lateral join, a JSON path), and the statements it writes
+//! refuses (`returning` on an update, a lateral join, a JSON path, `for share`, a JSON operator chain), and the statements it writes
 //! as MySQL does. `compile.rs` holds MySQL's side of each.
 
 use kiseri::query_compiler::Clause;
@@ -205,6 +205,32 @@ fn a_json_path_is_refused_and_mysql_writes_it() {
 }
 
 #[test]
+fn for_share_is_refused_and_mysql_writes_it() {
+    let build = |db: &Kiseri| db.select_from("wizard").select_all().for_share().compile();
+    refused(build(&db()), Clause::ForShare);
+    let (sql, _) = sql_of(build(&Kiseri::new(MysqlDialect::compile_only())));
+    assert_eq!(sql, "select * from `wizard` for share");
+}
+
+#[test]
+fn a_json_operator_chain_is_refused_and_mysql_writes_it() {
+    let build = |db: &Kiseri| {
+        db.select_from("wizard_metadata")
+            .select_expr(|eb| {
+                [eb.ref_json("profile", JsonOp::ArrowText)
+                    .key("house")
+                    .key("name")
+                    .as_("house")]
+            })
+            .compile()
+    };
+    refused(build(&db()), Clause::JsonOperatorChain);
+    let (sql, parameters) = sql_of(build(&Kiseri::new(MysqlDialect::compile_only())));
+    assert_eq!(sql, "select `profile`->'house'->>'name' as `house` from `wizard_metadata`");
+    assert!(parameters.is_empty());
+}
+
+#[test]
 fn every_clause_mariadb_cannot_run_is_refused() {
     let db = db();
     refused(
@@ -251,6 +277,14 @@ fn every_clause_mariadb_cannot_run_is_refused() {
     refused(
         db.select_from("wizard").select_all().for_no_key_update().compile(),
         Clause::KeyRowLock,
+    );
+    refused(
+        db.select_from("wizard")
+            .select_all()
+            .for_share()
+            .skip_locked()
+            .compile(),
+        Clause::ForShare,
     );
     refused(
         db.select_from("wizard").select_all().offset(10).compile(),

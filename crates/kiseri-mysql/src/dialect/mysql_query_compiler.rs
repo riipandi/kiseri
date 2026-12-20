@@ -87,7 +87,9 @@ impl DefaultQueryCompiler for MysqlQueryCompiler {
         match clause {
             Clause::InsertReturning | Clause::DeleteReturning if mariadb => Ok(()),
             Clause::CreateIndexIfNotExists | Clause::DropIndexIfExists if mariadb => Ok(()),
-            Clause::LateralJoin | Clause::JsonPath if mariadb => Err(clause.unsupported_by(self.flavor.name())),
+            Clause::LateralJoin | Clause::JsonPath | Clause::ForShare | Clause::JsonOperatorChain if mariadb => {
+                Err(clause.unsupported_by(self.flavor.name()))
+            }
             Clause::InsertReturning
             | Clause::UpdateReturning
             | Clause::DeleteReturning
@@ -148,8 +150,13 @@ mod tests {
     }
 
     #[test]
-    fn mariadb_refuses_a_lateral_join_and_a_json_path_and_mysql_takes_both() {
-        for clause in [Clause::LateralJoin, Clause::JsonPath] {
+    fn mariadb_refuses_what_its_server_lacks_and_mysql_takes_all_of_it() {
+        for clause in [
+            Clause::LateralJoin,
+            Clause::JsonPath,
+            Clause::ForShare,
+            Clause::JsonOperatorChain,
+        ] {
             assert!(!refused(Flavor::Mysql, clause), "{clause:?}");
             assert!(refused(Flavor::Mariadb, clause), "{clause:?}");
         }
