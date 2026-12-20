@@ -12,6 +12,21 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.5.0
+
+_Dec 21, 2026_
+
+The query builder gains `explain`, `modify_end`, and multi-table updates and deletes for MySQL and MariaDB, and the `kiseri` command can verify a server signed by a private authority. One change breaks code that builds query nodes with struct literals.
+
+**Highlights**
+
+- Ask the database for a query's plan with `explain`, on select, insert, update, and delete: [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end).
+- Update or delete across several tables in one statement on MySQL and MariaDB: [Several tables in one statement](/guide/query-builder/writes#multi-table).
+- Point the `kiseri` command at a server with a private CA through `sslrootcert`, and use `sslmode=verify-ca` on Postgres: [Postgres over TLS](/guide/cli/configuration#postgres-over-tls).
+
+<details>
+<summary>All changes (7)</summary>
+
 **Query builder**
 
 - Add `explain(format, options)` to the select, insert, update, and delete builders. It puts `explain` before the query, with a `format` (`ExplainFormat`) and raw `options` such as `analyze`, and `execute` returns the plan: [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end). ([#83](https://github.com/riipandi/kiseri/pull/83))
@@ -27,6 +42,8 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 - Let the `kiseri` command check the certificate of a server signed by a private authority: `sslrootcert=<path>` in a `postgres://`, `mysql://`, or `mariadb://` URL names a PEM file with its root certificate. The command reads the file once, and a missing or empty file fails with an error that names the path and leaves the URL out. `sslmode=verify-ca` is now supported on Postgres: it checks the certificate chain and not the host name: [Configuration](/guide/cli/configuration#postgres-over-tls). ([#83](https://github.com/riipandi/kiseri/pull/83))
 - Correct a claim of the v0.4.0 pages: `verify_identity=false` in a MySQL or MariaDB URL does not skip the host name check, so there is no `verify-ca` for them yet. ([#83](https://github.com/riipandi/kiseri/pull/83))
+
+</details>
 
 ## v0.4.0
 

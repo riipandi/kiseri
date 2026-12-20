@@ -5,7 +5,7 @@ description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library
 
 # Instalasi
 
-Kiseri v0.4.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
+Kiseri v0.5.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
@@ -30,7 +30,7 @@ kiseri --version
 Setiap rilis juga menaruh perintahnya di image pada GitHub Container Registry, untuk `linux/amd64` dan `linux/arm64`. Mount proyekmu di `/work`, tempat image berjalan:
 
 ```sh
-docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.4 migration:run
+docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.5 migration:run
 ```
 
 Tag-nya `X.Y.Z`, `X.Y`, dan `latest`, rilis terbaru, dan tidak ada yang memakai `v`. Image menjalankan migration SQL dan seed sendiri. Migration Rust dan seed Rust butuh binary-mu sendiri beserta cargo, yang tidak ada di image: lihat [Seed](/guide/cli/seeds#rust-seeds).
@@ -64,16 +64,16 @@ Atau tulis dependency-nya di `Cargo.toml` dan pilih feature yang kamu butuhkan:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.4", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.4", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.5", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.5", features = ["json", "uuid", "jiff"] }
 ```
 
 Untuk Postgres, ganti drivernya. Driver ini berjalan di tokio secara default (`runtime-tokio`), jadi tambahkan tokio untuk `main`-mu. Driver SQLite berjalan di thread-nya sendiri dan tidak butuh runtime async:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.4", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.4", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.5", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.5", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -81,14 +81,14 @@ Untuk Turso, tambahkan `kiseri-turso`; ia tidak butuh runtime async. Untuk libSQ
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.4"
-kiseri-turso = "0.4"
+kiseri = "0.5"
+kiseri-turso = "0.5"
 ```
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.4"
-kiseri-libsql = "0.4"
+kiseri = "0.5"
+kiseri-libsql = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -96,12 +96,12 @@ Untuk MySQL atau MariaDB, tambahkan `kiseri-mysql` dan tokio, karena `mysql_asyn
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.4"
-kiseri-mysql = "0.4"
+kiseri = "0.5"
+kiseri-mysql = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.4"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
+Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.5"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
 
 Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 
