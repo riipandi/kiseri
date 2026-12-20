@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T16:00:00+07:00
+updated: 2026-12-20T18:00:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -46,8 +46,8 @@ phases:
       note: "2026-12-20: MysqlDriver, MysqlDriverBuilder (max_size, wait_timeout, statement_cache_size), and MysqlError in crates/kiseri-mysql on mysql_async 0.37.1 (minimal-rust) and deadpool's core. Each statement runs on a task that owns the pooled connection; a dropped future gets KILL QUERY from a second connection, a reset, and a return to the pool (KillSession closes it, IgnoreQuery waits). Session setup (utf8mb4, time_zone +00:00, sql_mode without NO_BACKSLASH_ESCAPES, CLIENT_FOUND_ROWS, prefer_socket off) runs on connect and after every reset. Transaction control and savepoints go as text; release savepoint is rewritten to the long form MySQL needs. A MariaDB server and a mariadb:// URL are refused with a message that names v0.4.0. tls feature (rustls + ring, TLS 1.3 only, deny.toml allows CDLA-Permissive-2.0). K134 to K140. tests/driver.rs ran 17 cases against MySQL 8.4.13 and the refusal against MariaDB 11.4. Open: connect_timeout and the idle check are fixed, not builder options; tls12 is off."
     - id: 8
       title: Conformance and CI on MySQL
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: tests/conformance.rs in kiseri-mysql runs all 113 cases on MySQL 8.4 and 9.7, none skipped (a database per case, seed::MYSQL with varchar keys, `just test-mysql`, a CI matrix of 8.4 and 9.7 with a MariaDB service for the refusal test). Profile gained 20 fields (returning per statement kind, on_conflict, update_from, with_before_insert, materialized_ctes, aggregate_filter, index_if_exists, partial_indexes, drop_index_on_table, inline_references, transactional_ddl, first_insert_id, text_type, cast_integer, cast_float, uuid_as_text, view_columns_keep_shape, not_null_names_table), and the cases assert the compiler's refusal where a dialect cannot run a clause. No functional_indexes field: functional indexes run on MySQL 8.4 and 9.7 as the case writes them. The suite found a driver bug, fixed here: a connection whose stream was dropped or ended on an error answered the next statement with connection_gone; it now waits for the stream's task. Loosened: a syntax error message check (`syntax`), and the begin of an unsupported isolation level may fail as a driver error. TLS 1.2 landed in its own commit before this one."
     - id: 9
       title: The CLI on MySQL
       status: pending

@@ -206,15 +206,20 @@ pub async fn a_write_streamed_inside_a_transaction_reports_its_count(f: &Fixture
 }
 
 pub async fn a_write_with_returning_keeps_its_changes_when_streamed(f: &Fixture) {
-    let query =
-        f.db.insert_into("house")
-            .values([("name", "Durmstrang".into())])
-            .returning("id")
-            .compile()
-            .unwrap();
+    let insert = || f.db.insert_into("house").values([("name", "Durmstrang".into())]);
+    // Without `returning` the stream carries the count and no rows.
+    let (query, rows) = if f.profile.returning_insert {
+        (insert().returning("id").compile().unwrap(), 1)
+    } else {
+        assert!(matches!(
+            insert().returning("id").compile(),
+            Err(Error::UnsupportedClause { .. })
+        ));
+        (insert().compile().unwrap(), 0)
+    };
     let chunks = f.chunks(&query, 10).await;
     assert_eq!(chunks.len(), 1);
-    assert_eq!(chunks[0].as_ref().unwrap().rows.len(), 1);
+    assert_eq!(chunks[0].as_ref().unwrap().rows.len(), rows);
     assert_eq!(count(&f.db, "house").await, 5);
 }
 
@@ -440,7 +445,7 @@ impl Subscriber for Capture {
 /// Runs `body` and returns the events of its polls whose SQL selects from `table`. The sink is
 /// set around each poll, so it follows the future across the awaits of any runtime and never
 /// outlives the case.
-async fn events_of(table: &str, body: impl Future<Output = ()>) -> Vec<(Level, Fields)> {
+async fn events_of(f: &Fixture, table: &str, body: impl Future<Output = ()>) -> Vec<(Level, Fields)> {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
         tracing::subscriber::set_global_default(Capture).expect("no other subscriber is set in the test process");
@@ -454,7 +459,9 @@ async fn events_of(table: &str, body: impl Future<Output = ()>) -> Vec<(Level, F
         polled
     })
     .await;
-    let marker = format!("from \"{table}\"");
+    // The table as the dialect quotes it, from a statement compiled for it.
+    let compiled = f.db.select_from(table).select_all().compile().unwrap().sql;
+    let marker = compiled[compiled.find("from ").expect("a select has a from clause")..].to_owned();
     let events = events.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     events
         .iter()
@@ -465,7 +472,7 @@ async fn events_of(table: &str, body: impl Future<Output = ()>) -> Vec<(Level, F
 
 pub async fn a_dropped_stream_logs_one_cancelled_event_with_the_rows_read(f: &Fixture) {
     fill_spells(&f.db, 1000).await;
-    let events = events_of("spell", async {
+    let events = events_of(f, "spell", async {
         let mut stream = pin!(f.db.select_from("spell").select_all().stream(100));
         assert!(matches!(poll_fn(|cx| stream.as_mut().poll_next(cx)).await, Some(Ok(_))));
     })
@@ -480,7 +487,7 @@ pub async fn a_dropped_stream_logs_one_cancelled_event_with_the_rows_read(f: &Fi
 }
 
 pub async fn a_stream_read_to_its_end_logs_one_ok_event(f: &Fixture) {
-    let events = events_of("house", async {
+    let events = events_of(f, "house", async {
         let rows = collect(f.db.select_from("house").select_all().stream(2)).await;
         assert_eq!(rows.len(), 4);
     })
@@ -492,7 +499,7 @@ pub async fn a_stream_read_to_its_end_logs_one_ok_event(f: &Fixture) {
 }
 
 pub async fn a_failing_stream_logs_one_error_event(f: &Fixture) {
-    let events = events_of("owl", async {
+    let events = events_of(f, "owl", async {
         let items = collect(f.db.select_from("owl").select_all().stream(2)).await;
         assert!(matches!(items[..], [Err(Error::Database(_))]));
     })

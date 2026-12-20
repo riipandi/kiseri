@@ -74,18 +74,30 @@ pub async fn typed_handles_select_filter_and_decode(f: &Fixture) {
 }
 
 pub async fn typed_inserts_and_updates_through_the_structs(f: &Fixture) {
-    let neville =
-        f.db.insert_into(Wizard::TABLE)
-            .values(NewWizard {
-                first_name: "Neville".into(),
-                last_name: "Longbottom".into(),
-                house_id: Some(1),
-                year: Some(4),
-            })
+    let new_neville = || {
+        f.db.insert_into(Wizard::TABLE).values(NewWizard {
+            first_name: "Neville".into(),
+            last_name: "Longbottom".into(),
+            house_id: Some(1),
+            year: Some(4),
+        })
+    };
+    let neville = if f.profile.returning_insert {
+        new_neville()
             .returning_all()
             .execute_take_first_or_throw_as::<Wizard>()
             .await
-            .unwrap();
+            .unwrap()
+    } else {
+        super::assert_refused(new_neville().returning_all().execute_as::<Wizard>().await);
+        new_neville().execute_result().await.unwrap();
+        f.db.select_from(Wizard::TABLE)
+            .select_all()
+            .and_where(Wizard::FIRST_NAME, "=", "Neville")
+            .execute_take_first_or_throw_as::<Wizard>()
+            .await
+            .unwrap()
+    };
     assert_eq!(
         (neville.first_name.as_str(), neville.house_id, neville.year),
         ("Neville", Some(1), Some(4))

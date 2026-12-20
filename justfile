@@ -182,6 +182,12 @@ test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
     cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored
 
+[doc('MySQL integration tests against MYSQL_URL (see .env.example; the user may create and drop databases); the conformance suite and the driver tests')]
+[group('quality')]
+test-mysql *args: kache
+    @[ -n "${MYSQL_URL:-}" ] || { echo 'error: set MYSQL_URL (see .env.example)' >&2; exit 1; }
+    cargo test -p kiseri-mysql --all-features {{ args }} -- --include-ignored
+
 [doc('Time the driver hot paths: SQLite parameter sizes, a repeated Postgres statement (needs DATABASE_URL)')]
 [group('quality')]
 bench *args: kache

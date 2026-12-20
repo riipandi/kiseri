@@ -1856,6 +1856,7 @@ dependencies = [
  "futures-core",
  "jiff",
  "kiseri",
+ "kiseri-conformance",
  "mysql_async",
  "serde_json",
  "tokio",

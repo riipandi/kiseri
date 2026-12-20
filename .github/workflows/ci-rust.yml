@@ -2,7 +2,7 @@
 
 # The Rust gate: format, clippy, tests, docs, and the supply-chain check (the cargo half of
 # `just verify`), a check of every feature of every crate on its own, a check on the oldest supported
-# Rust, then the Postgres suite (on tokio and on smol) against a service container, the Turso suites
+# Rust, then the Postgres suite (on tokio and on smol) and the MySQL suite (8.4 and 9.7) against service containers, the Turso suites
 # (embedded, and a sync server downloaded and checksum-verified), and the libSQL suite against the
 # `libsql` service of `compose.yaml`. SQLite and Turso's embedded tests also run in the gate job. The toolchain and both caches (downloaded crates
 # and kache's compiler cache) come from `.github/actions/setup-sdk-rust`.
@@ -198,6 +198,59 @@ jobs:
       # `--all-features` turns on both runtimes, so the conformance suite runs on tokio and on smol.
       - name: Run the Postgres and CLI suites, ignored tests included
         run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored
+
+  mysql:
+    name: MySQL integration (${{ matrix.mysql }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The supported window: the 8.4 LTS and the current innovation release (M8).
+        mysql: ["8.4", "9.7"]
+    services:
+      mysql:
+        image: mysql:${{ matrix.mysql }}
+        # Throwaway credentials for the service container only. The suite creates and drops a
+        # database per case, so it connects as root.
+        env:
+          MYSQL_ROOT_PASSWORD: kiseri
+          MYSQL_DATABASE: kiseri_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -pkiseri --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      # Only for the test that the driver refuses a MariaDB server (v0.3.0 reads the server's version at
+      # connect and refuses it, with an error that names v0.4.0).
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: kiseri
+          MARIADB_DATABASE: kiseri_test
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      MYSQL_URL: mysql://root:kiseri@127.0.0.1:3306/kiseri_test
+      MARIADB_URL: mariadb://root:kiseri@127.0.0.1:3307/kiseri_test
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Run the MySQL suites, ignored tests included
+        run: cargo test -p kiseri-mysql --all-features --locked -- --include-ignored
 
   # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
   turso:

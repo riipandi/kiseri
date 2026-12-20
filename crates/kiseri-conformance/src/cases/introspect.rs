@@ -20,7 +20,7 @@ fn shape(table: &TableMetadata) -> Vec<(&str, bool, bool, bool)> {
 pub async fn introspection_lists_tables_views_and_columns(f: &Fixture) {
     f.db.schema()
         .create_table("broom")
-        .add_column_with("name", "text", |col| col.not_null().default_to("Nimbus 2000"))
+        .add_column_with("name", f.profile.text_type, |col| col.not_null().default_to("Nimbus 2000"))
         .add_column("price", "integer")
         .execute()
         .await
@@ -45,7 +45,13 @@ pub async fn introspection_lists_tables_views_and_columns(f: &Fixture) {
         shape(by_name("broom")),
         [("name", false, false, true), ("price", true, false, false)]
     );
-    assert_eq!(shape(by_name("broom_names")), [("name", true, false, false)]);
+    // A view reads as nullable with no default, except where the database keeps the table's shape.
+    let view = if f.profile.view_columns_keep_shape {
+        [("name", false, false, true)]
+    } else {
+        [("name", true, false, false)]
+    };
+    assert_eq!(shape(by_name("broom_names")), view);
     assert_eq!(
         shape(by_name("house"))[1..],
         [("name", false, false, false), ("founder", true, false, false)]
@@ -68,7 +74,7 @@ pub async fn introspection_lists_tables_views_and_columns(f: &Fixture) {
 pub async fn the_migration_table_is_left_out_unless_asked(f: &Fixture) {
     f.db.schema()
         .create_table("kiseri_migration")
-        .add_column_with("name", "text", |col| col.primary_key())
+        .add_column_with("name", f.profile.text_type, |col| col.primary_key())
         .execute()
         .await
         .unwrap();
@@ -90,7 +96,7 @@ pub async fn a_renamed_migration_table_is_left_out_instead(f: &Fixture) {
     for name in ["kiseri_migration", "schema_history"] {
         f.db.schema()
             .create_table(name)
-            .add_column_with("name", "text", |col| col.primary_key())
+            .add_column_with("name", f.profile.text_type, |col| col.primary_key())
             .execute()
             .await
             .unwrap();

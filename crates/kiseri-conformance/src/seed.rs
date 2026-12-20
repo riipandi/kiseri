@@ -104,3 +104,59 @@ pub const POSTGRES: &[&str] = &[
     "select setval(pg_get_serial_sequence('wizard', 'id'), 6)",
     "select setval(pg_get_serial_sequence('spell', 'id'), 3)",
 ];
+
+/// MySQL: the same tables in the connection's current database. Keys and unique columns are
+/// `varchar`, because MySQL cannot index a `text` column without a length, and each table declares
+/// its foreign key as a table constraint because MySQL ignores an inline `references`.
+pub const MYSQL: &[&str] = &[
+    "create table house (
+        id int not null auto_increment primary key,
+        name varchar(100) not null unique,
+        founder varchar(100)
+    )",
+    "create table wizard (
+        id int not null auto_increment primary key,
+        first_name varchar(100) not null,
+        last_name varchar(100) not null,
+        house_id int,
+        year int,
+        constraint wizard_house_id_fk foreign key (house_id) references house (id),
+        check (year > 0),
+        unique (first_name, last_name)
+    )",
+    "create table spell (
+        id int not null auto_increment primary key,
+        name varchar(100) not null unique,
+        incantation text
+    )",
+    "create table artifact (
+        id int not null auto_increment primary key,
+        label varchar(255),
+        count bigint,
+        weight double,
+        flag boolean,
+        payload blob,
+        doc json,
+        uid char(36),
+        day date,
+        at_time time(6),
+        moment datetime(6),
+        instant timestamp(6) null
+    )",
+    "insert into house (id, name, founder) values
+        (1, 'Gryffindor', 'Godric Gryffindor'),
+        (2, 'Slytherin', 'Salazar Slytherin'),
+        (3, 'Hufflepuff', 'Helga Hufflepuff'),
+        (4, 'Ravenclaw', 'Rowena Ravenclaw')",
+    "insert into wizard (id, first_name, last_name, house_id, year) values
+        (1, 'Harry', 'Potter', 1, 5),
+        (2, 'Hermione', 'Granger', 1, 5),
+        (3, 'Draco', 'Malfoy', 2, 5),
+        (4, 'Luna', 'Lovegood', 4, 4),
+        (5, 'Cedric', 'Diggory', 3, 6),
+        (6, 'Albus', 'Dumbledore', 1, null)",
+    "insert into spell (id, name, incantation) values
+        (1, 'Patronus Charm', 'Expecto Patronum'),
+        (2, 'Disarming Charm', 'Expelliarmus'),
+        (3, 'Killing Curse', null)",
+];

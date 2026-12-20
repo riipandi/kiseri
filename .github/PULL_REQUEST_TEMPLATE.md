@@ -35,6 +35,7 @@ For a bug fix, the test that failed before the change and passes after it.
 
 - [ ] `just verify` (format, clippy, tests, docs, licenses)
 - [ ] `just test-pg` (Postgres integration, needs `DATABASE_URL`)
+- [ ] `just test-mysql` (MySQL integration, needs `MYSQL_URL`)
 - [ ] Checked by hand:
 
 ## Breaking changes and migration

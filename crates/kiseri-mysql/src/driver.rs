@@ -426,6 +426,34 @@ async fn run_stream(mut held: Held, job: Job, chunk_size: usize, chunks: Chunks)
     }
 }
 
+/// The task of a stream that was dropped before its end, which the statement after it awaits. If
+/// that statement's own task is dropped first, this one is aborted, which closes its connection
+/// instead of returning it in the middle of an answer.
+struct Abandoned(JoinHandle<Finished>);
+
+impl Drop for Abandoned {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Like `run_stream`, for a connection that a dropped stream still holds: it takes the connection
+/// back from that stream's task, which reads the rest of its answer.
+async fn run_stream_after(mut prior: Abandoned, job: Job, chunk_size: usize, chunks: Chunks) -> Finished {
+    match (&mut prior.0).await {
+        Ok(Finished {
+            client: Some(client), ..
+        }) => run_stream(Held::new(client), job, chunk_size, chunks).await,
+        _ => {
+            let _ = chunks.send(Err(connection_gone())).await;
+            Finished {
+                client: None,
+                outcome: Ok(QueryResult::default()),
+            }
+        }
+    }
+}
+
 async fn stream_rows(
     conn: &mut Conn,
     job: Job,
@@ -504,11 +532,29 @@ impl MysqlConnection {
     /// Runs `job` on a task that owns the connection, and waits for its answer. If this future is
     /// dropped, the task keeps running and `flight` keeps its handle for the cleanup.
     async fn run_job(&mut self, job: Job) -> Result<QueryResult> {
+        self.settle_flight().await;
         let client = self.client.take().ok_or_else(connection_gone)?;
         let task = self.backends.spawn(run(Held::new(client), job));
         let joined = self.flight.insert(task).await;
         self.flight = None;
         self.accept(joined)
+    }
+
+    /// Waits for the task of a stream that was dropped or abandoned before its end, and takes the
+    /// connection back from it, so the next statement can use it. The task reads the rest of its
+    /// answer (its consumer is gone), so the wait is as long as that read, or as the statement if it
+    /// had not returned a row yet; a caller that cannot wait hands the connection to `abort_query`.
+    async fn settle_flight(&mut self) {
+        if self.client.is_some() {
+            return;
+        }
+        if let Some(flight) = self.flight.as_mut() {
+            let joined = flight.await;
+            self.flight = None;
+            if let Ok(finished) = joined {
+                self.client = finished.client;
+            }
+        }
     }
 
     /// Takes the connection back from a finished task.
@@ -648,13 +694,18 @@ impl DatabaseConnection for MysqlConnection {
             Ok(job) => job,
             Err(error) => return Box::pin(Failed(Some(error))),
         };
-        let Some(client) = self.client.take() else {
-            return Box::pin(Failed(Some(connection_gone())));
-        };
         let (sender, receiver) = mpsc::channel(1);
-        let task = self
-            .backends
-            .spawn(run_stream(Held::new(client), job, chunk_size.max(1), sender));
+        let chunk_size = chunk_size.max(1);
+        let task = match (self.client.take(), self.flight.take()) {
+            (Some(client), _) => self
+                .backends
+                .spawn(run_stream(Held::new(client), job, chunk_size, sender)),
+            // The stream before this one was dropped: the new task waits for it to end first.
+            (None, Some(prior)) => self
+                .backends
+                .spawn(run_stream_after(Abandoned(prior), job, chunk_size, sender)),
+            (None, None) => return Box::pin(Failed(Some(connection_gone()))),
+        };
         self.flight = Some(task);
         Box::pin(RowStream {
             connection: self,

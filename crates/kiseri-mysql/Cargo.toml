@@ -27,6 +27,8 @@ serde_json = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, features = ["rt", "time", "sync"] }
 
 [dev-dependencies]
+# The shared behavior suite, run by `tests/conformance.rs`.
+kiseri-conformance.workspace = true
 # The scripted driver of the unit tests names `Stream` in a signature.
 futures-core.workspace = true
 # `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.

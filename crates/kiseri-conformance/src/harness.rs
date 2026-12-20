@@ -58,6 +58,64 @@ pub struct Profile {
     /// Like `endless_number`, but it returns after a moment (more than 1,000,000), so a statement
     /// holding it runs on after its future is dropped and then finishes.
     pub slow_number: &'static str,
+    /// `returning` runs on an `insert`. MySQL refuses it; without it the case asserts that the
+    /// compiler refuses (`Error::UnsupportedClause`) and reads the row back with a select.
+    pub returning_insert: bool,
+    /// `returning` runs on an `update`, as `returning_insert` says for an `insert`.
+    pub returning_update: bool,
+    /// `returning` runs on a `delete`, as `returning_insert` says for an `insert`.
+    pub returning_delete: bool,
+    /// `on conflict` runs. MySQL has `ignore` and `on duplicate key update` instead, and the case
+    /// runs those and asserts that the compiler refuses `on conflict`.
+    pub on_conflict: bool,
+    /// An `update` takes a `from` table and joins. Without it the compiler refuses.
+    pub update_from: bool,
+    /// A `with` clause goes before an `insert`. Without it the compiler refuses.
+    pub with_before_insert: bool,
+    /// `with .. as materialized` and `as not materialized` run. Without it the compiler refuses.
+    pub materialized_ctes: bool,
+    /// An aggregate takes `filter (where ..)`. Without it the compiler refuses.
+    pub aggregate_filter: bool,
+    /// `create index if not exists` and `drop index if exists` run. Without it the compiler refuses
+    /// both.
+    pub index_if_exists: bool,
+    /// `drop index` names its table (`drop index name on table`), as MySQL requires; the other
+    /// databases name the index only.
+    pub drop_index_on_table: bool,
+    /// A `create index` takes a `where` (a partial index). Without it the compiler refuses.
+    pub partial_indexes: bool,
+    /// An inline `references` on a column is enforced. MySQL parses and ignores it, so the case
+    /// declares the foreign key as a table constraint there.
+    pub inline_references: bool,
+    /// DDL runs inside a transaction and rolls back with it (SQLite, Postgres). Without it a
+    /// statement commits as it runs (MySQL), so a migration that fails half-way leaves its earlier
+    /// statements behind and a `rollback` does not undo a `create table`.
+    pub transactional_ddl: bool,
+    /// `InsertResult::insert_id` of a multi-row `insert` is the id of its first row (MySQL's OK
+    /// packet). Without it, it is the id of the last row (SQLite).
+    pub first_insert_id: bool,
+    /// The column type a case uses for text that carries a default, a unique constraint, or a key:
+    /// `text` where the database allows it, a `varchar` where it does not (MySQL can neither
+    /// index nor give a literal default to a `text` column). Dialect text, not a behavior
+    /// difference.
+    pub text_type: &'static str,
+    /// The type name `cast(.. as ..)` takes for a 64-bit integer: `bigint`, or `signed` where the
+    /// database has no `bigint` cast target (MySQL). Dialect text. A `sum` is a decimal on MySQL,
+    /// and the cases cast it to read it as a number.
+    pub cast_integer: &'static str,
+    /// The type name `cast(.. as ..)` takes for a double: `double precision`, or `double`.
+    /// Dialect text.
+    pub cast_float: &'static str,
+    /// A UUID column has no type of its own and holds the hyphenated text (MySQL's `char(36)`), so
+    /// the value comes back as text and `FromValue` parses it. Without it the column is a UUID type
+    /// (`native_value_types`) or a 16-byte blob.
+    pub uuid_as_text: bool,
+    /// The columns of a view report the nullability and default of the table columns they read
+    /// (MySQL). Without it they are nullable and have no default.
+    pub view_columns_keep_shape: bool,
+    /// `DatabaseError::table` names the table of a not-null violation. MySQL's error carries the
+    /// column only.
+    pub not_null_names_table: bool,
 }
 
 /// A database made for one case: a `Kiseri` over the seed, and the driver's [`Profile`].

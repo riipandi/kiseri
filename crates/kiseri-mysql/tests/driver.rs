@@ -479,6 +479,59 @@ async fn a_stream_reads_chunks_and_gives_the_connection_back() {
     );
 }
 
+/// A connection that kept a dropped stream's task serves the next stream and the next statement:
+/// each waits for the rest of the earlier answer to be read, instead of finding the connection
+/// gone.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs MYSQL_URL"]
+async fn a_connection_whose_stream_was_dropped_serves_the_next_statement() {
+    use kiseri::driver::Driver;
+
+    let db = kiseri(1).await;
+    let _table = Table::new(&db, "smoke_dropped", "create table smoke_dropped (id int primary key)").await;
+    let rows: Vec<Vec<(&str, Value)>> = (1..=500).map(|id| vec![("id", Value::I64(id))]).collect();
+    db.insert_into("smoke_dropped").values(rows).execute().await.unwrap();
+    let query = db
+        .select_from("smoke_dropped")
+        .select("id")
+        .order_by("id")
+        .compile()
+        .unwrap();
+
+    let driver = MysqlDriver::builder(&url()).max_size(1).build().unwrap();
+    let mut connection = driver.acquire_connection().await.unwrap();
+    for _ in 0..2 {
+        let mut stream = connection.stream_query(&query, 10);
+        assert_eq!(
+            poll_fn(|cx| stream.as_mut().poll_next(cx))
+                .await
+                .unwrap()
+                .unwrap()
+                .rows
+                .len(),
+            10
+        );
+    }
+    // The second stream waited for the first one's task, and was dropped in its turn.
+    assert_eq!(connection.execute_query(&query).await.unwrap().rows.len(), 500);
+    let mut stream = connection.stream_query(&query, 10);
+    assert_eq!(
+        poll_fn(|cx| stream.as_mut().poll_next(cx))
+            .await
+            .unwrap()
+            .unwrap()
+            .rows
+            .len(),
+        10
+    );
+    drop(stream);
+    let mut stream = connection.stream_query(&query, 1000);
+    let chunk = poll_fn(|cx| stream.as_mut().poll_next(cx)).await.unwrap().unwrap();
+    assert_eq!(chunk.rows.len(), 500);
+    drop(stream);
+    driver.release_connection(connection).await.unwrap();
+}
+
 /// The threads of this test's sleeping statements, as the server lists them.
 async fn sleepers(conn: &mut mysql_async::Conn, marker: &str) -> usize {
     let found: Vec<u64> = conn
