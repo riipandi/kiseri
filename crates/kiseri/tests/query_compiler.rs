@@ -143,7 +143,9 @@ fn insert(into: &str, columns: &[&str], values: Option<ValuesNode>, default_valu
         values,
         expression: None,
         on_conflict: None,
+        on_duplicate_key: None,
         or_action: None,
+        ignore: false,
         replace: false,
         returning: None,
         default_values,
@@ -352,6 +354,8 @@ fn hostile_alias_and_column_update_names_are_escaped() {
             value: val("Harry"),
         }],
         returning: None,
+        order_by: None,
+        limit: None,
     };
     let quoted = r#""a"" or ""1""=""1""#;
     check(
@@ -656,6 +660,8 @@ fn update_with_where_and_returning() {
             },
         ],
         returning: returning("id"),
+        order_by: None,
+        limit: None,
     };
     check(
         &RootNode::Update(Box::new(node)),
@@ -680,6 +686,8 @@ fn delete_with_where_and_returning() {
                 selection: SelectionNodeChild::SelectAll(SelectAllNode),
             }],
         }),
+        order_by: None,
+        limit: None,
     };
     check(
         &RootNode::Delete(Box::new(node)),
@@ -812,6 +820,8 @@ fn update_without_column_updates_is_an_error() {
         where_: None,
         updates: vec![],
         returning: None,
+        order_by: None,
+        limit: None,
     };
     let root = RootNode::Update(Box::new(node));
     for compiler in [&PostgresQueryCompiler as &dyn QueryCompiler, &SqliteQueryCompiler] {
@@ -917,6 +927,8 @@ fn a_dialect_refuses_a_clause_through_the_check_hook() {
             joins: vec![],
             where_: None,
             returning: None,
+            order_by: None,
+            limit: None,
         }))
     };
     let using = || {

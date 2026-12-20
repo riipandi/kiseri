@@ -176,6 +176,13 @@ pub(crate) fn test_sql_mysql(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, m
     check("mysql", build(&mysql_db()), mysql);
 }
 
+/// For a case only MySQL runs: Postgres and SQLite refuse `clause`.
+pub(crate) fn test_sql_mysql_only(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, clause: Clause, mysql: Expected) {
+    test_sql_postgres_error(&build, refused(clause));
+    test_sql_sqlite_error(&build, refused(clause));
+    test_sql_mysql(&build, mysql);
+}
+
 /// For a case that MySQL refuses.
 pub(crate) fn test_sql_mysql_error(
     build: impl Fn(&Kiseri) -> Result<CompiledQuery>,

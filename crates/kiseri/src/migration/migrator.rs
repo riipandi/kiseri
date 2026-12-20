@@ -638,7 +638,9 @@ impl Migrator {
                     }),
                     expression: None,
                     on_conflict: None,
+                    on_duplicate_key: None,
                     or_action: None,
+                    ignore: false,
                     replace: false,
                     returning: None,
                     default_values: false,
@@ -655,6 +657,8 @@ impl Migrator {
                     where_: parse_value_comparison("name", "=", migration.name())?,
                 }),
                 returning: None,
+                order_by: None,
+                limit: None,
             })),
         };
         execute_node(creator, root).await.map(drop)

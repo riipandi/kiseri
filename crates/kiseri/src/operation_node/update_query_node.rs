@@ -1,6 +1,8 @@
 //! Mirrors Kysely's `operation-node/update-query-node.ts`.
 
-use super::{ColumnUpdateNode, ExpressionNode, FromNode, JoinNode, ReturningNode, WhereNode, WithNode};
+use super::{
+    ColumnUpdateNode, ExpressionNode, FromNode, JoinNode, LimitNode, OrderByNode, ReturningNode, WhereNode, WithNode,
+};
 
 /// An `update` query.
 ///
@@ -21,4 +23,12 @@ pub struct UpdateQueryNode {
     pub updates: Vec<ColumnUpdateNode>,
     /// The `returning` clause.
     pub returning: Option<ReturningNode>,
+    /// The `order by` clause, which follows `returning`.
+    ///
+    /// Since v0.3.0.
+    pub order_by: Option<OrderByNode>,
+    /// The `limit` clause.
+    ///
+    /// Since v0.3.0.
+    pub limit: Option<LimitNode>,
 }

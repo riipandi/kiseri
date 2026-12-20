@@ -1,4 +1,4 @@
-//! Kysely's `insert.test.ts`, for SQLite and Postgres: `ported 14 / skipped 9 of 23`.
+//! Kysely's `insert.test.ts`, for SQLite, Postgres, and MySQL: `ported 16 / skipped 7 of 23`.
 //!
 //! A TypeScript `undefined` value has no Rust form: the key is left out of the row, which is the
 //! same insert. A row that leaves out a column another row names writes `default` on Postgres
@@ -11,9 +11,6 @@
 //! - `values` tables: "should insert the result of a values expression"
 //! - `undefined` values, which a Rust row cannot hold: "undefined values should be ignored" (the
 //!   same call as "should insert one row")
-//! - `ignore` and `on_duplicate_key_update`, which only MySQL has: "should insert one row and
-//!   ignore conflicts using insert ignore", "should update instead of insert on conflict when
-//!   using onDuplicateKeyUpdate"
 //! - `modify_end`: "modifyEnd should add arbitrary SQL to the end of the query"
 //! - `top`, which only MSSQL has (no SQLite or Postgres expectation): "should insert top",
 //!   "should insert top percent"
@@ -22,8 +19,8 @@
 mod common;
 
 use common::{
-    expected, refused, test_error, test_sql, test_sql_mysql, test_sql_mysql_error, test_sql_postgres, test_sql_sqlite,
-    test_sql_sqlite_error, test_sql_without_mysql,
+    expected, refused, test_error, test_sql, test_sql_mysql, test_sql_mysql_error, test_sql_mysql_only,
+    test_sql_postgres, test_sql_sqlite, test_sql_sqlite_error, test_sql_without_mysql,
 };
 use kiseri::Error;
 use kiseri::query_compiler::Clause;
@@ -590,5 +587,71 @@ fn an_on_conflict_input_error_is_returned_first() {
                 .compile()
         },
         |error| matches!(error, Error::InvalidReference { reference } if reference == "a.b.c.d"),
+    );
+}
+
+#[test]
+fn should_insert_one_row_and_ignore_conflicts_using_insert_ignore() {
+    test_sql_mysql_only(
+        |db| {
+            db.insert_into("wizard")
+                .ignore()
+                .values([
+                    ("first_name", "Neville".into()),
+                    ("last_name", "Longbottom".into()),
+                    ("house_id", 3.into()),
+                ])
+                .compile()
+        },
+        Clause::InsertIgnore,
+        expected(
+            "insert ignore into `wizard` (`first_name`, `last_name`, `house_id`) values (?, ?, ?)",
+            params!["Neville", "Longbottom", 3],
+        ),
+    );
+}
+
+#[test]
+fn should_update_instead_of_insert_on_conflict_when_using_on_duplicate_key_update() {
+    test_sql_mysql_only(
+        |db| {
+            db.insert_into("wizard")
+                .values([
+                    ("first_name", "Neville".into()),
+                    ("last_name", "Longbottom".into()),
+                    ("house_id", 3.into()),
+                ])
+                .on_duplicate_key_update("house_id", 4)
+                .compile()
+        },
+        Clause::OnDuplicateKeyUpdate,
+        expected(
+            concat!(
+                "insert into `wizard` (`first_name`, `last_name`, `house_id`) values (?, ?, ?) ",
+                "on duplicate key update `house_id` = ?",
+            ),
+            params!["Neville", "Longbottom", 3, 4],
+        ),
+    );
+}
+
+#[test]
+fn on_duplicate_key_update_takes_several_assignments_and_an_expression() {
+    test_sql_mysql_only(
+        |db| {
+            db.insert_into("house")
+                .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+                .on_duplicate_key_update("founder", "Godric")
+                .on_duplicate_key_update_expr("name", |eb| eb.ref_("founder"))
+                .compile()
+        },
+        Clause::OnDuplicateKeyUpdate,
+        expected(
+            concat!(
+                "insert into `house` (`name`, `founder`) values (?, ?) ",
+                "on duplicate key update `founder` = ?, `name` = `founder`",
+            ),
+            params!["Gryffindor", "Godric Gryffindor", "Godric"],
+        ),
     );
 }

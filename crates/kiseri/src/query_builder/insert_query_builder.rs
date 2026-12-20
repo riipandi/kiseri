@@ -2,11 +2,13 @@
 
 use super::{InsertResult, OnConflictBuilder, QueryContext, execute_methods, keep, returning_methods};
 use crate::IntoWriteTable;
-use crate::operation_node::{InsertQueryNode, OrAction, OrActionNode, RootNode, WithNode};
+use crate::operation_node::{InsertQueryNode, OnDuplicateKeyNode, OrAction, OrActionNode, RootNode, WithNode};
 use crate::parser::insert_values_parser::{IntoRows, parse_insert_expression};
-use crate::parser::reference_parser::{IntoNames, parse_column_name};
+use crate::parser::reference_parser::{IntoNames, IntoReference, parse_column_name};
+use crate::parser::update_set_parser::{parse_expression_update, parse_update};
 use crate::query_id::QueryId;
-use crate::{CompiledQuery, Error, Expression, Result};
+use crate::table::OperandFor;
+use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Result};
 
 /// Builds an `insert` query.
 ///
@@ -52,7 +54,9 @@ impl InsertQueryBuilder {
                 values: None,
                 expression: None,
                 on_conflict: None,
+                on_duplicate_key: None,
                 or_action: None,
+                ignore: false,
                 replace: false,
                 returning: None,
                 default_values: false,
@@ -214,6 +218,85 @@ impl InsertQueryBuilder {
     /// Since v0.1.0.
     pub fn or_rollback(self) -> Self {
         self.or_action(OrAction::Rollback)
+    }
+
+    /// Makes the query `insert ignore into` (MySQL and MariaDB): a row that would break a unique
+    /// key or a primary key is skipped, and the statement reports no error for it. SQLite spells
+    /// this [`or_ignore`](Self::or_ignore), and Postgres uses `on conflict do nothing`, so
+    /// `compile()` fails on both with [`Error::UnsupportedClause`].
+    ///
+    /// ```
+    /// use kiseri::{Clause, Error, Kiseri};
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let error = db
+    ///     .insert_into("spell")
+    ///     .ignore()
+    ///     .values([("name", "Lumos".into())])
+    ///     .compile()
+    ///     .unwrap_err();
+    /// assert!(matches!(error, Error::UnsupportedClause { clause, .. } if clause == Clause::InsertIgnore.name()));
+    /// ```
+    ///
+    /// Since v0.3.0.
+    pub fn ignore(mut self) -> Self {
+        self.node.ignore = true;
+        self
+    }
+
+    /// Adds the assignment `column = value` to `on duplicate key update` (MySQL and MariaDB): when
+    /// a row breaks a unique key or a primary key, the row that exists is updated in place of the
+    /// insert. `value` is read as in [`UpdateQueryBuilder::set`](super::UpdateQueryBuilder::set).
+    /// A call after the first adds another assignment. Postgres and SQLite use
+    /// [`on_conflict`](Self::on_conflict), so `compile()` fails on both with
+    /// [`Error::UnsupportedClause`].
+    ///
+    /// ```
+    /// use kiseri::{Clause, Error, Kiseri};
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let error = db
+    ///     .insert_into("spell")
+    ///     .values([("name", "Lumos".into())])
+    ///     .on_duplicate_key_update("incantation", "Lumos Maxima")
+    ///     .compile()
+    ///     .unwrap_err();
+    /// assert!(matches!(error, Error::UnsupportedClause { clause, .. } if clause == Clause::OnDuplicateKeyUpdate.name()));
+    /// ```
+    ///
+    /// Since v0.3.0.
+    pub fn on_duplicate_key_update<C: IntoReference>(mut self, column: C, value: impl OperandFor<C::Operand>) -> Self {
+        if let Some(update) = keep(&mut self.error, parse_update(column, value)) {
+            self.push_duplicate_key_update(update);
+        }
+        self
+    }
+
+    /// Adds the assignment `column = <expression>` to `on duplicate key update`, with the
+    /// expression built by the closure, as [`set_expr`](super::UpdateQueryBuilder::set_expr)
+    /// takes it. See [`on_duplicate_key_update`](Self::on_duplicate_key_update).
+    ///
+    /// Since v0.3.0.
+    pub fn on_duplicate_key_update_expr(
+        mut self,
+        column: impl IntoReference,
+        build: impl FnOnce(&ExpressionBuilder) -> Expression,
+    ) -> Self {
+        let value = build(&ExpressionBuilder::new(self.context.clone()));
+        if let Some(update) = keep(&mut self.error, parse_expression_update(column, value)) {
+            self.push_duplicate_key_update(update);
+        }
+        self
+    }
+
+    fn push_duplicate_key_update(&mut self, update: crate::operation_node::ColumnUpdateNode) {
+        self.node
+            .on_duplicate_key
+            .get_or_insert_with(|| OnDuplicateKeyNode { updates: Vec::new() })
+            .updates
+            .push(update);
     }
 
     fn or_action(mut self, action: OrAction) -> Self {

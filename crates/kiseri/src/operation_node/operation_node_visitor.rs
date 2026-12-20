@@ -1,20 +1,20 @@
 //! Mirrors Kysely's `operation-node/operation-node-visitor.ts`.
 
 use super::{
-    AddColumnNode, AddConstraintNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
+    AddColumnNode, AddConstraintNode, AddIndexNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
     AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
     CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, CommonTableExpressionNameNode,
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
     HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
-    JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, OffsetNode,
-    OnConflictNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
-    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
-    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
-    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
-    SetOperationNode, TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode,
-    ValueNode, ValuesItemNode, ValuesNode, WhenNode, WhereNode, WithNode,
+    JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, ModifyColumnNode,
+    OffsetNode, OnConflictNode, OnDuplicateKeyNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode,
+    OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode,
+    RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode,
+    RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode,
+    SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode,
+    UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode, WhereNode, WithNode,
 };
 
 /// Walks an operation-node tree by reference.
@@ -138,6 +138,9 @@ pub trait OperationNodeVisitor {
         if let Some(n) = &node.on_conflict {
             self.visit_on_conflict(n);
         }
+        if let Some(n) = &node.on_duplicate_key {
+            self.visit_on_duplicate_key(n);
+        }
         if let Some(n) = &node.returning {
             self.visit_returning(n);
         }
@@ -204,6 +207,12 @@ pub trait OperationNodeVisitor {
         if let Some(n) = &node.returning {
             self.visit_returning(n);
         }
+        if let Some(n) = &node.order_by {
+            self.visit_order_by(n);
+        }
+        if let Some(n) = &node.limit {
+            self.visit_limit(n);
+        }
     }
 
     /// Visits the children of the `DeleteQueryNode`.
@@ -223,6 +232,12 @@ pub trait OperationNodeVisitor {
         }
         if let Some(n) = &node.returning {
             self.visit_returning(n);
+        }
+        if let Some(n) = &node.order_by {
+            self.visit_order_by(n);
+        }
+        if let Some(n) = &node.limit {
+            self.visit_limit(n);
         }
     }
 
@@ -466,6 +481,13 @@ pub trait OperationNodeVisitor {
     /// Visits the children of the `SetOperationNode`.
     fn visit_set_operation(&mut self, node: &SetOperationNode) {
         self.visit_expression(&node.expression);
+    }
+
+    /// Visits the children of the `OnDuplicateKeyNode`.
+    fn visit_on_duplicate_key(&mut self, node: &OnDuplicateKeyNode) {
+        for n in &node.updates {
+            self.visit_column_update(n);
+        }
     }
 
     /// Visits the children of the `OnConflictNode`.
@@ -769,6 +791,7 @@ pub trait OperationNodeVisitor {
                 AlterTableColumnAlterationNode::DropColumn(n) => self.visit_drop_column(n),
                 AlterTableColumnAlterationNode::RenameColumn(n) => self.visit_rename_column(n),
                 AlterTableColumnAlterationNode::AlterColumn(n) => self.visit_alter_column(n),
+                AlterTableColumnAlterationNode::ModifyColumn(n) => self.visit_modify_column(n),
             }
         }
         if let Some(n) = &node.add_constraint {
@@ -779,6 +802,25 @@ pub trait OperationNodeVisitor {
         }
         if let Some(n) = &node.rename_constraint {
             self.visit_rename_constraint(n);
+        }
+        if let Some(n) = &node.add_index {
+            self.visit_add_index(n);
+        }
+    }
+
+    /// Visits the children of the `ModifyColumnNode`.
+    fn visit_modify_column(&mut self, node: &ModifyColumnNode) {
+        self.visit_column_definition(&node.column);
+    }
+
+    /// Visits the children of the `AddIndexNode`.
+    fn visit_add_index(&mut self, node: &AddIndexNode) {
+        self.visit_identifier(&node.name);
+        for n in &node.columns {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.using {
+            self.visit_raw(n);
         }
     }
 

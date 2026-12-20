@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `operation-node/delete-query-node.ts`.
 
-use super::{FromNode, JoinNode, ReturningNode, UsingNode, WhereNode, WithNode};
+use super::{FromNode, JoinNode, LimitNode, OrderByNode, ReturningNode, UsingNode, WhereNode, WithNode};
 
 /// A `delete` query.
 ///
@@ -19,4 +19,12 @@ pub struct DeleteQueryNode {
     pub where_: Option<WhereNode>,
     /// The `returning` clause.
     pub returning: Option<ReturningNode>,
+    /// The `order by` clause, which follows `returning`.
+    ///
+    /// Since v0.3.0.
+    pub order_by: Option<OrderByNode>,
+    /// The `limit` clause.
+    ///
+    /// Since v0.3.0.
+    pub limit: Option<LimitNode>,
 }

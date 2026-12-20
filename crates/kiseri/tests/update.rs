@@ -1,4 +1,4 @@
-//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 9 / skipped 16 of 25`.
+//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 10 / skipped 15 of 25`.
 //!
 //! `set({ a, b })` with several columns is one `set` call per column here, and `set((eb) => ...)`
 //! is `set_expr(column, |eb| ...)`, so the call differs and the SQL is the same. Kysely runs
@@ -12,8 +12,8 @@
 //!   undefined values" (the same call as "should update one row")
 //! - `returning_all` for one table: "should update some rows and return joined rows when
 //!   `returningAll` is used"
-//! - `order_by` and `limit` on an update: "should order and limit the amount of updated rows and
-//!   return", "should order and limit the amount of updated rows"
+//! - `order_by` and `limit` on an update with `returning`, which MySQL refuses and Kysely runs on
+//!   MariaDB only: "should order and limit the amount of updated rows and return"
 //! - a list of tables in `update_table`, and many-column `set(object)` on a joined table:
 //!   "should update joined table using set(column, value) function", "should update joined
 //!   aliased table using set(column, value) function and", "should join expressions", "should
@@ -33,7 +33,9 @@ use kiseri::sql;
 
 use kiseri::Error;
 
-use common::{expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_without_mysql};
+use common::{
+    expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_mysql_only, test_sql_without_mysql,
+};
 use kiseri::query_compiler::Clause;
 
 #[test]
@@ -306,5 +308,48 @@ fn a_join_without_from_does_not_compile() {
                 .compile()
         },
         |error| matches!(error, Error::InvalidJoin { message } if message.contains("`from`")),
+    );
+}
+
+#[test]
+fn should_order_and_limit_the_amount_of_updated_rows() {
+    test_sql_mysql_only(
+        |db| {
+            db.update_table("wizard")
+                .set("first_name", "Neville")
+                .order_by("first_name")
+                .limit(2)
+                .compile()
+        },
+        Clause::UpdateOrderByLimit,
+        expected(
+            "update `wizard` set `first_name` = ? order by `first_name` limit ?",
+            params!["Neville", 2],
+        ),
+    );
+}
+
+#[test]
+fn an_update_takes_a_limit_alone_and_orders_by_several_columns() {
+    test_sql_mysql_only(
+        |db| {
+            db.update_table("wizard")
+                .set("year", 2)
+                .and_where("house_id", "=", 1)
+                .order_by("last_name")
+                .order_by(("first_name", "desc"))
+                .limit(3)
+                .compile()
+        },
+        Clause::UpdateOrderByLimit,
+        expected(
+            "update `wizard` set `year` = ? where `house_id` = ? order by `last_name`, `first_name` desc limit ?",
+            params![2, 1, 3],
+        ),
+    );
+    test_sql_mysql_only(
+        |db| db.update_table("wizard").set("year", 2).limit(1).compile(),
+        Clause::UpdateOrderByLimit,
+        expected("update `wizard` set `year` = ? limit ?", params![2, 1]),
     );
 }

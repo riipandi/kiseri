@@ -1,20 +1,20 @@
 //! Mirrors Kysely's `operation-node/operation-node-transformer.ts`.
 
 use super::{
-    AddColumnNode, AddConstraintNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
+    AddColumnNode, AddConstraintNode, AddIndexNode, AggregateFunctionNode, AliasNode, AlterColumnNode,
     AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
     CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, CommonTableExpressionNameNode,
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
     DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
     HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
-    JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, OffsetNode,
-    OnConflictNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode, OverNode, ParensNode,
-    PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode, RawNode, ReferenceColumn,
-    ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode, RootNode,
-    SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild,
-    SetOperationNode, TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode, UsingNode, ValueListNode,
-    ValueNode, ValuesItemNode, ValuesNode, WhenNode, WhereNode, WithNode,
+    JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, ModifyColumnNode,
+    OffsetNode, OnConflictNode, OnDuplicateKeyNode, OnNode, Op, OperatorNode, OrNode, OrderByItemNode, OrderByNode,
+    OverNode, ParensNode, PartitionByItemNode, PartitionByNode, PrimaryKeyConstraintNode, PrimitiveValueListNode,
+    RawNode, ReferenceColumn, ReferenceNode, ReferencesNode, RenameColumnNode, RenameConstraintNode, ReturningNode,
+    RootNode, SchemableIdentifierNode, SelectAllNode, SelectModifierNode, SelectQueryNode, SelectionNode,
+    SelectionNodeChild, SetOperationNode, TableNode, UnaryOperationNode, UniqueConstraintNode, UpdateQueryNode,
+    UsingNode, ValueListNode, ValueNode, ValuesItemNode, ValuesNode, WhenNode, WhereNode, WithNode,
 };
 
 /// Rewrites an operation-node tree.
@@ -684,6 +684,7 @@ pub trait OperationNodeTransformer {
             not_null: node.not_null,
             nulls_not_distinct: node.nulls_not_distinct,
             if_not_exists: node.if_not_exists,
+            unsigned: node.unsigned,
         }
     }
 
@@ -806,11 +807,43 @@ pub trait OperationNodeTransformer {
                     AlterTableColumnAlterationNode::AlterColumn(n) => {
                         AlterTableColumnAlterationNode::AlterColumn(self.transform_alter_column(n))
                     }
+                    AlterTableColumnAlterationNode::ModifyColumn(n) => {
+                        AlterTableColumnAlterationNode::ModifyColumn(Box::new(self.transform_modify_column(*n)))
+                    }
                 })
                 .collect(),
             add_constraint: node.add_constraint.map(|n| self.transform_add_constraint(n)),
             drop_constraint: node.drop_constraint.map(|n| self.transform_drop_constraint(n)),
             rename_constraint: node.rename_constraint.map(|n| self.transform_rename_constraint(n)),
+            add_index: node.add_index.map(|n| self.transform_add_index(n)),
+        }
+    }
+
+    /// Rebuilds the `ModifyColumnNode` from its transformed children.
+    fn transform_modify_column(&mut self, node: ModifyColumnNode) -> ModifyColumnNode {
+        ModifyColumnNode {
+            column: self.transform_column_definition(node.column),
+        }
+    }
+
+    /// Rebuilds the `AddIndexNode` from its transformed children.
+    fn transform_add_index(&mut self, node: AddIndexNode) -> AddIndexNode {
+        AddIndexNode {
+            name: self.transform_identifier(node.name),
+            columns: node.columns.into_iter().map(|n| self.transform_expression(n)).collect(),
+            unique: node.unique,
+            using: node.using.map(|n| self.transform_raw(n)),
+        }
+    }
+
+    /// Rebuilds the `OnDuplicateKeyNode` from its transformed children.
+    fn transform_on_duplicate_key(&mut self, node: OnDuplicateKeyNode) -> OnDuplicateKeyNode {
+        OnDuplicateKeyNode {
+            updates: node
+                .updates
+                .into_iter()
+                .map(|n| self.transform_column_update(n))
+                .collect(),
         }
     }
 
@@ -892,7 +925,9 @@ pub(crate) fn insert_query_children<T: OperationNodeTransformer + ?Sized>(
         values: node.values.map(|n| t.transform_values(n)),
         expression: node.expression.map(|n| t.transform_expression(n)),
         on_conflict: node.on_conflict.map(|n| t.transform_on_conflict(n)),
+        on_duplicate_key: node.on_duplicate_key.map(|n| t.transform_on_duplicate_key(n)),
         or_action: node.or_action,
+        ignore: node.ignore,
         replace: node.replace,
         returning: node.returning.map(|n| t.transform_returning(n)),
         default_values: node.default_values,
@@ -913,6 +948,8 @@ pub(crate) fn update_query_children<T: OperationNodeTransformer + ?Sized>(
         where_: node.where_.map(|n| t.transform_where(n)),
         updates: node.updates.into_iter().map(|n| t.transform_column_update(n)).collect(),
         returning: node.returning.map(|n| t.transform_returning(n)),
+        order_by: node.order_by.map(|n| t.transform_order_by(n)),
+        limit: node.limit.map(|n| t.transform_limit(n)),
     }
 }
 
@@ -944,5 +981,7 @@ pub(crate) fn delete_query_children<T: OperationNodeTransformer + ?Sized>(
         joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
         where_: node.where_.map(|n| t.transform_where(n)),
         returning: node.returning.map(|n| t.transform_returning(n)),
+        order_by: node.order_by.map(|n| t.transform_order_by(n)),
+        limit: node.limit.map(|n| t.transform_limit(n)),
     }
 }

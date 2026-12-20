@@ -34,8 +34,8 @@ phases:
       note: "2026-12-20: seven Clause variants (the three returning kinds, on conflict, full join, filter where, materialized cte), refused before the clause is written. Hooks visit_default_values and index_using_before_on; the JSON path escape hook and the string escape already existed. tests/common has MysqlTestCompiler, and test_sql now checks MySQL for every existing case, derived from the SQLite text with backticks, with explicit arms where it differs; tests/mysql_compiler.rs ports Kysely's MySQL cases and the injection strings. SQLite and Postgres expectations are unchanged. The explain hook waits for Phase 21, which adds the node. Gaps left as server errors (update from, deferrable, if not exists on create index, partial index, with before insert) are in K123. K123 to K125. security-review: no findings."
     - id: 5
       title: MySQL write-path builders
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: insert ignore, on_duplicate_key_update(_expr), update and delete order_by and limit, modify_column(_with), add_index, and unsigned, each with its node, a Clause (InsertIgnore, OnDuplicateKeyUpdate, UpdateOrderByLimit, DeleteOrderByLimit, ModifyColumn, AddIndex, Unsigned), and a K-row (K126 to K131); K34 rewritten. SQLite and Postgres refuse all seven; the bundled SQLite rejects update and delete limit, checked in kiseri-sqlite. Kysely's cases ported in insert, update, delete, and schema tests. Picks to confirm: on_duplicate_key_update takes one assignment per call (K127); ignore is separate from or_ignore (K126)."
     - id: 6
       title: The kiseri-mysql crate and MysqlDialect
       status: pending

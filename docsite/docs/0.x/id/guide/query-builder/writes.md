@@ -132,6 +132,8 @@ insert or ignore into "house" ("name") values (?)
 replace into "house" ("id", "name") values (?, ?)
 ```
 
+MySQL punya method tulis sendiri: `ignore` dan `on_duplicate_key_update` (beserta `on_duplicate_key_update_expr`) pada insert, serta `order_by` dan `limit` pada update atau delete. Method itu hanya bisa dikompilasi untuk MySQL, yang dialeknya hadir di v0.3.0; SQLite dan Postgres menolaknya dengan `UnsupportedClause`.
+
 ## Merge into {#merge-into}
 
 `merge_into(table)` membandingkan tabel target dengan sebuah sumber dan bertindak atas setiap row sesuai cara row itu cocok. `using` menyebut sumber dan kondisi `on` (`using_on` menerima closure untuk lebih dari satu kondisi). Setiap `when_matched`, `when_not_matched`, atau `when_not_matched_by_source` memulai sebuah cabang, dan method `then_*` yang menyusul mengakhirinya, sehingga sebuah cabang selalu punya aksi. Cabang tanpa aksi tidak ada di tipe-tipenya, dan merge tanpa cabang sama sekali adalah error `InvalidMerge` dari `compile()`.

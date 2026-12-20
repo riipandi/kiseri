@@ -132,6 +132,8 @@ insert or ignore into "house" ("name") values (?)
 replace into "house" ("id", "name") values (?, ?)
 ```
 
+MySQL has write methods of its own: `ignore` and `on_duplicate_key_update` (with `on_duplicate_key_update_expr`) on an insert, and `order_by` and `limit` on an update or a delete. They compile only for MySQL, whose dialect arrives in v0.3.0; SQLite and Postgres refuse them with `UnsupportedClause`.
+
 ## Merge into
 
 `merge_into(table)` compares a target table with a source and acts on each row by how it matched. `using` names the source and the `on` condition (`using_on` takes a closure for more than one condition). Each `when_matched`, `when_not_matched`, or `when_not_matched_by_source` starts a branch, and the `then_*` method that follows ends it, so a branch always has an action. A branch with no action does not exist in the types, and a merge with no branch at all is an `InvalidMerge` error from `compile()`.

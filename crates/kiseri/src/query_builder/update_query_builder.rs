@@ -2,10 +2,12 @@
 
 use super::{QueryContext, UpdateResult, execute_methods, join_methods, keep, returning_methods, where_methods};
 use crate::IntoWriteTable;
-use crate::operation_node::{FromNode, RootNode, UpdateQueryNode, WithNode};
+use crate::operation_node::{FromNode, LimitNode, OrderByNode, RootNode, UpdateQueryNode, WithNode};
+use crate::parser::order_by_parser::IntoOrderBy;
 use crate::parser::reference_parser::IntoReference;
 use crate::parser::table_parser::IntoTable;
 use crate::parser::update_set_parser::{IntoAssignments, parse_expression_update, parse_named_update, parse_update};
+use crate::parser::value_parser::parse_value;
 use crate::query_id::QueryId;
 use crate::table::OperandFor;
 use crate::{CompiledQuery, Error, Expression, ExpressionBuilder, Result};
@@ -51,6 +53,8 @@ impl UpdateQueryBuilder {
                 where_: None,
                 updates: Vec::new(),
                 returning: None,
+                order_by: None,
+                limit: None,
             },
             error,
             query_id: QueryId::new(),
@@ -139,6 +143,48 @@ impl UpdateQueryBuilder {
                 .froms
                 .push(table);
         }
+        self
+    }
+
+    /// Adds a column to the `order by` clause that ends the statement, as
+    /// [`SelectQueryBuilder::order_by`](super::SelectQueryBuilder::order_by) reads it. MySQL and
+    /// MariaDB take it; Postgres and SQLite do not, so `compile()` fails there with
+    /// [`Error::UnsupportedClause`].
+    ///
+    /// ```
+    /// use kiseri::{Clause, Error, Kiseri};
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let error = db
+    ///     .update_table("wizard")
+    ///     .set("year", 2)
+    ///     .order_by("last_name")
+    ///     .limit(2)
+    ///     .compile()
+    ///     .unwrap_err();
+    /// assert!(matches!(error, Error::UnsupportedClause { clause, .. } if clause == Clause::UpdateOrderByLimit.name()));
+    /// ```
+    ///
+    /// Since v0.3.0.
+    pub fn order_by(mut self, sort: impl IntoOrderBy) -> Self {
+        if let Some(item) = keep(&mut self.error, sort.into_order_by()) {
+            match &mut self.node.order_by {
+                Some(order_by) => order_by.items.push(item),
+                None => self.node.order_by = Some(OrderByNode { items: vec![item] }),
+            }
+        }
+        self
+    }
+
+    /// Sets the row limit, bound as a parameter. See [`order_by`](Self::order_by) for where it
+    /// runs.
+    ///
+    /// Since v0.3.0.
+    pub fn limit(mut self, limit: impl Into<i64>) -> Self {
+        self.node.limit = Some(LimitNode {
+            limit: parse_value(limit.into()),
+        });
         self
     }
 

@@ -1,4 +1,4 @@
-//! Kysely's `schema.test.ts`, for SQLite and Postgres: `ported 88 / skipped 59 of 147`.
+//! Kysely's `schema.test.ts`, for SQLite, Postgres, and MySQL: `ported 100 / skipped 47 of 147`.
 //!
 //! Where a rule differs from Kysely, the test asserts Kiseri's output: a text value written into the
 //! SQL (a default, a partial-index condition) is `E'...'` on Postgres, and `on_delete`,
@@ -7,19 +7,13 @@
 //!
 //! Skipped, with the feature each waits for:
 //!
-//! - MySQL or MSSQL only (25): "should create a table with all data types" (MySQL and MSSQL),
+//! - MySQL or MSSQL only (13): "should create a table with all data types" (MySQL and MSSQL),
 //!   "should create a table with a unique constraints using expressions", "should create a
 //!   temporary table" (MSSQL `##test`), "should create a table partitioned by country" (MySQL),
 //!   "should create a table with an index" and its three variants ("using hash", "two indexes",
-//!   "a composite index"; inline `index` clauses), "should create a table while using modifiers
-//!   to define columns" (`unsigned`), "should drop a temporary table if it exists", the
-//!   `modifyColumn` cases ("should set column data type", "should add not null constraint for
-//!   column", "should drop not null constraint for column", "should modify multiple columns"),
-//!   "should rename multiple columns", MySQL's "should alter multiple columns in various ways",
-//!   "should add a unique constraint using expressions", and the alter-table `addIndex` and
-//!   `dropIndex` cases ("should add an index", "should add a unique index", "should add an index
-//!   for multiple columns", "should add an index for an expression", "should add a sorted index,
-//!   single column", "should add a sorted index, multi-column", "should drop an index").
+//!   "a composite index"; inline `index` clauses), "should drop a temporary table if it exists",
+//!   "should rename multiple columns", "should add a unique constraint using expressions", and
+//!   the alter-table `dropIndex` case "should drop an index".
 //! - views, schemas, and types (32), which wait for the builders of views, schemas, and types:
 //!   "should create a view", "should create a temporary view", "should create or replace a view",
 //!   "should create a view if it doesn't exists", "should create a materialized view", the three
@@ -35,10 +29,12 @@
 mod common;
 
 use common::{
-    expected, lines, test_error, test_sql, test_sql_mysql, test_sql_postgres, test_sql_sqlite, test_sql_without_mysql,
+    expected, lines, test_error, test_sql, test_sql_mysql, test_sql_mysql_only, test_sql_postgres, test_sql_sqlite,
+    test_sql_without_mysql,
 };
 use kiseri::Error;
 use kiseri::operation_node::{OnCommitAction, OnModifyForeignAction};
+use kiseri::query_compiler::Clause;
 use kiseri::schema::{PrimaryKeyConstraintBuilder, UniqueConstraintBuilder};
 use kiseri::sql::{self, AssertSqlSafe};
 
@@ -1790,5 +1786,296 @@ fn a_using_clause_is_a_literal_or_asserted_text() {
                 .compile()
         },
         expected(r#"create index "test_index" on "test" using gin ("name")"#, params![]),
+    );
+}
+
+#[test]
+fn should_modify_the_data_type_of_a_column() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .modify_column("varchar_col", "text")
+                .compile()
+        },
+        Clause::ModifyColumn,
+        expected("alter table `test` modify column `varchar_col` text", params![]),
+    );
+}
+
+#[test]
+fn should_modify_a_column_and_add_a_not_null_constraint() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .modify_column_with("varchar_col", "varchar(255)", |cb| cb.not_null())
+                .compile()
+        },
+        Clause::ModifyColumn,
+        expected(
+            "alter table `test` modify column `varchar_col` varchar(255) not null",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_modify_a_column_and_drop_its_not_null_constraint() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .modify_column_with("varchar_col", "varchar(255)", |cb| cb)
+                .compile()
+        },
+        Clause::ModifyColumn,
+        expected("alter table `test` modify column `varchar_col` varchar(255)", params![]),
+    );
+}
+
+#[test]
+fn should_modify_multiple_columns() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .modify_column("varchar_col", "varchar(255)")
+                .modify_column("integer_col", "bigint")
+                .compile()
+        },
+        Clause::ModifyColumn,
+        expected(
+            lines(&[
+                "alter table `test`",
+                "modify column `varchar_col` varchar(255),",
+                "modify column `integer_col` bigint",
+            ]),
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_alter_multiple_columns_in_various_ways_with_modify_column() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_column("another_varchar_col", "varchar(255)")
+                .alter_column("varchar_col", |ac| ac.set_default("Lumos"))
+                .drop_column("integer_col")
+                .rename_column("rename_me", "text_col")
+                .modify_column("modify_me", "bigint")
+                .compile()
+        },
+        Clause::ModifyColumn,
+        expected(
+            lines(&[
+                "alter table `test`",
+                "add column `another_varchar_col` varchar(255),",
+                "alter column `varchar_col` set default 'Lumos',",
+                "drop column `integer_col`,",
+                "rename column `rename_me` to `text_col`,",
+                "modify column `modify_me` bigint",
+            ]),
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_add_an_index() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_integer_col_index")
+                .column("integer_col")
+                .compile()
+        },
+        Clause::AddIndex,
+        expected(
+            "alter table `test` add index `test_integer_col_index` (`integer_col`)",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_add_a_unique_index() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_integer_col_index")
+                .unique()
+                .column("integer_col")
+                .compile()
+        },
+        Clause::AddIndex,
+        expected(
+            "alter table `test` add unique index `test_integer_col_index` (`integer_col`)",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_add_an_index_for_multiple_columns() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_integer_varchar_col_index")
+                .unique()
+                .columns(["integer_col", "varchar_col"])
+                .compile()
+        },
+        Clause::AddIndex,
+        expected(
+            "alter table `test` add unique index `test_integer_varchar_col_index` (`integer_col`, `varchar_col`)",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_add_an_index_for_an_expression() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_varchar_col_index")
+                .column_expr(sql::raw("(varchar_col < 'Sami')"))
+                .compile()
+        },
+        Clause::AddIndex,
+        expected(
+            "alter table `test` add index `test_varchar_col_index` ((varchar_col < 'Sami'))",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn should_add_a_sorted_index_on_one_column_and_on_several() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_integer_col_index")
+                .column("integer_col desc")
+                .compile()
+        },
+        Clause::AddIndex,
+        expected(
+            "alter table `test` add index `test_integer_col_index` (`integer_col` desc)",
+            params![],
+        ),
+    );
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_integer_varchar_col_index")
+                .columns(["integer_col desc", "varchar_col desc"])
+                .compile()
+        },
+        Clause::AddIndex,
+        expected(
+            "alter table `test` add index `test_integer_varchar_col_index` (`integer_col` desc, `varchar_col` desc)",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn an_added_index_takes_a_type() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_first_name_index")
+                .column("first_name")
+                .using("hash")
+                .compile()
+        },
+        Clause::AddIndex,
+        expected(
+            "alter table `test` add index `test_first_name_index` (`first_name`) using hash",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn an_added_index_rejects_a_direction_word_it_does_not_know() {
+    test_error(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_index("test_integer_col_index")
+                .column("integer_col sideways")
+                .compile()
+        },
+        |error| matches!(error, Error::InvalidOrderDirection { .. }),
+    );
+}
+
+#[test]
+fn should_create_a_table_with_unsigned_columns_and_modifiers() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .create_table("test")
+                .add_column_with("id", "integer", |col| col.primary_key())
+                .add_column_with("first_name", "varchar(36)", |col| {
+                    col.modify_front(sql::raw("collate utf8mb4_general_ci")).not_null()
+                })
+                .add_column_with("age", "integer", |col| {
+                    col.unsigned()
+                        .not_null()
+                        .modify_end(sql::raw("comment 'it is not polite to ask a witch her age'"))
+                })
+                .add_column_with("d", "bigint", |col| col.unsigned().unique().not_null())
+                .compile()
+        },
+        Clause::Unsigned,
+        expected(
+            lines(&[
+                "create table `test`",
+                "(`id` integer primary key,",
+                "`first_name` varchar(36) collate utf8mb4_general_ci not null,",
+                "`age` integer unsigned not null comment 'it is not polite to ask a witch her age',",
+                "`d` bigint unsigned not null unique)",
+            ]),
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn an_unsigned_column_can_be_added_or_modified() {
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_column_with("age", "integer", |col| col.unsigned())
+                .compile()
+        },
+        Clause::Unsigned,
+        expected("alter table `test` add column `age` integer unsigned", params![]),
+    );
+    test_sql_mysql_only(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .modify_column_with("age", "integer", |col| col.unsigned().not_null())
+                .compile()
+        },
+        // The alteration is checked first.
+        Clause::ModifyColumn,
+        expected("alter table `test` modify column `age` integer unsigned not null", params![]),
     );
 }

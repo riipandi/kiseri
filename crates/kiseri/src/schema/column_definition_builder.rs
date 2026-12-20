@@ -73,6 +73,7 @@ impl ColumnDefinitionBuilder {
                 end_modifiers: Vec::new(),
                 nulls_not_distinct: false,
                 if_not_exists: false,
+                unsigned: false,
             },
             error: None,
         }
@@ -250,6 +251,15 @@ impl ColumnDefinitionBuilder {
     /// Since v0.1.0.
     pub fn if_not_exists(mut self) -> Self {
         self.node.if_not_exists = true;
+        self
+    }
+
+    /// Adds `unsigned` after the data type (MySQL and MariaDB). Postgres and SQLite have no such
+    /// modifier, so `compile()` fails there with [`Error::UnsupportedClause`].
+    ///
+    /// Since v0.3.0.
+    pub fn unsigned(mut self) -> Self {
+        self.node.unsigned = true;
         self
     }
 

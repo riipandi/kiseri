@@ -79,6 +79,34 @@ pub enum Clause {
     ///
     /// Since v0.3.0.
     MaterializedCte,
+    /// `insert ignore into`.
+    ///
+    /// Since v0.3.0.
+    InsertIgnore,
+    /// `on duplicate key update`.
+    ///
+    /// Since v0.3.0.
+    OnDuplicateKeyUpdate,
+    /// `order by` or `limit` on an `update`.
+    ///
+    /// Since v0.3.0.
+    UpdateOrderByLimit,
+    /// `order by` or `limit` on a `delete`.
+    ///
+    /// Since v0.3.0.
+    DeleteOrderByLimit,
+    /// `modify column` in an `alter table`.
+    ///
+    /// Since v0.3.0.
+    ModifyColumn,
+    /// `add index` in an `alter table`.
+    ///
+    /// Since v0.3.0.
+    AddIndex,
+    /// `unsigned` after a column's type.
+    ///
+    /// Since v0.3.0.
+    Unsigned,
 }
 
 impl Clause {
@@ -109,6 +137,13 @@ impl Clause {
             Self::FullJoin => "a full join",
             Self::FilterWhere => "`filter (where ..)` on an aggregate function",
             Self::MaterializedCte => "`materialized` on a common table expression",
+            Self::InsertIgnore => "`insert ignore`",
+            Self::OnDuplicateKeyUpdate => "`on duplicate key update`",
+            Self::UpdateOrderByLimit => "`order by` or `limit` on an update",
+            Self::DeleteOrderByLimit => "`order by` or `limit` on a delete",
+            Self::ModifyColumn => "`modify column`",
+            Self::AddIndex => "`add index` in an `alter table`",
+            Self::Unsigned => "`unsigned` on a column",
         }
     }
 
@@ -716,6 +751,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" or ");
             self.append(or_action.action.as_str());
         }
+        if node.ignore {
+            self.hooks.check_clause(Clause::InsertIgnore)?;
+            self.append(" ignore");
+        }
         if let Some(into) = &node.into {
             self.append(" into ");
             self.table(into);
@@ -756,6 +795,15 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if let Some(n) = &node.on_conflict {
             self.append(" ");
             self.on_conflict(n)?;
+        }
+        if let Some(n) = &node.on_duplicate_key {
+            self.hooks.check_clause(Clause::OnDuplicateKeyUpdate)?;
+            self.append(" on duplicate key update ");
+            self.list(&n.updates, ", ", |s, n| {
+                s.expression(&n.column)?;
+                s.append(" = ");
+                s.expression(&n.value)
+            })?;
         }
         if let Some(n) = &node.returning {
             self.hooks.check_clause(Clause::InsertReturning)?;
@@ -813,6 +861,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.hooks.check_clause(Clause::UpdateReturning)?;
             self.append(" ");
             self.returning(n)?;
+        }
+        if node.order_by.is_some() || node.limit.is_some() {
+            self.hooks.check_clause(Clause::UpdateOrderByLimit)?;
+            self.order_by_and_limit(node.order_by.as_ref(), node.limit.as_ref())?;
         }
         if wrap {
             self.append(")");
@@ -909,8 +961,25 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
             self.returning(n)?;
         }
+        if node.order_by.is_some() || node.limit.is_some() {
+            self.hooks.check_clause(Clause::DeleteOrderByLimit)?;
+            self.order_by_and_limit(node.order_by.as_ref(), node.limit.as_ref())?;
+        }
         if wrap {
             self.append(")");
+        }
+        Ok(())
+    }
+
+    /// The `order by` and `limit` that end an `update` or a `delete`.
+    fn order_by_and_limit(&mut self, order_by: Option<&OrderByNode>, limit: Option<&LimitNode>) -> Result<()> {
+        if let Some(n) = order_by {
+            self.append(" order by ");
+            self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
+        }
+        if let Some(n) = limit {
+            self.append(" limit ");
+            self.expression(&n.limit)?;
         }
         Ok(())
     }
@@ -962,6 +1031,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         self.identifier(&node.column.column);
         self.append(" ");
         self.expression(&node.data_type)?;
+        if node.unsigned {
+            self.hooks.check_clause(Clause::Unsigned)?;
+            self.append(" unsigned");
+        }
         if !node.front_modifiers.is_empty() {
             self.append(" ");
             self.list(&node.front_modifiers, " ", |s, n| s.expression(n))?;
@@ -1180,7 +1253,26 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" to ");
             self.identifier(&rename.new_name);
         }
-        self.list(&node.column_alterations, ", ", |s, n| s.column_alteration(n))
+        self.list(&node.column_alterations, ", ", |s, n| s.column_alteration(n))?;
+        if let Some(index) = &node.add_index {
+            self.hooks.check_clause(Clause::AddIndex)?;
+            self.append("add ");
+            if index.unique {
+                self.append("unique ");
+            }
+            self.append("index ");
+            self.identifier(&index.name);
+            if !index.columns.is_empty() {
+                self.append(" (");
+                self.list(&index.columns, ", ", |s, n| s.expression(n))?;
+                self.append(")");
+            }
+            if let Some(using) = &index.using {
+                self.append(" using ");
+                self.raw(using)?;
+            }
+        }
+        Ok(())
     }
 
     fn column_alteration(&mut self, node: &AlterTableColumnAlterationNode) -> Result<()> {
@@ -1203,6 +1295,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append(" to ");
                 self.identifier(&n.rename_to.column);
                 Ok(())
+            }
+            AlterTableColumnAlterationNode::ModifyColumn(n) => {
+                self.hooks.check_clause(Clause::ModifyColumn)?;
+                self.append("modify column ");
+                self.column_definition(&n.column)
             }
             AlterTableColumnAlterationNode::AlterColumn(n) => {
                 self.append("alter column ");

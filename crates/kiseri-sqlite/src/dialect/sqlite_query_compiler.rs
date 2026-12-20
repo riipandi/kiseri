@@ -39,7 +39,14 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
             | Clause::OnConstraint
             | Clause::DistinctOn
             | Clause::MergeInto
-            | Clause::RowLock => Err(clause.unsupported_by("SQLite")),
+            | Clause::RowLock
+            | Clause::InsertIgnore
+            | Clause::OnDuplicateKeyUpdate
+            | Clause::UpdateOrderByLimit
+            | Clause::DeleteOrderByLimit
+            | Clause::ModifyColumn
+            | Clause::AddIndex
+            | Clause::Unsigned => Err(clause.unsupported_by("SQLite")),
             _ => Ok(()),
         }
     }
