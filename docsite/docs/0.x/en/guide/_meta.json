@@ -20,10 +20,14 @@
   { "type": "dir", "name": "cli", "label": "The kiseri command", "collapsible": true, "collapsed": true },
   "working-with-llms",
   { "type": "divider" },
+  { "type": "section-header", "label": "Plugins" },
+  { "type": "file", "name": "plugins/index", "label": "Overview" },
+  { "type": "dir", "name": "plugins/built-in", "label": "Built-in plugins", "collapsible": true, "collapsed": true },
+  { "type": "file", "name": "plugins/writing", "label": "Writing a plugin" },
+  { "type": "divider" },
   { "type": "section-header", "label": "Project" },
   "limitations",
   "faq",
   "roadmap",
-  "plugins",
   "contributing"
 ]

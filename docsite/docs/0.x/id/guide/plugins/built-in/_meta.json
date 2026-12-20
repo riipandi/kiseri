@@ -1,0 +1,6 @@
+[
+  { "type": "file", "name": "with-schema", "label": "WithSchema" },
+  { "type": "file", "name": "camel-case", "label": "CamelCase" },
+  { "type": "file", "name": "parse-json-results", "label": "ParseJsonResults" },
+  { "type": "file", "name": "deduplicate-joins", "label": "DeduplicateJoins" }
+]

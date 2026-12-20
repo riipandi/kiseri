@@ -223,7 +223,7 @@ On Postgres a text step is an `E'..'` string, as every text written into Postgre
 
 ### Nested rows
 
-`kiseri_postgres::helpers` and `kiseri_sqlite::helpers` turn a subquery into one JSON value, so a parent row carries its children. `json_array_from` gives an array (`[]` when there are no rows), `json_object_from` gives the first row as an object, and `json_build_object` builds an object from keys and expressions. On Postgres the value is `json`, which reads as a `serde_json::Value` with the `json` feature; on SQLite it is text, which the [`ParseJsonResults` plugin](/guide/plugins#parsejsonresults) parses for you. The SQLite helpers rebuild the key list from the subquery's selections, so they take named columns only: `select_all` and `table.*` are an `InvalidReference` error, returned by `json_array_from` and `json_object_from` themselves:
+`kiseri_postgres::helpers` and `kiseri_sqlite::helpers` turn a subquery into one JSON value, so a parent row carries its children. `json_array_from` gives an array (`[]` when there are no rows), `json_object_from` gives the first row as an object, and `json_build_object` builds an object from keys and expressions. On Postgres the value is `json`, which reads as a `serde_json::Value` with the `json` feature; on SQLite it is text, which the [`ParseJsonResults` plugin](/guide/plugins/built-in/parse-json-results) parses for you. The SQLite helpers rebuild the key list from the subquery's selections, so they take named columns only: `select_all` and `table.*` are an `InvalidReference` error, returned by `json_array_from` and `json_object_from` themselves:
 
 ```rust
 use kiseri::Kiseri;
