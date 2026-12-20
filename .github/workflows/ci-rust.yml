@@ -22,6 +22,7 @@ on:
       - '.cargo/**'
       - 'compose.yaml'
       - 'justfile'
+      - 'scripts/*.just'
       - '.github/workflows/ci-rust.yml'
       - '.github/actions/setup-sdk-rust/**'
   pull_request:
