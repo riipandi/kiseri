@@ -47,6 +47,9 @@ fn profile() -> Profile {
         unique_names_table: true,
         functional_indexes: true,
         json_as_text: false,
+        multi_table_writes: false,
+        explain_format: Some(kiseri::ExplainFormat::Json),
+        explain_options: "analyze",
     }
 }
 

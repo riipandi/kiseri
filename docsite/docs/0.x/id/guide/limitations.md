@@ -77,6 +77,7 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **`for update of` dan alias pada `delete` sampai ke server.** MariaDB menolak keduanya dengan error 1064.
 - **Kolom `json` adalah `longtext`.** Ia di-decode menjadi `Value::Text`, bukan `Value::Json`, dan dokumen yang tidak valid adalah error 4025.
 - **Tidak ada functional index.** Index pada ekspresi gagal di server.
+- **Format dan option `explain` sampai ke server.** Compiler hanya menolak yang tidak dimiliki SQLite, yaitu `format`. MariaDB menolak `ExplainFormat::Tree` dan option `analyze` pada `explain`; `analyze` dijalankan sebagai statement sendiri (`analyze select ..`), dan `explain extended` bisa dipakai. Postgres menolak `Tree` dan `Traditional`, dan MySQL menolak `Text`, `Xml`, dan `Yaml`. Lihat [Explain query](/guide/query-builder/raw-sql#explain-and-modify-end).
 - **Duplicate key tidak menyebut tabel.** `DatabaseError::table()` adalah `None` untuk error 1062 di MariaDB. Check yang gagal adalah error 4025, dan ia `CheckViolation` seperti di MySQL.
 
 ## Migration dan CLI

@@ -122,6 +122,8 @@ fn select(table_name: &str, selections: Vec<SelectionNode>) -> SelectQueryNode {
         offset: None,
         having: None,
         end_modifiers: vec![],
+        raw_end_modifiers: vec![],
+        explain: None,
     }
 }
 
@@ -149,6 +151,8 @@ fn insert(into: &str, columns: &[&str], values: Option<ValuesNode>, default_valu
         replace: false,
         returning: None,
         default_values,
+        end_modifiers: vec![],
+        explain: None,
     }
 }
 
@@ -345,7 +349,7 @@ fn hostile_alias_and_column_update_names_are_escaped() {
     let hostile = r#"a" or "1"="1"#;
     let node = UpdateQueryNode {
         with: None,
-        table: Some(aliased("wizard", hostile)),
+        tables: vec![aliased("wizard", hostile)],
         from: None,
         joins: vec![],
         where_: None,
@@ -356,6 +360,8 @@ fn hostile_alias_and_column_update_names_are_escaped() {
         returning: None,
         order_by: None,
         limit: None,
+        end_modifiers: vec![],
+        explain: None,
     };
     let quoted = r#""a"" or ""1""=""1""#;
     check(
@@ -645,7 +651,7 @@ fn insert_default_values() {
 fn update_with_where_and_returning() {
     let node = UpdateQueryNode {
         with: None,
-        table: Some(table_expr("wizard")),
+        tables: vec![table_expr("wizard")],
         from: None,
         joins: vec![],
         where_: where_(op(col("id"), Op::Eq, val(7))),
@@ -662,6 +668,8 @@ fn update_with_where_and_returning() {
         returning: returning("id"),
         order_by: None,
         limit: None,
+        end_modifiers: vec![],
+        explain: None,
     };
     check(
         &RootNode::Update(Box::new(node)),
@@ -688,6 +696,8 @@ fn delete_with_where_and_returning() {
         }),
         order_by: None,
         limit: None,
+        end_modifiers: vec![],
+        explain: None,
     };
     check(
         &RootNode::Delete(Box::new(node)),
@@ -814,7 +824,7 @@ fn insert_without_values_or_default_values_is_an_error() {
 fn update_without_column_updates_is_an_error() {
     let node = UpdateQueryNode {
         with: None,
-        table: Some(table_expr("wizard")),
+        tables: vec![table_expr("wizard")],
         from: None,
         joins: vec![],
         where_: None,
@@ -822,6 +832,8 @@ fn update_without_column_updates_is_an_error() {
         returning: None,
         order_by: None,
         limit: None,
+        end_modifiers: vec![],
+        explain: None,
     };
     let root = RootNode::Update(Box::new(node));
     for compiler in [&PostgresQueryCompiler as &dyn QueryCompiler, &SqliteQueryCompiler] {
@@ -929,6 +941,8 @@ fn a_dialect_refuses_a_clause_through_the_check_hook() {
             returning: None,
             order_by: None,
             limit: None,
+            end_modifiers: vec![],
+            explain: None,
         }))
     };
     let using = || {

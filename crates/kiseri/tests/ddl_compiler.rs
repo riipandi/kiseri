@@ -190,6 +190,8 @@ fn create_table_as_a_query_has_no_column_list_and_no_parentheses() {
         offset: None,
         having: None,
         end_modifiers: vec![],
+        raw_end_modifiers: vec![],
+        explain: None,
     })));
     check_same(
         RootNode::CreateTable(Box::new(node)),

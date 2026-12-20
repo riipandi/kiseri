@@ -12,6 +12,12 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+**Query builder**
+
+- Add `explain(format, options)` to the select, insert, update, and delete builders. It puts `explain` before the query, with a `format` (`ExplainFormat`) and raw `options` such as `analyze`, and `execute` returns the plan: [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end).
+- Add `modify_end` to the select, insert, update, and delete builders, to add SQL after the statement: [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end).
+- Add multi-table updates and deletes for MySQL and MariaDB: `update_table` and `delete_from` take an array or a `Vec` of tables, as in `update_table(["wizard", "house"])`. Postgres and SQLite refuse them with `UnsupportedClause` at `compile()`: [MySQL writes](/guide/query-builder/writes#mysql-writes).
+
 ## v0.4.0
 
 _Dec 21, 2026_

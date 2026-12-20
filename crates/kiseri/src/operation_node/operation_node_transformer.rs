@@ -5,7 +5,7 @@ use super::{
     AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
     CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, CommonTableExpressionNameNode,
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
-    DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
+    DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExplainNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
     HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
     JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, ModifyColumnNode,
@@ -195,6 +195,16 @@ pub trait OperationNodeTransformer {
     /// Rebuilds the `SelectModifierNode` from its transformed children.
     fn transform_select_modifier(&mut self, node: SelectModifierNode) -> SelectModifierNode {
         node
+    }
+
+    /// Rebuilds the `ExplainNode` from its transformed children.
+    ///
+    /// Since v0.5.0.
+    fn transform_explain(&mut self, node: ExplainNode) -> ExplainNode {
+        ExplainNode {
+            format: node.format,
+            options: node.options.map(|n| self.transform_expression(n)),
+        }
     }
 
     /// Rebuilds the `SelectAllNode` from its transformed children.
@@ -909,6 +919,12 @@ pub(crate) fn select_query_children<T: OperationNodeTransformer + ?Sized>(
             .into_iter()
             .map(|n| t.transform_select_modifier(n))
             .collect(),
+        raw_end_modifiers: node
+            .raw_end_modifiers
+            .into_iter()
+            .map(|n| t.transform_expression(n))
+            .collect(),
+        explain: node.explain.map(|n| t.transform_explain(n)),
     }
 }
 
@@ -931,6 +947,12 @@ pub(crate) fn insert_query_children<T: OperationNodeTransformer + ?Sized>(
         replace: node.replace,
         returning: node.returning.map(|n| t.transform_returning(n)),
         default_values: node.default_values,
+        end_modifiers: node
+            .end_modifiers
+            .into_iter()
+            .map(|n| t.transform_expression(n))
+            .collect(),
+        explain: node.explain.map(|n| t.transform_explain(n)),
     }
 }
 
@@ -942,7 +964,7 @@ pub(crate) fn update_query_children<T: OperationNodeTransformer + ?Sized>(
 ) -> UpdateQueryNode {
     UpdateQueryNode {
         with: node.with.map(|n| t.transform_with(n)),
-        table: node.table.map(|n| t.transform_expression(n)),
+        tables: node.tables.into_iter().map(|n| t.transform_expression(n)).collect(),
         from: node.from.map(|n| t.transform_from(n)),
         joins: node.joins.into_iter().map(|n| t.transform_join(n)).collect(),
         where_: node.where_.map(|n| t.transform_where(n)),
@@ -950,6 +972,12 @@ pub(crate) fn update_query_children<T: OperationNodeTransformer + ?Sized>(
         returning: node.returning.map(|n| t.transform_returning(n)),
         order_by: node.order_by.map(|n| t.transform_order_by(n)),
         limit: node.limit.map(|n| t.transform_limit(n)),
+        end_modifiers: node
+            .end_modifiers
+            .into_iter()
+            .map(|n| t.transform_expression(n))
+            .collect(),
+        explain: node.explain.map(|n| t.transform_explain(n)),
     }
 }
 
@@ -983,5 +1011,11 @@ pub(crate) fn delete_query_children<T: OperationNodeTransformer + ?Sized>(
         returning: node.returning.map(|n| t.transform_returning(n)),
         order_by: node.order_by.map(|n| t.transform_order_by(n)),
         limit: node.limit.map(|n| t.transform_limit(n)),
+        end_modifiers: node
+            .end_modifiers
+            .into_iter()
+            .map(|n| t.transform_expression(n))
+            .collect(),
+        explain: node.explain.map(|n| t.transform_explain(n)),
     }
 }

@@ -1,6 +1,9 @@
 //! Mirrors Kysely's `operation-node/delete-query-node.ts`.
 
-use super::{FromNode, JoinNode, LimitNode, OrderByNode, ReturningNode, UsingNode, WhereNode, WithNode};
+use super::{
+    ExplainNode, ExpressionNode, FromNode, JoinNode, LimitNode, OrderByNode, ReturningNode, UsingNode, WhereNode,
+    WithNode,
+};
 
 /// A `delete` query.
 ///
@@ -9,7 +12,8 @@ use super::{FromNode, JoinNode, LimitNode, OrderByNode, ReturningNode, UsingNode
 pub struct DeleteQueryNode {
     /// The `with` clause.
     pub with: Option<WithNode>,
-    /// The `from` clause naming the table deleted from.
+    /// The `from` clause naming the table deleted from: one, or several in MySQL's
+    /// `delete from a, b using ..`.
     pub from: FromNode,
     /// The `using` clause.
     pub using: Option<UsingNode>,
@@ -27,4 +31,12 @@ pub struct DeleteQueryNode {
     ///
     /// Since v0.3.0.
     pub limit: Option<LimitNode>,
+    /// The SQL `modify_end` adds after the query, in the order written.
+    ///
+    /// Since v0.5.0.
+    pub end_modifiers: Vec<ExpressionNode>,
+    /// The `explain` before the query.
+    ///
+    /// Since v0.5.0.
+    pub explain: Option<ExplainNode>,
 }

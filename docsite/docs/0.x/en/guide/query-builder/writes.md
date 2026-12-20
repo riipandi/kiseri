@@ -184,6 +184,46 @@ delete from `owl` order by `id` limit ?
 
 SQLite and Postgres refuse `ignore`, `on_duplicate_key_update`, and `order_by` and `limit` on an update or a delete with `UnsupportedClause`: SQLite's bundled library rejects them too, and Postgres uses `on_conflict` instead. `returning` is refused on MySQL for the same reason, so read `insert_id` of the result, which is the first id of a multi-row insert. MariaDB runs `returning` on an insert and a delete, and refuses it on an update. See the [MySQL driver](/guide/drivers/official/mysql#limits) for the full list of what MySQL refuses, and the [MariaDB driver](/guide/drivers/official/mariadb#runs) for what MariaDB runs instead.
 
+### Several tables in one statement {#multi-table}
+
+`update_table` and `delete_from` take an array or a `Vec` of tables when you give them more than one. An update then names all of them before `set`, and the `where` ties them together. A delete names the tables to delete from after `from`, and `using` names the tables the rows come from, joined as usual. Both are MySQL and MariaDB forms. The list holds table names with an optional alias, not subqueries:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::MysqlDialect;
+
+let db = Kiseri::new(MysqlDialect::compile_only());
+
+let update = db
+    .update_table(["wizard", "house"])
+    .set("wizard.year", 7)
+    .set("house.founder", "Godric Gryffindor")
+    .and_where_ref("wizard.house_id", "=", "house.id")
+    .and_where("house.name", "=", "Gryffindor")
+    .compile()?;
+
+let delete = db
+    .delete_from(["wizard", "house"])
+    .using("wizard")
+    .inner_join("house", "house.id", "wizard.house_id")
+    .and_where("house.name", "=", "Slytherin")
+    .compile()?;
+
+for query in [update, delete] {
+    println!("{}", query.sql);
+    println!("{:?}", query.parameters);
+}
+```
+
+```text
+update `wizard`, `house` set `wizard`.`year` = ?, `house`.`founder` = ? where `wizard`.`house_id` = `house`.`id` and `house`.`name` = ?
+[I64(7), Text("Godric Gryffindor"), Text("Gryffindor")]
+delete from `wizard`, `house` using `wizard` inner join `house` on `house`.`id` = `wizard`.`house_id` where `house`.`name` = ?
+[Text("Slytherin")]
+```
+
+Postgres and SQLite refuse both with `UnsupportedClause`. MySQL itself rejects `order_by`, `limit`, and `returning` on these forms, and the error comes from the server.
+
 ## Merge into
 
 `merge_into(table)` compares a target table with a source and acts on each row by how it matched. `using` names the source and the `on` condition (`using_on` takes a closure for more than one condition). Each `when_matched`, `when_not_matched`, or `when_not_matched_by_source` starts a branch, and the `then_*` method that follows ends it, so a branch always has an action. A branch with no action does not exist in the types, and a merge with no branch at all is an `InvalidMerge` error from `compile()`.

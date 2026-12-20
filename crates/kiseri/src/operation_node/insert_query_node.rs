@@ -1,8 +1,8 @@
 //! Mirrors Kysely's `operation-node/insert-query-node.ts`.
 
 use super::{
-    ColumnNode, ExpressionNode, OnConflictNode, OnDuplicateKeyNode, OrActionNode, ReturningNode, TableNode, ValuesNode,
-    WithNode,
+    ColumnNode, ExplainNode, ExpressionNode, OnConflictNode, OnDuplicateKeyNode, OrActionNode, ReturningNode,
+    TableNode, ValuesNode, WithNode,
 };
 
 /// An `insert` query.
@@ -38,4 +38,12 @@ pub struct InsertQueryNode {
     pub returning: Option<ReturningNode>,
     /// Whether the query is `insert ... default values`.
     pub default_values: bool,
+    /// The SQL `modify_end` adds after the query, in the order written.
+    ///
+    /// Since v0.5.0.
+    pub end_modifiers: Vec<ExpressionNode>,
+    /// The `explain` before the query.
+    ///
+    /// Since v0.5.0.
+    pub explain: Option<ExplainNode>,
 }

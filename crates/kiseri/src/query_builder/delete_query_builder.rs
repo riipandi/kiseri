@@ -1,7 +1,9 @@
 //! Mirrors Kysely's `query-builder/delete-query-builder.ts`.
 
-use super::{DeleteResult, QueryContext, execute_methods, join_methods, keep, returning_methods, where_methods};
-use crate::IntoWriteTable;
+use super::{
+    DeleteResult, QueryContext, execute_methods, explain_methods, join_methods, keep, returning_methods, where_methods,
+};
+use crate::IntoWriteTables;
 use crate::operation_node::{DeleteQueryNode, FromNode, LimitNode, OrderByNode, RootNode, UsingNode, WithNode};
 use crate::parser::order_by_parser::IntoOrderBy;
 use crate::parser::table_parser::IntoTable;
@@ -35,9 +37,9 @@ pub struct DeleteQueryBuilder {
 }
 
 impl DeleteQueryBuilder {
-    pub(crate) fn new(context: QueryContext, from: impl IntoWriteTable) -> Self {
-        let (froms, error) = match from.into_aliased_table() {
-            Ok(table) => (vec![table], None),
+    pub(crate) fn new(context: QueryContext, from: impl IntoWriteTables) -> Self {
+        let (froms, error) = match from.into_aliased_tables() {
+            Ok(tables) => (tables, None),
             Err(error) => (Vec::new(), Some(error)),
         };
         Self {
@@ -51,6 +53,8 @@ impl DeleteQueryBuilder {
                 returning: None,
                 order_by: None,
                 limit: None,
+                end_modifiers: Vec::new(),
+                explain: None,
             },
             error,
             query_id: QueryId::new(),
@@ -153,6 +157,7 @@ impl DeleteQueryBuilder {
 where_methods!(DeleteQueryBuilder);
 join_methods!(DeleteQueryBuilder);
 returning_methods!(DeleteQueryBuilder);
+explain_methods!(DeleteQueryBuilder, end_modifiers);
 
 impl DeleteQueryBuilder {
     /// Runs the query and returns the number of rows deleted (0 when the driver cannot say).

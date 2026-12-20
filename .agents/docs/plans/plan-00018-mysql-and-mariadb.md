@@ -13,8 +13,8 @@ releases:
       scope: MariaDB, RI-9
       phases: 16-20
     - version: v0.5.0
-      scope: multi-table writes, explain, modify_end
-      phases: 21-22
+      scope: multi-table writes, explain, modify_end, a private root CA in the CLI
+      phases: 21-23
 phases:
     - id: 1
       title: Research, decision records, and the new release targets
@@ -99,9 +99,13 @@ phases:
       note: "2026-12-21: docs and validation are done: the MariaDB page and the CLI, limitations, roadmap, FAQ, comparison, drivers, and dialect pages in both languages (the MariaDB snippets ran on MariaDB 11.4), the READMEs and PRODUCT.md, DR-4 and RI-9 landed, handover-00018. The v0.4.0 matrix rows are green: just verify, cargo hack, MSRV 1.90, the six database suites, deny, a no-verify publish dry-run (the verify build needs the 0.4.0 bump), and the docsite gates. The merge, the 0.4.0 version bump, the release notes move, and the tag wait for the owner (ship)."
     - id: 21
       title: Multi-table update and delete, explain, modify_end
+      status: done
+      note: "2026-12-21: update_table and delete_from take an array or a Vec of tables (new trait IntoWriteTables over IntoWriteTable); UpdateQueryNode.table became tables. explain(format, options) and modify_end on the select, insert, update, and delete builders; new ExplainNode and ExplainFormat, four explain hooks on DefaultQueryCompiler (MySQL and SQLite override them). Clause::MultiTableUpdate, MultiTableDelete, and ExplainFormat: Postgres and SQLite refuse the multi-table forms, SQLite refuses a format. K153 to K155. Kysely's 14 delete, 3 update, and 6 explain cases ported (a subquery in the update list is not built), snapshot tests on SQLite, Postgres, MySQL, and MariaDB; four conformance cases (explain, explain format and options, modify_end, multi-table writes) pass on SQLite, Turso, libSQL, Postgres, MySQL 8.4, and MariaDB 11.4 with no skip; Profile gained multi_table_writes, explain_format, and explain_options. merge has neither method, and modify_front on the query builders is not built."
+    - id: 22
+      title: A private root CA in the CLI's TLS
       status: pending
       note: —
-    - id: 22
+    - id: 23
       title: Docs, ledger close, validation, and release of v0.5.0
       status: pending
       note: —

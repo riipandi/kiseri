@@ -1,4 +1,4 @@
-//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 24 / skipped 19 of 43`.
+//! Kysely's `select.test.ts`, for SQLite and Postgres: `ported 25 / skipped 18 of 43`.
 //!
 //! Skipped, with the feature each waits for:
 //!
@@ -9,8 +9,7 @@
 //!   from clause", "should select columns from multiple expressions in a from clause"
 //! - `of` tables in a locking clause: "should select a row for update of", "... for update of
 //!   with skip locked"
-//! - `modify_front` and `modify_end`: "modifyFront should add arbitrary SQL to the front of the
-//!   query", "modifyEnd should add arbitrary SQL to the end of the query"
+//! - `modify_front`: "modifyFront should add arbitrary SQL to the front of the query"
 //! - `limit` and `offset` take integers only: "should create a select query with literal limit
 //!   and offset", "... with limit and offset expressions", "... with limit null"
 //! - `fetch` (offset-fetch paging): "should create a select query with order by, offset and

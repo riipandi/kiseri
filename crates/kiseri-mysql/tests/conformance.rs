@@ -54,6 +54,9 @@ impl Harness for Mysql {
             unique_names_table: true,
             functional_indexes: true,
             json_as_text: false,
+            multi_table_writes: true,
+            explain_format: Some(kiseri::ExplainFormat::Json),
+            explain_options: "analyze",
         }
     }
 

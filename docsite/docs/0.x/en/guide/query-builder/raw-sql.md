@@ -84,3 +84,64 @@ Some(1)
 `db` is a `Kiseri`, a transaction, a connection, or the `&QueryCreator` a [Rust migration](/guide/migrations/rust#raw-ddl) receives. Inside a transaction the statement runs on its connection and rolls back with it, and the plugins of `db` rewrite it as they do a builder.
 
 Two limits to know. A call runs one statement: a second one after a semicolon is refused. The text is not checked or escaped, so a statement is a string literal or text you wrap in `AssertSqlSafe`, and a value from a user never goes in it: put it between pieces with `sql::join([sql::raw("select"), sql::val(id)], sql::raw(" "))`, which binds it. For DDL the counts carry no meaning: SQLite repeats those of an earlier statement. See [Limitations](/guide/limitations#query-builder).
+
+## Explain a query and add SQL at the end {#explain-and-modify-end}
+
+`explain(format, options)` puts `explain` before a select, insert, update, or delete. It returns the builder, so `compile()` shows the SQL and `execute()` returns the rows of the plan. `format` is an `Option<ExplainFormat>` (`Text`, `Xml`, `Json`, `Yaml`, `Traditional`, or `Tree`), and `options` is an `Option<Expression>` written as given, usually `sql::raw("analyze")`. Each database reads a few of the formats and rejects the rest when the statement runs: Postgres takes `Text`, `Xml`, `Json`, and `Yaml`, MySQL takes `Traditional`, `Json`, and `Tree`, and MariaDB takes `Traditional` and `Json`. Postgres writes the options in parentheses and MySQL writes them bare, and the compiler picks the form. SQLite has no formats, so it refuses one with `UnsupportedClause`, and it takes options bare, as in `explain query plan`. Options such as `analyze` run the statement, so on an insert, update, or delete they change data.
+
+`modify_end(expression)` adds SQL after the statement, as written, on the same four builders. It is for a clause the builder has no method for, so the same rule as `sql::raw` applies: a string literal, or an `AssertSqlSafe` text you vouch for.
+
+```rust
+use kiseri::{ExplainFormat, Kiseri, sql};
+use kiseri_mysql::MysqlDialect;
+use kiseri_postgres::PostgresDialect;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
+
+let postgres = Kiseri::new(PostgresDialect::compile_only());
+let query = postgres
+    .select_from("wizard")
+    .select_all()
+    .and_where("house_id", "=", 1)
+    .explain(Some(ExplainFormat::Json), Some(sql::raw("analyze")))
+    .compile()?;
+println!("{}", query.sql);
+
+let mysql = Kiseri::new(MysqlDialect::compile_only());
+let query = mysql
+    .select_from("wizard")
+    .select_all()
+    .and_where("house_id", "=", 1)
+    .explain(Some(ExplainFormat::Tree), Some(sql::raw("analyze")))
+    .compile()?;
+println!("{}", query.sql);
+
+let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
+sql::raw("create table wizard (id integer primary key, first_name text not null)")
+    .execute(&db)
+    .await?;
+let plan = db
+    .select_from("wizard")
+    .select("first_name")
+    .and_where("id", "=", 1)
+    .explain(None, Some(sql::raw("query plan")))
+    .execute()
+    .await?;
+println!("{}", plan[0].get::<String>("detail")?);
+
+let query = postgres
+    .select_from("wizard")
+    .select("first_name")
+    .and_where("house_id", "=", 1)
+    .modify_end(sql::raw("for update"))
+    .compile()?;
+println!("{}", query.sql);
+```
+
+```text
+explain (analyze, format json) select * from "wizard" where "house_id" = $1
+explain analyze format=tree select * from `wizard` where `house_id` = ?
+SEARCH wizard USING INTEGER PRIMARY KEY (rowid=?)
+select "first_name" from "wizard" where "house_id" = $1 for update
+```
+
+The `explain` is written only when the query is the statement you run, not when it is a subquery. A second call to `explain` replaces the first. The text of `modify_end` is not checked, so a keyword the database lacks, such as `for update` on SQLite, fails when the statement runs. Inside a subquery it stays inside the parentheses. `merge_into` has neither method.

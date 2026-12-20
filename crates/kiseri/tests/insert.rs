@@ -1,4 +1,4 @@
-//! Kysely's `insert.test.ts`, for SQLite, Postgres, and MySQL: `ported 16 / skipped 7 of 23`.
+//! Kysely's `insert.test.ts`, for SQLite, Postgres, and MySQL: `ported 17 / skipped 6 of 23`.
 //!
 //! A TypeScript `undefined` value has no Rust form: the key is left out of the row, which is the
 //! same insert. A row that leaves out a column another row names writes `default` on Postgres
@@ -11,7 +11,6 @@
 //! - `values` tables: "should insert the result of a values expression"
 //! - `undefined` values, which a Rust row cannot hold: "undefined values should be ignored" (the
 //!   same call as "should insert one row")
-//! - `modify_end`: "modifyEnd should add arbitrary SQL to the end of the query"
 //! - `top`, which only MSSQL has (no SQLite or Postgres expectation): "should insert top",
 //!   "should insert top percent"
 

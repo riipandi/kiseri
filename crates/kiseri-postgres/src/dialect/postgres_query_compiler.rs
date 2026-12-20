@@ -33,7 +33,9 @@ impl DefaultQueryCompiler for PostgresQueryCompiler {
             | Clause::DeleteOrderByLimit
             | Clause::ModifyColumn
             | Clause::AddIndex
-            | Clause::Unsigned => Err(clause.unsupported_by("Postgres")),
+            | Clause::Unsigned
+            | Clause::MultiTableUpdate
+            | Clause::MultiTableDelete => Err(clause.unsupported_by("Postgres")),
             _ => Ok(()),
         }
     }

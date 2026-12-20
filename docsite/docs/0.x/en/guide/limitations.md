@@ -77,6 +77,7 @@ A version below the minimum is unsupported and untested. The builder still write
 - **`for update of` and an alias on `delete` reach the server.** MariaDB rejects both with error 1064.
 - **A `json` column is `longtext`.** It decodes to `Value::Text`, not `Value::Json`, and an invalid document is error 4025.
 - **No functional indexes.** An index on an expression fails at the server.
+- **`explain` formats and options reach the server.** The compiler refuses only what SQLite lacks, a `format`. MariaDB rejects `ExplainFormat::Tree` and the `analyze` option on `explain`; it runs `analyze` as a statement of its own (`analyze select ..`), and `explain extended` works. Postgres rejects `Tree` and `Traditional`, and MySQL rejects `Text`, `Xml`, and `Yaml`. See [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end).
 - **A duplicate key names no table.** `DatabaseError::table()` is `None` for error 1062 on MariaDB. A failed check is error 4025, and it is a `CheckViolation` as on MySQL.
 
 ## Migrations and the CLI

@@ -1,4 +1,5 @@
-//! Kysely's `delete.test.ts`, for SQLite and Postgres: `ported 13 / skipped 26 of 39`.
+//! Kysely's `delete.test.ts`, for SQLite and Postgres: `ported 28 / skipped 11 of 39`.
+//! `modify_end` is checked in `explain.rs`.
 //!
 //! `using(['pet', 'toy'])` is one `using` call per table here. Kysely runs the `using` cases on
 //! Postgres only, and SQLite has no `using` in a `delete`, so its compiler fails with
@@ -13,17 +14,6 @@
 //! - `returning_all` for one table: "should delete from t1 using t2, t3 returning t2.*" (two
 //!   cases), "should delete from t1 using t2, t3 returning t1.*, t2.*", "should delete from t1
 //!   returning t1.*"
-//! - MySQL's `using` with joins and its multi-table delete: "should delete from t1 using t1 inner
-//!   join t2", "should delete from t1 using t1 left join t2", "should delete from t1 using t1
-//!   inner join t2 left join t3", "should delete from t1 using t1, t2", "should delete from t1
-//!   using t1, t2 inner join t3", "should delete from t1 using t1, t2 left join t3", "should
-//!   delete from t1, t2 using t1 inner join t2", "should delete from t1, t2 using t1 left join
-//!   t2", "should delete from t1, t2 using t1 inner join t2 inner join t3", "should delete from
-//!   t1, t2 using t1 inner join t2 left join t3", "should delete from t1, t2 using t1 left join t2
-//!   left join t3", "should delete from t1, t2, t3 using t1 inner join t2 inner join t3", "should
-//!   delete from t1, t2, t3 using t1 inner join t2 left join t3", "should delete from t1, t2, t3
-//!   using t1 left join t2 left join t3"
-//! - `modify_end`: "modifyEnd should add arbitrary SQL to the end of the query"
 //! - streaming the deleted rows: "should delete all rows and stream returned results" (the
 //!   conformance suite streams writes)
 //! - `top`, `output`, which only MSSQL has (no SQLite or Postgres expectation): "should delete
@@ -36,8 +26,8 @@ mod common;
 use kiseri::{Error, sql};
 
 use common::{
-    expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_mysql_only, test_sql_postgres,
-    test_sql_without_mysql,
+    expected, lines, refused, test_error, test_sql, test_sql_mysql, test_sql_mysql_error, test_sql_mysql_only,
+    test_sql_postgres, test_sql_without_mysql,
 };
 use kiseri::query_compiler::Clause;
 
@@ -301,5 +291,213 @@ fn a_delete_takes_a_condition_and_orders_in_both_directions() {
             "delete from `wizard` where `house_id` = ? order by `year`, `id` desc limit ?",
             params![4, 5],
         ),
+    );
+}
+
+#[test]
+fn should_delete_from_t1_using_t1_inner_join_t2() {
+    test_sql_mysql(
+        |db| {
+            db.delete_from("wizard")
+                .using("wizard")
+                .inner_join("spell", "spell.wizard_id", "wizard.id")
+                .and_where("spell.name", "=", "Lumos")
+                .compile()
+        },
+        expected(
+            lines(&[
+                "delete from `wizard`",
+                "using `wizard`",
+                "inner join `spell` on `spell`.`wizard_id` = `wizard`.`id`",
+                "where `spell`.`name` = ?",
+            ]),
+            params!["Lumos"],
+        ),
+    );
+}
+
+#[test]
+fn should_delete_from_t1_using_t1_left_join_t2() {
+    test_sql_mysql(
+        |db| {
+            db.delete_from("wizard")
+                .using("wizard")
+                .left_join("spell", "spell.wizard_id", "wizard.id")
+                .and_where("spell.name", "=", "Lumos")
+                .compile()
+        },
+        expected(
+            lines(&[
+                "delete from `wizard`",
+                "using `wizard`",
+                "left join `spell` on `spell`.`wizard_id` = `wizard`.`id`",
+                "where `spell`.`name` = ?",
+            ]),
+            params!["Lumos"],
+        ),
+    );
+}
+
+#[test]
+fn should_delete_from_t1_using_t1_inner_join_t2_left_join_t3() {
+    test_sql_mysql(
+        |db| {
+            db.delete_from("wizard")
+                .using("wizard")
+                .inner_join("spell", "spell.wizard_id", "wizard.id")
+                .left_join("artifact", "artifact.spell_id", "spell.id")
+                .and_where_expr(|eb| eb.or([eb.cmp("spell.name", "=", "Lumos"), eb.cmp("artifact.count", "=", 0)]))
+                .compile()
+        },
+        expected(
+            "delete from `wizard` using `wizard` inner join `spell` on `spell`.`wizard_id` = `wizard`.`id` left join `artifact` on `artifact`.`spell_id` = `spell`.`id` where (`spell`.`name` = ? or `artifact`.`count` = ?)",
+            params!["Lumos", 0],
+        ),
+    );
+}
+
+#[test]
+fn should_delete_from_t1_using_t1_t2() {
+    test_sql_mysql(
+        |db| {
+            db.delete_from("wizard")
+                .using("wizard")
+                .using("spell")
+                .and_where("spell.name", "=", "Lumos")
+                .compile()
+        },
+        expected(
+            lines(&[
+                "delete from `wizard`",
+                "using `wizard`, `spell`",
+                "where `spell`.`name` = ?",
+            ]),
+            params!["Lumos"],
+        ),
+    );
+}
+
+#[test]
+fn should_delete_from_t1_using_t1_t2_with_a_join() {
+    for (join, text) in [("inner", "inner join"), ("left", "left join")] {
+        test_sql_mysql(
+            |db| {
+                let query = db.delete_from("wizard").using("wizard").using("spell");
+                let query = if join == "inner" {
+                    query.inner_join("artifact", "artifact.spell_id", "spell.id")
+                } else {
+                    query.left_join("artifact", "artifact.spell_id", "spell.id")
+                };
+                query.and_where("artifact.count", "=", 0).compile()
+            },
+            expected(
+                lines(&[
+                    "delete from `wizard`",
+                    "using `wizard`, `spell`",
+                    &format!("{text} `artifact` on `artifact`.`spell_id` = `spell`.`id`"),
+                    "where `artifact`.`count` = ?",
+                ]),
+                params![0],
+            ),
+        );
+    }
+}
+
+#[test]
+fn should_delete_from_t1_t2_using_t1_joined_with_t2() {
+    for (join, text) in [("inner", "inner join"), ("left", "left join")] {
+        test_sql_mysql_only(
+            |db| {
+                let query = db.delete_from(["wizard", "spell"]).using("wizard");
+                let query = if join == "inner" {
+                    query.inner_join("spell", "spell.wizard_id", "wizard.id")
+                } else {
+                    query.left_join("spell", "spell.wizard_id", "wizard.id")
+                };
+                query.and_where("wizard.id", "=", 911).compile()
+            },
+            Clause::MultiTableDelete,
+            expected(
+                lines(&[
+                    "delete from `wizard`, `spell`",
+                    "using `wizard`",
+                    &format!("{text} `spell` on `spell`.`wizard_id` = `wizard`.`id`"),
+                    "where `wizard`.`id` = ?",
+                ]),
+                params![911],
+            ),
+        );
+    }
+}
+
+#[test]
+fn should_delete_from_t1_t2_using_t1_joined_with_t2_and_t3() {
+    for (second, third) in [("inner", "inner"), ("inner", "left"), ("left", "left")] {
+        let join = |kind: &str| format!("{kind} join");
+        test_sql_mysql_only(
+            |db| {
+                let mut query = db.delete_from(["wizard", "spell"]).using("wizard");
+                query = match second {
+                    "inner" => query.inner_join("spell", "spell.wizard_id", "wizard.id"),
+                    _ => query.left_join("spell", "spell.wizard_id", "wizard.id"),
+                };
+                query = match third {
+                    "inner" => query.inner_join("artifact", "artifact.spell_id", "spell.id"),
+                    _ => query.left_join("artifact", "artifact.spell_id", "spell.id"),
+                };
+                query.and_where("artifact.count", "=", 1000).compile()
+            },
+            Clause::MultiTableDelete,
+            expected(
+                lines(&[
+                    "delete from `wizard`, `spell`",
+                    "using `wizard`",
+                    &format!("{} `spell` on `spell`.`wizard_id` = `wizard`.`id`", join(second)),
+                    &format!("{} `artifact` on `artifact`.`spell_id` = `spell`.`id`", join(third)),
+                    "where `artifact`.`count` = ?",
+                ]),
+                params![1000],
+            ),
+        );
+    }
+}
+
+#[test]
+fn should_delete_from_t1_t2_t3_using_t1_joined_with_t2_and_t3() {
+    for (second, third) in [("inner", "inner"), ("inner", "left"), ("left", "left")] {
+        let join = |kind: &str| format!("{kind} join");
+        test_sql_mysql_only(
+            |db| {
+                let mut query = db.delete_from(["wizard", "spell", "artifact"]).using("wizard");
+                query = match second {
+                    "inner" => query.inner_join("spell", "spell.wizard_id", "wizard.id"),
+                    _ => query.left_join("spell", "spell.wizard_id", "wizard.id"),
+                };
+                query = match third {
+                    "inner" => query.inner_join("artifact", "artifact.spell_id", "spell.id"),
+                    _ => query.left_join("artifact", "artifact.spell_id", "spell.id"),
+                };
+                query.and_where("artifact.count", "=", 1000).compile()
+            },
+            Clause::MultiTableDelete,
+            expected(
+                lines(&[
+                    "delete from `wizard`, `spell`, `artifact`",
+                    "using `wizard`",
+                    &format!("{} `spell` on `spell`.`wizard_id` = `wizard`.`id`", join(second)),
+                    &format!("{} `artifact` on `artifact`.`spell_id` = `spell`.`id`", join(third)),
+                    "where `artifact`.`count` = ?",
+                ]),
+                params![1000],
+            ),
+        );
+    }
+}
+
+#[test]
+fn an_empty_list_of_tables_is_an_input_error() {
+    test_error(
+        |db| db.delete_from(Vec::<&str>::new()).compile(),
+        |error| matches!(error, Error::InvalidReference { reference } if reference.is_empty()),
     );
 }
