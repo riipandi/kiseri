@@ -223,7 +223,7 @@ Di Postgres, langkah teks berupa string `E'..'`, seperti setiap teks yang dituli
 
 ### Row bersarang
 
-`kiseri_postgres::helpers` dan `kiseri_sqlite::helpers` mengubah subquery menjadi satu nilai JSON, sehingga row induk membawa anak-anaknya. `json_array_from` memberi array (`[]` kalau tidak ada row), `json_object_from` memberi row pertama sebagai object, dan `json_build_object` membangun object dari key dan ekspresi. Di Postgres nilainya `json`, yang terbaca sebagai `serde_json::Value` dengan feature `json`; di SQLite nilainya teks, yang di-parse untukmu oleh [plugin `ParseJsonResults`](/guide/plugins#parsejsonresults). Helper SQLite menyusun ulang daftar key dari pilihan kolom subquery, jadi hanya menerima kolom bernama: `select_all` dan `table.*` adalah error `InvalidReference`, yang dikembalikan oleh `json_array_from` dan `json_object_from` sendiri:
+`kiseri_postgres::helpers` dan `kiseri_sqlite::helpers` mengubah subquery menjadi satu nilai JSON, sehingga row induk membawa anak-anaknya. `json_array_from` memberi array (`[]` kalau tidak ada row), `json_object_from` memberi row pertama sebagai object, dan `json_build_object` membangun object dari key dan ekspresi. Di Postgres nilainya `json`, yang terbaca sebagai `serde_json::Value` dengan feature `json`; di SQLite nilainya teks, yang di-parse untukmu oleh [plugin `ParseJsonResults`](/guide/plugins/built-in/parse-json-results). Helper SQLite menyusun ulang daftar key dari pilihan kolom subquery, jadi hanya menerima kolom bernama: `select_all` dan `table.*` adalah error `InvalidReference`, yang dikembalikan oleh `json_array_from` dan `json_object_from` sendiri:
 
 ```rust
 use kiseri::Kiseri;

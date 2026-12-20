@@ -20,10 +20,14 @@
   { "type": "dir", "name": "cli", "label": "Perintah kiseri", "collapsible": true, "collapsed": true },
   "working-with-llms",
   { "type": "divider" },
+  { "type": "section-header", "label": "Plugin" },
+  { "type": "file", "name": "plugins/index", "label": "Ringkasan" },
+  { "type": "dir", "name": "plugins/built-in", "label": "Plugin bawaan", "collapsible": true, "collapsed": true },
+  { "type": "file", "name": "plugins/writing", "label": "Menulis plugin" },
+  { "type": "divider" },
   { "type": "section-header", "label": "Proyek" },
   "limitations",
   "faq",
   "roadmap",
-  "plugins",
   "contributing"
 ]
