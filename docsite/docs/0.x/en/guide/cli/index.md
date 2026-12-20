@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.3.1
 ```
 
-The binary of a release carries five drivers: MySQL, Postgres, SQLite, Turso, and libSQL over `http://`. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
+The binary of a release carries five drivers: MySQL and MariaDB (one driver), Postgres, SQLite, Turso, and libSQL over `http://`. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
 
 ## A first run
 
@@ -171,9 +171,8 @@ Four flags work on every command, before or after its name.
 
 ## Known limits
 
-- **MySQL over TLS trusts the bundled certificates only.** `require_ssl=true` checks a server's certificate against the `webpki-roots` list and not your system's store, and a URL cannot name a private authority, so a server with a certificate of its own needs `verify_ca=false`, which encrypts the link and does not prove who answered. See [Configuration](/guide/cli/configuration#mysql-over-tls).
-- **No MariaDB yet.** A `mariadb://` URL is refused, and so is a MariaDB server behind a `mysql://` URL, until v0.4.0.
-- **No TLS to Postgres.** The CLI connects to Postgres in plain text. Traffic to a remote server, passwords included, is not encrypted, and a URL with `sslmode=require` fails with the driver's error. Use the CLI against a local server, through an SSH tunnel, or inside a private network. The [roadmap](/guide/roadmap#not-scheduled-yet) lists TLS as not scheduled.
+- **TLS trusts the bundled certificates only.** `require_ssl=true` for MySQL and MariaDB, and `sslmode=verify-full` for Postgres, check a server's certificate against the `webpki-roots` list and not your system's store, and a URL cannot name a private authority. A server with a certificate of its own needs `verify_ca=false` (MySQL) or `sslmode=require` (Postgres), which encrypt the link and do not prove who answered. See [Configuration](/guide/cli/configuration#mysql-over-tls).
+- **Postgres `prefer` and `require` do not check the certificate.** `prefer` is the default when the URL has no `sslmode`, and it falls back to plain text when the server does not offer TLS. Use `sslmode=verify-full` against a server with a certificate from a public authority. `allow` and `verify-ca` are refused. See [Postgres over TLS](/guide/cli/configuration#postgres-over-tls).
 - **`migration:fresh` leaves some objects behind.** It drops the tables and views of the current schema. Types, sequences, functions, other schemas, and a materialized view that depends on none of the dropped tables stay. Use `database:reset` when you need all of them gone.
 - **`migration:run --seed` on `sqlite::memory:` uses a second database.** `migration:run` seeds on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file, or `migration:fresh --seed`, which seeds on the connection it migrated on.
 - **A Rust seed needs your own binary.** The `kiseri` binary runs SQL seeds itself and hands Rust seeds to `[migrations] runner`, as it does Rust migrations ([Seeds](/guide/cli/seeds#rust-seeds)).

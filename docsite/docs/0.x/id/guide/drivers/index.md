@@ -16,6 +16,7 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | Turso (embedded) | `kiseri-turso` | `turso`, tulis ulang SQLite dalam Rust | Jalan |
 | libSQL (jarak jauh) | `kiseri-libsql` | `libsql`, lewat HTTP, di tokio | Jalan |
 | MySQL | `kiseri-mysql` | `mysql_async`, di tokio | Jalan |
+| MariaDB | `kiseri-mysql` | `mysql_async`, di tokio, dipakai bersama MySQL | Jalan |
 
 ## Di bagian ini
 
@@ -27,6 +28,7 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | [Turso](/guide/drivers/official/turso) | Kamu membuka file Turso embedded, dan ingin enkripsi, MVCC, atau sinkronisasi dengan Turso Cloud |
 | [libSQL](/guide/drivers/official/libsql) | Kamu terhubung ke `libsql-server` atau Turso Cloud, dan ingin tahu soal pool, timeout, dan TLS |
 | [MySQL](/guide/drivers/official/mysql) | Kamu terhubung ke server MySQL, dan ingin tahu soal pool, TLS, pengaturan session, dan apa yang tidak bisa dijalankan MySQL |
+| [MariaDB](/guide/drivers/official/mariadb) | Kamu terhubung ke server MariaDB, dan ingin tahu soal `returning`-nya, apa yang ditolaknya, dan perbedaan error-nya |
 | [Membuat driver sendiri](/guide/drivers/building) | Kamu menulis driver dan dialect untuk database yang belum punya |
 
 ## Pemakaian compile-only tanpa driver {#compile-only-use-without-the-driver}

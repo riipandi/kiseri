@@ -32,13 +32,13 @@ Nama tanpa ekstensinya (`00000001_create_house_table`) adalah yang dicatat datab
 
 ## Transaksi
 
-Setiap migration berjalan di transaksinya sendiri, dan row yang mencatatnya ditulis di transaksi yang sama. Migration yang gagal tidak meninggalkan perubahan maupun row, dan migration sebelumnya tetap utuh. Ini berlaku di SQLite dan Postgres, yang sama-sama me-rollback DDL. MySQL tidak: lihat [Database yang tidak bisa me-rollback DDL](#databases-that-cannot-roll-back-ddl).
+Setiap migration berjalan di transaksinya sendiri, dan row yang mencatatnya ditulis di transaksi yang sama. Migration yang gagal tidak meninggalkan perubahan maupun row, dan migration sebelumnya tetap utuh. Ini berlaku di SQLite dan Postgres, yang sama-sama me-rollback DDL. MySQL dan MariaDB tidak: lihat [Database yang tidak bisa me-rollback DDL](#databases-that-cannot-roll-back-ddl).
 
 Statement yang ditolak Postgres di dalam transaksi punya marker sendiri: lihat [Statement yang tidak bisa berjalan dalam transaksi](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction). Migration Rust melakukan hal yang sama dengan `pub const TRANSACTION: bool = false;`.
 
 ## Database yang tidak bisa me-rollback DDL {#databases-that-cannot-roll-back-ddl}
 
-MySQL meng-commit setiap statement DDL (`create table`, `alter table`, `drop table`, dan lainnya) seketika, dan tidak ada transaksi yang bisa membatalkannya. Jadi migrator menjalankan migration di MySQL tanpa transaksi sama sekali, dan menulis row-nya setelah statement migration selesai dijalankan. Akibatnya ada tiga:
+MySQL dan MariaDB meng-commit setiap statement DDL (`create table`, `alter table`, `drop table`, dan lainnya) seketika, dan tidak ada transaksi yang bisa membatalkannya. Jadi migrator menjalankan migration di keduanya tanpa transaksi sama sekali, dan menulis row-nya setelah statement migration selesai dijalankan. Akibatnya ada tiga:
 
 - Migration dengan beberapa statement tidak atomik. Kalau satu gagal, statement sebelumnya tetap berlaku, dan tidak ada row yang ditulis.
 - Run berikutnya memulai migration lagi dari statement pertamanya, dan gagal di statement pertama yang sudah pernah berjalan, dengan error seperti `Table 'owl' already exists`.

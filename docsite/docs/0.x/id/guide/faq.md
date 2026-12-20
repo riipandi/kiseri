@@ -69,17 +69,17 @@ SQLite tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor 
 
 </details>
 
-<details id="when-do-mariadb-and-other-databases-arrive">
-<summary>Kapan MariaDB dan database lain tersedia?</summary>
+<details id="when-do-duckdb-and-other-databases-arrive">
+<summary>Kapan DuckDB dan database lain tersedia?</summary>
 
-Turso dan libSQL sudah hadir di v0.2.0, dan MySQL di v0.3.0. MariaDB direncanakan untuk v0.4.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, dan MariaDB di v0.4.0. DuckDB, MSSQL, ClickHouse, dan Neon direncanakan berikutnya. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 
 </details>
 
 <details id="is-kiseri-released">
 <summary>Apakah Kiseri sudah dirilis?</summary>
 
-Sudah. v0.3.1 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, Turso, dan libSQL sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
+Sudah. v0.3.1 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
 
 </details>
 

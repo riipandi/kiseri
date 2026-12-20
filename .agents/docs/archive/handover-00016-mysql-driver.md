@@ -1,5 +1,5 @@
 ---
-status: partial
+status: done
 created: 2026-12-20T16:55:00+07:00
 plan: plan-00018-mysql-and-mariadb
 ---
@@ -51,3 +51,7 @@ Ledger moves in this slice: plan-00018 phases 1 to 12 `done`, 13 to 22 `pending`
 - **Trap: `mysql_async` cannot take a private root from the URL.** A CLI user with a private authority has only `verify_ca=false`; a proper fix is a library option or a config key, and needs a decision.
 - **Trap: `pkill -f <text>` kills the shell that holds the text in its own command line.** Use a pid.
 - **issue-00008 (runner test flake)** is still open; `3d9a215` recorded more runs.
+
+## Where the open threads went
+
+The releases this handover waited for shipped (v0.3.0 and v0.3.1). Phase 16 onward is in handover-00018; the runner test flake stays in issue-00008.

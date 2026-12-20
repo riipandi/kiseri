@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-21T16:00:00+07:00
+updated: 2026-12-21T01:39:14+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -95,8 +95,8 @@ phases:
       note: "2026-12-21: the CLI reads a Postgres URL's sslmode (kiseri-cli/src/tls.rs): disable builds no connector; prefer (also the default, as in libpq) and require give PostgresDriverBuilder::tls a tokio-postgres-rustls connector that accepts any certificate; verify-full checks the bundled webpki-roots and is written to tokio-postgres as require (it does not know verify-full); allow, verify-ca, and other values are refused without echoing the URL. rustls 0.23 on ring, provider passed in; versions match what mysql_async locks. New direct dependencies on the postgres feature: tokio-postgres-rustls 0.14, rustls, webpki-roots (x509-cert and RustCrypto crates come with the first). K152. Live run against a throwaway postgres:18 with a self-signed certificate and hostssl only (require ok and encrypted, verify-full certificate error, disable refused by pg_hba, prefer encrypted) and against kiseri-pgsql-1 (require fails with server does not support TLS, prefer plain). Not run: verify-full against a CA-signed server. No flag, key, or public item."
     - id: 20
       title: Docs, validation, and release of v0.4.0
-      status: pending
-      note: —
+      status: partially-done
+      note: "2026-12-21: docs and validation are done: the MariaDB page and the CLI, limitations, roadmap, FAQ, comparison, drivers, and dialect pages in both languages (the MariaDB snippets ran on MariaDB 11.4), the READMEs and PRODUCT.md, DR-4 and RI-9 landed, handover-00018. The v0.4.0 matrix rows are green: just verify, cargo hack, MSRV 1.90, the six database suites, deny, a no-verify publish dry-run (the verify build needs the 0.4.0 bump), and the docsite gates. The merge, the 0.4.0 version bump, the release notes move, and the tag wait for the owner (ship)."
     - id: 21
       title: Multi-table update and delete, explain, modify_end
       status: pending

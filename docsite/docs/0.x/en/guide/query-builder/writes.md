@@ -182,7 +182,7 @@ delete from `owl` order by `id` limit ?
 [I64(1)]
 ```
 
-SQLite and Postgres refuse `ignore`, `on_duplicate_key_update`, and `order_by` and `limit` on an update or a delete with `UnsupportedClause`: SQLite's bundled library rejects them too, and Postgres uses `on_conflict` instead. `returning` is refused on MySQL for the same reason, so read `insert_id` of the result, which is the first id of a multi-row insert. See the [MySQL driver](/guide/drivers/official/mysql#limits) for the full list of what MySQL refuses.
+SQLite and Postgres refuse `ignore`, `on_duplicate_key_update`, and `order_by` and `limit` on an update or a delete with `UnsupportedClause`: SQLite's bundled library rejects them too, and Postgres uses `on_conflict` instead. `returning` is refused on MySQL for the same reason, so read `insert_id` of the result, which is the first id of a multi-row insert. MariaDB runs `returning` on an insert and a delete, and refuses it on an update. See the [MySQL driver](/guide/drivers/official/mysql#limits) for the full list of what MySQL refuses, and the [MariaDB driver](/guide/drivers/official/mariadb#runs) for what MariaDB runs instead.
 
 ## Merge into
 

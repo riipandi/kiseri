@@ -33,7 +33,7 @@ let query = db
     .cancel_strategy(CancelStrategy::IgnoreQuery);
 ```
 
-`kiseri_sqlite::SqliteDialect` and `kiseri_mysql::MysqlDialect` have the same `cancel_strategy` method.
+`kiseri_sqlite::SqliteDialect`, `kiseri_mysql::MysqlDialect`, `kiseri_mysql::MariadbDialect`, and `kiseri_mysql::AnyMysqlDialect` have the same `cancel_strategy` method.
 
 ## Postgres
 
@@ -78,6 +78,8 @@ How Postgres carries each strategy out:
 - A query that the server cancels, whoever asked, returns `Error::Cancelled` to a caller that is still waiting.
 
 ## MySQL {#mysql}
+
+This section covers MariaDB too: the two share one driver.
 
 `mysql_async` is not cancel-safe: a query future that is dropped leaves the connection one answer behind. So the MySQL driver runs each statement on a task of the tokio runtime it was built in, which owns the connection, and a dropped future leaves the task running while a cleanup task follows the strategy:
 

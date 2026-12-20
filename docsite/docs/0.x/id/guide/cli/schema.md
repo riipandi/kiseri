@@ -101,7 +101,7 @@ Postgres, berdasarkan nama type:
 | `timestamp`, `timestamptz` | `jiff::civil::DateTime`, `jiff::Timestamp` (`jiff`) |
 | yang lain, dan type bernama sama di schema selain `pg_catalog` | `kiseri::Value` |
 
-MySQL belum punya pemetaan type: setiap kolom MySQL ditulis sebagai `kiseri::Value`, dengan komentar bahwa type database-nya tidak punya type Rust yang membacanya. Nama tabel dan kolom serta file-nya selebihnya sama seperti di database lain.
+MySQL dan MariaDB belum punya pemetaan type: setiap kolom MySQL atau MariaDB ditulis sebagai `kiseri::Value`, dengan komentar bahwa type database-nya tidak punya type Rust yang membacanya. Nama tabel dan kolom serta file-nya selebihnya sama seperti di database lain.
 
 SQLite tidak punya type kolom, hanya teks type dari deklarasinya. Beberapa nama umum dibaca apa adanya, dan sisanya mengikuti aturan affinity SQLite sendiri, berurutan:
 
@@ -137,5 +137,5 @@ Nama struct adalah nama tabel dalam Pascal case (`wizard_house` menjadi `WizardH
 ### Batasan
 
 - Tabel di bawah alias tidak bisa dijangkau lewat struct-nya: lihat [Typed query](/guide/typed-queries#strings-still-work).
-- Hanya type SQLite dan Postgres yang dipetakan. Kolom MySQL menjadi `kiseri::Value`, dan database Turso atau libSQL dibaca sebagai SQLite.
+- Hanya type SQLite dan Postgres yang dipetakan. Kolom MySQL atau MariaDB menjadi `kiseri::Value`, dan database Turso atau libSQL dibaca sebagai SQLite.
 - Ia menulis struct. Ia tidak menulis migration dan tidak membandingkan struct dengan database.

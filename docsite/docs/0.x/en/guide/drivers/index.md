@@ -16,6 +16,7 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `Postg
 | Turso (embedded) | `kiseri-turso` | `turso`, a Rust rewrite of SQLite | Works |
 | libSQL (remote) | `kiseri-libsql` | `libsql`, over HTTP, on tokio | Works |
 | MySQL | `kiseri-mysql` | `mysql_async`, on tokio | Works |
+| MariaDB | `kiseri-mysql` | `mysql_async`, on tokio, shared with MySQL | Works |
 
 ## In this section
 
@@ -27,6 +28,7 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `Postg
 | [Turso](/guide/drivers/official/turso) | You open an embedded Turso file, and want encryption, MVCC, or sync with Turso Cloud |
 | [libSQL](/guide/drivers/official/libsql) | You connect to a `libsql-server` or Turso Cloud, and want the pool, timeouts, and TLS |
 | [MySQL](/guide/drivers/official/mysql) | You connect to a MySQL server, and want the pool, TLS, the session settings, and what MySQL cannot run |
+| [MariaDB](/guide/drivers/official/mariadb) | You connect to a MariaDB server, and want its `returning`, what it refuses, and how its errors differ |
 | [Building your driver](/guide/drivers/building) | You write a driver and a dialect for a database that has none |
 
 ## Compile-only use without the driver

@@ -72,8 +72,8 @@ async fn main() -> ExitCode {
 
 | Feature | Menambahkan |
 | --- | --- |
-| `mysql` | Driver MySQL, dengan TLS, dan URL `mysql://` |
-| `postgres` | Driver Postgres, dan URL `postgres://` serta `postgresql://` |
+| `mysql` | Driver MySQL dan MariaDB, dengan TLS, dan URL `mysql://` serta `mariadb://` |
+| `postgres` | Driver Postgres, dengan TLS, dan URL `postgres://` serta `postgresql://` |
 | `sqlite` | Driver SQLite, dan URL `sqlite:` |
 | `turso` | Driver Turso, dan URL `turso:` |
 | `libsql` | Driver libSQL, dan URL `http://` ke server libSQL |

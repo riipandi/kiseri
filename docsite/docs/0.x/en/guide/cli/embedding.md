@@ -72,8 +72,8 @@ async fn main() -> ExitCode {
 
 | Feature | Adds |
 | --- | --- |
-| `mysql` | The MySQL driver, with TLS, and the `mysql://` URLs |
-| `postgres` | The Postgres driver, and the `postgres://` and `postgresql://` URLs |
+| `mysql` | The MySQL and MariaDB driver, with TLS, and the `mysql://` and `mariadb://` URLs |
+| `postgres` | The Postgres driver, with TLS, and the `postgres://` and `postgresql://` URLs |
 | `sqlite` | The SQLite driver, and the `sqlite:` URLs |
 | `turso` | The Turso driver, and the `turso:` URLs |
 | `libsql` | The libSQL driver, and the `http://` URLs of a libSQL server |

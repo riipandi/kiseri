@@ -86,8 +86,9 @@ Skema memilih driver:
 
 | URL | Database |
 | --- | --- |
-| `mysql://user:password@host:3306/dbname` | MySQL. Tambahkan `?require_ssl=true` untuk mengenkripsi koneksi: lihat [MySQL lewat TLS](#mysql-over-tls). URL `mariadb://` ditolak sampai Kiseri v0.4.0 |
-| `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres |
+| `mysql://user:password@host:3306/dbname` | MySQL atau MariaDB, sesuai servernya: lihat [MySQL dan MariaDB](#mysql-and-mariadb). Tambahkan `?require_ssl=true` untuk mengenkripsi koneksi: lihat [MySQL lewat TLS](#mysql-over-tls) |
+| `mariadb://user:password@host:3306/dbname` | Sama dengan `mysql://`. Skemanya hanya mengubah nama yang kamu tulis |
+| `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres. Tambahkan `?sslmode=require` untuk mengenkripsi koneksi: lihat [Postgres lewat TLS](#postgres-over-tls) |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | File SQLite. Path relatif dihitung dari direktori config |
 | `sqlite:///var/lib/hogwarts.db` | File SQLite di path absolut |
 | `sqlite::memory:` | Database SQLite in-memory |
@@ -98,18 +99,20 @@ Skema memilih driver:
 Skema lain adalah error yang mendaftar yang didukung:
 
 ```text
-error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
-Error menampilkan URL dengan password diganti `***`. URL `mariadb://` langsung ditolak, dengan pesan yang menyebut v0.4.0 dan tidak memuat URL-nya:
+Error menampilkan URL dengan password diganti `***`.
 
-```text
-error: `mariadb://` URLs are not supported yet: MariaDB support arrives in Kiseri v0.4.0, and the MySQL driver refuses a MariaDB server; use `mysql://` for a MySQL server
-```
+### MySQL dan MariaDB {#mysql-and-mariadb}
+
+Skema `mysql://` atau `mariadb://` hanya memberi tahu driver cara membaca URL. Setiap perintah bertanya ke server apa ia sebenarnya saat terhubung (`select version()`), lalu menjalankan dialect yang cocok: URL `mysql://` ke server MariaDB menjalankan MariaDB, dan URL `mariadb://` ke server MySQL menjalankan MySQL. `schema:generate` bergantung pada ini, karena katalog keduanya berbeda. Host atau password yang salah gagal di koneksi pertama itu, sebelum perintah mengerjakan apa pun, dengan pesan dari server dan bukan URL-nya.
+
+`database:create`, `database:drop`, dan `database:reset` menjalankan `create database` dan `drop database` di koneksi maintenance, dan bekerja sama di kedua server.
 
 ### MySQL lewat TLS {#mysql-over-tls}
 
-Perintah `kiseri` dibangun dengan feature `tls` milik `kiseri-mysql`, jadi URL `mysql://` bisa meminta TLS, dan parameter URL menentukan seberapa ketat pemeriksaannya:
+Perintah `kiseri` dibangun dengan feature `tls` milik `kiseri-mysql`, jadi URL `mysql://` atau `mariadb://` bisa meminta TLS, dan parameter URL menentukan seberapa ketat pemeriksaannya:
 
 | Parameter URL | Yang terjadi |
 | --- | --- |
@@ -118,6 +121,22 @@ Perintah `kiseri` dibangun dengan feature `tls` milik `kiseri-mysql`, jadi URL `
 | `require_ssl=true&verify_ca=false` | Koneksi dienkripsi, tetapi sertifikat apa pun diterima, jadi tidak ada bukti siapa yang menjawab |
 
 Server dengan sertifikat sendiri, seperti yang dibuat MySQL baru untuk dirinya, atau dari otoritas privat, gagal di bentuk pertama dengan `invalid peer certificate: UnknownIssuer`. URL tidak bisa menyebut sertifikat root privat, jadi untuk server seperti itu pilihannya `verify_ca=false` di jaringan yang kamu kuasai. Build `kiseri-cli` tanpa feature `mysql` gagal pada URL `mysql://` dan menyebut feature-nya.
+
+### Postgres lewat TLS {#postgres-over-tls}
+
+Perintah `kiseri` dibangun dengan TLS untuk Postgres, lewat `rustls` di atas `ring` dengan sertifikat `webpki-roots`, jadi OpenSSL tidak diperlukan. `sslmode` pada URL yang menentukan:
+
+| `sslmode` | Yang terjadi |
+| --- | --- |
+| `disable` | Teks biasa, tanpa TLS |
+| `prefer`, atau tanpa `sslmode` | TLS kalau server menawarkannya, teks biasa kalau tidak. Sertifikat tidak diperiksa |
+| `require` | TLS, atau error kalau server tidak menawarkannya. Sertifikat tidak diperiksa |
+| `verify-full` | TLS, dengan rantai sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan dan nama host diperiksa terhadap sertifikat |
+| `allow`, `verify-ca`, atau nilai lain | Ditolak, dengan pesan yang menyebut keempat mode di atas dan tidak memuat URL-nya |
+
+Ini arti yang diberikan libpq pada mode-mode tersebut. `prefer` dan `require` mengenkripsi koneksi dan tidak membuktikan siapa yang menjawab, jadi mesin di tengah masih bisa membaca dan mengubah lalu lintasnya. Pakai `verify-full` terhadap server dengan sertifikat dari otoritas publik.
+
+`verify-full` punya batas yang sama dengan `require_ssl=true` di MySQL: server dengan sertifikat sendiri, atau dari otoritas privat, gagal dengan error sertifikat, dan URL tidak bisa menyebut sertifikat root privat. Untuk server seperti itu di jaringan yang kamu kuasai, `sslmode=require` mengenkripsi koneksi tanpa pemeriksaan itu.
 
 ### Token auth libSQL
 
