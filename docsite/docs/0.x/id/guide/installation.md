@@ -5,7 +5,7 @@ description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library
 
 # Instalasi
 
-Kiseri v0.2.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, Turso, dan libSQL, serta driver yang menjalankan query di keempatnya. MySQL hadir di v0.3.0. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
+Kiseri v0.3.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, Turso, dan libSQL, serta driver yang menjalankan query di kelimanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
@@ -30,7 +30,7 @@ kiseri --version
 Setiap rilis juga menaruh perintahnya di image pada GitHub Container Registry, untuk `linux/amd64` dan `linux/arm64`. Mount proyekmu di `/work`, tempat image berjalan:
 
 ```sh
-docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.2 migration:run
+docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.3 migration:run
 ```
 
 Tag-nya `X.Y.Z`, `X.Y`, dan `latest`, rilis terbaru, dan tidak ada yang memakai `v`. Image menjalankan migration SQL dan seed sendiri. Migration Rust dan seed Rust butuh binary-mu sendiri beserta cargo, yang tidak ada di image: lihat [Seed](/guide/cli/seeds#rust-seeds).
@@ -46,7 +46,7 @@ Library dibagi menurut tugasnya. Setiap crate ada di crates.io.
 | `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu |
 | `kiseri-turso` | Dialect Turso dan drivernya, di atas engine `turso` embedded. |
 | `kiseri-libsql` | Dialect libSQL dan drivernya, di atas `libsql` lewat HTTP, untuk `libsql-server` atau Turso Cloud jarak jauh. Butuh tokio |
-| `kiseri-mysql` | Dialect MySQL dan drivernya, di atas `mysql_async`, untuk MySQL 8.4 dan yang lebih baru. Butuh tokio. Hadir di v0.3.0 |
+| `kiseri-mysql` | Dialect MySQL dan drivernya, di atas `mysql_async`, untuk MySQL 8.4 dan yang lebih baru. Butuh tokio |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, dan `seeds!`, di-re-export oleh `kiseri` lewat feature `macros` |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
@@ -64,16 +64,16 @@ Atau tulis dependency-nya di `Cargo.toml` dan pilih feature yang kamu butuhkan:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.2", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.3", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.3", features = ["json", "uuid", "jiff"] }
 ```
 
 Untuk Postgres, ganti drivernya. Driver ini berjalan di tokio secara default (`runtime-tokio`), jadi tambahkan tokio untuk `main`-mu. Driver SQLite berjalan di thread-nya sendiri dan tidak butuh runtime async:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.2", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.3", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.3", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -81,18 +81,18 @@ Untuk Turso, tambahkan `kiseri-turso`; ia tidak butuh runtime async. Untuk libSQ
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.2"
-kiseri-turso = "0.2"
+kiseri = "0.3"
+kiseri-turso = "0.3"
 ```
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.2"
-kiseri-libsql = "0.2"
+kiseri = "0.3"
+kiseri-libsql = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Untuk MySQL, tambahkan `kiseri-mysql` dan tokio, karena `mysql_async` panik di executor lain. Crate-nya hadir di v0.3.0; sampai saat itu, bergantunglah padanya lewat path (lihat di bawah):
+Untuk MySQL, tambahkan `kiseri-mysql` dan tokio, karena `mysql_async` panik di executor lain.:
 
 ```toml title="Cargo.toml"
 [dependencies]
@@ -101,7 +101,7 @@ kiseri-mysql = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.2"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
+Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.3"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
 
 Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 

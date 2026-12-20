@@ -26,7 +26,7 @@ The types sit behind the `jiff` feature, which is off by default. `chrono` and `
 | Database | Minimum | Tested |
 | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, and 19 |
-| MySQL | 8.4 | 8.4 and 9.7 (from v0.3.0) |
+| MySQL | 8.4 | 8.4 and 9.7 |
 | SQLite | None: the driver bundles SQLite 3.55.0 | 3.55.0 |
 
 `rusqlite` builds SQLite into your binary, so the system's SQLite does not matter. [Limitations](/guide/limitations#supported-database-versions) has the details for each database.
@@ -49,11 +49,11 @@ SQLite needs none: its connection runs on a thread of its own, and any executor 
 
 ## When do MariaDB and other databases arrive?
 
-Turso and libSQL arrived in v0.2.0, and MySQL ships in v0.3.0. MariaDB is planned for v0.4.0, then DuckDB, MSSQL, ClickHouse, and Neon. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
+Turso and libSQL arrived in v0.2.0, and MySQL in v0.3.0. MariaDB is planned for v0.4.0, then DuckDB, MSSQL, ClickHouse, and Neon. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
 
 ## Is Kiseri released?
 
-Yes. v0.2.0 is the latest release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite, Postgres, Turso, and libSQL databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
+Yes. v0.3.0 is the latest release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
 
 ## Can I use Kiseri in a commercial or closed-source project?
 

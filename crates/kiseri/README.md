@@ -2,7 +2,7 @@
 
 Build SQL queries in Rust with method chains, and get SQL with bound parameters back. This is the core crate: the query builders, transactions, schema builders, and migrations. It names no database, so you add it together with the driver crate for yours.
 
-> **Status:** v0.2.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, Turso, and libSQL databases, but it has not been proven in production yet.
+> **Status:** v0.3.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet.
 
 ## Install
 
@@ -11,7 +11,7 @@ cargo add kiseri kiseri-sqlite     # SQLite
 cargo add kiseri kiseri-postgres   # PostgreSQL
 ```
 
-[`kiseri-turso`](https://crates.io/crates/kiseri-turso) (embedded Turso) and [`kiseri-libsql`](https://crates.io/crates/kiseri-libsql) (remote libSQL) work the same way. Each driver crate's README has its own first query.
+[`kiseri-mysql`](https://crates.io/crates/kiseri-mysql) (MySQL), [`kiseri-turso`](https://crates.io/crates/kiseri-turso) (embedded Turso), and [`kiseri-libsql`](https://crates.io/crates/kiseri-libsql) (remote libSQL) work the same way. Each driver crate's README has its own first query.
 
 ## Quick usage
 

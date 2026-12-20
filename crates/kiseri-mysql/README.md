@@ -2,7 +2,7 @@
 
 Run [Kiseri](https://crates.io/crates/kiseri) on MySQL. It brings the MySQL dialect and a driver built on [`mysql_async`](https://crates.io/crates/mysql_async) with a connection pool of its own. The driver runs on tokio.
 
-> **Status:** v0.3.0, in early and active development. It is usable, and its tests run against real MySQL 8.4 and 9.7 servers, but it has not been proven in production yet. MariaDB is refused until v0.4.0.
+> **Status:** early development (v0.3.0 is the first release of this crate). It is usable, and its tests run against real MySQL 8.4 and 9.7 servers, but it has not been proven in production yet. MariaDB is refused until v0.4.0.
 
 ## Install
 

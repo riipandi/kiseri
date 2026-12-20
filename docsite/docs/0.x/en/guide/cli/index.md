@@ -31,7 +31,7 @@ kiseri --version
 ```
 
 ```text
-kiseri 0.2.0
+kiseri 0.3.0
 ```
 
 The binary of a release carries five drivers: MySQL, Postgres, SQLite, Turso, and libSQL over `http://`. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).

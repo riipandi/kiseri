@@ -7,9 +7,7 @@ description: Terhubung ke MySQL, atur pool, aktifkan TLS, dan lihat bagaimana se
 
 `kiseri-mysql` menjalankan Kiseri di MySQL. Crate ini punya dialect MySQL dan driver di atas `mysql_async`, dengan connection pool sendiri. Driver-nya berjalan di tokio.
 
-:::warning Hadir di v0.3.0
-Crate-nya sudah ada di repositori dan lolos seluruh suite driver, tetapi baru ada di crates.io mulai v0.3.0. Ia hanya terhubung ke MySQL: `MysqlDriver` menolak server MariaDB saat terhubung, dan URL `mariadb://` gagal saat driver dibangun. MariaDB hadir di v0.4.0 dengan dialect sendiri: lihat [MariaDB](/guide/drivers/official/mariadb).
-:::
+Ia hanya terhubung ke MySQL: `MysqlDriver` menolak server MariaDB saat terhubung, dan URL `mariadb://` gagal saat driver dibangun. MariaDB hadir di v0.4.0 dengan dialect sendiri: lihat [MariaDB](/guide/drivers/official/mariadb).
 
 ## Instalasi {#install}
 

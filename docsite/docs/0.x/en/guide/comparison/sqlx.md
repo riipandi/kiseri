@@ -7,13 +7,13 @@ description: How Kiseri compares with SQLx, a toolkit for handwritten SQL checke
 
 SQLx is a released toolkit for handwritten SQL, optionally checked by macros, and it includes its own drivers and pool. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri's column describes v0.2.0, checked against the repository on 2026-12-18. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in v0.2.0.
+Kiseri's column describes v0.3.0, checked against the repository on 2026-12-18. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in v0.3.0.
 
 Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
 ## Writing queries
 
-| | Kiseri 0.2.0 | SQLx |
+| | Kiseri 0.3.0 | SQLx |
 | --- | --- | --- |
 | Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | Handwritten SQL, optionally checked by macros. Its `QueryBuilder` appends text and binds values |
 | How a query is written | Method chains with string table and column names | SQL strings, values bound with `bind` |
@@ -24,21 +24,21 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 
 ## Running queries
 
-| | Kiseri 0.2.0 | SQLx |
+| | Kiseri 0.3.0 | SQLx |
 | --- | --- | --- |
-| Databases | SQLite, Postgres, Turso, and libSQL run today, MySQL ships in v0.3.0, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
+| Databases | SQLite, Postgres, MySQL, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
 | Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL and MySQL drivers run on tokio only | Async. tokio or async-std, chosen by a feature |
-| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, and `kiseri-mysql` on `mysql_async` (v0.3.0), more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, and MySQL crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, and `kiseri-mysql` on `mysql_async`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, and MySQL crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `FromRow` derive, `query_as`, or anonymous records from `query!` |
 
 ## Migrations and tooling
 
-| | Kiseri 0.2.0 | SQLx |
+| | Kiseri 0.3.0 | SQLx |
 | --- | --- | --- |
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | SQL files, embedded with `migrate!`. Reversible ones are `.up.sql` and `.down.sql` pairs |
 | Rollback | The last batch, the last N, or back to a named migration | `sqlx migrate revert`, for reversible migrations |
 | CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | `sqlx-cli`: `database create`, `migrate`, and `prepare` for the offline query cache |
-| Maturity | v0.2.0. The tree, the dialects, the SQLite, Postgres, Turso, and libSQL drivers, the schema builders, the migrator, and the CLI are in it | 0.9.1, published 2026-11-18. Not yet 1.0 |
+| Maturity | v0.3.0. The tree, the dialects, the SQLite, Postgres, MySQL, Turso, and libSQL drivers, the schema builders, the migrator, and the CLI are in it | 0.9.1, published 2026-11-18. Not yet 1.0 |
 
 ## When SQLx is the better choice
 

@@ -12,6 +12,10 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.3.0
+
+_Dec 20, 2026_
+
 Kiseri runs on MySQL, and the `kiseri` command reaches it, over TLS too.
 
 **Highlights**
@@ -20,6 +24,9 @@ Kiseri runs on MySQL, and the `kiseri` command reaches it, over TLS too.
 - Write the MySQL forms of insert, update, delete, and alter table: `ignore`, `on_duplicate_key_update`, `order_by` and `limit` on an update and a delete, `modify_column`, `add_index`, and `unsigned`: [Insert, update, delete, and merge](/guide/query-builder/writes#mysql-writes).
 - Point the `kiseri` command at a MySQL server: [The `kiseri` command](/guide/cli).
 - Know what a migration does on a database that cannot roll DDL back: [Databases that cannot roll back DDL](/guide/migrations#databases-that-cannot-roll-back-ddl).
+
+<details>
+<summary>All changes (15)</summary>
 
 **General**
 
@@ -47,6 +54,8 @@ Kiseri runs on MySQL, and the `kiseri` command reaches it, over TLS too.
 - Add the `mysql` feature of `kiseri-cli`, on by default, and `mysql://` URLs. `database:create`, `database:drop`, and `database:reset` work on MySQL, and `database:drop` refuses the server's own databases. `schema:generate` writes every MySQL column as `kiseri::Value`. ([#71](https://github.com/riipandi/kiseri/pull/71))
 - Reach a remote MySQL server over TLS with `require_ssl=true`. The certificate is checked against the bundled `webpki-roots`, and a server with a certificate of its own needs `verify_ca=false`: see [MySQL over TLS](/guide/cli/configuration#mysql-over-tls). ([#71](https://github.com/riipandi/kiseri/pull/71))
 - Refuse a `mariadb://` URL until v0.4.0, with a message that does not repeat the URL. ([#71](https://github.com/riipandi/kiseri/pull/71))
+
+</details>
 
 ## v0.2.0
 

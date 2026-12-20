@@ -69,7 +69,7 @@ pub async fn down(db: &QueryCreator) -> Result<()> {
 
 ```toml
 [dependencies]
-kiseri = { version = "0.2", features = ["macros"] }
+kiseri = { version = "0.3", features = ["macros"] }
 ```
 
 The path is relative to the manifest of the crate that calls the macro. A file name that does not parse, two files with one version, and a Rust file without `up` are compile errors that name the file.

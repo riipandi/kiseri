@@ -13,7 +13,7 @@ Each official driver is a crate that holds a database's dialect and its driver. 
 - **[Postgres](/guide/drivers/official/postgres)**, crate `kiseri-postgres`. Built on `tokio-postgres` with a pool of its own, tested on Postgres 17, 18, and 19. Open it with `PostgresDriver::connect(url)` or `PostgresDriver::builder(url)`.
 - **[Turso](/guide/drivers/official/turso)**, crate `kiseri-turso`. An embedded database on the `turso` crate, a Rust rewrite of SQLite, with encryption, MVCC, and sync with Turso Cloud. Open it with `TursoDriver::open(path)` or `TursoDriver::in_memory()`.
 - **[libSQL](/guide/drivers/official/libsql)**, crate `kiseri-libsql`. A remote `libsql-server` or Turso Cloud database on `libsql`, over HTTP, with a pool of its own. Open it with `LibsqlDriver::connect(url, token)` or `LibsqlDriver::builder(url)`.
-- **[MySQL](/guide/drivers/official/mysql)**, crate `kiseri-mysql`, from v0.3.0. Built on `mysql_async` with a pool of its own, tested on MySQL 8.4 and 9.7, on tokio. Open it with `MysqlDriver::connect(url)` or `MysqlDriver::builder(url)`. It refuses a MariaDB server until v0.4.0.
+- **[MySQL](/guide/drivers/official/mysql)**, crate `kiseri-mysql`. Built on `mysql_async` with a pool of its own, tested on MySQL 8.4 and 9.7, on tokio. Open it with `MysqlDriver::connect(url)` or `MysqlDriver::builder(url)`. It refuses a MariaDB server until v0.4.0.
 
 ## How they differ
 

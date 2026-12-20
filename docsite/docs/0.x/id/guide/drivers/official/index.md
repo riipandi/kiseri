@@ -13,7 +13,7 @@ Setiap driver resmi adalah crate yang memuat dialect sebuah database beserta dri
 - **[Postgres](/guide/drivers/official/postgres)**, crate `kiseri-postgres`. Dibangun di atas `tokio-postgres` dengan pool sendiri, diuji di Postgres 17, 18, dan 19. Buka dengan `PostgresDriver::connect(url)` atau `PostgresDriver::builder(url)`.
 - **[Turso](/guide/drivers/official/turso)**, crate `kiseri-turso`. Database embedded di atas crate `turso`, tulis ulang SQLite dalam Rust, dengan enkripsi, MVCC, dan sinkronisasi dengan Turso Cloud. Buka dengan `TursoDriver::open(path)` atau `TursoDriver::in_memory()`.
 - **[libSQL](/guide/drivers/official/libsql)**, crate `kiseri-libsql`. Database `libsql-server` atau Turso Cloud jarak jauh di atas `libsql`, lewat HTTP, dengan pool sendiri. Buka dengan `LibsqlDriver::connect(url, token)` atau `LibsqlDriver::builder(url)`.
-- **[MySQL](/guide/drivers/official/mysql)**, crate `kiseri-mysql`, mulai v0.3.0. Dibangun di atas `mysql_async` dengan pool sendiri, diuji di MySQL 8.4 dan 9.7, di tokio. Buka dengan `MysqlDriver::connect(url)` atau `MysqlDriver::builder(url)`. Server MariaDB ditolak sampai v0.4.0.
+- **[MySQL](/guide/drivers/official/mysql)**, crate `kiseri-mysql`. Dibangun di atas `mysql_async` dengan pool sendiri, diuji di MySQL 8.4 dan 9.7, di tokio. Buka dengan `MysqlDriver::connect(url)` atau `MysqlDriver::builder(url)`. Server MariaDB ditolak sampai v0.4.0.
 
 ## Perbedaannya {#how-they-differ}
 

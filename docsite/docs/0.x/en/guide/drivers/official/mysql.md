@@ -7,9 +7,7 @@ description: Connect to MySQL, set the pool, turn on TLS, and see how the sessio
 
 `kiseri-mysql` runs Kiseri on MySQL. It has the MySQL dialect and a driver on `mysql_async`, with a pool of connections of its own. The driver runs on tokio.
 
-:::warning Ships in v0.3.0
-The crate is in the repository and passes the whole driver suite, but it is not on crates.io until v0.3.0. It connects to MySQL only: `MysqlDriver` refuses a MariaDB server when it connects, and a `mariadb://` URL fails when the driver is built. MariaDB arrives in v0.4.0 with a dialect of its own: see [MariaDB](/guide/drivers/official/mariadb).
-:::
+It connects to MySQL only: `MysqlDriver` refuses a MariaDB server when it connects, and a `mariadb://` URL fails when the driver is built. MariaDB arrives in v0.4.0 with a dialect of its own: see [MariaDB](/guide/drivers/official/mariadb).
 
 ## Install
 

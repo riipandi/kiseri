@@ -2,7 +2,7 @@
 
 The `kiseri` command for [Kiseri](https://crates.io/crates/kiseri): run migrations and seeds, create or drop a database, and try a query from your terminal.
 
-> **Status:** v0.2.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, Turso, and libSQL databases, but it has not been proven in production yet.
+> **Status:** v0.3.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet.
 
 ## Install
 
@@ -28,7 +28,7 @@ Commands are grouped as `<group>:<verb>`.
 
 ## What to know
 
-- The database address comes from a flag, the config file, or the environment, in that order. It works on SQLite and Postgres, and with features on Turso files and libSQL servers over plain HTTP.
+- The database address comes from a flag, the config file, or the environment, in that order. It works on SQLite, Postgres, and MySQL, and with features on Turso files and libSQL servers over plain HTTP.
 - Commands that destroy data ask you to confirm before they touch a remote Postgres server.
 - The command connects to Postgres in plain text, so use it on a local server, through an SSH tunnel, or inside a private network.
 - Rust migrations run through your own small binary, which can also take these commands as a library.

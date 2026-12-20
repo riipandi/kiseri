@@ -15,8 +15,8 @@ Konektor TLS yang kamu butuhkan untuk Turso Cloud kamu bawa sendiri: lihat [TLS 
 
 ```toml
 [dependencies]
-kiseri = "0.2"
-kiseri-libsql = "0.2"
+kiseri = "0.3"
+kiseri-libsql = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 

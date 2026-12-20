@@ -5,7 +5,7 @@ description: Install the Kiseri command, see which crates make up the library, a
 
 # Installation
 
-Kiseri v0.2.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, Turso, and libSQL compilers, and drivers that run queries on all four. MySQL arrives in v0.3.0. [Below](#add-the-library) is how to add it to a project.
+Kiseri v0.3.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, Turso, and libSQL compilers, and drivers that run queries on all five. [Below](#add-the-library) is how to add it to a project.
 
 ## The CLI
 
@@ -30,7 +30,7 @@ kiseri --version
 Each release also puts the command in an image on GitHub Container Registry, for `linux/amd64` and `linux/arm64`. Mount your project at `/work`, where the image runs:
 
 ```sh
-docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.2 migration:run
+docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.3 migration:run
 ```
 
 The tags are `X.Y.Z`, `X.Y`, and `latest`, the newest release, and none has a `v`. The image runs SQL migrations and seeds itself. Rust migrations and Rust seeds need your own binary and cargo, which the image does not carry: see [Seeds](/guide/cli/seeds#rust-seeds).
@@ -46,7 +46,7 @@ The library is split by job. Every crate is on crates.io.
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice |
 | `kiseri-turso` | The Turso dialect and its driver, on the embedded `turso` engine. |
 | `kiseri-libsql` | The libSQL dialect and its driver, on `libsql` over HTTP, for a remote `libsql-server` or Turso Cloud. Needs tokio |
-| `kiseri-mysql` | The MySQL dialect and its driver, on `mysql_async`, for MySQL 8.4 and newer. Needs tokio. Ships in v0.3.0 |
+| `kiseri-mysql` | The MySQL dialect and its driver, on `mysql_async`, for MySQL 8.4 and newer. Needs tokio |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`, re-exported by `kiseri` with the `macros` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
@@ -64,16 +64,16 @@ Or write the dependencies in `Cargo.toml` and pick the features you need:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.2", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.3", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.3", features = ["json", "uuid", "jiff"] }
 ```
 
 For Postgres, swap the driver. It runs on tokio by default (`runtime-tokio`), so add tokio for your `main`. The SQLite driver runs on a thread of its own and needs no async runtime:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.2", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.2", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.3", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.3", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -81,18 +81,18 @@ For Turso, add `kiseri-turso`; it needs no async runtime. For libSQL, add `kiser
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.2"
-kiseri-turso = "0.2"
+kiseri = "0.3"
+kiseri-turso = "0.3"
 ```
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.2"
-kiseri-libsql = "0.2"
+kiseri = "0.3"
+kiseri-libsql = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-For MySQL, add `kiseri-mysql` and tokio, because `mysql_async` panics on any other executor. The crate ships in v0.3.0; until then depend on it by path (see below):
+For MySQL, add `kiseri-mysql` and tokio, because `mysql_async` panics on any other executor.:
 
 ```toml title="Cargo.toml"
 [dependencies]
@@ -101,7 +101,7 @@ kiseri-mysql = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.2"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
+Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.3"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
 
 The pages describe the `main` branch, which can be ahead of the release you use. To try what is on `main`, clone the repository next to your project (`git clone https://github.com/riipandi/kiseri`, Git 2.29 or later) and depend on it by path, for example `kiseri = { path = "../kiseri/crates/kiseri" }`. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories.
 

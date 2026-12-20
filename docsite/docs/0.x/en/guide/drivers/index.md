@@ -15,7 +15,7 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `Postg
 | Postgres | `kiseri-postgres` | `tokio-postgres`, on tokio or smol or a runtime of yours | Works |
 | Turso (embedded) | `kiseri-turso` | `turso`, a Rust rewrite of SQLite | Works |
 | libSQL (remote) | `kiseri-libsql` | `libsql`, over HTTP, on tokio | Works |
-| MySQL | `kiseri-mysql` | `mysql_async`, on tokio | Works, from v0.3.0 |
+| MySQL | `kiseri-mysql` | `mysql_async`, on tokio | Works |
 
 ## In this section
 
@@ -35,8 +35,8 @@ The driver is the default Cargo feature `driver` of `kiseri-sqlite`, `kiseri-pos
 
 ```toml
 [dependencies]
-kiseri = "0.2"
-kiseri-postgres = { version = "0.2", default-features = false }
+kiseri = "0.3"
+kiseri-postgres = { version = "0.3", default-features = false }
 ```
 
 ```rust
