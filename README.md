@@ -45,6 +45,8 @@ Kiseri builds on ideas from these open-source projects:
 
 ## License
 
+Contributions are welcome and encouraged. I dual-license Kiseri under MIT and Apache 2.0 for maximum flexibility and compatibility with the various licenses of the database drivers it binds to.
+
 Licensed under either of [Apache License 2.0][license-apache] or [MIT license][license-mit] at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
 
 Copyrights in this project are retained by their contributors. See the [LICENSE-APACHE](./LICENSE-APACHE) and [LICENSE-MIT](./LICENSE-MIT) files for more information.

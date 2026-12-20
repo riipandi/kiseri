@@ -58,3 +58,5 @@ Sudah. v0.2.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/ins
 ## Bolehkah memakai Kiseri di proyek komersial atau closed-source? {#can-i-use-kiseri-in-a-commercial-or-closed-source-project}
 
 Boleh. Kiseri berlisensi `MIT OR Apache-2.0`, jadi kamu memilih salah satu lisensi, dan keduanya mengizinkan pemakaian komersial dan closed-source selama kamu mengikuti ketentuannya: pertahankan pemberitahuan hak cipta dan lisensi saat kamu mendistribusikan kodenya. Setiap crate di crates.io membawa kedua file lisensi. Kontribusi yang kamu kirim dilisensikan dengan cara yang sama, di bawah kedua lisensi tanpa ketentuan tambahan, seperti yang tertulis di [README](https://github.com/riipandi/kiseri#license).
+
+Kontribusi sangat diterima dan saya dorong. Saya memberi Kiseri dua lisensi, MIT dan Apache 2.0, supaya sefleksibel mungkin dan cocok dengan beragam lisensi driver database yang dipakai Kiseri.
