@@ -86,7 +86,7 @@ Skema memilih driver:
 
 | URL | Database |
 | --- | --- |
-| `mysql://user:password@host:3306/dbname` | MySQL. URL `mariadb://` ditolak sampai Kiseri v0.4.0 |
+| `mysql://user:password@host:3306/dbname` | MySQL. Tambahkan `?require_ssl=true` untuk mengenkripsi koneksi: lihat [MySQL lewat TLS](#mysql-over-tls). URL `mariadb://` ditolak sampai Kiseri v0.4.0 |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | File SQLite. Path relatif dihitung dari direktori config |
 | `sqlite:///var/lib/hogwarts.db` | File SQLite di path absolut |
@@ -101,7 +101,23 @@ Skema lain adalah error yang mendaftar yang didukung:
 error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
-Error menampilkan URL dengan password diganti `***`.
+Error menampilkan URL dengan password diganti `***`. URL `mariadb://` langsung ditolak, dengan pesan yang menyebut v0.4.0 dan tidak memuat URL-nya:
+
+```text
+error: `mariadb://` URLs are not supported yet: MariaDB support arrives in Kiseri v0.4.0, and the MySQL driver refuses a MariaDB server; use `mysql://` for a MySQL server
+```
+
+### MySQL lewat TLS {#mysql-over-tls}
+
+Perintah `kiseri` dibangun dengan feature `tls` milik `kiseri-mysql`, jadi URL `mysql://` bisa meminta TLS, dan parameter URL menentukan seberapa ketat pemeriksaannya:
+
+| Parameter URL | Yang terjadi |
+| --- | --- |
+| `require_ssl=true` | Koneksi dienkripsi. Rantai sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan, bukan store milik sistem, dan nama host harus cocok |
+| `require_ssl=true&verify_identity=false` | Sama, kecuali nama host yang tidak cocok diterima |
+| `require_ssl=true&verify_ca=false` | Koneksi dienkripsi, tetapi sertifikat apa pun diterima, jadi tidak ada bukti siapa yang menjawab |
+
+Server dengan sertifikat sendiri, seperti yang dibuat MySQL baru untuk dirinya, atau dari otoritas privat, gagal di bentuk pertama dengan `invalid peer certificate: UnknownIssuer`. URL tidak bisa menyebut sertifikat root privat, jadi untuk server seperti itu pilihannya `verify_ca=false` di jaringan yang kamu kuasai. Build `kiseri-cli` tanpa feature `mysql` gagal pada URL `mysql://` dan menyebut feature-nya.
 
 ### Token auth libSQL
 

@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.2.0
 ```
 
-Binary sebuah rilis membawa empat driver: Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
+Binary sebuah rilis membawa lima driver: MySQL, Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
 
 ## Percobaan pertama
 
@@ -171,6 +171,8 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 
 ## Batasan yang diketahui {#known-limits}
 
+- **MySQL lewat TLS hanya mempercayai sertifikat yang disertakan.** `require_ssl=true` memeriksa sertifikat server terhadap daftar `webpki-roots`, bukan store milik sistem, dan URL tidak bisa menyebut otoritas privat, jadi server dengan sertifikat sendiri butuh `verify_ca=false`, yang mengenkripsi koneksi tetapi tidak membuktikan siapa yang menjawab. Lihat [Konfigurasi](/guide/cli/configuration#mysql-over-tls).
+- **Belum ada MariaDB.** URL `mariadb://` ditolak, begitu juga server MariaDB di balik URL `mysql://`, sampai v0.4.0.
 - **Tidak ada TLS ke Postgres.** CLI terhubung ke Postgres dalam teks biasa. Lalu lintas ke server jarak jauh, termasuk password, tidak dienkripsi, dan URL dengan `sslmode=require` gagal dengan error dari driver. Pakai CLI terhadap server lokal, lewat SSH tunnel, atau di dalam jaringan privat. [Roadmap](/guide/roadmap#not-scheduled-yet) mencantumkan TLS sebagai belum dijadwalkan.
 - **`migration:fresh` meninggalkan beberapa objek.** Ia men-drop tabel dan view di schema saat ini. Type, sequence, function, schema lain, dan materialized view yang tidak bergantung pada tabel yang di-drop tetap ada. Pakai `database:reset` kalau kamu ingin semuanya hilang.
 - **`migration:run --seed` di `sqlite::memory:` memakai database kedua.** `migration:run` menjalankan seed di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file, atau `migration:fresh --seed`, yang menjalankan seed di koneksi yang sama dengan migrasinya.

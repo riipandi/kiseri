@@ -32,9 +32,25 @@ The name without its extension (`00000001_create_house_table`) is what the datab
 
 ## Transactions
 
-Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite and Postgres, which both roll DDL back.
+Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite and Postgres, which both roll DDL back. MySQL does not: see [Databases that cannot roll back DDL](#databases-that-cannot-roll-back-ddl).
 
 A statement that Postgres refuses inside a transaction has its own marker: see [Statements that cannot run in a transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction). A Rust migration does the same with `pub const TRANSACTION: bool = false;`.
+
+## Databases that cannot roll back DDL {#databases-that-cannot-roll-back-ddl}
+
+MySQL commits each DDL statement (`create table`, `alter table`, `drop table`, and the rest) at once, and no transaction can undo it. So the migrator runs a migration on MySQL with no transaction at all, and writes its row after the migration's statements have run. Three things follow:
+
+- A migration with several statements is not atomic. If one fails, the statements before it stay applied, and no row is written.
+- The next run starts the migration again from its first statement, and fails at the first one that already ran, with an error such as `Table 'owl' already exists`.
+- A data statement in the migration is not rolled back either.
+
+To recover from a migration that failed halfway:
+
+1. Run `kiseri migration:status`. The migration is `pending`, because it has no row.
+2. See what it left behind with `kiseri sql "show tables"`, and undo each statement that ran: `kiseri sql "drop table owl"`.
+3. Fix the migration and run it again. Its checksum was never recorded, so editing the file is allowed.
+
+To avoid the recovery, put one DDL statement in each migration, and write `create table if not exists` and `drop table if exists` so that running a migration again is harmless. A `down` section that fails halfway has the same problem, and its row stays.
 
 ## Where to go next
 

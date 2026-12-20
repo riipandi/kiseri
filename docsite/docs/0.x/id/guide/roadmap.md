@@ -5,19 +5,20 @@ description: Urutan pembangunan Kiseri, langkah mana yang sudah masuk repositori
 
 # Roadmap
 
-Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah sebelumnya. Langkah 1 sampai 6 dirilis di v0.1.0, rilis pertama. Langkah 7 dirilis di v0.2.0.
+Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah sebelumnya. Langkah 1 sampai 6 dirilis di v0.1.0, rilis pertama. Langkah 7 dirilis di v0.2.0, dan langkah 8 dirilis di v0.3.0.
 
 1. **Query tree dan compiler SQL.** Selesai di v0.1.0. Tree yang dihasilkan setiap builder, dan compiler untuk SQLite dan Postgres (masing-masing di crate drivernya), diuji terhadap kumpulan SQL yang diharapkan untuk tiap dialect. Lihat [query builder](/guide/query-builder).
-2. **Menjalankan query.** Selesai di v0.1.0. Driver untuk SQLite dan Postgres, row dan `#[derive(FromRow)]`, transaksi dengan savepoint, stream, dan pembatalan query. Lihat [menjalankan query](/guide/running-queries), [transaksi](/guide/transactions), [driver](/guide/drivers), [error](/guide/operations/errors), dan [pembatalan](/guide/operations/cancellation). Driver
+2. **Menjalankan query.** Selesai di v0.1.0. Driver untuk SQLite dan Postgres, row dan `#[derive(FromRow)]`, transaksi dengan savepoint, stream, dan pembatalan query. Lihat [menjalankan query](/guide/running-queries), [transaksi](/guide/transactions), [driver](/guide/drivers), [error](/guide/operations/errors), dan [pembatalan](/guide/operations/cancellation).
 3. **Schema builder dan migration.** Selesai di v0.1.0. Buat, ubah, dan drop tabel serta index dari Rust, baca tabel dan kolom database, dan jalankan migration dari file SQL atau dari kode Rust, dalam batch dengan checksum dan lock di Postgres. Lihat [schema builder](/guide/schema) dan [migration](/guide/migrations).
 4. **Perintah `kiseri`.** Selesai di v0.1.0. Migration, seed, database, dan query sekali jalan dari terminal, dikonfigurasi lewat `kiseri.toml` dan environment, dengan migration Rust dan seed Rust yang dijalankan lewat binary-mu sendiri. Lihat [perintah `kiseri`](/guide/cli). Belum ada di dalamnya: TLS ke Postgres, dan TLS ke libSQL.
 5. **Permukaan query yang lebih luas.** Selesai di v0.1.0. Join dengan beberapa kondisi dan lateral join, function, aggregate, window function dan `case`, set operation, common table expression, `on_conflict`, JSON path dan helper, `merge_into` di Postgres, dan [plugin](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). Lihat [query builder](/guide/query-builder) dan [batasan](/guide/limitations).
 6. **Lapisan bertype yang opsional.** Selesai di v0.1.0. `#[derive(Table)]` memberi handle tabel dan kolom yang memeriksa type nilai filter dan join, struct `New` dan `Patch` untuk insert dan update, dan `kiseri schema:generate` menulis struct dari databasemu. Query builder tanpa type tetap lengkap dengan sendirinya. Lihat [typed query](/guide/typed-queries) dan [perintah schema](/guide/cli/schema).
 7. **Turso dan libSQL.** Selesai di v0.2.0. `kiseri-turso` menjalankan database Turso embedded, dengan enkripsi, MVCC, dan sinkronisasi dengan Turso Cloud. `kiseri-libsql` menjalankan database libSQL jarak jauh lewat HTTP, dengan pool sendiri dan kunci migration. Perintah `kiseri` menjangkau keduanya. Lihat [driver Turso](/guide/drivers/official/turso), [driver libSQL](/guide/drivers/official/libsql), dan [perintah `kiseri`](/guide/cli).
+8. **MySQL.** Dirilis di v0.3.0. `kiseri-mysql` menjalankan Kiseri di MySQL 8.4 dan yang lebih baru, di atas `mysql_async` dengan pool sendiri dan TLS opsional, dan migrator mengambil lock dengan `get_lock`. Query builder mendapat apa yang hanya dijalankan MySQL: `ignore` dan `on_duplicate_key_update` pada insert, `order_by` dan `limit` pada update dan delete, `modify_column` dan `add_index` pada `alter_table`, serta `unsigned`. Perintah `kiseri` menjangkau MySQL, termasuk lewat TLS. Lihat [driver MySQL](/guide/drivers/official/mysql) dan [perintah `kiseri`](/guide/cli).
 
 ## Dukungan database {#database-support}
 
-v0.1.0 merilis SQLite dan Postgres, dan v0.2.0 menambah Turso dan libSQL. Database lain menyusul, satu rilis demi satu rilis:
+v0.1.0 merilis SQLite dan Postgres, v0.2.0 menambah Turso dan libSQL, dan v0.3.0 menambah MySQL. Database lain menyusul, satu rilis demi satu rilis:
 
 | Rilis | Database |
 | --- | --- |

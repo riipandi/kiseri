@@ -7,7 +7,7 @@ description: Apa yang dilakukan driver Kiseri, database mana yang punya driver, 
 
 Driver menjalankan SQL yang dikompilasi sebuah dialect. Ia membuka koneksi ke database, mengirim setiap query beserta parameter yang di-bind, dan mengubah balasannya menjadi row dan jumlah. Crate core, `kiseri`, mendefinisikan dua trait yang diimplementasikan driver dan tidak mengenal database mana pun secara nama; setiap database punya satu crate yang memuat dialect sekaligus drivernya.
 
-Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, atau `LibsqlDialect::new(driver)`), dan memberikan dialect itu ke `Kiseri::new`. Untuk SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` adalah semua import yang kamu butuhkan.
+Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, `MysqlDialect::new(driver)`, atau `LibsqlDialect::new(driver)`), dan memberikan dialect itu ke `Kiseri::new`. Untuk SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` adalah semua import yang kamu butuhkan.
 
 | Database | Crate | Dibangun di atas | Status |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | Postgres | `kiseri-postgres` | `tokio-postgres`, di tokio atau smol atau runtime milikmu | Jalan |
 | Turso (embedded) | `kiseri-turso` | `turso`, tulis ulang SQLite dalam Rust | Jalan |
 | libSQL (jarak jauh) | `kiseri-libsql` | `libsql`, lewat HTTP, di tokio | Jalan |
+| MySQL | `kiseri-mysql` | `mysql_async`, di tokio | Jalan, mulai v0.3.0 |
 
 ## Di bagian ini
 
@@ -25,11 +26,12 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | [Postgres](/guide/drivers/official/postgres) | Kamu terhubung ke server, memilih runtime dan pengaturan pool, atau mengaktifkan TLS |
 | [Turso](/guide/drivers/official/turso) | Kamu membuka file Turso embedded, dan ingin enkripsi, MVCC, atau sinkronisasi dengan Turso Cloud |
 | [libSQL](/guide/drivers/official/libsql) | Kamu terhubung ke `libsql-server` atau Turso Cloud, dan ingin tahu soal pool, timeout, dan TLS |
+| [MySQL](/guide/drivers/official/mysql) | Kamu terhubung ke server MySQL, dan ingin tahu soal pool, TLS, pengaturan session, dan apa yang tidak bisa dijalankan MySQL |
 | [Membuat driver sendiri](/guide/drivers/building) | Kamu menulis driver dan dialect untuk database yang belum punya |
 
 ## Pemakaian compile-only tanpa driver {#compile-only-use-without-the-driver}
 
-Driver adalah feature Cargo default `driver` pada `kiseri-sqlite` dan `kiseri-postgres`. Dengan `default-features = false`, crate hanya berisi dialect: ia mengompilasi SQL lewat `SqliteDialect::compile_only()` atau `PostgresDialect::compile_only()` dan tidak membangun `rusqlite` (library C) maupun `tokio-postgres` beserta pool-nya. Pakai ini ketika kamu hanya butuh teks SQL, atau ketika kamu menulis driver sendiri untuk database yang sama.
+Driver adalah feature Cargo default `driver` pada `kiseri-sqlite`, `kiseri-postgres`, dan `kiseri-mysql`. Dengan `default-features = false`, crate hanya berisi dialect: ia mengompilasi SQL lewat `SqliteDialect::compile_only()`, `PostgresDialect::compile_only()`, atau `MysqlDialect::compile_only()`, dan tidak membangun `rusqlite` (library C), `tokio-postgres` beserta pool-nya, maupun `mysql_async`. Pakai ini ketika kamu hanya butuh teks SQL, atau ketika kamu menulis driver sendiri untuk database yang sama.
 
 ```toml
 [dependencies]

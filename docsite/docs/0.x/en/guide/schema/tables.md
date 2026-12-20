@@ -75,7 +75,7 @@ Identifiers are always quoted. The parameter list of a schema statement is alway
 
 A data type is text from a fixed list: `integer`, `int2`, `int4`, `int8`, `smallint`, `bigint`, `real`, `double precision`, `float4`, `float8`, `decimal`, `numeric`, `boolean`, `text`, `varchar`, `char`, `binary`, `varbinary`, `bytea`, `blob`, `date`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, `datetime2`, `serial`, `bigserial`, `uuid`, `json`, `jsonb`, and the Postgres range types `int4range`, `int8range`, `numrange`, `tsrange`, `tstzrange`, and `daterange`, each with a matching multirange type (`int4multirange` and so on). `varchar`, `char`, `binary`, `varbinary`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, and `datetime2` accept a size, as in `varchar(255)`, and `decimal` and `numeric` accept `(precision, scale)`, as in `numeric(10, 2)`.
 
-Any other text is not written into the SQL. `compile()` returns `Error::InvalidDataType`, which catches a typo before the database does:
+MySQL's own types, such as `tinyint`, `mediumint`, `longtext`, and `enum`, are not on the list either, and neither is a type with `unsigned` in its text: for an unsigned integer, keep the base type and call `unsigned()` on the column ([MySQL columns](#mysql-columns)). Any other text is not written into the SQL. `compile()` returns `Error::InvalidDataType`, which catches a typo before the database does:
 
 ```rust
 let error = db
@@ -111,7 +111,7 @@ create table "owl" ("flight" int4range)
 
 ## Defaults
 
-`default_to` writes the value into the SQL, because a `default` clause cannot take a parameter. Numbers and booleans are written as they are. Text is quoted and escaped for the dialect: SQLite doubles `'`, and Postgres writes an `E'...'` string with `\` and `'` doubled, which is correct whatever `standard_conforming_strings` is set to.
+`default_to` writes the value into the SQL, because a `default` clause cannot take a parameter. Numbers and booleans are written as they are. Text is quoted and escaped for the dialect: SQLite doubles `'`, Postgres writes an `E'...'` string with `\` and `'` doubled, which is correct whatever `standard_conforming_strings` is set to, and MySQL doubles `\` and `'`, which is correct because the driver takes `NO_BACKSLASH_ESCAPES` out of the session's `sql_mode`. MySQL accepts a literal default on `varchar` and `char` columns, and refuses one on `text` and `blob`.
 
 ```text
 -- SQLite
@@ -162,6 +162,38 @@ alter table "wizard" add constraint "wizard_house_fk" foreign key ("house_id") r
 
 `alter_column` takes a closure with `set_data_type`, `set_default`, `drop_default`, `set_not_null`, and `drop_not_null`. The constraint methods are `add_unique_constraint`, `add_check_constraint`, `add_primary_key_constraint`, `add_foreign_key_constraint`, `drop_constraint`, and `rename_constraint`. Chaining two `add_column` calls writes one statement with two clauses, which Postgres accepts and SQLite rejects, so on SQLite run one change per statement.
 
+## MySQL columns {#mysql-columns}
+
+MySQL changes a column with `modify_column`, which redefines it, where Postgres and SQLite use `alter_column`. The column keeps only the options that you give: one that you leave out is gone from the column, so write `not_null` again if it should stay. `modify_column(name, type)` has no options, and `modify_column_with(name, type, build)` takes a closure, as `add_column_with` does. `unsigned()` adds `unsigned` after the type, and `auto_increment()` marks the key. This snippet compiles for MySQL with a `compile_only()` dialect and runs nothing:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::MysqlDialect;
+
+let my = Kiseri::new(MysqlDialect::compile_only());
+
+let create = my
+    .schema()
+    .create_table("spell")
+    .add_column_with("id", "bigint", |column| column.unsigned().not_null().primary_key().auto_increment())
+    .compile()?;
+println!("{}", create.sql);
+
+let modify = my
+    .schema()
+    .alter_table("wizard")
+    .modify_column_with("last_name", "varchar(255)", |column| column.not_null())
+    .compile()?;
+println!("{}", modify.sql);
+```
+
+```text
+create table `spell` (`id` bigint unsigned not null primary key auto_increment)
+alter table `wizard` modify column `last_name` varchar(255) not null
+```
+
+SQLite and Postgres refuse `modify_column` and `unsigned` with `UnsupportedClause`. `add_index` on `alter_table` is on the [Indexes](/guide/schema/indexes#mysql-indexes) page.
+
 ## Drop a table
 
 ```rust
@@ -172,7 +204,7 @@ db.schema().drop_table("student").if_exists().execute().await?;
 
 ## In a transaction
 
-`schema()` is on the transaction handle as well, so DDL joins the transaction. Both SQLite and Postgres roll DDL back with it:
+`schema()` is on the transaction handle as well, so DDL joins the transaction. Both SQLite and Postgres roll DDL back with it. MySQL does not: each DDL statement commits at once, and with it the transaction it ran in, so a failure later in the closure leaves the table behind:
 
 ```rust
 use kiseri::Error;

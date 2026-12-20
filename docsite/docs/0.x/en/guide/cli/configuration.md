@@ -86,7 +86,7 @@ The scheme picks the driver:
 
 | URL | Database |
 | --- | --- |
-| `mysql://user:password@host:3306/dbname` | MySQL. `mariadb://` URLs are refused until Kiseri v0.4.0 |
+| `mysql://user:password@host:3306/dbname` | MySQL. Add `?require_ssl=true` to encrypt the link: see [MySQL over TLS](#mysql-over-tls). `mariadb://` URLs are refused until Kiseri v0.4.0 |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | A SQLite file. A relative path is relative to the config directory |
 | `sqlite:///var/lib/hogwarts.db` | A SQLite file at an absolute path |
@@ -101,7 +101,23 @@ Any other scheme is an error that lists the supported ones:
 error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
-An error shows a URL with its password replaced by `***`.
+An error shows a URL with its password replaced by `***`. A `mariadb://` URL is refused at once, with a message that names v0.4.0 and leaves the URL out:
+
+```text
+error: `mariadb://` URLs are not supported yet: MariaDB support arrives in Kiseri v0.4.0, and the MySQL driver refuses a MariaDB server; use `mysql://` for a MySQL server
+```
+
+### MySQL over TLS {#mysql-over-tls}
+
+The `kiseri` command is built with the `tls` feature of `kiseri-mysql`, so a `mysql://` URL can ask for TLS, and the URL parameters decide how strict the check is:
+
+| URL parameter | What happens |
+| --- | --- |
+| `require_ssl=true` | The link is encrypted. The certificate chain is checked against the bundled `webpki-roots` certificates, not your system's store, and the host name must match |
+| `require_ssl=true&verify_identity=false` | The same, except that a host name that does not match is accepted |
+| `require_ssl=true&verify_ca=false` | The link is encrypted, but any certificate is accepted, so nothing proves who answered |
+
+A server with a certificate of its own, such as the one a fresh MySQL makes for itself, or one from a private authority, fails the first form with `invalid peer certificate: UnknownIssuer`. A URL cannot name a private root certificate, so for such a server the choice is `verify_ca=false` on a network you control. A build of `kiseri-cli` without the `mysql` feature fails on a `mysql://` URL and names the feature.
 
 ### The libSQL auth token
 

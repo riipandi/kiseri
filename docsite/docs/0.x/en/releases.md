@@ -12,6 +12,42 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+Kiseri runs on MySQL, and the `kiseri` command reaches it, over TLS too.
+
+**Highlights**
+
+- Run queries on MySQL 8.4 and newer, through a pool with timeouts and optional TLS: [MySQL driver](/guide/drivers/official/mysql).
+- Write the MySQL forms of insert, update, delete, and alter table: `ignore`, `on_duplicate_key_update`, `order_by` and `limit` on an update and a delete, `modify_column`, `add_index`, and `unsigned`: [Insert, update, delete, and merge](/guide/query-builder/writes#mysql-writes).
+- Point the `kiseri` command at a MySQL server: [The `kiseri` command](/guide/cli).
+- Know what a migration does on a database that cannot roll DDL back: [Databases that cannot roll back DDL](/guide/migrations#databases-that-cannot-roll-back-ddl).
+
+**General**
+
+- Breaking: the node structs `InsertQueryNode`, `UpdateQueryNode`, `DeleteQueryNode`, `ColumnDefinitionNode`, and `AlterTableNode` have new fields, and `AlterTableColumnAlterationNode` has a new variant, `ModifyColumn`. Code that builds these nodes with a struct literal, or matches that enum without a catch-all arm, needs a change. ([#71](https://github.com/riipandi/kiseri/pull/71))
+
+**MySQL**
+
+- Add `kiseri-mysql`, which runs Kiseri on MySQL with `MysqlDriver::connect` and `builder` (`max_size`, `wait_timeout`, `statement_cache_size`), on `mysql_async` and tokio. The dialect compiles with backticks and `?`, and the compiler refuses what MySQL cannot run (`returning`, `on conflict`, `full join`, `filter (where ..)`, `materialized`, and more) with `Error::UnsupportedClause`. See [MySQL driver](/guide/drivers/official/mysql). ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Add the `tls` feature, which turns on TLS 1.2 and 1.3 on `rustls` with `ring`. The URL asks for it with `require_ssl=true`, and `verify_ca=false` or `verify_identity=false` loosens the check. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Cancel a dropped query with `KILL QUERY` from a second connection, and reset the connection before it goes back to the pool. A dropped future does not leave a connection one answer behind. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Set each connection up the same way: `utf8mb4`, `time_zone` of `+00:00`, `NO_BACKSLASH_ESCAPES` out of `sql_mode`, and an `update` that counts the rows it matched. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Refuse a MariaDB server, and a `mariadb://` URL, with a message that names v0.4.0, where MariaDB support arrives. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Take the migration lock with `get_lock`, polled so a waiting migrator never blocks. A migration runs with no transaction, because MySQL commits each DDL statement at once, so one that fails halfway leaves its earlier statements applied. ([#71](https://github.com/riipandi/kiseri/pull/71))
+
+**Query builder**
+
+- Add `InsertQueryBuilder::ignore` (`insert ignore`), `on_duplicate_key_update`, and `on_duplicate_key_update_expr`. SQLite and Postgres refuse them. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Add `order_by` and `limit` to the update and delete builders. SQLite and Postgres refuse them. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Add `modify_column`, `modify_column_with`, and `add_index` on `alter_table`, and `unsigned` on a column. SQLite and Postgres refuse them. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Add `Clause` variants for what a dialect can refuse (`InsertReturning`, `OnConflict`, `FullJoin`, `FilterWhere`, `MaterializedCte`, and others), so an unsupported clause is an `Error::UnsupportedClause` at `compile()` and not a server error. SQLite and Postgres accept all of them, so their SQL does not change. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Add `DefaultQueryCompiler::get_cast_data_type` and `DialectAdapter::current_schema_query`, two hooks that a dialect with its own cast type or its own schema query overrides. The migrator builds its statements from nodes now, so the SQL it sends on SQLite and Postgres is the same text as before. ([#71](https://github.com/riipandi/kiseri/pull/71))
+
+**CLI**
+
+- Add the `mysql` feature of `kiseri-cli`, on by default, and `mysql://` URLs. `database:create`, `database:drop`, and `database:reset` work on MySQL, and `database:drop` refuses the server's own databases. `schema:generate` writes every MySQL column as `kiseri::Value`. ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Reach a remote MySQL server over TLS with `require_ssl=true`. The certificate is checked against the bundled `webpki-roots`, and a server with a certificate of its own needs `verify_ca=false`: see [MySQL over TLS](/guide/cli/configuration#mysql-over-tls). ([#71](https://github.com/riipandi/kiseri/pull/71))
+- Refuse a `mariadb://` URL until v0.4.0, with a message that does not repeat the URL. ([#71](https://github.com/riipandi/kiseri/pull/71))
+
 ## v0.2.0
 
 _Dec 18, 2026_

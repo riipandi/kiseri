@@ -55,4 +55,40 @@ println!("{}", query.sql);
 create unique index if not exists "wizard_wand_idx" on "wizard" ("wand") where "wand" is not null
 ```
 
-`drop_index` takes `if_exists` and `cascade`. Postgres creates an index without blocking writes with `create index concurrently`, which the builder does not write. Run that statement from a [migration that opts out of its transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction).
+`drop_index` takes `if_exists` and `cascade`. MySQL needs the table: `drop_index("wizard_last_name_idx").on("wizard")`. Postgres creates an index without blocking writes with `create index concurrently`, which the builder does not write. Run that statement from a [migration that opts out of its transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction).
+
+## MySQL indexes {#mysql-indexes}
+
+MySQL writes the index method before the table, so `using("hash")` makes `create index .. using hash on ..`. It has no partial index, no `if not exists` on `create_index`, and no `if exists` on `drop_index`: the compiler returns `UnsupportedClause` for each, and the server rejects `nulls_not_distinct`. MySQL also adds an index inside `alter_table`, with `add_index`, which takes `unique`, `column`, `columns`, `column_expr`, and `using`. This snippet compiles for MySQL with a `compile_only()` dialect and runs nothing:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::MysqlDialect;
+
+let my = Kiseri::new(MysqlDialect::compile_only());
+
+let create = my
+    .schema()
+    .create_index("wizard_name_idx")
+    .on("wizard")
+    .using("hash")
+    .unique()
+    .columns(["first_name", "last_name"])
+    .compile()?;
+println!("{}", create.sql);
+
+let add = my
+    .schema()
+    .alter_table("wizard")
+    .add_index("wizard_house_idx")
+    .column("house_id")
+    .compile()?;
+println!("{}", add.sql);
+```
+
+```text
+create unique index `wizard_name_idx` using hash on `wizard` (`first_name`, `last_name`)
+alter table `wizard` add index `wizard_house_idx` (`house_id`)
+```
+
+SQLite and Postgres refuse `add_index` with `UnsupportedClause`: they use `create_index`.

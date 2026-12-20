@@ -11,8 +11,8 @@ Di Rust, men-drop sebuah future adalah cara membatalkannya: `tokio::time::timeou
 
 | Strategi | Yang dilakukan |
 | --- | --- |
-| `CancelQuery` (default) | Meminta database menghentikan query: `pg_cancel_backend` di Postgres, `sqlite3_interrupt` di SQLite. Koneksi dipertahankan. Pembatalan bersifat upaya terbaik, jadi sebuah write masih bisa ter-commit |
-| `KillSession` | Mengakhiri sesi database tempat query berjalan, beserta transaksi dan lock-nya: `pg_terminate_backend` di Postgres. Koneksi tidak kembali ke pool. SQLite tidak punya sesi yang bisa dimatikan, jadi perilakunya sama dengan `CancelQuery` |
+| `CancelQuery` (default) | Meminta database menghentikan query: `pg_cancel_backend` di Postgres, `KILL QUERY` di MySQL, `sqlite3_interrupt` di SQLite. Koneksi dipertahankan. Pembatalan bersifat upaya terbaik, jadi sebuah write masih bisa ter-commit |
+| `KillSession` | Mengakhiri sesi database tempat query berjalan, beserta transaksi dan lock-nya: `pg_terminate_backend` di Postgres, `KILL` di MySQL. Koneksi tidak kembali ke pool. SQLite tidak punya sesi yang bisa dimatikan, jadi perilakunya sama dengan `CancelQuery` |
 | `IgnoreQuery` | Berhenti menunggu dan membiarkan query selesai di server. Koneksi tidak dipakai ulang sampai query itu selesai |
 
 ## Memilih strategi
@@ -33,7 +33,7 @@ let query = db
     .cancel_strategy(CancelStrategy::IgnoreQuery);
 ```
 
-`kiseri_sqlite::SqliteDialect` punya method `cancel_strategy` yang sama.
+`kiseri_sqlite::SqliteDialect` dan `kiseri_mysql::MysqlDialect` punya method `cancel_strategy` yang sama.
 
 ## Postgres {#postgres}
 
@@ -76,6 +76,16 @@ Cara Postgres menjalankan tiap strategi:
 - Ketika pool penuh dan tidak punya koneksi yang menganggur, tidak ada koneksi kedua yang bisa dipakai: selalu begitu pada pool berisi satu, dan setiap kali semua koneksi sedang sibuk. Driver lalu mengirim cancel request dengan cara `tokio-postgres`, yang membuka koneksinya sendiri dan tidak mendapat konfirmasi. Koneksi itu memakai TLS connector yang kamu berikan ke builder, dan **tanpa TLS** kalau kamu tidak memberikannya. Karena tidak bisa tahu kapan pembatalan berlaku, koneksinya ditutup alih-alih dipakai ulang. Sisakan satu koneksi cadangan di pool (`max_size` di atas jumlah query yang berjalan bersamaan) kalau itu penting bagimu.
 - Process id backend yang dibutuhkan panggilan itu dibaca sekali per koneksi, sebelum query pertama yang mungkin memerlukannya.
 - Query yang dibatalkan server, siapa pun yang memintanya, mengembalikan `Error::Cancelled` ke pemanggil yang masih menunggu.
+
+## MySQL {#mysql}
+
+`mysql_async` tidak aman dibatalkan: future query yang di-drop membuat koneksi tertinggal satu jawaban. Karena itu driver MySQL menjalankan setiap statement di task pada runtime tokio tempat driver dibangun, yang memegang koneksinya, dan future yang di-drop membiarkan task itu berjalan sementara task pembersih mengikuti strategi:
+
+- `CancelQuery` mengirim `KILL QUERY <thread id>` dari koneksi kedua, yang diambil dari pool atau dibuka khusus untuk itu ketika pool penuh, dan menunggu statement berakhir. Koneksi lalu di-reset dan kembali ke pool.
+- `KillSession` mengirim `KILL` dan menutup koneksi.
+- `IgnoreQuery` menunggu statement selesai, lalu me-reset koneksi.
+- Reset mengakhiri transaksi, dan melepas lock `get_lock` serta tabel sementara. Kalau `KILL` tidak bisa dikirim, atau pembersihan butuh lebih dari 30 detik, koneksi ditutup.
+- Statement yang dihentikan server adalah `Error::Cancelled` bagi pemanggil yang masih menunggu, siapa pun yang memintanya.
 
 ## SQLite
 

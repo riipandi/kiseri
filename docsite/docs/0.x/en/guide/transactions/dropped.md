@@ -9,7 +9,7 @@ The snippets use the `wizard` and `owl` tables and the `db` from [the setup on t
 
 A destructor cannot await, so a dropped transaction is rolled back by the driver, in the background, before its connection is used again.
 
-- **A `ControlledTransaction` dropped before `commit` or `rollback` is rolled back.** The rollback happens before its connection is used again. This holds even if a builder made from the transaction is still around. On Postgres the rollback runs as a task on the driver's `Runtime`. A runtime that cannot run it (a `TokioRuntime` built and dropped outside any tokio runtime, say) closes the connection instead, and the server rolls back. A task that stalls is closed after 30 seconds, and its connection is never reused.
+- **A `ControlledTransaction` dropped before `commit` or `rollback` is rolled back.** The rollback happens before its connection is used again. This holds even if a builder made from the transaction is still around. On Postgres the rollback runs as a task on the driver's `Runtime`. On MySQL a task on the tokio runtime the driver was built in resets the connection, which rolls the transaction back, before the pool hands it out again. A runtime that cannot run it (a `TokioRuntime` built and dropped outside any tokio runtime, say) closes the connection instead, and the server rolls back. A task that stalls is closed after 30 seconds, and its connection is never reused.
 - **Dropping the future of `transaction().execute(..)` rolls back too.**
 - **A query whose future is dropped in the middle of running aborts the transaction.** The connection goes with the query, because nobody knows what state it is in. Later queries return `Error::TransactionAborted`. See [Cancellation](/guide/operations/cancellation).
 - **A builder or stream that outlives its transaction** returns `Error::TransactionCommitted` or `Error::TransactionAborted` when it runs.
@@ -32,7 +32,7 @@ println!("{} rows named Crookshanks", crookshanks.len());
 `db` inside a `transaction` closure is still the outer instance, not the transaction. What that does depends on the driver:
 
 - SQLite has one connection. The outer query waits for it, and returns `Error::ConnectionBusy` after the driver's acquire timeout (5 seconds by default) instead of waiting forever.
-- Postgres takes another connection from the pool. That query runs outside the transaction, so it sees only committed data.
+- Postgres and MySQL take another connection from the pool. That query runs outside the transaction, so it sees only committed data.
 
 Use `trx` for anything that belongs to the transaction.
 

@@ -1,6 +1,6 @@
 ---
 title: Embedding and features
-description: Take the kiseri commands into your own CLI with the kiseri-cli crate, and build the binary with only the SQLite or the Postgres driver.
+description: Take the kiseri commands into your own CLI with the kiseri-cli crate, and build the binary with only the driver you need.
 ---
 
 # Embedding and features
@@ -68,10 +68,11 @@ async fn main() -> ExitCode {
 
 ## Cargo features
 
-`kiseri-cli` has four features. `postgres` and `sqlite` are on by default; `turso` and `libsql` are off:
+`kiseri-cli` has five features. `mysql`, `postgres`, and `sqlite` are on by default; `turso` and `libsql` are off:
 
 | Feature | Adds |
 | --- | --- |
+| `mysql` | The MySQL driver, with TLS, and the `mysql://` URLs |
 | `postgres` | The Postgres driver, and the `postgres://` and `postgresql://` URLs |
 | `sqlite` | The SQLite driver, and the `sqlite:` URLs |
 | `turso` | The Turso driver, and the `turso:` URLs |
@@ -83,4 +84,4 @@ A build with one feature left out does not compile that driver, and a URL for it
 error: this URL needs the SQLite driver, which this build leaves out; enable the `sqlite` feature of kiseri-cli
 ```
 
-To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has all four.
+To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has all five.

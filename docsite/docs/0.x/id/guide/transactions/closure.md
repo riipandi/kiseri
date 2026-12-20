@@ -87,7 +87,7 @@ Error saat memulai atau melakukan commit transaksi dikonversi ke tipe error clos
 
 ## Isolation level dan access mode {#isolation-level-and-access-mode}
 
-Atur keduanya pada builder sebelum `execute`. `set_isolation_level` menerima `IsolationLevel` dan `set_access_mode` menerima `AccessMode`; [Isolation level dan access mode](/guide/transactions/manual#isolation-level-and-access-mode-postgres) mencantumkan nilainya dan apa yang dilakukan setiap database terhadapnya. Snippet ini berjalan di Postgres dengan tabel `house` berisi empat row:
+Atur keduanya pada builder sebelum `execute`. `set_isolation_level` menerima `IsolationLevel` dan `set_access_mode` menerima `AccessMode`; [Isolation level dan access mode](/guide/transactions/manual#isolation-level-and-access-mode-postgres-and-mysql) mencantumkan nilainya dan apa yang dilakukan setiap database terhadapnya. Snippet ini berjalan di Postgres dengan tabel `house` berisi empat row:
 
 ```rust
 use kiseri::{AccessMode, IsolationLevel};
@@ -119,4 +119,4 @@ println!("{}", result.unwrap_err());
 database error: ERROR: cannot execute INSERT in a read-only transaction
 ```
 
-SQLite mengabaikan kedua pengaturan, jadi transaksi read-only di SQLite tetap menerima write.
+SQLite mengabaikan kedua pengaturan, jadi transaksi read-only di SQLite tetap menerima write. MySQL menerapkan keduanya, seperti Postgres.

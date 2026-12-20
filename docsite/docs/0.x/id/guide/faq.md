@@ -26,6 +26,7 @@ Type ini ada di balik feature `jiff`, yang mati secara default. `chrono` dan `ti
 | Database | Minimum | Diuji |
 | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, dan 19 |
+| MySQL | 8.4 | 8.4 dan 9.7 (mulai v0.3.0) |
 | SQLite | Tidak ada: driver membawa SQLite 3.55.0 | 3.55.0 |
 
 `rusqlite` membangun SQLite ke dalam binary-mu, jadi SQLite di sistem tidak berpengaruh. [Batasan](/guide/limitations#supported-database-versions) memuat detail untuk tiap database.
@@ -46,9 +47,9 @@ Tidak untuk SQL yang ditulis tangan. [Lapisan bertype](/guide/typed-queries) yan
 
 SQLite tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor apa pun bisa dipakai. Postgres berjalan di tokio secara default, atau smol, atau runtime apa pun yang mengimplementasikan trait `Runtime`. Lihat [driver resmi](/guide/drivers/official).
 
-## Kapan MySQL, MariaDB, dan database lain tersedia? {#when-do-mysql-mariadb-and-other-databases-arrive}
+## Kapan MariaDB dan database lain tersedia? {#when-do-mariadb-and-other-databases-arrive}
 
-Turso dan libSQL sudah hadir di v0.2.0. MySQL direncanakan untuk v0.3.0 dan MariaDB untuk v0.4.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+Turso dan libSQL sudah hadir di v0.2.0, dan MySQL hadir di v0.3.0. MariaDB direncanakan untuk v0.4.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 
 ## Apakah Kiseri sudah dirilis? {#is-kiseri-released}
 

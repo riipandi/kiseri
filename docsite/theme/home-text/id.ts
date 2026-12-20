@@ -3,7 +3,7 @@
 export const copy = {
   hero: {
     lines: ['Tulis query di Rust.', 'Lihat SQL yang dijalankan.'],
-    tagline: 'Query builder untuk SQLite, Postgres, Turso, dan libSQL, tanpa ORM dan tanpa query tersembunyi.',
+    tagline: 'Query builder untuk SQLite, Postgres, Turso, libSQL, dan MySQL, tanpa ORM dan tanpa query tersembunyi.',
     getStarted: 'Mulai',
     release: 'v0.2.0',
     releaseTitle: 'Rilis terbaru, ada di crates.io.',
@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Netral soal database',
-        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite, Postgres, Turso, dan libSQL sudah jalan.',
+        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite, Postgres, Turso, dan libSQL sudah jalan, dan MySQL hadir di v0.3.0.',
         links: [{ text: 'Satu query, dua dialect', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {

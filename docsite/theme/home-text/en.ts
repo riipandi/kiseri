@@ -3,7 +3,7 @@
 export const copy = {
   hero: {
     lines: ['Write queries in Rust.', 'See the SQL they run.'],
-    tagline: 'A query builder for SQLite, Postgres, Turso, and libSQL, with no ORM and no hidden queries.',
+    tagline: 'A query builder for SQLite, Postgres, Turso, libSQL, and MySQL, with no ORM and no hidden queries.',
     getStarted: 'Get started',
     release: 'v0.2.0',
     releaseTitle: 'The latest release, on crates.io.',
@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Database-agnostic',
-        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite, Postgres, Turso, and libSQL run today.',
+        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite, Postgres, Turso, and libSQL run today, and MySQL ships in v0.3.0.',
         links: [{ text: 'One query, two dialects', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {

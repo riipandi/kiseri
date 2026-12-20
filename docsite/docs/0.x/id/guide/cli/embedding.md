@@ -1,6 +1,6 @@
 ---
 title: Embedding dan feature
-description: Masukkan perintah kiseri ke CLI-mu sendiri dengan crate kiseri-cli, dan bangun binary hanya dengan driver SQLite atau Postgres.
+description: Masukkan perintah kiseri ke CLI-mu sendiri dengan crate kiseri-cli, dan bangun binary hanya dengan driver yang kamu butuhkan.
 ---
 
 # Embedding dan feature
@@ -68,10 +68,11 @@ async fn main() -> ExitCode {
 
 ## Cargo feature {#cargo-features}
 
-`kiseri-cli` punya empat feature. `postgres` dan `sqlite` aktif secara default; `turso` dan `libsql` tidak:
+`kiseri-cli` punya lima feature. `mysql`, `postgres`, dan `sqlite` aktif secara default; `turso` dan `libsql` tidak:
 
 | Feature | Menambahkan |
 | --- | --- |
+| `mysql` | Driver MySQL, dengan TLS, dan URL `mysql://` |
 | `postgres` | Driver Postgres, dan URL `postgres://` serta `postgresql://` |
 | `sqlite` | Driver SQLite, dan URL `sqlite:` |
 | `turso` | Driver Turso, dan URL `turso:` |
@@ -83,4 +84,4 @@ Build tanpa salah satu feature tidak mengompilasi driver itu, dan URL untuknya g
 error: this URL needs the SQLite driver, which this build leaves out; enable the `sqlite` feature of kiseri-cli
 ```
 
-Untuk menyimpan satu driver di binary-mu sendiri, bergantung pada `kiseri-cli` dengan `default-features = false, features = ["sqlite"]`. Binary `kiseri` dari sebuah rilis membawa keempatnya.
+Untuk menyimpan satu driver di binary-mu sendiri, bergantung pada `kiseri-cli` dengan `default-features = false, features = ["sqlite"]`. Binary `kiseri` dari sebuah rilis membawa kelimanya.

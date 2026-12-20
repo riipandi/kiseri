@@ -9,6 +9,6 @@ description: "Dukungan MariaDB yang direncanakan di Kiseri: akan seperti apa, da
 Belum ada API di crate-nya, jadi tidak ada yang bisa dipakai di sini.
 :::
 
-Dukungan MariaDB di crate `kiseri-mysql`, di samping MySQL: satu driver, dan dialect sendiri di bagian yang MariaDB berbeda dari MySQL, seperti `returning` pada insert dan delete.
+Dukungan MariaDB di crate `kiseri-mysql`, di samping MySQL: satu driver, dengan dialect sendiri untuk bagian yang berbeda dari MySQL, seperti `returning` pada insert dan delete. Sampai saat itu [driver MySQL](/guide/drivers/official/mysql) menolak server MariaDB saat terhubung, begitu juga URL `mariadb://`, dengan pesan yang menyebut v0.4.0.
 
 [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis tiap database. Target masih bisa bergeser.

@@ -62,7 +62,7 @@ create index concurrently wizard_names_idx on wizard (last_name, first_name);
 drop index concurrently wizard_names_idx;
 ```
 
-Migration seperti ini berjalan sendiri. Kalau gagal di tengah jalan, statement sebelumnya tetap ada, dan tidak ada row yang ditulis, jadi batasi migration seperti ini pada satu statement masing-masing.
+Migration seperti ini berjalan sendiri. Kalau gagal di tengah jalan, statement sebelumnya tetap ada, dan tidak ada row yang ditulis, jadi batasi migration seperti ini pada satu statement masing-masing. MySQL menjalankan setiap migration dengan cara ini: lihat [Database yang tidak bisa me-rollback DDL](/guide/migrations#databases-that-cannot-roll-back-ddl).
 
 ## Selanjutnya
 

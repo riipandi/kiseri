@@ -26,9 +26,9 @@ Dicek terhadap SQLx 0.9.1 pada 2026-12-12. Setiap sel berasal dari README proyek
 
 | | Kiseri 0.2.0 | SQLx |
 | --- | --- | --- |
-| Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL hanya berjalan di tokio | Async. tokio atau async-std, dipilih lewat feature |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite dan Postgres menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Driver Postgres dan MySQL sendiri dalam Rust, SQLite lewat `libsqlite3`. Pool ikut disertakan |
+| Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, MySQL hadir di v0.3.0, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL dan MySQL hanya berjalan di tokio | Async. tokio atau async-std, dipilih lewat feature |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, dan `kiseri-mysql` di atas `mysql_async` (v0.3.0), lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite, Postgres, dan MySQL menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Driver Postgres dan MySQL sendiri dalam Rust, SQLite lewat `libsqlite3`. Pool ikut disertakan |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Derive `FromRow`, `query_as`, atau record anonim dari `query!` |
 
 ## Migration dan tooling

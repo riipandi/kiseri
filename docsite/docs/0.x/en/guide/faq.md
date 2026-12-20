@@ -26,6 +26,7 @@ The types sit behind the `jiff` feature, which is off by default. `chrono` and `
 | Database | Minimum | Tested |
 | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, and 19 |
+| MySQL | 8.4 | 8.4 and 9.7 (from v0.3.0) |
 | SQLite | None: the driver bundles SQLite 3.55.0 | 3.55.0 |
 
 `rusqlite` builds SQLite into your binary, so the system's SQLite does not matter. [Limitations](/guide/limitations#supported-database-versions) has the details for each database.
@@ -44,11 +45,11 @@ Not handwritten SQL. The optional [typed layer](/guide/typed-queries) checks a f
 
 ## Which async runtime do I need?
 
-SQLite needs none: its connection runs on a thread of its own, and any executor works. Postgres runs on tokio by default, or smol, or any runtime that implements the `Runtime` trait. See [official drivers](/guide/drivers/official).
+SQLite needs none: its connection runs on a thread of its own, and any executor works. Postgres runs on tokio by default, or smol, or any runtime that implements the `Runtime` trait. The libSQL and MySQL drivers run on tokio only. See [official drivers](/guide/drivers/official).
 
-## When do MySQL, MariaDB, and other databases arrive?
+## When do MariaDB and other databases arrive?
 
-Turso and libSQL arrived in v0.2.0. MySQL is planned for v0.3.0 and MariaDB for v0.4.0, then DuckDB, MSSQL, ClickHouse, and Neon. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
+Turso and libSQL arrived in v0.2.0, and MySQL ships in v0.3.0. MariaDB is planned for v0.4.0, then DuckDB, MSSQL, ClickHouse, and Neon. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
 
 ## Is Kiseri released?
 

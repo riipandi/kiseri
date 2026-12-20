@@ -11,8 +11,8 @@ A `CancelStrategy` says what Kiseri does about it. It applies when the future of
 
 | Strategy | What it does |
 | --- | --- |
-| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `sqlite3_interrupt` on SQLite. The connection is kept. Cancellation is best effort, so a write may still commit |
-| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres. The connection does not return to the pool. SQLite has no session to kill, so it behaves like `CancelQuery` |
+| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `KILL QUERY` on MySQL, `sqlite3_interrupt` on SQLite. The connection is kept. Cancellation is best effort, so a write may still commit |
+| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres, `KILL` on MySQL. The connection does not return to the pool. SQLite has no session to kill, so it behaves like `CancelQuery` |
 | `IgnoreQuery` | Stops waiting and lets the query finish on the server. The connection is not reused until it has finished |
 
 ## Choosing a strategy
@@ -33,7 +33,7 @@ let query = db
     .cancel_strategy(CancelStrategy::IgnoreQuery);
 ```
 
-`kiseri_sqlite::SqliteDialect` has the same `cancel_strategy` method.
+`kiseri_sqlite::SqliteDialect` and `kiseri_mysql::MysqlDialect` have the same `cancel_strategy` method.
 
 ## Postgres
 
@@ -76,6 +76,16 @@ How Postgres carries each strategy out:
 - When the pool is full and has no idle connection, there is no second connection to use: always the case for a pool of one, and whenever every connection is busy. The driver then sends a cancel request the `tokio-postgres` way instead, which opens a connection of its own and gets no acknowledgement. That connection uses the TLS connector you gave the builder, and has **no TLS** when you gave none. Because it cannot say when the cancel took effect, the connection is closed rather than reused. Leave a spare connection in the pool (a `max_size` above the number of queries you run at once) if that matters to you.
 - The backend process id that the call needs is read once per connection, before the first query that may need it.
 - A query that the server cancels, whoever asked, returns `Error::Cancelled` to a caller that is still waiting.
+
+## MySQL {#mysql}
+
+`mysql_async` is not cancel-safe: a query future that is dropped leaves the connection one answer behind. So the MySQL driver runs each statement on a task of the tokio runtime it was built in, which owns the connection, and a dropped future leaves the task running while a cleanup task follows the strategy:
+
+- `CancelQuery` sends `KILL QUERY <thread id>` from a second connection, taken from the pool or opened for the purpose when the pool is full, and waits for the statement to end. The connection is then reset and goes back to the pool.
+- `KillSession` sends `KILL` and closes the connection.
+- `IgnoreQuery` waits for the statement to finish, then resets the connection.
+- A reset ends a transaction, and frees `get_lock` locks and temporary tables. When the `KILL` cannot be sent, or the cleanup takes more than 30 seconds, the connection is closed instead.
+- A statement that the server interrupts is `Error::Cancelled` to a caller that is still waiting, whoever asked.
 
 ## SQLite
 

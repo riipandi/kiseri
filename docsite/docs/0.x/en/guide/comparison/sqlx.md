@@ -26,9 +26,9 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 
 | | Kiseri 0.2.0 | SQLx |
 | --- | --- | --- |
-| Databases | SQLite, Postgres, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
-| Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL driver runs on tokio only | Async. tokio or async-std, chosen by a feature |
-| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, and `kiseri-libsql` on `libsql`, more on the [roadmap](/guide/roadmap#database-support). The SQLite and Postgres crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
+| Databases | SQLite, Postgres, Turso, and libSQL run today, MySQL ships in v0.3.0, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
+| Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL and MySQL drivers run on tokio only | Async. tokio or async-std, chosen by a feature |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, and `kiseri-mysql` on `mysql_async` (v0.3.0), more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, and MySQL crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `FromRow` derive, `query_as`, or anonymous records from `query!` |
 
 ## Migrations and tooling

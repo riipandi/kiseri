@@ -63,4 +63,4 @@ UpdateResult { num_updated_rows: 1 }
 DeleteResult { num_deleted_rows: 1 }
 ```
 
-`insert_id` is the row id of the last inserted row, and only SQLite reports it. On Postgres it is `None`: add `.returning("id")` and read the row instead.
+`insert_id` is the row id of the last inserted row, and SQLite reports it. MySQL reports the id of the first row of an insert, which is the same for one row. On Postgres it is `None`: add `.returning("id")` and read the row instead. MySQL has no `returning`, so read `insert_id` there.
