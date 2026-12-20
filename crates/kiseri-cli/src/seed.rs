@@ -25,7 +25,7 @@ pub(crate) async fn execute(command: &SeedCommand, context: &Context, source: &S
         SeedCommand::Create { name, rust } => create(context, name, *rust),
         SeedCommand::Run { only } => {
             let seeds = load(context, source, only.as_deref())?;
-            apply(&context.connect()?, &seeds).await
+            apply(&context.session().await?.db, &seeds).await
         }
     }
 }

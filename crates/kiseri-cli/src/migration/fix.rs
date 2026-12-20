@@ -88,7 +88,7 @@ async fn recorded_names(context: &Context) -> Result<Vec<String>, String> {
         Err(_) => return Ok(Vec::new()),
         Ok(_) => {}
     }
-    let db = context.connect().map_err(|error| error.to_string())?;
+    let db = context.session().await.map_err(|error| error.to_string())?.db;
     // With no migrations to compare, every recorded row comes back as a missing file.
     let rows = Migrator::new(&db, [])
         .table(context.migration_table())

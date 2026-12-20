@@ -293,7 +293,7 @@ impl Context {
     /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
     /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
     /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
-    /// the environment. The scheme picks the driver (`mysql://`, `postgres://`, `postgresql://`,
+    /// the environment. The scheme picks the driver (`mysql://`, `mariadb://`, `postgres://`, `postgresql://`,
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
     /// `turso::memory:`, `http://`, `https://`, `libsql://`); a relative SQLite or Turso path
     /// resolves against the config directory. A libSQL URL takes its auth token from the
@@ -302,9 +302,22 @@ impl Context {
     /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
     /// shows a password or a token.
     ///
+    /// This call cannot ask the server what it is, so a `mysql://` URL runs as MySQL and a
+    /// `mariadb://` URL as MariaDB, whatever answers. The commands of the `kiseri` binary read the
+    /// flavor from the server instead.
+    ///
     /// Since v0.1.0.
     pub fn connect(&self) -> Result<Kiseri, CliError> {
         Ok(self.open()?.db)
+    }
+
+    /// `open`, except that a `mysql://` or `mariadb://` URL gets the dialect of the server it
+    /// reaches (MySQL or MariaDB), read from its version.
+    pub(crate) async fn session(&self) -> Result<Session, CliError> {
+        match self.target()? {
+            Target::Mysql(url) => open_mysql_detected(&url).await,
+            _ => self.open(),
+        }
     }
 
     /// `connect`, plus a way to run the DDL the schema builders lack.
@@ -413,19 +426,39 @@ pub(crate) fn open_postgres(_: &str) -> Result<Session, CliError> {
     Err(missing_driver("Postgres", "postgres"))
 }
 
-/// Opens MySQL. The driver keeps the handle of the runtime it is built in, so this runs inside the
-/// one that runs the command.
+/// Opens MySQL or MariaDB with the dialect the scheme names, without asking the server. The
+/// driver keeps the handle of the runtime it is built in, so this runs inside the one that runs the
+/// command.
 #[cfg(feature = "mysql")]
 pub(crate) fn open_mysql(url: &str) -> Result<Session, CliError> {
-    use kiseri_mysql::{MysqlDialect, MysqlDriver};
-    Ok(Session::new(
-        MysqlDialect::new(MysqlDriver::connect(url)?),
-        crate::session::Engine::Mysql,
-    ))
+    use kiseri_mysql::{MariadbDialect, MysqlDialect, MysqlDriver};
+    let driver = MysqlDriver::connect(url)?;
+    let mariadb = url
+        .trim()
+        .split_once(':')
+        .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("mariadb"));
+    Ok(if mariadb {
+        Session::new(MariadbDialect::new(driver), crate::session::Engine::Mysql)
+    } else {
+        Session::new(MysqlDialect::new(driver), crate::session::Engine::Mysql)
+    })
 }
 
 #[cfg(not(feature = "mysql"))]
 pub(crate) fn open_mysql(_: &str) -> Result<Session, CliError> {
+    Err(missing_driver("MySQL", "mysql"))
+}
+
+/// Opens MySQL or MariaDB, whichever the server is: `kiseri_mysql::connect` reads its version, so
+/// a wrong host or password fails here and not on the first statement. The scheme (`mysql://` or
+/// `mariadb://`) only tells the driver how to read the URL.
+#[cfg(feature = "mysql")]
+async fn open_mysql_detected(url: &str) -> Result<Session, CliError> {
+    Ok(Session::new(kiseri_mysql::connect(url).await?, crate::session::Engine::Mysql))
+}
+
+#[cfg(not(feature = "mysql"))]
+async fn open_mysql_detected(_: &str) -> Result<Session, CliError> {
     Err(missing_driver("MySQL", "mysql"))
 }
 

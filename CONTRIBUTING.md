@@ -34,7 +34,7 @@ just test-pg
 
 `just test-mysql` runs the MySQL driver suite and the CLI's MySQL tests against the `mysql` service of the same file (MySQL 8.4 on 127.0.0.1:3306, `MYSQL_PORT` changes it). Set `MYSQL_URL` from `.env.example`; its user must be allowed to create and drop databases, because each case gets a database of its own (`compose.yaml`'s `kiseri` user is). To run another server version, start it on a free port and point `MYSQL_URL` there; CI runs 8.4 and 9.7.
 
-`just test-mariadb` runs the MariaDB conformance suite and the dialect tests against the `mariadb` service (MariaDB 11.4 on 127.0.0.1:3307, `MARIADB_PORT` changes it). Set `MARIADB_URL` from `.env.example`; the same user rule holds. CI runs 10.11, 11.4, and 11.8.
+`just test-mariadb` runs the MariaDB conformance suite, the dialect tests, and the CLI's MariaDB tests against the `mariadb` service (MariaDB 11.4 on 127.0.0.1:3307, `MARIADB_PORT` changes it). Set `MARIADB_URL` from `.env.example`; the same user rule holds. CI runs 10.11, 11.4, and 11.8.
 
 SQLite and Turso are embedded, so `just test`, `just test-sqlite`, and `just test-turso` need nothing else.
 
