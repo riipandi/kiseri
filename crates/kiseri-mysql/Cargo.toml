@@ -1,0 +1,39 @@
+[package]
+name = "kiseri-mysql"
+description = "MySQL dialect for the Kiseri SQL query builder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+publish = false
+keywords = ["sql", "query-builder", "mysql", "database"]
+categories.workspace = true
+
+# docs.rs builds every feature, so the optional items are documented, each labelled with its feature.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+kiseri.workspace = true
+
+[dev-dependencies]
+# The unit tests' scripted driver names `Stream` in a signature.
+futures-core.workspace = true
+kiseri = { workspace = true, features = ["macros"] }
+
+[features]
+default = ["driver"]
+# The driver and the libraries it wraps. Without it the crate is the dialect alone (compiler,
+# adapter, introspector), which compiles MySQL SQL and pulls in no database client.
+driver = []
+# Each forwards to the core feature of the same name.
+json = ["kiseri/json"]
+uuid = ["kiseri/uuid"]
+jiff = ["kiseri/jiff"]
+
+[lints]
+workspace = true

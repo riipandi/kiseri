@@ -78,7 +78,15 @@ impl DefaultQueryCompiler for MysqlTestCompiler {
             | Clause::DistinctOn
             | Clause::MergeInto
             | Clause::BetweenSymmetric
-            | Clause::InsertOrAction => Err(clause.unsupported_by("MySQL")),
+            | Clause::InsertOrAction
+            | Clause::UpdateFrom
+            | Clause::Deferrable
+            | Clause::CreateIndexIfNotExists
+            | Clause::DropIndexIfExists
+            | Clause::PartialIndex
+            | Clause::WithBeforeInsert
+            | Clause::KeyRowLock
+            | Clause::OffsetWithoutLimit => Err(clause.unsupported_by("MySQL")),
             _ => Ok(()),
         }
     }

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T11:12:31+07:00
+updated: 2026-12-20T14:00:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -38,8 +38,8 @@ phases:
       note: "2026-12-20: insert ignore, on_duplicate_key_update(_expr), update and delete order_by and limit, modify_column(_with), add_index, and unsigned, each with its node, a Clause (InsertIgnore, OnDuplicateKeyUpdate, UpdateOrderByLimit, DeleteOrderByLimit, ModifyColumn, AddIndex, Unsigned), and a K-row (K126 to K131); K34 rewritten. SQLite and Postgres refuse all seven; the bundled SQLite rejects update and delete limit, checked in kiseri-sqlite. Kysely's cases ported in insert, update, delete, and schema tests. Picks to confirm: on_duplicate_key_update takes one assignment per call (K127); ignore is separate from or_ignore (K126)."
     - id: 6
       title: The kiseri-mysql crate and MysqlDialect
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: crates/kiseri-mysql (publish = false, in the workspace) with MysqlDialect, MysqlQueryCompiler, MysqlAdapter (no transactional DDL; get_lock(name, 0) polled, K132), and MysqlIntrospector (lower-case aliases, MariaDB's text NULL default, K133); all three hold a crate-private Flavor, built as MariaDB only by unit tests, so v0.4.0 adds MariadbDialect with no public change. The driver feature exists and is empty until Phase 7. Eight more refusing Clause variants (UpdateFrom, Deferrable, CreateIndexIfNotExists, DropIndexIfExists, PartialIndex, WithBeforeInsert, KeyRowLock, OffsetWithoutLimit), each checked against MySQL 8.4.13 (all error 1064) and with a snapshot test; SQLite and Postgres output unchanged; K123 rewritten. Open: MySQL cast takes only char, signed, unsigned, decimal, double, float, real, binary, date, datetime, time, json, so cast to integer, varchar, numeric, boolean, or timestamp fails at the server (K122 says so; a mapping needs an owner pick)."
     - id: 7
       title: The MySQL driver
       status: pending

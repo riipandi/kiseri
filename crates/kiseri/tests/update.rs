@@ -247,7 +247,7 @@ fn should_update_some_rows_and_join_a_table_when_from_is_called() {
             params!["Hermione"],
         ),
     );
-    test_sql_mysql_error(build, refused(Clause::UpdateReturning));
+    test_sql_mysql_error(build, refused(Clause::UpdateFrom));
 }
 
 #[test]
@@ -259,19 +259,20 @@ fn should_update_using_a_from_clause_and_a_join() {
             r#"where "s"."id" = "spell"."id""#,
         ])
     };
-    // MySQL rejects this when it runs; its compiler does not refuse it.
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("spell as s")
+            .from("spell")
+            .and_where_ref("s.id", "=", "spell.id")
+            .inner_join("wizard", "wizard.id", "spell.wizard_id")
+            .set_expr("name", |eb| eb.fn_().coalesce(("wizard.first_name", eb.val(""))))
+            .compile()
+    };
     test_sql_without_mysql(
-        |db| {
-            db.update_table("spell as s")
-                .from("spell")
-                .and_where_ref("s.id", "=", "spell.id")
-                .inner_join("wizard", "wizard.id", "spell.wizard_id")
-                .set_expr("name", |eb| eb.fn_().coalesce(("wizard.first_name", eb.val(""))))
-                .compile()
-        },
+        build,
         expected(sql_text("$1"), params![""]),
         expected(sql_text("?"), params![""]),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateFrom));
 }
 
 #[test]
@@ -280,22 +281,23 @@ fn from_takes_a_subquery_and_more_tables_and_the_joins_take_a_callback() {
         r#"update "wizard" set "house_id" = "h"."id" from (select "id", "name" from "house") as "h", "spell""#,
         r#"left join "artifact" on "artifact"."spell_id" = "spell"."id" and "artifact"."label" = "#,
     ]);
-    // MySQL rejects this when it runs; its compiler does not refuse it.
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("wizard")
+            .from(db.select_from("house").select(["id", "name"]).as_("h"))
+            .from("spell")
+            .left_join_on("artifact", |join| {
+                join.on_ref("artifact.spell_id", "=", "spell.id")
+                    .on("artifact.label", "=", "Elder Wand")
+            })
+            .set_expr("house_id", |eb| eb.ref_("h.id"))
+            .compile()
+    };
     test_sql_without_mysql(
-        |db| {
-            db.update_table("wizard")
-                .from(db.select_from("house").select(["id", "name"]).as_("h"))
-                .from("spell")
-                .left_join_on("artifact", |join| {
-                    join.on_ref("artifact.spell_id", "=", "spell.id")
-                        .on("artifact.label", "=", "Elder Wand")
-                })
-                .set_expr("house_id", |eb| eb.ref_("h.id"))
-                .compile()
-        },
+        build,
         expected(format!("{sql_text}$1"), params!["Elder Wand"]),
         expected(format!("{sql_text}?"), params!["Elder Wand"]),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateFrom));
 }
 
 #[test]

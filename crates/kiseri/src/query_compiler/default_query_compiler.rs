@@ -107,6 +107,40 @@ pub enum Clause {
     ///
     /// Since v0.3.0.
     Unsigned,
+    /// `from` (and the joins after it) in an `update`.
+    ///
+    /// Since v0.3.0.
+    UpdateFrom,
+    /// `deferrable`, `not deferrable`, `initially deferred`, and `initially immediate` on a
+    /// constraint.
+    ///
+    /// Since v0.3.0.
+    Deferrable,
+    /// `create index if not exists`.
+    ///
+    /// Since v0.3.0.
+    CreateIndexIfNotExists,
+    /// `drop index if exists`.
+    ///
+    /// Since v0.3.0.
+    DropIndexIfExists,
+    /// `where` on a `create index`, a partial index.
+    ///
+    /// Since v0.3.0.
+    PartialIndex,
+    /// A `with` clause before an `insert` or `replace`; the `with` of the `select` an insert reads
+    /// is not this clause.
+    ///
+    /// Since v0.3.0.
+    WithBeforeInsert,
+    /// `for no key update` and `for key share`, the row locks that name no key.
+    ///
+    /// Since v0.3.0.
+    KeyRowLock,
+    /// `offset` with no `limit` before it.
+    ///
+    /// Since v0.3.0.
+    OffsetWithoutLimit,
 }
 
 impl Clause {
@@ -144,6 +178,14 @@ impl Clause {
             Self::ModifyColumn => "`modify column`",
             Self::AddIndex => "`add index` in an `alter table`",
             Self::Unsigned => "`unsigned` on a column",
+            Self::UpdateFrom => "`from` in an update",
+            Self::Deferrable => "`deferrable` on a constraint",
+            Self::CreateIndexIfNotExists => "`create index if not exists`",
+            Self::DropIndexIfExists => "`drop index if exists`",
+            Self::PartialIndex => "a partial index (`create index .. where ..`)",
+            Self::WithBeforeInsert => "`with` before an insert",
+            Self::KeyRowLock => "`for no key update` and `for key share`",
+            Self::OffsetWithoutLimit => "`offset` without `limit`",
         }
     }
 
@@ -637,6 +679,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.expression(&n.limit)?;
         }
         if let Some(n) = &node.offset {
+            if node.limit.is_none() {
+                self.hooks.check_clause(Clause::OffsetWithoutLimit)?;
+            }
             self.append(" offset ");
             self.expression(&n.offset)?;
         }
@@ -656,6 +701,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     fn select_modifier(&mut self, modifier: SelectModifier) -> Result<()> {
         if !matches!(modifier, SelectModifier::Distinct) {
             self.hooks.check_clause(Clause::RowLock)?;
+        }
+        if matches!(modifier, SelectModifier::ForNoKeyUpdate | SelectModifier::ForKeyShare) {
+            self.hooks.check_clause(Clause::KeyRowLock)?;
         }
         self.append(match modifier {
             SelectModifier::Distinct => "distinct",
@@ -737,6 +785,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append("(");
         }
         if let Some(n) = &node.with {
+            self.hooks.check_clause(Clause::WithBeforeInsert)?;
             self.with(n)?;
             self.append(" ");
         }
@@ -842,6 +891,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             s.expression(&n.value)
         })?;
         if let Some(n) = &node.from {
+            self.hooks.check_clause(Clause::UpdateFrom)?;
             self.append(" ");
             self.from(n)?;
         } else if !node.joins.is_empty() {
@@ -1129,7 +1179,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append("primary key (");
                 self.column_names(&n.columns);
                 self.append(")");
-                self.deferrable(n.deferrable, n.initially_deferred);
+                self.deferrable(n.deferrable, n.initially_deferred)?;
                 Ok(())
             }
             ConstraintNode::Unique(n) => {
@@ -1141,7 +1191,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append(" (");
                 self.column_names(&n.columns);
                 self.append(")");
-                self.deferrable(n.deferrable, n.initially_deferred);
+                self.deferrable(n.deferrable, n.initially_deferred)?;
                 Ok(())
             }
             ConstraintNode::Check(n) => self.check_constraint(n),
@@ -1159,7 +1209,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                     self.append(" on update ");
                     self.append(action.as_str());
                 }
-                self.deferrable(n.deferrable, n.initially_deferred);
+                self.deferrable(n.deferrable, n.initially_deferred)?;
                 Ok(())
             }
         }
@@ -1190,7 +1240,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
     }
 
-    fn deferrable(&mut self, deferrable: Option<bool>, initially_deferred: Option<bool>) {
+    fn deferrable(&mut self, deferrable: Option<bool>, initially_deferred: Option<bool>) -> Result<()> {
+        if deferrable.is_some() || initially_deferred.is_some() {
+            self.hooks.check_clause(Clause::Deferrable)?;
+        }
         match deferrable {
             Some(true) => self.append(" deferrable"),
             Some(false) => self.append(" not deferrable"),
@@ -1201,6 +1254,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             Some(false) => self.append(" initially immediate"),
             None => {}
         }
+        Ok(())
     }
 
     fn drop_table(&mut self, node: &DropTableNode) -> Result<()> {
@@ -1334,6 +1388,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         self.append("index ");
         if node.if_not_exists {
+            self.hooks.check_clause(Clause::CreateIndexIfNotExists)?;
             self.append("if not exists ");
         }
         self.identifier(&node.name);
@@ -1359,6 +1414,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" nulls not distinct");
         }
         if let Some(where_) = &node.where_ {
+            self.hooks.check_clause(Clause::PartialIndex)?;
             self.append(" ");
             self.where_(where_)?;
         }
@@ -1368,6 +1424,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     fn drop_index(&mut self, node: &DropIndexNode) -> Result<()> {
         self.append("drop index ");
         if node.if_exists {
+            self.hooks.check_clause(Clause::DropIndexIfExists)?;
             self.append("if exists ");
         }
         if let Some(schema) = &node.name.schema {

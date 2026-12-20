@@ -29,8 +29,8 @@
 mod common;
 
 use common::{
-    expected, lines, test_error, test_sql, test_sql_mysql, test_sql_mysql_only, test_sql_postgres, test_sql_sqlite,
-    test_sql_without_mysql,
+    expected, lines, refused, test_error, test_sql, test_sql_mysql, test_sql_mysql_error, test_sql_mysql_only,
+    test_sql_postgres, test_sql_sqlite, test_sql_without_mysql,
 };
 use kiseri::Error;
 use kiseri::operation_node::{OnCommitAction, OnModifyForeignAction};
@@ -373,28 +373,23 @@ fn should_create_a_table_with_deferrable_foreign_key_constraints() {
         r#"constraint "foreign_key_3" foreign key ("a", "b") references "test2" ("c", "d") deferrable initially deferred,"#,
         r#"constraint "foreign_key_4" foreign key ("a", "b") references "test2" ("c", "d") deferrable initially immediate)"#,
     ]);
-    // MySQL rejects this when it runs; its compiler does not refuse it.
-    test_sql_without_mysql(
-        |db| {
-            db.schema()
-                .create_table("test")
-                .add_column("a", "integer")
-                .add_column("b", "integer")
-                .add_foreign_key_constraint_with("foreign_key", ["a", "b"], "test2", ["c", "d"], |fk| fk.deferrable())
-                .add_foreign_key_constraint_with("foreign_key_2", ["a", "b"], "test2", ["c", "d"], |fk| {
-                    fk.not_deferrable()
-                })
-                .add_foreign_key_constraint_with("foreign_key_3", ["a", "b"], "test2", ["c", "d"], |fk| {
-                    fk.deferrable().initially_deferred()
-                })
-                .add_foreign_key_constraint_with("foreign_key_4", ["a", "b"], "test2", ["c", "d"], |fk| {
-                    fk.deferrable().initially_immediate()
-                })
-                .compile()
-        },
-        expected(&sql, params![]),
-        expected(&sql, params![]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_table("test")
+            .add_column("a", "integer")
+            .add_column("b", "integer")
+            .add_foreign_key_constraint_with("foreign_key", ["a", "b"], "test2", ["c", "d"], |fk| fk.deferrable())
+            .add_foreign_key_constraint_with("foreign_key_2", ["a", "b"], "test2", ["c", "d"], |fk| fk.not_deferrable())
+            .add_foreign_key_constraint_with("foreign_key_3", ["a", "b"], "test2", ["c", "d"], |fk| {
+                fk.deferrable().initially_deferred()
+            })
+            .add_foreign_key_constraint_with("foreign_key_4", ["a", "b"], "test2", ["c", "d"], |fk| {
+                fk.deferrable().initially_immediate()
+            })
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(&sql, params![]), expected(&sql, params![]));
+    test_sql_mysql_error(build, refused(Clause::Deferrable));
 }
 
 #[test]
@@ -807,19 +802,16 @@ fn should_create_an_index() {
 #[test]
 fn should_create_an_index_if_not_exists() {
     let sql = r#"create index if not exists "test_first_name_index" on "test" ("first_name")"#;
-    // MySQL rejects this when it runs; its compiler does not refuse it.
-    test_sql_without_mysql(
-        |db| {
-            db.schema()
-                .create_index("test_first_name_index")
-                .if_not_exists()
-                .on("test")
-                .column("first_name")
-                .compile()
-        },
-        expected(sql, params![]),
-        expected(sql, params![]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_index("test_first_name_index")
+            .if_not_exists()
+            .on("test")
+            .column("first_name")
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(sql, params![]), expected(sql, params![]));
+    test_sql_mysql_error(build, refused(Clause::CreateIndexIfNotExists));
 }
 
 #[test]
@@ -975,16 +967,16 @@ fn should_create_a_sorted_index_multi_column() {
 
 #[test]
 fn should_create_a_partial_index_single_column() {
-    // MySQL rejects this when it runs; its compiler does not refuse it.
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_index("test_partial_index")
+            .on("test")
+            .column("first_name")
+            .and_where("first_name", "=", "Sami")
+            .compile()
+    };
     test_sql_without_mysql(
-        |db| {
-            db.schema()
-                .create_index("test_partial_index")
-                .on("test")
-                .column("first_name")
-                .and_where("first_name", "=", "Sami")
-                .compile()
-        },
+        build,
         expected(
             r#"create index "test_partial_index" on "test" ("first_name") where "first_name" = E'Sami'"#,
             params![],
@@ -994,20 +986,21 @@ fn should_create_a_partial_index_single_column() {
             params![],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::PartialIndex));
 }
 
 #[test]
 fn should_create_a_partial_index_multi_column_and() {
-    // MySQL rejects this when it runs; its compiler does not refuse it.
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_index("test_partial_index")
+            .on("test")
+            .columns(["first_name", "last_name"])
+            .and_where_expr(|eb| eb.and([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
+            .compile()
+    };
     test_sql_without_mysql(
-        |db| {
-            db.schema()
-                .create_index("test_partial_index")
-                .on("test")
-                .columns(["first_name", "last_name"])
-                .and_where_expr(|eb| eb.and([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
-                .compile()
-        },
+        build,
         expected(
             r#"create index "test_partial_index" on "test" ("first_name", "last_name") where ("first_name" = E'Igal' and "age" >= 18)"#,
             params![],
@@ -1017,20 +1010,21 @@ fn should_create_a_partial_index_multi_column_and() {
             params![],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::PartialIndex));
 }
 
 #[test]
 fn should_create_a_partial_index_multi_column_or() {
-    // MySQL rejects this when it runs; its compiler does not refuse it.
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_index("test_partial_index")
+            .on("test")
+            .columns(["first_name", "last_name"])
+            .and_where_expr(|eb| eb.or([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
+            .compile()
+    };
     test_sql_without_mysql(
-        |db| {
-            db.schema()
-                .create_index("test_partial_index")
-                .on("test")
-                .columns(["first_name", "last_name"])
-                .and_where_expr(|eb| eb.or([eb.cmp("first_name", "=", "Igal"), eb.cmp(sql::ref_("age"), ">=", 18)]))
-                .compile()
-        },
+        build,
         expected(
             r#"create index "test_partial_index" on "test" ("first_name", "last_name") where ("first_name" = E'Igal' or "age" >= 18)"#,
             params![],
@@ -1040,6 +1034,7 @@ fn should_create_a_partial_index_multi_column_or() {
             params![],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::PartialIndex));
 }
 
 // drop index
@@ -1057,12 +1052,9 @@ fn should_drop_an_index() {
 #[test]
 fn should_drop_an_index_if_it_exists() {
     let sql = r#"drop index if exists "test_first_name_index""#;
-    // MySQL rejects this when it runs; its compiler does not refuse it.
-    test_sql_without_mysql(
-        |db| db.schema().drop_index("test_first_name_index").if_exists().compile(),
-        expected(sql, params![]),
-        expected(sql, params![]),
-    );
+    let build = |db: &kiseri::Kiseri| db.schema().drop_index("test_first_name_index").if_exists().compile();
+    test_sql_without_mysql(build, expected(sql, params![]), expected(sql, params![]));
+    test_sql_mysql_error(build, refused(Clause::DropIndexIfExists));
 }
 
 #[test]

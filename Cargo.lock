@@ -1748,6 +1748,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kiseri-mysql"
+version = "0.2.0"
+dependencies = [
+ "futures-core",
+ "kiseri",
+]
+
+[[package]]
 name = "kiseri-postgres"
 version = "0.2.0"
 dependencies = [

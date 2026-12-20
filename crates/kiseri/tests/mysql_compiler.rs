@@ -295,3 +295,149 @@ fn a_row_lock_is_accepted() {
         expected("select * from `wizard` for update skip locked", params![]),
     );
 }
+
+#[test]
+fn a_key_row_lock_is_refused() {
+    test_sql_mysql_error(
+        |db| db.select_from("wizard").select_all().for_no_key_update().compile(),
+        refused(Clause::KeyRowLock),
+    );
+    test_sql_mysql_error(
+        |db| db.select_from("wizard").select_all().for_key_share().compile(),
+        refused(Clause::KeyRowLock),
+    );
+    test_sql_mysql(
+        |db| db.select_from("wizard").select_all().for_share().no_wait().compile(),
+        expected("select * from `wizard` for share nowait", params![]),
+    );
+}
+
+#[test]
+fn an_offset_needs_a_limit() {
+    test_sql_mysql_error(
+        |db| db.select_from("wizard").select_all().offset(10).compile(),
+        refused(Clause::OffsetWithoutLimit),
+    );
+    test_sql_mysql(
+        |db| db.select_from("wizard").select_all().limit(5).offset(10).compile(),
+        expected("select * from `wizard` limit ? offset ?", params![5, 10]),
+    );
+}
+
+#[test]
+fn from_in_an_update_is_refused() {
+    test_sql_mysql_error(
+        |db| {
+            db.update_table("wizard")
+                .from("house")
+                .set_expr("house_id", |eb| eb.ref_("house.id"))
+                .and_where_ref("house.id", "=", "wizard.house_id")
+                .compile()
+        },
+        refused(Clause::UpdateFrom),
+    );
+}
+
+#[test]
+fn a_with_clause_is_refused_before_an_insert_and_accepted_inside_its_select() {
+    test_sql_mysql_error(
+        |db| {
+            db.with("one", db.select_from("wizard").select("id").limit(1))
+                .insert_into("alumnus")
+                .values([("first_name", "Cedric".into())])
+                .compile()
+        },
+        refused(Clause::WithBeforeInsert),
+    );
+    test_sql_mysql(
+        |db| {
+            db.insert_into("alumnus")
+                .columns("first_name")
+                .expression(
+                    db.with("gryffindors", db.select_from("wizard").select("first_name"))
+                        .select_from("gryffindors")
+                        .select("first_name"),
+                )
+                .compile()
+        },
+        expected(
+            "insert into `alumnus` (`first_name`) with `gryffindors` as (select `first_name` from `wizard`) select `first_name` from `gryffindors`",
+            params![],
+        ),
+    );
+}
+
+#[test]
+fn a_deferrable_constraint_is_refused() {
+    test_sql_mysql_error(
+        |db| {
+            db.schema()
+                .create_table("owl")
+                .add_column("id", "integer")
+                .add_unique_constraint_with("owl_id", ["id"], |c| c.deferrable())
+                .compile()
+        },
+        refused(Clause::Deferrable),
+    );
+    test_sql_mysql_error(
+        |db| {
+            db.schema()
+                .create_table("owl")
+                .add_column("id", "integer")
+                .add_primary_key_constraint_with("owl_pk", ["id"], |c| c.initially_deferred())
+                .compile()
+        },
+        refused(Clause::Deferrable),
+    );
+    test_sql_mysql_error(
+        |db| {
+            db.schema()
+                .create_table("owl")
+                .add_column("id", "integer")
+                .add_foreign_key_constraint_with("owl_wizard", ["id"], "wizard", ["id"], |c| c.not_deferrable())
+                .compile()
+        },
+        refused(Clause::Deferrable),
+    );
+}
+
+#[test]
+fn if_not_exists_on_an_index_and_a_partial_index_are_refused() {
+    test_sql_mysql_error(
+        |db| {
+            db.schema()
+                .create_index("wizard_name_index")
+                .if_not_exists()
+                .on("wizard")
+                .column("first_name")
+                .compile()
+        },
+        refused(Clause::CreateIndexIfNotExists),
+    );
+    test_sql_mysql_error(
+        |db| {
+            db.schema()
+                .drop_index("wizard_name_index")
+                .if_exists()
+                .on("wizard")
+                .compile()
+        },
+        refused(Clause::DropIndexIfExists),
+    );
+    test_sql_mysql_error(
+        |db| {
+            db.schema()
+                .create_index("wizard_name_index")
+                .on("wizard")
+                .column("first_name")
+                .and_where("house_id", "=", 1)
+                .compile()
+        },
+        refused(Clause::PartialIndex),
+    );
+    // The plain forms still compile.
+    test_sql_mysql(
+        |db| db.schema().drop_index("wizard_name_index").on("wizard").compile(),
+        expected("drop index `wizard_name_index` on `wizard`", params![]),
+    );
+}

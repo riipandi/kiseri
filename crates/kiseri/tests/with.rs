@@ -209,34 +209,32 @@ fn should_create_an_insert_query_with_common_table_expressions() {
         r#"with "gryffindors" as (select "id", "first_name" from "wizard" where "house_id" = @1)"#,
         r#"insert into "alumnus" ("first_name") select "first_name" from "gryffindors""#,
     ]));
-    // MySQL rejects this when it runs; its compiler does not refuse it.
-    test_sql_without_mysql(
-        |db| {
-            db.with(
-                "gryffindors",
-                db.select_from("wizard")
-                    .and_where("house_id", "=", 1)
-                    .select(["id", "first_name"]),
-            )
-            .insert_into("alumnus")
-            .columns("first_name")
-            .expression(db.select_from("gryffindors").select("first_name"))
-            .compile()
-        },
-        expected(postgres, params![1]),
-        expected(sqlite, params![1]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.with(
+            "gryffindors",
+            db.select_from("wizard")
+                .and_where("house_id", "=", 1)
+                .select(["id", "first_name"]),
+        )
+        .insert_into("alumnus")
+        .columns("first_name")
+        .expression(db.select_from("gryffindors").select("first_name"))
+        .compile()
+    };
+    test_sql_without_mysql(build, expected(postgres, params![1]), expected(sqlite, params![1]));
+    test_sql_mysql_error(build, refused(Clause::WithBeforeInsert));
 }
 
 #[test]
 fn an_insert_with_values_takes_a_common_table_expression() {
-    test_sql(
-        |db| {
-            db.with("one", db.select_from("wizard").select("id").limit(1))
-                .insert_into("alumnus")
-                .values([("first_name", "Cedric".into())])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.with("one", db.select_from("wizard").select("id").limit(1))
+            .insert_into("alumnus")
+            .values([("first_name", "Cedric".into())])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"with "one" as (select "id" from "wizard" limit $1) insert into "alumnus" ("first_name") values ($2)"#,
             params![1, "Cedric"],
@@ -246,6 +244,7 @@ fn an_insert_with_values_takes_a_common_table_expression() {
             params![1, "Cedric"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::WithBeforeInsert));
 }
 
 #[test]
