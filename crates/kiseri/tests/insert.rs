@@ -21,8 +21,12 @@
 #[macro_use]
 mod common;
 
-use common::{expected, test_error, test_sql, test_sql_postgres, test_sql_sqlite, test_sql_sqlite_error};
+use common::{
+    expected, refused, test_error, test_sql, test_sql_mysql, test_sql_mysql_error, test_sql_postgres, test_sql_sqlite,
+    test_sql_sqlite_error, test_sql_without_mysql,
+};
 use kiseri::Error;
+use kiseri::query_compiler::Clause;
 
 #[test]
 fn should_insert_one_row() {
@@ -49,11 +53,13 @@ fn should_insert_one_row() {
 
 #[test]
 fn should_insert_one_row_with_default_values() {
-    test_sql(
-        |db| db.insert_into("wizard").default_values().compile(),
+    let build = |db: &kiseri::Kiseri| db.insert_into("wizard").default_values().compile();
+    test_sql_without_mysql(
+        build,
         expected(r#"insert into "wizard" default values"#, params![]),
         expected(r#"insert into "wizard" default values"#, params![]),
     );
+    test_sql_mysql(build, expected("insert into `wizard` () values ()", params![]));
 }
 
 #[test]
@@ -88,20 +94,21 @@ fn should_insert_multiple_rows() {
 
 #[test]
 fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_rows_missing_columns() {
-    test_sql(
-        |db| {
-            db.insert_into("wizard")
-                .values(vec![
-                    vec![("first_name", "Neville".into()), ("house_id", 3.into())],
-                    vec![
-                        ("first_name", "Luna".into()),
-                        ("last_name", "Lovegood".into()),
-                        ("middle_name", "Pandora".into()),
-                        ("house_id", 3.into()),
-                    ],
-                ])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("wizard")
+            .values(vec![
+                vec![("first_name", "Neville".into()), ("house_id", 3.into())],
+                vec![
+                    ("first_name", "Luna".into()),
+                    ("last_name", "Lovegood".into()),
+                    ("middle_name", "Pandora".into()),
+                    ("house_id", 3.into()),
+                ],
+            ])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             concat!(
                 r#"insert into "wizard" ("first_name", "house_id", "last_name", "middle_name") "#,
@@ -117,25 +124,33 @@ fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_r
             params!["Neville", 3, "Luna", 3, "Lovegood", "Pandora"],
         ),
     );
+    test_sql_mysql(
+        build,
+        expected(
+            "insert into `wizard` (`first_name`, `house_id`, `last_name`, `middle_name`) values (?, ?, default, default), (?, ?, ?, ?)",
+            params!["Neville", 3, "Luna", 3, "Lovegood", "Pandora"],
+        ),
+    );
 }
 
 #[test]
 fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_rows_undefined_columns() {
     // Kysely's second row sets `last_name` and `middle_name` to `undefined`; here the keys are absent.
-    test_sql(
-        |db| {
-            db.insert_into("wizard")
-                .values(vec![
-                    vec![
-                        ("first_name", "Luna".into()),
-                        ("last_name", "Lovegood".into()),
-                        ("middle_name", "Pandora".into()),
-                        ("house_id", 3.into()),
-                    ],
-                    vec![("first_name", "Neville".into()), ("house_id", 3.into())],
-                ])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("wizard")
+            .values(vec![
+                vec![
+                    ("first_name", "Luna".into()),
+                    ("last_name", "Lovegood".into()),
+                    ("middle_name", "Pandora".into()),
+                    ("house_id", 3.into()),
+                ],
+                vec![("first_name", "Neville".into()), ("house_id", 3.into())],
+            ])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             concat!(
                 r#"insert into "wizard" ("first_name", "last_name", "middle_name", "house_id") "#,
@@ -151,20 +166,28 @@ fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_r
             params!["Luna", "Lovegood", "Pandora", 3, "Neville", 3],
         ),
     );
+    test_sql_mysql(
+        build,
+        expected(
+            "insert into `wizard` (`first_name`, `last_name`, `middle_name`, `house_id`) values (?, ?, ?, ?), (?, default, default, ?)",
+            params!["Luna", "Lovegood", "Pandora", 3, "Neville", 3],
+        ),
+    );
 }
 
 #[test]
 fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_rows_different_shapes_edge_case() {
     // Kysely's rows also carry a `children: undefined` key; here it is absent.
-    test_sql(
-        |db| {
-            db.insert_into("wizard")
-                .values(vec![
-                    vec![("house_id", 1.into()), ("patronus", "stag".into())],
-                    vec![("house_id", 1.into())],
-                ])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("wizard")
+            .values(vec![
+                vec![("house_id", 1.into()), ("patronus", "stag".into())],
+                vec![("house_id", 1.into())],
+            ])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"insert into "wizard" ("house_id", "patronus") values ($1, $2), ($3, default)"#,
             params![1, "stag", 1],
@@ -174,28 +197,36 @@ fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_r
             params![1, "stag", 1],
         ),
     );
+    test_sql_mysql(
+        build,
+        expected(
+            "insert into `wizard` (`house_id`, `patronus`) values (?, ?), (?, default)",
+            params![1, "stag", 1],
+        ),
+    );
 }
 
 #[test]
 fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_rows_undefined_missing_columns() {
     // Kysely's second row sets `middle_name` to `undefined`; here the key is absent.
-    test_sql(
-        |db| {
-            db.insert_into("wizard")
-                .values(vec![
-                    vec![
-                        ("first_name", "Neville".into()),
-                        ("middle_name", "Pandora".into()),
-                        ("house_id", 3.into()),
-                    ],
-                    vec![
-                        ("first_name", "Luna".into()),
-                        ("last_name", "Lovegood".into()),
-                        ("house_id", 3.into()),
-                    ],
-                ])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("wizard")
+            .values(vec![
+                vec![
+                    ("first_name", "Neville".into()),
+                    ("middle_name", "Pandora".into()),
+                    ("house_id", 3.into()),
+                ],
+                vec![
+                    ("first_name", "Luna".into()),
+                    ("last_name", "Lovegood".into()),
+                    ("house_id", 3.into()),
+                ],
+            ])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             concat!(
                 r#"insert into "wizard" ("first_name", "middle_name", "house_id", "last_name") "#,
@@ -208,6 +239,13 @@ fn should_insert_multiple_rows_while_falling_back_to_default_values_in_partial_r
                 r#"insert into "wizard" ("first_name", "middle_name", "house_id", "last_name") "#,
                 r#"values (?, ?, ?, null), (?, null, ?, ?)"#,
             ),
+            params!["Neville", "Pandora", 3, "Luna", 3, "Lovegood"],
+        ),
+    );
+    test_sql_mysql(
+        build,
+        expected(
+            "insert into `wizard` (`first_name`, `middle_name`, `house_id`, `last_name`) values (?, ?, ?, default), (?, default, ?, ?)",
             params!["Neville", "Pandora", 3, "Luna", 3, "Lovegood"],
         ),
     );
@@ -270,18 +308,19 @@ fn expression_and_values_replace_each_other() {
 
 #[test]
 fn an_insert_from_a_select_returns_rows_and_binds_in_order() {
-    test_sql(
-        |db| {
-            db.insert_into("alumnus")
-                .columns("first_name")
-                .expression(
-                    db.select_from("wizard")
-                        .select("first_name")
-                        .and_where("house_id", "=", 1),
-                )
-                .returning("id")
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("alumnus")
+            .columns("first_name")
+            .expression(
+                db.select_from("wizard")
+                    .select("first_name")
+                    .and_where("house_id", "=", 1),
+            )
+            .returning("id")
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"insert into "alumnus" ("first_name") select "first_name" from "wizard" where "house_id" = $1 returning "id""#,
             params![1],
@@ -291,6 +330,7 @@ fn an_insert_from_a_select_returns_rows_and_binds_in_order() {
             params![1],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::InsertReturning));
 }
 
 fn unsupported(dialect: &'static str) -> impl Fn(&Error) -> bool {
@@ -340,13 +380,14 @@ fn replace_into_is_sqlite_only() {
 
 #[test]
 fn should_insert_one_row_and_ignore_conflicts_using_on_conflict_do_nothing() {
-    test_sql(
-        |db| {
-            db.insert_into("house")
-                .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
-                .on_conflict(|oc| oc.column("name").do_nothing())
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("house")
+            .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+            .on_conflict(|oc| oc.column("name").do_nothing())
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"insert into "house" ("name", "founder") values ($1, $2) on conflict ("name") do nothing"#,
             params!["Gryffindor", "Godric Gryffindor"],
@@ -356,6 +397,7 @@ fn should_insert_one_row_and_ignore_conflicts_using_on_conflict_do_nothing() {
             params!["Gryffindor", "Godric Gryffindor"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::OnConflict));
 }
 
 #[test]
@@ -378,13 +420,14 @@ fn should_insert_one_row_and_ignore_conflicts_using_on_conflict_on_constraint_do
 
 #[test]
 fn should_update_instead_of_insert_on_conflict_when_using_on_conflict_do_update() {
-    test_sql(
-        |db| {
-            db.insert_into("house")
-                .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
-                .on_conflict(|oc| oc.columns(["name"]).do_update_set().set("founder", "Godric"))
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("house")
+            .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+            .on_conflict(|oc| oc.columns(["name"]).do_update_set().set("founder", "Godric"))
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"insert into "house" ("name", "founder") values ($1, $2) on conflict ("name") do update set "founder" = $3"#,
             params!["Gryffindor", "Godric Gryffindor", "Godric"],
@@ -394,6 +437,7 @@ fn should_update_instead_of_insert_on_conflict_when_using_on_conflict_do_update(
             params!["Gryffindor", "Godric Gryffindor", "Godric"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::OnConflict));
 }
 
 #[test]
@@ -422,21 +466,22 @@ fn should_update_instead_of_insert_on_conflict_when_using_on_conflict_do_update_
         r#"insert into "house" ("name", "founder") values (@1, @2) on conflict ("name") where "name" = @3"#,
         r#"do update set "founder" = @4, "name" = "excluded"."name" where "excluded"."name" != @5 returning *"#,
     ]));
-    test_sql(
-        |db| {
-            db.insert_into("house")
-                .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
-                .on_conflict(|oc| {
-                    oc.column("name")
-                        .and_where("name", "=", "Gryffindor")
-                        .do_update_set()
-                        .set("founder", "Godric")
-                        .set_expr("name", |eb| eb.ref_("excluded.name"))
-                        .and_where("excluded.name", "!=", "Slytherin")
-                })
-                .returning_all()
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("house")
+            .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+            .on_conflict(|oc| {
+                oc.column("name")
+                    .and_where("name", "=", "Gryffindor")
+                    .do_update_set()
+                    .set("founder", "Godric")
+                    .set_expr("name", |eb| eb.ref_("excluded.name"))
+                    .and_where("excluded.name", "!=", "Slytherin")
+            })
+            .returning_all()
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             postgres,
             params!["Gryffindor", "Godric Gryffindor", "Gryffindor", "Godric", "Slytherin"],
@@ -446,22 +491,24 @@ fn should_update_instead_of_insert_on_conflict_when_using_on_conflict_do_update_
             params!["Gryffindor", "Godric Gryffindor", "Gryffindor", "Godric", "Slytherin"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::OnConflict));
 }
 
 #[test]
 fn an_on_conflict_takes_an_index_expression_and_conditions_in_any_form() {
-    test_sql(
-        |db| {
-            db.insert_into("house")
-                .values([("name", "Gryffindor".into())])
-                .on_conflict(|oc| {
-                    oc.expression(kiseri::sql::raw("lower(name)"))
-                        .and_where_ref("name", "!=", "founder")
-                        .and_where_expr(|eb| eb.cmp("name", "is not", None::<String>))
-                        .do_nothing()
-                })
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("house")
+            .values([("name", "Gryffindor".into())])
+            .on_conflict(|oc| {
+                oc.expression(kiseri::sql::raw("lower(name)"))
+                    .and_where_ref("name", "!=", "founder")
+                    .and_where_expr(|eb| eb.cmp("name", "is not", None::<String>))
+                    .do_nothing()
+            })
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"insert into "house" ("name") values ($1) on conflict (lower(name)) where "name" != "founder" and "name" is not null do nothing"#,
             params!["Gryffindor"],
@@ -471,6 +518,7 @@ fn an_on_conflict_takes_an_index_expression_and_conditions_in_any_form() {
             params!["Gryffindor"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::OnConflict));
 }
 
 #[test]
@@ -512,8 +560,9 @@ fn an_incomplete_or_ambiguous_on_conflict_fails_compile() {
         },
         invalid,
     );
-    // No target is fine: `on conflict do nothing` takes any conflict.
-    test_sql(
+    // No target is fine: `on conflict do nothing` takes any conflict. MySQL refuses the clause, and
+    // `mysql_compiler.rs` checks the refusal.
+    test_sql_without_mysql(
         |db| {
             db.insert_into("house")
                 .values([("name", "Gryffindor".into())])

@@ -30,8 +30,8 @@ phases:
       note: "2026-12-20: the read of applied rows, the insert, and the delete are nodes compiled without plugins. Two public hooks: DefaultQueryCompiler::get_cast_data_type (the cast type, text by default, char for MySQL) and DialectAdapter::current_schema_query (a statement, not a function name: the alias is `schema`, which MySQL reserves, and a node would quote it and change the Postgres text). tests/migrator_sql.rs pins the SQLite and Postgres statements, captured before the change and unchanged after it. K122."
     - id: 4
       title: Compiler hooks and refusals for MySQL
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: seven Clause variants (the three returning kinds, on conflict, full join, filter where, materialized cte), refused before the clause is written. Hooks visit_default_values and index_using_before_on; the JSON path escape hook and the string escape already existed. tests/common has MysqlTestCompiler, and test_sql now checks MySQL for every existing case, derived from the SQLite text with backticks, with explicit arms where it differs; tests/mysql_compiler.rs ports Kysely's MySQL cases and the injection strings. SQLite and Postgres expectations are unchanged. The explain hook waits for Phase 21, which adds the node. Gaps left as server errors (update from, deferrable, if not exists on create index, partial index, with before insert) are in K123. K123 to K125. security-review: no findings."
     - id: 5
       title: MySQL write-path builders
       status: pending

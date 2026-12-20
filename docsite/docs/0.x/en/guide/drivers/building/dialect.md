@@ -38,8 +38,10 @@ Every hook has a default, and the defaults write Postgres-style SQL:
 | `get_auto_increment()` | The keyword of an auto-incrementing column | `auto_increment` |
 | `append_immediate_value(sql, value)` | A value written into the SQL text rather than bound, as in a column default | Null, booleans, integers, finite floats, and text. Anything else is `Error::InvalidImmediateValue` |
 | `visit_default_insert_value(sql)` | The `default` keyword of an insert row | `default` |
+| `visit_default_values(sql)` | What an insert with no columns and no rows writes after the table | `default values`. MySQL has no such clause and writes `() values ()` |
+| `index_using_before_on()` | Whether `create index` writes `using <method>` before `on <table>` | `false`, the Postgres order. MySQL puts the method first |
 | `get_cast_data_type(data_type)` | The type name that `cast(.. as <type>)` writes for a listed data type | The name as given. A database whose `cast` takes other names than its column types maps them here: MySQL casts to `char`, not `text` |
-| `check_clause(clause)` | Whether the database can run a `Clause` (a lateral join, `between symmetric`, `using` in a delete, `within group`, a table wildcard argument, `intersect all`, `except all`, a parenthesized set operand) | Accepts every clause |
+| `check_clause(clause)` | Whether the database can run a `Clause` (a lateral join, `between symmetric`, `using` in a delete, `within group`, a table wildcard argument, `intersect all`, `except all`, a parenthesized set operand, `returning` on an insert, an update, or a delete, `on conflict`, a full join, `filter (where ..)`, `materialized`) | Accepts every clause |
 
 Two hooks protect against SQL injection, and an override must keep their contract. `sanitize_identifier` must return text that is one identifier between the wrappers whatever the input holds. `sanitize_string_literal` must return text that cannot end the literal early under any setting of the server. Postgres writes a text literal as `E'...'` with `\` and `'` doubled, so that it reads the same whatever `standard_conforming_strings` is set to. The SQLite compiler overrides the placeholder (`?`), the auto-increment keyword (`autoincrement`), and the default insert value (SQLite has no `default` there, so it writes `null`):
 
@@ -56,7 +58,7 @@ impl DefaultQueryCompiler for OwlQueryCompiler {
 }
 ```
 
-A database that lacks a clause says so in `check_clause`, so `compile()` returns an error instead of SQL the database would reject. Match the clauses it refuses, return `clause.unsupported_by("Owl DB")` for them, and accept the rest. `Clause` can gain variants, so keep the `_` arm. The SQLite compiler refuses `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, `RowLock`, and `MergeInto`. The Postgres compiler refuses `InsertOrAction`, `ReplaceInto`, and `JsonPath`:
+A database that lacks a clause says so in `check_clause`, so `compile()` returns an error instead of SQL the database would reject. Match the clauses it refuses, return `clause.unsupported_by("Owl DB")` for them, and accept the rest. `Clause` can gain variants, so keep the `_` arm. The SQLite compiler refuses `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, `RowLock`, and `MergeInto`. The Postgres compiler refuses `InsertOrAction`, `ReplaceInto`, and `JsonPath`. `Clause` also names `InsertReturning`, `UpdateReturning`, `DeleteReturning`, `OnConflict`, `FullJoin`, `FilterWhere`, and `MaterializedCte`, for a database that cannot run those; SQLite and Postgres accept them:
 
 ```rust
 use kiseri::Result;

@@ -38,8 +38,10 @@ Setiap hook punya default, dan default-nya menulis SQL gaya Postgres:
 | `get_auto_increment()` | Keyword kolom auto-increment | `auto_increment` |
 | `append_immediate_value(sql, value)` | Nilai yang ditulis ke teks SQL, bukan di-bind, seperti pada default kolom | Null, boolean, integer, float terbatas, dan teks. Selain itu adalah `Error::InvalidImmediateValue` |
 | `visit_default_insert_value(sql)` | Keyword `default` pada row insert | `default` |
+| `visit_default_values(sql)` | Apa yang ditulis insert tanpa kolom dan tanpa row setelah nama tabel | `default values`. MySQL tidak punya clause itu dan menulis `() values ()` |
+| `index_using_before_on()` | Apakah `create index` menulis `using <method>` sebelum `on <table>` | `false`, urutan Postgres. MySQL menaruh method lebih dulu |
 | `get_cast_data_type(data_type)` | Nama tipe yang ditulis `cast(.. as <type>)` untuk sebuah data type dari daftar | Nama apa adanya. Database yang `cast`-nya menerima nama lain daripada tipe kolomnya memetakannya di sini: MySQL melakukan cast ke `char`, bukan `text` |
-| `check_clause(clause)` | Apakah database bisa menjalankan sebuah `Clause` (lateral join, `between symmetric`, `using` pada delete, `within group`, argumen wildcard tabel, `intersect all`, `except all`, operand set operation dalam kurung) | Menerima setiap clause |
+| `check_clause(clause)` | Apakah database bisa menjalankan sebuah `Clause` (lateral join, `between symmetric`, `using` pada delete, `within group`, argumen wildcard tabel, `intersect all`, `except all`, operand set operation dalam kurung, `returning` pada insert, update, atau delete, `on conflict`, full join, `filter (where ..)`, `materialized`) | Menerima setiap clause |
 
 Dua hook melindungi dari SQL injection, dan override harus menjaga kontraknya. `sanitize_identifier` harus mengembalikan teks yang berupa satu identifier di antara pembungkus apa pun isi input-nya. `sanitize_string_literal` harus mengembalikan teks yang tidak bisa mengakhiri literal lebih awal pada pengaturan server mana pun. Postgres menulis literal teks sebagai `E'...'` dengan `\` dan `'` digandakan, sehingga terbaca sama apa pun nilai `standard_conforming_strings`. Compiler SQLite meng-override placeholder (`?`), keyword auto-increment (`autoincrement`), dan nilai insert default (SQLite tidak punya `default` di situ, jadi ia menulis `null`):
 
@@ -56,7 +58,7 @@ impl DefaultQueryCompiler for OwlQueryCompiler {
 }
 ```
 
-Database yang tidak punya suatu clause menyatakannya di `check_clause`, sehingga `compile()` mengembalikan error, bukan SQL yang akan ditolak database. Cocokkan clause yang ditolaknya, kembalikan `clause.unsupported_by("Owl DB")` untuk clause itu, dan terima sisanya. `Clause` bisa mendapat varian baru, jadi pertahankan arm `_`. Compiler SQLite menolak `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, `RowLock`, dan `MergeInto`. Compiler Postgres menolak `InsertOrAction`, `ReplaceInto`, dan `JsonPath`:
+Database yang tidak punya suatu clause menyatakannya di `check_clause`, sehingga `compile()` mengembalikan error, bukan SQL yang akan ditolak database. Cocokkan clause yang ditolaknya, kembalikan `clause.unsupported_by("Owl DB")` untuk clause itu, dan terima sisanya. `Clause` bisa mendapat varian baru, jadi pertahankan arm `_`. Compiler SQLite menolak `LateralJoin`, `BetweenSymmetric`, `DeleteUsing`, `WithinGroup`, `TableWildcardArgument`, `IntersectAll`, `ExceptAll`, `ParenthesizedSetOperand`, `OnConstraint`, `DistinctOn`, `RowLock`, dan `MergeInto`. Compiler Postgres menolak `InsertOrAction`, `ReplaceInto`, dan `JsonPath`. `Clause` juga punya `InsertReturning`, `UpdateReturning`, `DeleteReturning`, `OnConflict`, `FullJoin`, `FilterWhere`, dan `MaterializedCte`, untuk database yang tidak bisa menjalankannya; SQLite dan Postgres menerima semuanya:
 
 ```rust
 use kiseri::Result;

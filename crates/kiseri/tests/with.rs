@@ -18,8 +18,12 @@
 #[macro_use]
 mod common;
 
-use common::{expected, lines, test_error, test_sql, test_sql_postgres};
+use common::{
+    expected, lines, refused, test_error, test_sql, test_sql_mysql, test_sql_mysql_error, test_sql_postgres,
+    test_sql_without_mysql,
+};
 use kiseri::Error;
+use kiseri::query_compiler::Clause;
 
 #[test]
 fn should_create_a_select_query_with_common_table_expressions() {
@@ -174,33 +178,29 @@ fn with_recursive_makes_the_whole_clause_recursive() {
 #[test]
 fn should_create_a_cte_with_as_materialized() {
     let sql = r#"with "wizard_name" as materialized (select "first_name" from "wizard") select "wizard_name"."first_name" from "wizard_name" order by "first_name""#;
-    test_sql(
-        |db| {
-            db.with_materialized("wizard_name", db.select_from("wizard").select("first_name"))
-                .select_from("wizard_name")
-                .select("wizard_name.first_name")
-                .order_by("first_name")
-                .compile()
-        },
-        expected(sql, params![]),
-        expected(sql, params![]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.with_materialized("wizard_name", db.select_from("wizard").select("first_name"))
+            .select_from("wizard_name")
+            .select("wizard_name.first_name")
+            .order_by("first_name")
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(sql, params![]), expected(sql, params![]));
+    test_sql_mysql_error(build, refused(Clause::MaterializedCte));
 }
 
 #[test]
 fn should_create_a_cte_with_as_not_materialized() {
     let sql = r#"with "wizard_name" as not materialized (select "first_name" from "wizard") select "wizard_name"."first_name" from "wizard_name" order by "first_name""#;
-    test_sql(
-        |db| {
-            db.with_not_materialized("wizard_name", db.select_from("wizard").select("first_name"))
-                .select_from("wizard_name")
-                .select("wizard_name.first_name")
-                .order_by("first_name")
-                .compile()
-        },
-        expected(sql, params![]),
-        expected(sql, params![]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.with_not_materialized("wizard_name", db.select_from("wizard").select("first_name"))
+            .select_from("wizard_name")
+            .select("wizard_name.first_name")
+            .order_by("first_name")
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(sql, params![]), expected(sql, params![]));
+    test_sql_mysql_error(build, refused(Clause::MaterializedCte));
 }
 
 #[test]
@@ -209,7 +209,8 @@ fn should_create_an_insert_query_with_common_table_expressions() {
         r#"with "gryffindors" as (select "id", "first_name" from "wizard" where "house_id" = @1)"#,
         r#"insert into "alumnus" ("first_name") select "first_name" from "gryffindors""#,
     ]));
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.with(
                 "gryffindors",
@@ -329,19 +330,27 @@ fn a_malformed_name_fails_compile_and_keeps_the_first_error() {
 
 #[test]
 fn a_name_is_quoted_not_written() {
-    test_sql(
-        |db| {
-            db.with(r#"x"; drop table "wizard"; --"#, db.select_from("wizard").select("id"))
-                .select_from("wizard")
-                .select_all()
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.with(r#"x"; drop table "wizard"; --"#, db.select_from("wizard").select("id"))
+            .select_from("wizard")
+            .select_all()
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"with "x""; drop table ""wizard""; --" as (select "id" from "wizard") select * from "wizard""#,
             params![],
         ),
         expected(
             r#"with "x""; drop table ""wizard""; --" as (select "id" from "wizard") select * from "wizard""#,
+            params![],
+        ),
+    );
+    test_sql_mysql(
+        build,
+        expected(
+            "with `x\"; drop table \"wizard\"; --` as (select `id` from `wizard`) select * from `wizard`",
             params![],
         ),
     );

@@ -35,7 +35,10 @@ mod common;
 
 use kiseri::{Error, sql};
 
-use common::{expected, lines, test_error, test_sql, test_sql_postgres};
+use common::{
+    expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_postgres, test_sql_without_mysql,
+};
+use kiseri::query_compiler::Clause;
 
 #[test]
 fn should_delete_one_row() {
@@ -81,13 +84,14 @@ fn should_delete_zero_rows() {
 
 #[test]
 fn should_return_deleted_rows_when_returning_is_used() {
-    test_sql(
-        |db| {
-            db.delete_from("wizard")
-                .and_where("house_id", "=", 2)
-                .returning(["first_name", "last_name as last"])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.delete_from("wizard")
+            .and_where("house_id", "=", 2)
+            .returning(["first_name", "last_name as last"])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"delete from "wizard" where "house_id" = $1 returning "first_name", "last_name" as "last""#,
             params![2],
@@ -97,6 +101,7 @@ fn should_return_deleted_rows_when_returning_is_used() {
             params![2],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::DeleteReturning));
 }
 
 // Kysely runs this on Postgres only.

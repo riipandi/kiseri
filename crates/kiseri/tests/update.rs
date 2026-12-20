@@ -33,7 +33,8 @@ use kiseri::sql;
 
 use kiseri::Error;
 
-use common::{expected, lines, test_error, test_sql};
+use common::{expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_without_mysql};
+use kiseri::query_compiler::Clause;
 
 #[test]
 fn should_update_one_row() {
@@ -193,14 +194,15 @@ fn should_update_one_row_using_a_raw_expression() {
 
 #[test]
 fn should_update_some_rows_and_return_updated_rows_when_returning_is_used() {
-    test_sql(
-        |db| {
-            db.update_table("wizard")
-                .set("last_name", "Longbottom")
-                .and_where("house_id", "=", 2)
-                .returning(["first_name", "last_name"])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("wizard")
+            .set("last_name", "Longbottom")
+            .and_where("house_id", "=", 2)
+            .returning(["first_name", "last_name"])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"update "wizard" set "last_name" = $1 where "house_id" = $2 returning "first_name", "last_name""#,
             params!["Longbottom", 2],
@@ -210,20 +212,22 @@ fn should_update_some_rows_and_return_updated_rows_when_returning_is_used() {
             params!["Longbottom", 2],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateReturning));
 }
 
 #[test]
 fn should_update_some_rows_and_join_a_table_when_from_is_called() {
-    test_sql(
-        |db| {
-            db.update_table("wizard")
-                .from("spell")
-                .set_expr("first_name", |eb| eb.ref_("spell.name"))
-                .and_where_ref("spell.wizard_id", "=", "wizard.id")
-                .and_where("wizard.first_name", "=", "Hermione")
-                .returning("first_name")
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("wizard")
+            .from("spell")
+            .set_expr("first_name", |eb| eb.ref_("spell.name"))
+            .and_where_ref("spell.wizard_id", "=", "wizard.id")
+            .and_where("wizard.first_name", "=", "Hermione")
+            .returning("first_name")
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             lines(&[
                 r#"update "wizard" set "first_name" = "spell"."name" from "spell""#,
@@ -241,6 +245,7 @@ fn should_update_some_rows_and_join_a_table_when_from_is_called() {
             params!["Hermione"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateReturning));
 }
 
 #[test]
@@ -252,7 +257,8 @@ fn should_update_using_a_from_clause_and_a_join() {
             r#"where "s"."id" = "spell"."id""#,
         ])
     };
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.update_table("spell as s")
                 .from("spell")
@@ -272,7 +278,8 @@ fn from_takes_a_subquery_and_more_tables_and_the_joins_take_a_callback() {
         r#"update "wizard" set "house_id" = "h"."id" from (select "id", "name" from "house") as "h", "spell""#,
         r#"left join "artifact" on "artifact"."spell_id" = "spell"."id" and "artifact"."label" = "#,
     ]);
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.update_table("wizard")
                 .from(db.select_from("house").select(["id", "name"]).as_("h"))

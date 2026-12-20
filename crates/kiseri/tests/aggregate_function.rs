@@ -20,8 +20,12 @@
 #[macro_use]
 mod common;
 
-use common::{dialects, expected, lines, test_error, test_sql, test_sql_postgres};
+use common::{
+    dialects, expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_postgres,
+    test_sql_without_mysql,
+};
 use kiseri::query_builder::{AggregateFunctionBuilder, FunctionModule};
+use kiseri::query_compiler::Clause;
 use kiseri::{Error, sql};
 
 const FUNCTIONS: [&str; 5] = ["avg", "count", "max", "min", "sum"];
@@ -275,24 +279,22 @@ fn should_execute_a_query_with_the_function_of_a_column_filter_where_in_the_sele
             &format!(r#"{name}("wizard"."id") filter(where "wizard"."house_id" = @2) as "another_{name}""#),
             r#"from "wizard""#,
         ]));
-        test_sql(
-            |db| {
-                db.select_from("wizard")
-                    .select_expr(|eb| {
-                        [
-                            aggregate(db.fn_(), name, "wizard.id")
-                                .filter_where("wizard.house_id", "=", 1)
-                                .as_(name),
-                            aggregate(eb.fn_(), name, "wizard.id")
-                                .filter_where("wizard.house_id", "=", 1)
-                                .as_(&format!("another_{name}")),
-                        ]
-                    })
-                    .compile()
-            },
-            expected(&postgres, params![1, 1]),
-            expected(&sqlite, params![1, 1]),
-        );
+        let build = |db: &kiseri::Kiseri| {
+            db.select_from("wizard")
+                .select_expr(|eb| {
+                    [
+                        aggregate(db.fn_(), name, "wizard.id")
+                            .filter_where("wizard.house_id", "=", 1)
+                            .as_(name),
+                        aggregate(eb.fn_(), name, "wizard.id")
+                            .filter_where("wizard.house_id", "=", 1)
+                            .as_(&format!("another_{name}")),
+                    ]
+                })
+                .compile()
+        };
+        test_sql_without_mysql(build, expected(&postgres, params![1, 1]), expected(&sqlite, params![1, 1]));
+        test_sql_mysql_error(build, refused(Clause::FilterWhere));
     }
 }
 
@@ -308,26 +310,24 @@ fn should_execute_a_query_with_the_function_of_a_column_filter_where_and_in_the_
             ),
             r#"from "wizard""#,
         ]));
-        test_sql(
-            |db| {
-                db.select_from("wizard")
-                    .select_expr(|eb| {
-                        [
-                            aggregate(db.fn_(), name, "wizard.id")
-                                .filter_where("wizard.house_id", "=", 1)
-                                .filter_where("wizard.year", "is not", None::<i32>)
-                                .as_(name),
-                            aggregate(eb.fn_(), name, "wizard.id")
-                                .filter_where("wizard.house_id", "=", 1)
-                                .filter_where("wizard.year", "is not", None::<i32>)
-                                .as_(&format!("another_{name}")),
-                        ]
-                    })
-                    .compile()
-            },
-            expected(&postgres, params![1, 1]),
-            expected(&sqlite, params![1, 1]),
-        );
+        let build = |db: &kiseri::Kiseri| {
+            db.select_from("wizard")
+                .select_expr(|eb| {
+                    [
+                        aggregate(db.fn_(), name, "wizard.id")
+                            .filter_where("wizard.house_id", "=", 1)
+                            .filter_where("wizard.year", "is not", None::<i32>)
+                            .as_(name),
+                        aggregate(eb.fn_(), name, "wizard.id")
+                            .filter_where("wizard.house_id", "=", 1)
+                            .filter_where("wizard.year", "is not", None::<i32>)
+                            .as_(&format!("another_{name}")),
+                    ]
+                })
+                .compile()
+        };
+        test_sql_without_mysql(build, expected(&postgres, params![1, 1]), expected(&sqlite, params![1, 1]));
+        test_sql_mysql_error(build, refused(Clause::FilterWhere));
     }
 }
 
@@ -343,34 +343,32 @@ fn should_execute_a_query_with_the_function_of_a_column_filter_where_or_in_the_s
             ),
             r#"from "wizard""#,
         ]));
-        test_sql(
-            |db| {
-                db.select_from("wizard")
-                    .select_expr(|eb| {
-                        [
-                            aggregate(db.fn_(), name, "wizard.id")
-                                .filter_where_expr(|eb| {
-                                    eb.or([
-                                        eb.cmp("wizard.house_id", "=", 1),
-                                        eb.cmp("wizard.year", "is not", None::<i32>),
-                                    ])
-                                })
-                                .as_(name),
-                            aggregate(eb.fn_(), name, "wizard.id")
-                                .filter_where_expr(|eb| {
-                                    eb.or([
-                                        eb.cmp("wizard.house_id", "=", 1),
-                                        eb.cmp("wizard.year", "is not", None::<i32>),
-                                    ])
-                                })
-                                .as_(&format!("another_{name}")),
-                        ]
-                    })
-                    .compile()
-            },
-            expected(&postgres, params![1, 1]),
-            expected(&sqlite, params![1, 1]),
-        );
+        let build = |db: &kiseri::Kiseri| {
+            db.select_from("wizard")
+                .select_expr(|eb| {
+                    [
+                        aggregate(db.fn_(), name, "wizard.id")
+                            .filter_where_expr(|eb| {
+                                eb.or([
+                                    eb.cmp("wizard.house_id", "=", 1),
+                                    eb.cmp("wizard.year", "is not", None::<i32>),
+                                ])
+                            })
+                            .as_(name),
+                        aggregate(eb.fn_(), name, "wizard.id")
+                            .filter_where_expr(|eb| {
+                                eb.or([
+                                    eb.cmp("wizard.house_id", "=", 1),
+                                    eb.cmp("wizard.year", "is not", None::<i32>),
+                                ])
+                            })
+                            .as_(&format!("another_{name}")),
+                    ]
+                })
+                .compile()
+        };
+        test_sql_without_mysql(build, expected(&postgres, params![1, 1]), expected(&sqlite, params![1, 1]));
+        test_sql_mysql_error(build, refused(Clause::FilterWhere));
     }
 }
 
@@ -382,26 +380,24 @@ fn should_execute_a_query_with_the_function_of_a_column_filter_where_over_in_the
             &format!(r#"{name}("wizard"."id") filter(where "wizard"."house_id" = @2) over() as "another_{name}""#),
             r#"from "wizard""#,
         ]));
-        test_sql(
-            |db| {
-                db.select_from("wizard")
-                    .select_expr(|eb| {
-                        [
-                            aggregate(db.fn_(), name, "wizard.id")
-                                .filter_where("wizard.house_id", "=", 1)
-                                .over(|over| over)
-                                .as_(name),
-                            aggregate(eb.fn_(), name, "wizard.id")
-                                .filter_where("wizard.house_id", "=", 1)
-                                .over(|over| over)
-                                .as_(&format!("another_{name}")),
-                        ]
-                    })
-                    .compile()
-            },
-            expected(&postgres, params![1, 1]),
-            expected(&sqlite, params![1, 1]),
-        );
+        let build = |db: &kiseri::Kiseri| {
+            db.select_from("wizard")
+                .select_expr(|eb| {
+                    [
+                        aggregate(db.fn_(), name, "wizard.id")
+                            .filter_where("wizard.house_id", "=", 1)
+                            .over(|over| over)
+                            .as_(name),
+                        aggregate(eb.fn_(), name, "wizard.id")
+                            .filter_where("wizard.house_id", "=", 1)
+                            .over(|over| over)
+                            .as_(&format!("another_{name}")),
+                    ]
+                })
+                .compile()
+        };
+        test_sql_without_mysql(build, expected(&postgres, params![1, 1]), expected(&sqlite, params![1, 1]));
+        test_sql_mysql_error(build, refused(Clause::FilterWhere));
     }
 }
 
@@ -483,23 +479,21 @@ fn should_execute_a_query_with_count_all_filter_where_in_the_select_clause() {
         r#"select count(*) filter(where "house_id" = @1) as "count","#,
         r#"count(*) filter(where "house_id" = @2) as "another_count" from "wizard""#,
     ]));
-    test_sql(
-        |db| {
-            db.select_from("wizard")
-                .select_expr(|eb| {
-                    [
-                        db.fn_().count_all().filter_where("house_id", "=", 1).as_("count"),
-                        eb.fn_()
-                            .count_all()
-                            .filter_where("house_id", "=", 1)
-                            .as_("another_count"),
-                    ]
-                })
-                .compile()
-        },
-        expected(&postgres, params![1, 1]),
-        expected(&sqlite, params![1, 1]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select_expr(|eb| {
+                [
+                    db.fn_().count_all().filter_where("house_id", "=", 1).as_("count"),
+                    eb.fn_()
+                        .count_all()
+                        .filter_where("house_id", "=", 1)
+                        .as_("another_count"),
+                ]
+            })
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(&postgres, params![1, 1]), expected(&sqlite, params![1, 1]));
+    test_sql_mysql_error(build, refused(Clause::FilterWhere));
 }
 
 #[test]
@@ -604,43 +598,39 @@ fn modifiers_keep_their_order_in_the_call() {
     let (postgres, sqlite) = dialects(
         r#"select string_agg(distinct "first_name", ',' order by "first_name" desc, "last_name") filter(where "year" > @1) over(partition by "house_id" order by "id") as "names" from "wizard""#,
     );
-    test_sql(
-        |db| {
-            db.select_from("wizard")
-                .select_expr(|eb| {
-                    [eb.fn_()
-                        .agg("string_agg", ("first_name", sql::raw("','")))
-                        .over(|over| over.partition_by("house_id").order_by("id"))
-                        .filter_where("year", ">", 3)
-                        .order_by(("first_name", "desc"))
-                        .order_by("last_name")
-                        .distinct()
-                        .as_("names")]
-                })
-                .compile()
-        },
-        expected(&postgres, params![3]),
-        expected(&sqlite, params![3]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select_expr(|eb| {
+                [eb.fn_()
+                    .agg("string_agg", ("first_name", sql::raw("','")))
+                    .over(|over| over.partition_by("house_id").order_by("id"))
+                    .filter_where("year", ">", 3)
+                    .order_by(("first_name", "desc"))
+                    .order_by("last_name")
+                    .distinct()
+                    .as_("names")]
+            })
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(&postgres, params![3]), expected(&sqlite, params![3]));
+    test_sql_mysql_error(build, refused(Clause::FilterWhere));
 }
 
 #[test]
 fn filter_where_ref_compares_two_columns() {
     let text = r#"select count("id") filter(where "first_name" = "last_name") as "twins" from "wizard""#;
-    test_sql(
-        |db| {
-            db.select_from("wizard")
-                .select_expr(|eb| {
-                    [eb.fn_()
-                        .count("id")
-                        .filter_where_ref("first_name", "=", "last_name")
-                        .as_("twins")]
-                })
-                .compile()
-        },
-        expected(text, params![]),
-        expected(text, params![]),
-    );
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select_expr(|eb| {
+                [eb.fn_()
+                    .count("id")
+                    .filter_where_ref("first_name", "=", "last_name")
+                    .as_("twins")]
+            })
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(text, params![]), expected(text, params![]));
+    test_sql_mysql_error(build, refused(Clause::FilterWhere));
 }
 
 #[test]

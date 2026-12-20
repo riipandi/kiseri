@@ -23,7 +23,7 @@ mod common;
 
 use kiseri::{Error, sql};
 
-use common::{expected, test_error, test_sql};
+use common::{expected, test_error, test_sql, test_sql_mysql, test_sql_without_mysql};
 
 #[test]
 fn should_not_allow_sql_injection_via_backslash_escape_in_string_literals() {
@@ -55,32 +55,42 @@ fn should_not_allow_sql_injection_via_backslash_escape_in_string_literals() {
 
 #[test]
 fn should_not_allow_sql_injection_in_table_names() {
-    test_sql(
-        |db| {
-            db.select_from(r#"wizard"; drop table wizard --"#)
-                .select_all()
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from(r#"wizard"; drop table wizard --"#)
+            .select_all()
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(r#"select * from "wizard""; drop table wizard --""#, params![]),
         expected(r#"select * from "wizard""; drop table wizard --""#, params![]),
     );
+    test_sql_mysql(build, expected(r#"select * from `wizard"; drop table wizard --`"#, params![]));
 }
 
 #[test]
 fn should_not_allow_sql_injection_in_column_refs() {
-    test_sql(
-        |db| {
-            db.select_from("wizard")
-                .select_all()
-                .and_where(sql::ref_(r#"first_name"; drop table wizard --"#), "=", 1)
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .select_all()
+            .and_where(sql::ref_(r#"first_name"; drop table wizard --"#), "=", 1)
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"select * from "wizard" where "first_name""; drop table wizard --" = $1"#,
             params![1],
         ),
         expected(
             r#"select * from "wizard" where "first_name""; drop table wizard --" = ?"#,
+            params![1],
+        ),
+    );
+    test_sql_mysql(
+        build,
+        expected(
+            r#"select * from `wizard` where `first_name"; drop table wizard --` = ?"#,
             params![1],
         ),
     );

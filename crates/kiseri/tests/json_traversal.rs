@@ -19,7 +19,7 @@
 #[macro_use]
 mod common;
 
-use common::{expected, test_sql_postgres, test_sql_postgres_error, test_sql_sqlite};
+use common::{expected, test_sql_mysql, test_sql_postgres, test_sql_postgres_error, test_sql_sqlite, with_backticks};
 use kiseri::query_builder::JsonPathBuilder;
 use kiseri::{Error, JsonOp};
 
@@ -58,6 +58,15 @@ fn path(column: &'static str, alias: &'static str, steps: Steps, sqlite: &str) {
             }
         )
     });
+    // MySQL's `->` takes the path and returns JSON, where SQLite's `->>` returns text.
+    test_sql_mysql(
+        move |db| {
+            db.select_from("wizard_metadata")
+                .select_expr(|eb| [steps(eb.ref_json(column, JsonOp::ArrowPath)).as_(alias)])
+                .compile()
+        },
+        expected(with_backticks(sqlite).replace("->>", "->"), params![]),
+    );
 }
 
 #[test]

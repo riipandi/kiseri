@@ -34,7 +34,9 @@
 #[macro_use]
 mod common;
 
-use common::{expected, lines, test_error, test_sql, test_sql_postgres, test_sql_sqlite};
+use common::{
+    expected, lines, test_error, test_sql, test_sql_mysql, test_sql_postgres, test_sql_sqlite, test_sql_without_mysql,
+};
 use kiseri::Error;
 use kiseri::operation_node::{OnCommitAction, OnModifyForeignAction};
 use kiseri::schema::{PrimaryKeyConstraintBuilder, UniqueConstraintBuilder};
@@ -375,7 +377,8 @@ fn should_create_a_table_with_deferrable_foreign_key_constraints() {
         r#"constraint "foreign_key_3" foreign key ("a", "b") references "test2" ("c", "d") deferrable initially deferred,"#,
         r#"constraint "foreign_key_4" foreign key ("a", "b") references "test2" ("c", "d") deferrable initially immediate)"#,
     ]);
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.schema()
                 .create_table("test")
@@ -511,15 +514,19 @@ fn should_create_a_temporary_table_if_not_exists_with_as_expression() {
 #[test]
 fn should_create_a_table_with_as_expression_and_raw_sql() {
     let sql = r#"create table "test" as select "first_name", "last_name" from "person""#;
-    test_sql(
-        |db| {
-            db.schema()
-                .create_table("test")
-                .as_expr(sql::raw(r#"select "first_name", "last_name" from "person""#))
-                .compile()
-        },
-        expected(sql, params![]),
-        expected(sql, params![]),
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_table("test")
+            .as_expr(sql::raw(r#"select "first_name", "last_name" from "person""#))
+            .compile()
+    };
+    test_sql_without_mysql(build, expected(sql, params![]), expected(sql, params![]));
+    test_sql_mysql(
+        build,
+        expected(
+            r#"create table `test` as select "first_name", "last_name" from "person""#,
+            params![],
+        ),
     );
 }
 
@@ -722,18 +729,26 @@ fn should_create_a_table_with_a_text_default() {
 
 #[test]
 fn a_text_default_escapes_the_quote_and_the_backslash() {
-    test_sql(
-        |db| {
-            db.schema()
-                .create_table("spell")
-                .add_column_with("incantation", "text", |col| col.default_to(r"it's \ done"))
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_table("spell")
+            .add_column_with("incantation", "text", |col| col.default_to(r"it's \ done"))
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"create table "spell" ("incantation" text default E'it''s \\ done')"#,
             params![],
         ),
         expected(r#"create table "spell" ("incantation" text default 'it''s \ done')"#, params![]),
+    );
+    test_sql_mysql(
+        build,
+        expected(
+            r#"create table `spell` (`incantation` text default 'it''s \\ done')"#,
+            params![],
+        ),
     );
 }
 
@@ -796,7 +811,8 @@ fn should_create_an_index() {
 #[test]
 fn should_create_an_index_if_not_exists() {
     let sql = r#"create index if not exists "test_first_name_index" on "test" ("first_name")"#;
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.schema()
                 .create_index("test_first_name_index")
@@ -829,17 +845,26 @@ fn should_create_a_unique_index() {
 
 #[test]
 fn should_create_an_index_with_a_type() {
+    let build = |db: &kiseri::Kiseri| {
+        db.schema()
+            .create_index("test_first_name_index")
+            .on("test")
+            .using("hash")
+            .column("first_name")
+            .compile()
+    };
     test_sql_postgres(
-        |db| {
-            db.schema()
-                .create_index("test_first_name_index")
-                .on("test")
-                .using("hash")
-                .column("first_name")
-                .compile()
-        },
+        build,
         expected(
             r#"create index "test_first_name_index" on "test" using hash ("first_name")"#,
+            params![],
+        ),
+    );
+    // MySQL writes the method before the table.
+    test_sql_mysql(
+        build,
+        expected(
+            r#"create index `test_first_name_index` using hash on `test` (`first_name`)"#,
             params![],
         ),
     );
@@ -954,7 +979,8 @@ fn should_create_a_sorted_index_multi_column() {
 
 #[test]
 fn should_create_a_partial_index_single_column() {
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.schema()
                 .create_index("test_partial_index")
@@ -976,7 +1002,8 @@ fn should_create_a_partial_index_single_column() {
 
 #[test]
 fn should_create_a_partial_index_multi_column_and() {
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.schema()
                 .create_index("test_partial_index")
@@ -998,7 +1025,8 @@ fn should_create_a_partial_index_multi_column_and() {
 
 #[test]
 fn should_create_a_partial_index_multi_column_or() {
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| {
             db.schema()
                 .create_index("test_partial_index")
@@ -1033,7 +1061,8 @@ fn should_drop_an_index() {
 #[test]
 fn should_drop_an_index_if_it_exists() {
     let sql = r#"drop index if exists "test_first_name_index""#;
-    test_sql(
+    // MySQL rejects this when it runs; its compiler does not refuse it.
+    test_sql_without_mysql(
         |db| db.schema().drop_index("test_first_name_index").if_exists().compile(),
         expected(sql, params![]),
         expected(sql, params![]),

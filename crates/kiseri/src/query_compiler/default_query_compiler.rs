@@ -51,6 +51,34 @@ pub enum Clause {
     MergeInto,
     /// A JSON path string after `->` or `->>`, as in `"profile"->>'$."auth"'`.
     JsonPath,
+    /// `returning` on an `insert` or `replace`.
+    ///
+    /// Since v0.3.0.
+    InsertReturning,
+    /// `returning` on an `update`.
+    ///
+    /// Since v0.3.0.
+    UpdateReturning,
+    /// `returning` on a `delete`.
+    ///
+    /// Since v0.3.0.
+    DeleteReturning,
+    /// `on conflict`, with or without a target, a constraint, or `do update`.
+    ///
+    /// Since v0.3.0.
+    OnConflict,
+    /// `full join`.
+    ///
+    /// Since v0.3.0.
+    FullJoin,
+    /// `filter (where ..)` after an aggregate function.
+    ///
+    /// Since v0.3.0.
+    FilterWhere,
+    /// `materialized` and `not materialized` on a common table expression.
+    ///
+    /// Since v0.3.0.
+    MaterializedCte,
 }
 
 impl Clause {
@@ -74,6 +102,13 @@ impl Clause {
             Self::RowLock => "a row lock (`for update`, `for share`, `skip locked`, ...)",
             Self::JsonPath => "a JSON path (`->$` or `->>$`)",
             Self::MergeInto => "`merge into`",
+            Self::InsertReturning => "`returning` on an insert",
+            Self::UpdateReturning => "`returning` on an update",
+            Self::DeleteReturning => "`returning` on a delete",
+            Self::OnConflict => "`on conflict`",
+            Self::FullJoin => "a full join",
+            Self::FilterWhere => "`filter (where ..)` on an aggregate function",
+            Self::MaterializedCte => "`materialized` on a common table expression",
         }
     }
 
@@ -210,6 +245,22 @@ pub trait DefaultQueryCompiler {
     /// Since v0.3.0.
     fn get_cast_data_type(&self, data_type: &str) -> String {
         data_type.to_owned()
+    }
+
+    /// Writes what stands for an insert with no columns and no rows, after the table: the default
+    /// is `default values`, and MySQL has no such clause, so it writes `() values ()`.
+    ///
+    /// Since v0.3.0.
+    fn visit_default_values(&self, sql: &mut String) {
+        sql.push_str("default values");
+    }
+
+    /// Whether `create index` writes `using <method>` before `on <table>`, as MySQL requires,
+    /// instead of after the table, as Postgres does.
+    ///
+    /// Since v0.3.0.
+    fn index_using_before_on(&self) -> bool {
+        false
     }
 
     /// Writes the `default` keyword of an insert row.
@@ -430,6 +481,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(")");
         }
         if let Some(n) = &node.filter {
+            self.hooks.check_clause(Clause::FilterWhere)?;
             self.append(" filter(");
             self.where_(n)?;
             self.append(")");
@@ -602,6 +654,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             }
             _ => {}
         }
+        self.hooks.check_clause(Clause::OnConflict)?;
         self.append("on conflict");
         if !node.columns.is_empty() {
             self.append(" (");
@@ -697,13 +750,15 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.expression(expression)?;
         }
         if node.default_values {
-            self.append(" default values");
+            self.append(" ");
+            self.hooks.visit_default_values(&mut self.sql);
         }
         if let Some(n) = &node.on_conflict {
             self.append(" ");
             self.on_conflict(n)?;
         }
         if let Some(n) = &node.returning {
+            self.hooks.check_clause(Clause::InsertReturning)?;
             self.append(" ");
             self.returning(n)?;
         }
@@ -755,6 +810,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.where_(n)?;
         }
         if let Some(n) = &node.returning {
+            self.hooks.check_clause(Clause::UpdateReturning)?;
             self.append(" ");
             self.returning(n)?;
         }
@@ -849,6 +905,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.where_(n)?;
         }
         if let Some(n) = &node.returning {
+            self.hooks.check_clause(Clause::DeleteReturning)?;
             self.append(" ");
             self.returning(n)?;
         }
@@ -1183,11 +1240,16 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append("if not exists ");
         }
         self.identifier(&node.name);
+        let using_first = self.hooks.index_using_before_on();
+        if using_first && let Some(using) = &node.using {
+            self.append(" using ");
+            self.raw(using)?;
+        }
         if let Some(table) = &node.table {
             self.append(" on ");
             self.table(table);
         }
-        if let Some(using) = &node.using {
+        if !using_first && let Some(using) = &node.using {
             self.append(" using ");
             self.raw(using)?;
         }
@@ -1240,8 +1302,14 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             }
             s.append(" as ");
             match n.materialized {
-                Some(true) => s.append("materialized "),
-                Some(false) => s.append("not materialized "),
+                Some(true) => {
+                    s.hooks.check_clause(Clause::MaterializedCte)?;
+                    s.append("materialized ");
+                }
+                Some(false) => {
+                    s.hooks.check_clause(Clause::MaterializedCte)?;
+                    s.append("not materialized ");
+                }
                 None => {}
             }
             s.expression(&n.expression)
@@ -1296,7 +1364,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             JoinType::InnerJoin => "inner join",
             JoinType::LeftJoin => "left join",
             JoinType::RightJoin => "right join",
-            JoinType::FullJoin => "full join",
+            JoinType::FullJoin => {
+                self.hooks.check_clause(Clause::FullJoin)?;
+                "full join"
+            }
             JoinType::CrossJoin => "cross join",
             JoinType::LateralInnerJoin => "inner join lateral",
             JoinType::LateralLeftJoin => "left join lateral",

@@ -10,7 +10,8 @@ mod common;
 use kiseri::table::{Column, Table, TableRef};
 use kiseri::{Value, sql};
 
-use common::{expected, test_sql};
+use common::{expected, refused, test_sql, test_sql_mysql_error, test_sql_without_mysql};
+use kiseri::query_compiler::Clause;
 
 struct Wizard;
 
@@ -316,19 +317,20 @@ fn set_takes_a_value_of_the_column_type() {
 
 #[test]
 fn a_conflict_target_is_bare_and_its_conditions_are_typed() {
-    test_sql(
-        |db| {
-            db.insert_into("wizard")
-                .values([("name", "Harry".into()), ("house_id", 1.into())])
-                .on_conflict(|oc| {
-                    oc.columns((Wizard::NAME, Wizard::HOUSE_ID))
-                        .and_where(Wizard::HOUSE_ID, ">", 0)
-                        .do_update_set()
-                        .set(Wizard::HOUSE_ID, 2)
-                        .and_where_ref(Wizard::ID, "<", Wizard::HOUSE_ID)
-                })
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into("wizard")
+            .values([("name", "Harry".into()), ("house_id", 1.into())])
+            .on_conflict(|oc| {
+                oc.columns((Wizard::NAME, Wizard::HOUSE_ID))
+                    .and_where(Wizard::HOUSE_ID, ">", 0)
+                    .do_update_set()
+                    .set(Wizard::HOUSE_ID, 2)
+                    .and_where_ref(Wizard::ID, "<", Wizard::HOUSE_ID)
+            })
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"insert into "wizard" ("name", "house_id") values ($1, $2) on conflict ("name", "house_id") where "wizard"."house_id" > $3 do update set "house_id" = $4 where "wizard"."id" < "wizard"."house_id""#,
             params!["Harry", 1, 0, 2],
@@ -338,6 +340,7 @@ fn a_conflict_target_is_bare_and_its_conditions_are_typed() {
             params!["Harry", 1, 0, 2],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::OnConflict));
 }
 
 #[test]
