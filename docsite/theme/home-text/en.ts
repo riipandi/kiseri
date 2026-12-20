@@ -2,8 +2,8 @@
 // words differ. Every href is a site path without the language, and Home.tsx adds the language.
 export const copy = {
   hero: {
-    lines: ['Write queries in Rust.', 'See the SQL they run.'],
-    tagline: 'A query builder for SQLite, Postgres, Turso, libSQL, and MySQL, with no ORM and no hidden queries.',
+    lines: ['Build SQL in Rust.', 'Run exactly what you built.'],
+    tagline: 'A query builder for Rust that compiles one query for each database it supports. No ORM, no hidden queries.',
     getStarted: 'Get started',
     release: 'v0.3.1',
     releaseTitle: 'The latest release, on crates.io.',

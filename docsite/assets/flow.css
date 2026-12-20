@@ -1,5 +1,6 @@
 /* The query-flow diagram (ExecutionDiagram.tsx). Every color is a theme variable, so light and dark need no
-   rules of their own. The viewBox is 360 wide, so the text stays near 1:1 down to a 390px screen. */
+   rules of their own. The viewBox is 360 wide, so the text stays near 1:1 down to a 390px screen. Each step
+   is a framed block with a hard shadow, drawn as a blur-free drop shadow so the markup stays as it is. */
 .k-flow {
   max-width: 400px;
   margin: 24px auto;
@@ -13,19 +14,25 @@
   font-family: var(--rp-font-family-base);
 }
 
+.k-flow__box {
+  filter: drop-shadow(4px 4px 0 var(--k-shadow));
+}
+
 .k-flow__box rect {
-  fill: var(--rp-c-bg-soft);
-  stroke: var(--rp-c-divider);
-  stroke-width: 1;
+  fill: var(--k-card);
+  stroke: var(--k-line);
+  stroke-width: 3;
+  rx: 8px;
 }
 
 .k-flow__box--edge rect {
-  stroke: var(--k-accent);
-  stroke-width: 1.5;
+  fill: var(--k-sun);
 }
 
 .k-flow__badge {
   fill: var(--k-accent);
+  stroke: var(--k-line);
+  stroke-width: 2;
 }
 
 .k-flow__num {
@@ -37,32 +44,40 @@
 .k-flow__title {
   fill: var(--rp-c-text-0);
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 800;
 }
 
 .k-flow__note {
-  fill: var(--rp-c-text-2);
+  fill: var(--rp-c-text-1);
   font-size: 12px;
 }
 
+.k-flow__box--edge .k-flow__title,
+.k-flow__box--edge .k-flow__note {
+  fill: var(--k-ink);
+}
+
 .k-flow__arrow {
-  stroke: var(--rp-c-text-3);
-  stroke-width: 1.5;
+  stroke: var(--k-line);
+  /* The arrowhead is sized in stroke widths, so this is also its size. */
+  stroke-width: 2;
 }
 
 .k-flow__head {
-  fill: var(--rp-c-text-3);
+  fill: var(--k-line);
 }
 
 /* A step that runs only when it is set up (plugins): dashed, no fill, muted text. */
 .k-flow__optional rect {
   fill: none;
-  stroke: var(--rp-c-text-3);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
+  stroke: var(--k-line);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  rx: 8px;
 }
 
 .k-flow__optional text {
-  fill: var(--rp-c-text-3);
+  fill: var(--rp-c-text-1);
   font-size: 12px;
+  font-weight: 600;
 }

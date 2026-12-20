@@ -72,7 +72,7 @@ export function ExecutionDiagram() {
             ) : (
               <g className={step.edge ? 'k-flow__box k-flow__box--edge' : 'k-flow__box'}>
                 <rect x={left} y={top} width={boxWidth} height={height} rx="8" />
-                <circle className="k-flow__badge" cx={left + 24} cy={top + height / 2} r="12" />
+                <rect className="k-flow__badge" x={left + 12} y={top + height / 2 - 12} width="24" height="24" rx="4" />
                 <text className="k-flow__num" x={left + 24} y={top + height / 2 + 4.5} textAnchor="middle">
                   {step.n}
                 </text>

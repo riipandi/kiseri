@@ -1,6 +1,6 @@
 ---
 title: libSQL driver
-description: Run Kiseri on a remote libSQL database, a libsql-server or Turso Cloud: the pool, the timeouts, TLS, transactions, migrations, and the limits of a remote database.
+description: "Run Kiseri on a remote libSQL database, a libsql-server or Turso Cloud: the pool, the timeouts, TLS, transactions, migrations, and the limits of a remote database."
 ---
 
 # libSQL driver

@@ -18,6 +18,12 @@ const descriptionId =
 
 export default defineConfig({
   builderConfig: {
+    // Only the latin subset of each family (normal style) is needed for the first paint, so only those two files
+    // are preloaded; the other subsets load on demand when a page uses their characters. Rsbuild writes the hashed
+    // URL with the base path, which a hand-written link could not.
+    performance: {
+      preload: { type: 'all-chunks', include: [/(?:geom|jetbrains-mono)-latin-wght-normal\.[^/]*\.woff2$/] },
+    },
     html: {
       // Sets the stored width layout (compact or wide) before the first paint, so the page never flashes
       // between the two. Injected through the bundler so the dev server runs it too. theme/DisplaySettings.tsx

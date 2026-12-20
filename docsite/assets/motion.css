@@ -1,114 +1,100 @@
 /* Motion for the docs chrome. Every rule lives under the no-preference query, so reduced motion keeps
-   the plain state changes. `html.k-motion` is added a couple of frames after mount (index.tsx), so the
-   state the page loads in, a stored wide layout or the active sidebar row, never animates in.
-   Only color, background, opacity and transform move; nothing here changes layout. */
+   the plain state changes: the same final hover, press, and focus states, with nothing travelling between
+   them. `html.k-motion` is added a couple of frames after mount (index.tsx), so the state the page loads in,
+   a stored wide layout or the active sidebar row, never animates in.
+
+   Three groups share one duration and one easing (`--k-dur`, `--k-ease`, index.css), and each transitions only
+   the properties its state change touches, never `all`:
+   - pressables (buttons, cards, page nav): transform and box-shadow carry the lift and the press, with the
+     fill, the text, and the frame;
+   - rows (nav links, menu items, sidebar rows, tabs): fill, text, frame;
+   - links: text and highlight color. */
 
 @media (prefers-reduced-motion: no-preference) {
-  html:root {
-    --k-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --k-dur-fast: 120ms;
-    --k-dur: 150ms;
-    --k-dur-slow: 200ms;
+  html.k-motion :is(
+      .k-btn,
+      .k-compare__item,
+      .k-copy__btn,
+      .k-icon-button,
+      .k-display .k-dropdown__button,
+      .k-lang .k-dropdown__button,
+      .k-version .k-dropdown__button,
+      header.rp-nav .rp-search-button,
+      .rp-prev-next-page__item,
+      .rp-llms-container,
+      .rp-button--brand,
+      .rp-code-button-group__button
+    ) {
+    transition: transform var(--k-dur) var(--k-ease), box-shadow var(--k-dur) var(--k-ease),
+      background-color var(--k-dur) var(--k-ease), color var(--k-dur) var(--k-ease), border-color var(--k-dur) var(--k-ease);
   }
 
-  /* Header links: the color eases between quiet, hover and current. */
-  html.k-motion .k-nav__link {
-    transition: color var(--k-dur) ease;
+  html.k-motion :is(
+      .k-nav__link,
+      .k-dropdown__item,
+      .k-choice,
+      .k-mobile-menu__panel a,
+      .k-demo__tab,
+      .rp-sidebar-item,
+      .rp-llms-button,
+      .rp-llms-view-options__menu-item,
+      .rp-suggest-item__link,
+      .rp-doc details > summary
+    ) {
+    transition: background-color var(--k-dur) var(--k-ease), color var(--k-dur) var(--k-ease),
+      border-color var(--k-dur) var(--k-ease), box-shadow var(--k-dur) var(--k-ease);
   }
 
-  /* Search box. */
-  html.k-motion header.rp-nav .rp-search-button {
-    transition: border-color var(--k-dur) ease, background-color var(--k-dur) ease;
+  html.k-motion :is(
+      .rp-doc a.rp-link:not(.rp-header-anchor),
+      .k-section__lead a,
+      .k-feature__links a,
+      .k-status a,
+      .k-run__links a,
+      .k-trust a,
+      .k-cta__hint a,
+      .k-hero__install .k-tag,
+      .k-sitefooter a:not(.k-sitefooter__logo),
+      .rp-outline__action-row,
+      .rp-toc-item__text,
+      .rp-toc-item__text code
+    ) {
+    transition: color var(--k-dur) var(--k-ease), background-color var(--k-dur) var(--k-ease);
   }
 
-  html.k-motion header.rp-nav .rp-search-button:focus-visible {
-    border-color: var(--k-focus);
-  }
-
-  /* Icon buttons and the version pill: a hover background, and a small press on the icon buttons. */
-  html.k-motion .k-icon-button,
-  html.k-motion .k-display .k-dropdown__button,
-  html.k-motion .k-lang .k-dropdown__button,
-  html.k-motion .k-version .k-dropdown__button {
-    transition: background-color var(--k-dur) ease, color var(--k-dur) ease, transform var(--k-dur-fast) var(--k-ease-out);
-  }
-
+  /* Icon buttons are small, so their press travels less than a card's. */
   html.k-motion .k-icon-button:active,
   html.k-motion .k-display .k-dropdown__button:active,
   html.k-motion .k-lang .k-dropdown__button:active {
-    transform: scale(0.95);
+    transform: translate(2px, 2px);
   }
 
-  /* Dropdowns (language, version): the list fades in and settles 4px down; the chevron turns. */
-  html.k-motion .k-dropdown__chevron {
-    transition: transform var(--k-dur-slow) var(--k-ease-out);
+  /* Dropdowns (language, version, page actions): the list fades in and settles 4px down; the chevron turns. */
+  html.k-motion .k-dropdown__chevron,
+  html.k-motion .rp-llms-view-options__arrow {
+    transition: transform var(--k-dur-slow) var(--k-ease);
   }
 
-  html.k-motion .k-dropdown__list {
-    animation: k-dropdown-in var(--k-dur-slow) var(--k-ease-out) both;
-  }
-
-  html.k-motion .k-dropdown__item,
-  html.k-motion .k-choice {
-    transition: background-color var(--k-dur) ease, color var(--k-dur) ease;
+  html.k-motion .k-dropdown__list,
+  html.k-motion .rp-llms-view-options__menu {
+    animation: k-dropdown-in var(--k-dur-slow) var(--k-ease) both;
   }
 
   html.k-motion .k-mobile-menu__panel:not([hidden]) {
-    animation: k-fade-in var(--k-dur-slow) var(--k-ease-out) both;
+    animation: k-fade-in var(--k-dur-slow) var(--k-ease) both;
   }
 
-  /* Sidebar: rows fade their background; the active tint and bar ease in as the page changes. The group's
-     chevron and its rows open and close in Rspress's own inline styles (a rotate and a grid-rows
+  /* The group's chevron and its rows open and close in Rspress's own inline styles (a rotate and a grid-rows
      transition, both 200ms ease-out). */
-  html.k-motion .rp-sidebar-item {
-    transition: color var(--k-dur) ease, background-color var(--k-dur) ease;
-  }
-
-  /* The bars exist on every row at opacity 0 (same geometry as the active ones in index.css), so the
-     active state is an opacity change and an empty pseudo never joins the row's flex layout. */
-  html.k-motion .rp-sidebar-item::before {
-    content: '';
-    position: absolute;
-    top: 10px;
-    bottom: 10px;
-    left: 0;
-    width: 3px;
-    border-radius: 2px;
-    background: var(--rp-c-brand);
-    opacity: 0;
-    transition: opacity var(--k-dur-slow) var(--k-ease-out);
-  }
-
-  html.k-motion .rp-sidebar-item--group-item .rp-sidebar-item__left::before {
-    content: '';
-    position: absolute;
-    top: 8px;
-    bottom: 8px;
-    left: -8px;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--rp-c-brand);
-    opacity: 0;
-    transition: opacity var(--k-dur-slow) var(--k-ease-out);
-  }
-
-  html.k-motion .rp-sidebar-item--active::before,
-  html.k-motion .rp-sidebar-item--group-item.rp-sidebar-item--active .rp-sidebar-item__left::before {
-    opacity: 1;
-  }
-
-  /* Content. */
-  html.k-motion .rp-doc a.rp-link:not(.rp-header-anchor) {
-    transition: text-decoration-color var(--k-dur) ease, color var(--k-dur) ease;
-  }
 
   html.k-motion .rp-doc :is(h1, h2, h3, h4, h5, h6) .rp-header-anchor {
-    transition: opacity var(--k-dur-slow) var(--k-ease-out), color var(--k-dur) ease;
+    transition: opacity var(--k-dur-slow) var(--k-ease), color var(--k-dur) var(--k-ease);
   }
 
   /* The copy button fades in with the block, and stays for keyboard focus; the check swaps in. */
   html.k-motion .rp-code-button-group__button {
-    transition: opacity var(--k-dur-slow) var(--k-ease-out);
+    transition: opacity var(--k-dur-slow) var(--k-ease), transform var(--k-dur) var(--k-ease),
+      box-shadow var(--k-dur) var(--k-ease), background-color var(--k-dur) var(--k-ease), color var(--k-dur) var(--k-ease);
   }
 
   html.k-motion .rp-codeblock__content:focus-within .rp-code-button-group__button {
@@ -116,54 +102,77 @@
   }
 
   html.k-motion .rp-code-button-group__icon {
-    transition: opacity var(--k-dur) var(--k-ease-out), transform var(--k-dur) var(--k-ease-out), color var(--k-dur) ease;
+    transition: opacity var(--k-dur) var(--k-ease), transform var(--k-dur) var(--k-ease), color var(--k-dur) var(--k-ease);
   }
 
-  /* Release notes disclosure: the chevron turns, the opened content fades in. */
-  html.k-motion .release__body summary {
-    transition: background-color var(--k-dur) ease;
+  /* Accordions (the FAQ, the release notes): the frame lifts and presses like a card, the chevron turns, and the
+     panel (`::details-content`) animates its height from 0 to auto and back while the answer fades and moves up a
+     few px. The height needs `interpolate-size`; an engine without it keeps the fade and the move, and the panel
+     opens and closes instantly. `content-visibility` is transitioned too, so the closing panel stays visible until
+     the animation ends. */
+  html.k-motion .rp-doc details:not(.rp-callout) {
+    transition: transform var(--k-dur) var(--k-ease), box-shadow var(--k-dur) var(--k-ease);
   }
 
-  html.k-motion .release__body summary::before {
-    transition: transform var(--k-dur-slow) var(--k-ease-out);
+  html.k-motion .rp-doc details > summary::before {
+    transition: transform var(--k-dur-panel) var(--k-ease);
   }
 
-  html.k-motion .release__body details[open] > :not(summary) {
-    animation: k-fade-in var(--k-dur-slow) var(--k-ease-out) both;
+  html.k-motion .rp-doc details:not(.rp-callout)::details-content {
+    opacity: 0;
+    translate: 0 -6px;
+    transition: opacity var(--k-dur-panel-close) var(--k-ease-in), translate var(--k-dur-panel-close) var(--k-ease-in),
+      content-visibility var(--k-dur-panel-close) allow-discrete;
+  }
+
+  html.k-motion .rp-doc details:not(.rp-callout)[open]::details-content {
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity var(--k-dur-panel) var(--k-ease), translate var(--k-dur-panel) var(--k-ease),
+      content-visibility var(--k-dur-panel) allow-discrete;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    html.k-motion {
+      interpolate-size: allow-keywords;
+    }
+
+    html.k-motion .rp-doc details:not(.rp-callout)::details-content {
+      height: 0;
+      overflow: hidden;
+      transition: height var(--k-dur-panel-close) var(--k-ease-in), opacity var(--k-dur-panel-close) var(--k-ease-in),
+        translate var(--k-dur-panel-close) var(--k-ease-in), content-visibility var(--k-dur-panel-close) allow-discrete;
+    }
+
+    html.k-motion .rp-doc details:not(.rp-callout)[open]::details-content {
+      height: auto;
+      transition: height var(--k-dur-panel) var(--k-ease), opacity var(--k-dur-panel) var(--k-ease),
+        translate var(--k-dur-panel) var(--k-ease), content-visibility var(--k-dur-panel) allow-discrete;
+    }
   }
 
   /* Outline: the marker is a pseudo-element Rspress shows on the active item, not one that travels, so
      it fades and the text changes color. */
-  html.k-motion .rp-toc-item__text,
-  html.k-motion .rp-toc-item__text code {
-    transition: color var(--k-dur) ease;
-  }
-
   html.k-motion .rp-toc-item::before {
     content: '';
     display: block;
     position: absolute;
     top: 0;
     left: calc(-1 * var(--rp-outline-padding-x));
-    width: 1px;
+    width: 4px;
     height: 100%;
-    background-color: var(--rp-c-brand);
+    background-color: var(--k-accent);
     opacity: 0;
-    transition: opacity var(--k-dur-slow) var(--k-ease-out);
+    transition: opacity var(--k-dur-slow) var(--k-ease);
   }
 
   html.k-motion .rp-toc-item--active::before {
     opacity: 1;
   }
 
-  /* Footer links. */
-  html.k-motion .k-sitefooter a:not(.k-sitefooter__logo) {
-    transition: color var(--k-dur) ease;
-  }
-
   /* A keyboard focus ring fades in instead of snapping on. */
   html.k-motion :focus-visible {
-    animation: k-focus-in var(--k-dur) ease-out;
+    animation: k-focus-in var(--k-dur) var(--k-ease);
   }
 
   /* Theme switch: Rspress runs the switch inside a View Transition (themeConfig.enableAppearanceAnimation)
@@ -176,7 +185,7 @@
 
   html.rp-appearance-transition.rp-appearance-transition.rp-appearance-transition::view-transition-new(root) {
     z-index: 2;
-    animation: k-fade-in var(--k-dur-slow) ease-out both;
+    animation: k-fade-in var(--k-dur-slow) var(--k-ease) both;
   }
 
   @keyframes k-fade-in {

@@ -1,6 +1,6 @@
 ---
 title: Operasional
-description: Tangani hal yang salah atau berjalan lama di program Kiseri yang sedang berjalan: tipe Error, membatalkan query yang di-drop, dan mencatat setiap query.
+description: "Tangani hal yang salah atau berjalan lama di program Kiseri yang sedang berjalan: tipe Error, membatalkan query yang di-drop, dan mencatat setiap query."
 ---
 
 # Operasional

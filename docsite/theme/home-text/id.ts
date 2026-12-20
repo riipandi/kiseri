@@ -2,8 +2,8 @@
 // berbeda. Setiap href adalah path situs tanpa bahasa, dan Home.tsx menambahkan bahasanya.
 export const copy = {
   hero: {
-    lines: ['Tulis query di Rust.', 'Lihat SQL yang dijalankan.'],
-    tagline: 'Query builder untuk SQLite, Postgres, Turso, libSQL, dan MySQL, tanpa ORM dan tanpa query tersembunyi.',
+    lines: ['Susun SQL di Rust.', 'Yang jalan, persis yang kamu susun.'],
+    tagline: 'Query builder untuk Rust yang mengompilasi satu query untuk tiap database yang didukung. Tanpa ORM, tanpa query tersembunyi.',
     getStarted: 'Mulai',
     release: 'v0.3.1',
     releaseTitle: 'Rilis terbaru, ada di crates.io.',

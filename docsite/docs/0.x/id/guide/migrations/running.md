@@ -1,6 +1,6 @@
 ---
 title: Menjalankan migration
-description: Jalankan migration dengan perintah kiseri atau Migrator: batch, rollback, status, hook, pengecekan sebelum run, error, lock, dan tabel migration.
+description: "Jalankan migration dengan perintah kiseri atau Migrator: batch, rollback, status, hook, pengecekan sebelum run, error, lock, dan tabel migration."
 ---
 
 # Menjalankan migration

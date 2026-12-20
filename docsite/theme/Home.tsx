@@ -454,7 +454,7 @@ export function Home() {
         <RunExample />
       </section>
 
-      <section className="k-section k-wrap" aria-labelledby="k-features-title">
+      <section className="k-section k-band k-band--a k-wrap" aria-labelledby="k-features-title">
         <h2 id="k-features-title" className="k-section__title">
           {t.features.title}
         </h2>
@@ -508,7 +508,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="k-section k-wrap" aria-labelledby="k-compare-title">
+      <section className="k-section k-band k-band--b k-wrap" aria-labelledby="k-compare-title">
         <h2 id="k-compare-title" className="k-section__title">
           {t.compare.title}
         </h2>
