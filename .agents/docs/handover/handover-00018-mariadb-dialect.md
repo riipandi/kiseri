@@ -1,10 +1,14 @@
 ---
-status: partial
+status: done
 created: 2026-12-21T01:38:34+07:00
 plan: plan-00018-mysql-and-mariadb
 ---
 
-# Handover: MariaDB, the async `Context::connect`, and Postgres TLS are built and documented for v0.4.0; the merge and the release are open
+# Handover: MariaDB, the async `Context::connect`, and Postgres TLS shipped in v0.4.0
+
+## Outcome
+
+Released 2026-12-21: PR #78 merged at `449432e`, the release PR #80 at `821266a`, tag `v0.4.0`. The release workflow published all eight crates to crates.io, the archives and `kiseri.rb` to the GitHub Release, the Homebrew tap, and `ghcr.io/riipandi/kiseri:0.4.0` for amd64 and arm64. The open threads below that name the merge or the release are closed; issue-00010 is now plan-00018 Phase 22 (v0.5.0).
 
 ## What this session did
 
