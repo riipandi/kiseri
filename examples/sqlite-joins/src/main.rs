@@ -12,15 +12,15 @@ async fn main() -> kiseri::Result<()> {
     let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
     db.schema()
         .create_table("house")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("name", "text", |column| column.not_null())
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("name", "text", |col| col.not_null())
         .execute()
         .await?;
     db.schema()
         .create_table("wizard")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("first_name", "text", |column| column.not_null())
-        .add_column_with("house_id", "integer", |column| column.references("house.id"))
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("first_name", "text", |col| col.not_null())
+        .add_column_with("house_id", "integer", |col| col.references("house.id"))
         .execute()
         .await?;
     db.insert_into("house")

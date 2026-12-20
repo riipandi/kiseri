@@ -228,7 +228,7 @@ fn with_schema_adds_the_schema_for_references() {
             db.with_schema("hogwarts")
                 .schema()
                 .create_table("spell")
-                .add_column_with("wizard_id", "integer", |column| column.references("wizard.id"))
+                .add_column_with("wizard_id", "integer", |col| col.references("wizard.id"))
                 .compile()
         },
         expected(
@@ -517,7 +517,7 @@ fn camel_case_converts_an_alter_table_query() {
             db.with_plugin(CamelCase::new())
                 .schema()
                 .alter_table("spellBook")
-                .add_column_with("spellName", "text", |column| column.references("spellBook.spellName"))
+                .add_column_with("spellName", "text", |col| col.references("spellBook.spellName"))
                 .compile()
         },
         expected(sql, params![]),

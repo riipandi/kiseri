@@ -9,28 +9,28 @@ Snippet memakai `db` dari [ikhtisar](/guide/schema), database SQLite in-memory, 
 
 ## Membuat tabel
 
-`create_table` menerima nama tabel. Setiap kolom ditulis `add_column(name, data_type)`, atau `add_column_with(name, data_type, |column| ...)` ketika butuh opsi seperti `primary_key`, `not_null`, `unique`, atau `references`. Closure menerima column builder dan mengembalikannya.
+`create_table` menerima nama tabel. Setiap kolom ditulis `add_column(name, data_type)`, atau `add_column_with(name, data_type, |col| ...)` ketika butuh opsi seperti `primary_key`, `not_null`, `unique`, atau `references`. Closure menerima column builder dan mengembalikannya.
 
 ```rust
 use kiseri::operation_node::OnModifyForeignAction;
 
 db.schema()
     .create_table("house")
-    .add_column_with("id", "integer", |column| column.primary_key())
-    .add_column_with("name", "text", |column| column.not_null().unique())
+    .add_column_with("id", "integer", |col| col.primary_key())
+    .add_column_with("name", "text", |col| col.not_null().unique())
     .execute()
     .await?;
 
 db.schema()
     .create_table("wizard")
     .if_not_exists()
-    .add_column_with("id", "integer", |column| column.primary_key())
-    .add_column_with("first_name", "text", |column| column.not_null())
-    .add_column_with("last_name", "text", |column| column.not_null())
-    .add_column_with("house_id", "integer", |column| {
-        column.references("house.id").on_delete(OnModifyForeignAction::SetNull)
+    .add_column_with("id", "integer", |col| col.primary_key())
+    .add_column_with("first_name", "text", |col| col.not_null())
+    .add_column_with("last_name", "text", |col| col.not_null())
+    .add_column_with("house_id", "integer", |col| {
+        col.references("house.id").on_delete(OnModifyForeignAction::SetNull)
     })
-    .add_column_with("wand", "text", |column| column.default_to("Holly and phoenix feather"))
+    .add_column_with("wand", "text", |col| col.default_to("Holly and phoenix feather"))
     .execute()
     .await?;
 ```
@@ -53,11 +53,11 @@ let pg = Kiseri::new(PostgresDialect::compile_only());
 let query = pg
     .schema()
     .create_table("spell")
-    .add_column_with("id", "bigserial", |column| column.primary_key())
-    .add_column_with("name", "varchar(255)", |column| column.not_null())
-    .add_column_with("wizard_id", "integer", |column| column.references("wizard.id"))
-    .add_column_with("learned_at", "timestamptz", |column| {
-        column.default_to(sql::raw("now()")).not_null()
+    .add_column_with("id", "bigserial", |col| col.primary_key())
+    .add_column_with("name", "varchar(255)", |col| col.not_null())
+    .add_column_with("wizard_id", "integer", |col| col.references("wizard.id"))
+    .add_column_with("learned_at", "timestamptz", |col| {
+        col.default_to(sql::raw("now()")).not_null()
     })
     .add_unique_constraint("spell_name_wizard_unique", ["name", "wizard_id"])
     .compile()?;
@@ -142,7 +142,7 @@ use kiseri::operation_node::OnModifyForeignAction;
 let query = pg
     .schema()
     .alter_table("wizard")
-    .alter_column("last_name", |column| column.set_data_type("varchar(40)"))
+    .alter_column("last_name", |col| col.set_data_type("varchar(40)"))
     .compile()?;
 println!("{}", query.sql);
 
@@ -175,14 +175,14 @@ let my = Kiseri::new(MysqlDialect::compile_only());
 let create = my
     .schema()
     .create_table("spell")
-    .add_column_with("id", "bigint", |column| column.unsigned().not_null().primary_key().auto_increment())
+    .add_column_with("id", "bigint", |col| col.unsigned().not_null().primary_key().auto_increment())
     .compile()?;
 println!("{}", create.sql);
 
 let modify = my
     .schema()
     .alter_table("wizard")
-    .modify_column_with("last_name", "varchar(255)", |column| column.not_null())
+    .modify_column_with("last_name", "varchar(255)", |col| col.not_null())
     .compile()?;
 println!("{}", modify.sql);
 ```
@@ -212,7 +212,7 @@ use kiseri::Error;
 db.transaction().execute(async |trx| {
     trx.schema()
         .create_table("artifact")
-        .add_column_with("id", "integer", |column| column.primary_key())
+        .add_column_with("id", "integer", |col| col.primary_key())
         .add_column("name", "text")
         .execute()
         .await?;

@@ -117,7 +117,7 @@ pub async fn the_migration_table_has_the_recorded_columns(f: &Fixture) {
         .into_iter()
         .find(|table| table.name == "kiseri_migration")
         .unwrap();
-    let names: Vec<_> = table.columns.iter().map(|column| column.name.as_str()).collect();
+    let names: Vec<_> = table.columns.iter().map(|col| col.name.as_str()).collect();
     assert_eq!(
         names,
         [
@@ -130,7 +130,7 @@ pub async fn the_migration_table_has_the_recorded_columns(f: &Fixture) {
         ]
     );
     // The key column's nullability reads differently between databases; the rest are `not null`.
-    assert!(table.columns[1..].iter().all(|column| !column.is_nullable));
+    assert!(table.columns[1..].iter().all(|col| !col.is_nullable));
 }
 
 pub async fn migrate_to_latest_runs_every_pending_migration_in_one_batch(f: &Fixture) {
@@ -603,8 +603,8 @@ pub async fn two_migrators_at_once_apply_each_migration_once(f: &Fixture) {
 async fn create_portrait(f: &Fixture) {
     f.db.schema()
         .create_table("portrait")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("name", "text", |column| column.not_null())
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("name", "text", |col| col.not_null())
         .execute()
         .await
         .unwrap();

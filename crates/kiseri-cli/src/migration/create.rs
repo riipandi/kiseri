@@ -122,7 +122,7 @@ fn template(name: &str, rust: bool) -> String {
         (Shape::Empty, false) => "-- +kiseri-up\n\n-- +kiseri-down\n\n".to_owned(),
         (Shape::Create { table }, true) => rust_template(
             &format!(
-                "db.schema()\n        .create_table(\"{table}\")\n        .add_column_with(\"id\", \"integer\", |column| column.primary_key())\n        .execute()\n        .await"
+                "db.schema()\n        .create_table(\"{table}\")\n        .add_column_with(\"id\", \"integer\", |col| col.primary_key())\n        .execute()\n        .await"
             ),
             &format!("db.schema().drop_table(\"{table}\").execute().await"),
         ),

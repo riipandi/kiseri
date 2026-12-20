@@ -10,7 +10,7 @@ Snippet memakai `db` dari [ikhtisar](/guide/schema), database SQLite in-memory, 
 ```rust
 db.schema()
     .create_table("wizard")
-    .add_column_with("id", "integer", |column| column.primary_key())
+    .add_column_with("id", "integer", |col| col.primary_key())
     .add_column("first_name", "text")
     .add_column("last_name", "text")
     .add_column("wand", "text")

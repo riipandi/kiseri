@@ -24,7 +24,7 @@ pub(crate) fn parse_common_table_expression_name(name: &str) -> Result<CommonTab
         }
     };
     let plain = |part: &str| !part.is_empty() && !part.contains(['(', ')', ',']);
-    if !plain(table) || !columns.iter().all(|column| plain(column)) {
+    if !plain(table) || !columns.iter().all(|col| plain(col)) {
         return Err(invalid());
     }
     Ok(CommonTableExpressionNameNode {

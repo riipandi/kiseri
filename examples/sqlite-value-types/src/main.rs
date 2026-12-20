@@ -17,8 +17,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // SQLite has no types for these, so each column uses the storage class the driver writes.
     db.schema()
         .create_table("owl")
-        .add_column_with("id", "blob", |column| column.primary_key())
-        .add_column_with("name", "text", |column| column.not_null())
+        .add_column_with("id", "blob", |col| col.primary_key())
+        .add_column_with("name", "text", |col| col.not_null())
         .add_column("profile", "text")
         .add_column("hatched", "date")
         .add_column("first_flight", "text")

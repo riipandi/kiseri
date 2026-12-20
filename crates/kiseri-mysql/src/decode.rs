@@ -14,7 +14,7 @@ pub(crate) fn decode_row(row: mysql_async::Row, columns: &Arc<[String]>) -> Resu
     let kinds: Vec<(ColumnType, u16)> = row
         .columns_ref()
         .iter()
-        .map(|column| (column.column_type(), column.character_set()))
+        .map(|col| (col.column_type(), col.character_set()))
         .collect();
     let values = row
         .unwrap()

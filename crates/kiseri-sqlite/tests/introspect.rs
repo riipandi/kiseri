@@ -173,8 +173,8 @@ fn a_composite_or_non_integer_key_is_not_auto_incrementing() {
             .unwrap()
             .columns
             .iter()
-            .filter(|column| column.is_auto_incrementing)
-            .map(|column| column.name.clone())
+            .filter(|col| col.is_auto_incrementing)
+            .map(|col| col.name.clone())
             .collect()
     };
     assert!(auto("house_point").is_empty());

@@ -16,8 +16,8 @@ use crate::query_builder::QueryContext;
 /// let query = db
 ///     .schema()
 ///     .create_table("wizard")
-///     .add_column_with("id", "serial", |column| column.primary_key())
-///     .add_column_with("first_name", "varchar(255)", |column| column.not_null())
+///     .add_column_with("id", "serial", |col| col.primary_key())
+///     .add_column_with("first_name", "varchar(255)", |col| col.not_null())
 ///     .compile()?;
 /// assert_eq!(
 ///     query.sql,
