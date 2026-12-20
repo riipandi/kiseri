@@ -15,7 +15,7 @@ references: archive/roadmap-00001-port-phases.md, architecture.md
 | --- | --- | --- | --- | --- |
 | RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
 | RI-8 | Views, schemas, and custom types in the schema builders | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | `architecture.md` K34 | 2026-12-18 |
-| RI-9 | TLS in the `kiseri` CLI | landed for Postgres (plan-00018 phase 19; ships in v0.4.0); libSQL TLS stays parked on `libsql` moving to `hyper` 1 | this file | 2026-12-21 |
+| RI-9 | TLS in the `kiseri` CLI | landed for Postgres (plan-00018 phase 19; ships in v0.4.0), with a private root CA (phase 22; ships in v0.5.0); libSQL TLS stays parked on `libsql` moving to `hyper` 1 | this file | 2026-12-21 |
 | RI-10 | Postgres `numeric`, array, `interval`, and `inet` values | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | this file | 2026-12-18 |
 | RI-11 | Release the connection after a `stream_as` decode error | landed (plan-00018 phase 14, 4f68c2b; ships with v0.3.1) | this file | 2026-12-20 |
 | RI-12 | Harden the release workflow | landed (plan-00018 phase 2, 6c00624; ships with v0.3.0) | this file | 2026-12-20 |
@@ -43,11 +43,11 @@ The schema builders cover tables and indexes (`create_table`, `alter_table`, `cr
 
 ### RI-9: TLS in the `kiseri` CLI
 
-- status: landed (plan-00018, phase 19, `2a4cbb2`; the CLI reaches Postgres over TLS in v0.4.0, on `tokio-postgres-rustls` with `ring` and `webpki-roots`, K152; the CLI already reaches MySQL over TLS in v0.3.0, K141); a private CA for `verify-full` is issue-00010 · updated 2026-12-21
+- status: landed (plan-00018, phase 19, `2a4cbb2`; the CLI reaches Postgres over TLS in v0.4.0, on `tokio-postgres-rustls` with `ring` and `webpki-roots`, K152; the CLI already reaches MySQL over TLS in v0.3.0, K141); a private root CA through `sslrootcert`, and `verify-ca` on Postgres, landed in plan-00018 phase 22 (v0.5.0, K156; issue-00010), and `verify-ca` on MySQL and MariaDB is issue-00011 · updated 2026-12-21
 
 The CLI connects to Postgres through `PostgresDriver::connect`, which builds its pool with `NoTls` (`crates/kiseri-postgres/src/pool.rs:137`), so a URL with `sslmode=require` fails. The library already takes a connector through the `tls` feature and `PostgresDriverBuilder::tls` (RI-4); the binary bundles none, and bundling one is a new dependency (`rules.md`, "Dependencies").
 
-**Landed:** the owner approved `tokio-postgres-rustls` with `rustls` and `webpki-roots`, and the URL's `sslmode` picks the connector (`crates/kiseri-cli/src/tls.rs`; `docsite/docs/0.x/en/guide/cli/configuration.md`, "Postgres over TLS"). TLS to libSQL is still refused (issue-00009), and a private CA for `verify-full` is issue-00010.
+**Landed:** the owner approved `tokio-postgres-rustls` with `rustls` and `webpki-roots`, and the URL's `sslmode` picks the connector (`crates/kiseri-cli/src/tls.rs`; `docsite/docs/0.x/en/guide/cli/configuration.md`, "Postgres over TLS"). TLS to libSQL is still refused (issue-00009), and a private root CA landed in v0.5.0 (`sslrootcert`, K156).
 
 **Unlock (as written before):** the owner approves a TLS crate (`postgres-native-tls` or `tokio-postgres-rustls`, with the build and size cost of each). **First move:** compare the two against the CLI's release archives (Linux through zigbuild), then build the driver with `PostgresDriverBuilder::tls` from the URL's `sslmode`.
 

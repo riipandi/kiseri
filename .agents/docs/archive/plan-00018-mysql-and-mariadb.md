@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-21T01:39:14+07:00
+updated: 2026-12-21T04:17:30+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -103,12 +103,12 @@ phases:
       note: "2026-12-21: update_table and delete_from take an array or a Vec of tables (new trait IntoWriteTables over IntoWriteTable); UpdateQueryNode.table became tables. explain(format, options) and modify_end on the select, insert, update, and delete builders; new ExplainNode and ExplainFormat, four explain hooks on DefaultQueryCompiler (MySQL and SQLite override them). Clause::MultiTableUpdate, MultiTableDelete, and ExplainFormat: Postgres and SQLite refuse the multi-table forms, SQLite refuses a format. K153 to K155. Kysely's 14 delete, 3 update, and 6 explain cases ported (a subquery in the update list is not built), snapshot tests on SQLite, Postgres, MySQL, and MariaDB; four conformance cases (explain, explain format and options, modify_end, multi-table writes) pass on SQLite, Turso, libSQL, Postgres, MySQL 8.4, and MariaDB 11.4 with no skip; Profile gained multi_table_writes, explain_format, and explain_options. merge has neither method, and modify_front on the query builders is not built."
     - id: 22
       title: A private root CA in the CLI's TLS
-      status: partially-done
-      note: "2026-12-21: sslrootcert=<path> on postgres://, mysql://, and mariadb:// URLs (root_cert.rs: taken out of the URL, read once, a relative path against the config directory, an error that names the path and never the URL), and sslmode=verify-ca on Postgres (tls.rs, ChainOnly over WebPkiServerVerifier). MySQL and MariaDB get the roots through two new kiseri-mysql public items, MysqlDriverBuilder::root_certificate and connect_with (K157). Open: MySQL and MariaDB have no verify-ca, because mysql_async 0.37.1 does not honour verify_identity=false on rustls 0.23 (its check looks for the text NotValidForName, which NotValidForNameContext no longer prints); the live run showed it, and the v0.4.0 docs that said it worked are corrected. rustls-pki-types 1.16.0 has no pem feature (the PEM reader is in std and alloc), so the dependency is added with std. K156, K157; issue-00010 stays open for the MySQL item."
+      status: done
+      note: "2026-12-21: sslrootcert=<path> on postgres://, mysql://, and mariadb:// URLs (root_cert.rs: taken out of the URL, read once, a relative path against the config directory, an error that names the path and never the URL), and sslmode=verify-ca on Postgres (tls.rs, ChainOnly over WebPkiServerVerifier). MySQL and MariaDB get the roots through two new kiseri-mysql public items, MysqlDriverBuilder::root_certificate and connect_with (K157). Open: MySQL and MariaDB have no verify-ca, because mysql_async 0.37.1 does not honour verify_identity=false on rustls 0.23 (its check looks for the text NotValidForName, which NotValidForNameContext no longer prints); the live run showed it, and the v0.4.0 docs that said it worked are corrected. rustls-pki-types 1.16.0 has no pem feature (the PEM reader is in std and alloc), so the dependency is added with std. K156, K157. The MySQL verify-ca limit is issue-00011; the owner chose to ship it as is (C6 to C9)."
     - id: 23
       title: Docs, ledger close, validation, and release of v0.5.0
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-21: the docs and the ledger closed on docs/close-mysql-and-mariadb-plan: a Breaking entry in the release notes for the node fields (UpdateQueryNode.table is tables, and the explain and end-modifier fields on the four write and select nodes), issue-00010 resolved and archived, the MySQL verify-ca limit opened as issue-00011, handover-00019, K1 to K157 current, the plan archived. The release itself (version bump, tag, publish) is the coordinator's, through the ship skill, and is not recorded here. Validation of the whole plan is in handover-00019."
 ---
 
 # Ship MySQL in v0.3.0, then MariaDB and the rest by v0.5.0

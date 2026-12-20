@@ -16,16 +16,17 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 - Add `explain(format, options)` to the select, insert, update, and delete builders. It puts `explain` before the query, with a `format` (`ExplainFormat`) and raw `options` such as `analyze`, and `execute` returns the plan: [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end). ([#83](https://github.com/riipandi/kiseri/pull/83))
 - Add `modify_end` to the select, insert, update, and delete builders, to add SQL after the statement: [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end). ([#83](https://github.com/riipandi/kiseri/pull/83))
-- Add multi-table updates and deletes for MySQL and MariaDB: `update_table` and `delete_from` take an array or a `Vec` of tables, as in `update_table(["wizard", "house"])`. Postgres and SQLite refuse them with `UnsupportedClause` at `compile()`: [MySQL writes](/guide/query-builder/writes#mysql-writes). ([#83](https://github.com/riipandi/kiseri/pull/83))
+- Add multi-table updates and deletes for MySQL and MariaDB: `update_table` and `delete_from` take an array or a `Vec` of tables, as in `update_table(["wizard", "house"])`. Postgres and SQLite refuse them with `UnsupportedClause` at `compile()`, through the new `Clause::MultiTableUpdate` and `Clause::MultiTableDelete`, and SQLite refuses an `explain` format through `Clause::ExplainFormat`: [MySQL writes](/guide/query-builder/writes#mysql-writes). ([#83](https://github.com/riipandi/kiseri/pull/83))
+- Breaking: `UpdateQueryNode.table` is now `tables`, a `Vec` of tables, and `SelectQueryNode`, `InsertQueryNode`, `UpdateQueryNode`, and `DeleteQueryNode` have new fields for `explain` and `modify_end` (`explain`, `end_modifiers`, and `raw_end_modifiers` on the select node). Code that builds these nodes with a struct literal, or reads `table`, needs a change. ([#83](https://github.com/riipandi/kiseri/pull/83))
 
 **MySQL**
 
-- Add `MysqlDriverBuilder::root_certificate` and `kiseri_mysql::connect_with`, to trust the root certificate of a private authority: [MySQL driver](/guide/drivers/official/mysql#tls) ([#83](https://github.com/riipandi/kiseri/pull/83))
+- Add `MysqlDriverBuilder::root_certificate` and `kiseri_mysql::connect_with`, to trust the root certificate of a private authority: [MySQL driver](/guide/drivers/official/mysql#tls). ([#83](https://github.com/riipandi/kiseri/pull/83))
 
 **CLI**
 
-- Let the `kiseri` command check the certificate of a server signed by a private authority: `sslrootcert=<path>` in a `postgres://`, `mysql://`, or `mariadb://` URL names a PEM file with its root certificate. The command reads the file once, and a missing or empty file fails with an error that names the path and leaves the URL out. `sslmode=verify-ca` is now supported on Postgres: it checks the certificate chain and not the host name: [Configuration](/guide/cli/configuration#postgres-over-tls) ([#83](https://github.com/riipandi/kiseri/pull/83))
-- Correct a claim of the v0.4.0 pages: `verify_identity=false` in a MySQL or MariaDB URL does not skip the host name check, so there is no `verify-ca` for them yet ([#83](https://github.com/riipandi/kiseri/pull/83))
+- Let the `kiseri` command check the certificate of a server signed by a private authority: `sslrootcert=<path>` in a `postgres://`, `mysql://`, or `mariadb://` URL names a PEM file with its root certificate. The command reads the file once, and a missing or empty file fails with an error that names the path and leaves the URL out. `sslmode=verify-ca` is now supported on Postgres: it checks the certificate chain and not the host name: [Configuration](/guide/cli/configuration#postgres-over-tls). ([#83](https://github.com/riipandi/kiseri/pull/83))
+- Correct a claim of the v0.4.0 pages: `verify_identity=false` in a MySQL or MariaDB URL does not skip the host name check, so there is no `verify-ca` for them yet. ([#83](https://github.com/riipandi/kiseri/pull/83))
 
 ## v0.4.0
 
