@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-18T20:11:25+07:00
+updated: 2026-12-20T10:46:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -20,7 +20,10 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00017-turso-and-libsql-drivers.md` | in progress (2026-12-18; picks T1 to T15 and P1 to P5 recorded as D75; phases 1 to 11 done, Phase 12 final validation and the merge wait for the owner): v0.2.0's Turso and libSQL drivers: an embedded Turso driver on `turso =0.9.0-pre.10` (worker thread, interrupt cancel, encryption, MVCC, opt-in sync), a remote libSQL driver on `libsql =0.10.0` `remote` (own pool, a migration lock row), new `Profile` fields for their differences, CLI features, MSRV 1.90, docs in both languages. |
+| `plans/plan-00018-mysql-and-mariadb.md` | awaiting-approval (2026-12-20; picks M1 to M16 decided, P1 to P4 open): v0.3.0's MySQL and MariaDB: one `kiseri-mysql` crate with `MysqlDialect` and `MariadbDialect` on `mysql_async` (tokio only, optional rustls `tls`), Kysely's full MySQL builder surface, the migrator built from nodes, a polling `GET_LOCK` lock, conformance on MySQL 8.4 and 9.7 and MariaDB 10.11, 11.4, 11.8, the CLI by default; plus RI-9, RI-11, RI-12, RI-13. |
+| `research/mysql.md` | The Rust MySQL crates for a Kiseri driver (2026-12-20): `mysql_async`, `mysql`, `sqlx-mysql`, `zero-mysql` compared; cancel safety, TLS, MSRV, `GET_LOCK`, MySQL versus MariaDB probed on five servers. |
+| `research/kysely-mysql.md` | Kysely's MySQL dialect at `5c32a230` against Kiseri's compiler, adapter, introspector, builders, migrator, and conformance suite; MariaDB departures; decisions it raises. |
+| `archive/plan-00017-turso-and-libsql-drivers.md` | done (2026-12-18; v0.2.0; picks T1 to T15 and P1 to P5 recorded as D75): v0.2.0's Turso and libSQL drivers: an embedded Turso driver on `turso =0.9.0-pre.10` (worker thread, interrupt cancel, encryption, MVCC, opt-in sync), a remote libSQL driver on `libsql =0.10.0` `remote` (own pool, a migration lock row), new `Profile` fields for their differences, CLI features, MSRV 1.90, docs in both languages. |
 | `archive/plan-00016-first-release.md` | done (2026-12-18, v0.1.0 released from dd2a84d; picks R1 to R9 recorded as D74): ship v0.1.0: settle the scope (Turso and libSQL unpublished, views and CLI TLS later), run a raw statement, a Postgres example, license files and docs.rs metadata, CI and release-workflow hardening with a secrets preflight, the released wording in both languages, a release dry run, then the tag. |
 | `archive/plan-00015-docsite-indonesian-locale.md` | done (2026-12-17): the docsite in English (default, URLs unchanged) and Indonesian (`/id/`) through Rspress i18n: pages in `docs/0.x/<lang>/`, theme text from `i18n.json` and `home-text`, every page translated with identical code blocks, a CI parity check; owner picks O1 (no browser redirect), O2 (Indonesian release notes link to the English page), O3 (full coverage); recorded as D73. |
 | `archive/plan-00014-typed-layer.md` | done (2026-12-16, final validation green): roadmap Phase 5, the typed layer: `#[derive(Table)]` with typed column handles (`Wizard::NAME`) over the existing builders, a typed `and_where`, `New<Name>` and `<Name>Patch` for inserts and `set_from`, and `kiseri schema:generate` from the introspector; owner picks T1 to T15; recorded as K105 to K109, K111, and D72; ships in v0.1.0. |
