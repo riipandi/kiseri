@@ -296,7 +296,10 @@ impl Context {
     /// the environment. The scheme picks the driver (`mysql://`, `mariadb://`, `postgres://`, `postgresql://`,
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
     /// `turso::memory:`, `http://`, `https://`, `libsql://`); a relative SQLite or Turso path
-    /// resolves against the config directory. A libSQL URL takes its auth token from the
+    /// resolves against the config directory. A Postgres URL's `sslmode` picks the TLS: `disable`
+    /// stays in the clear, `prefer` (the default) and `require` encrypt without checking the
+    /// certificate, as libpq does, and `verify-full` checks it against the bundled Mozilla roots;
+    /// `allow`, `verify-ca`, and any other value are refused. A libSQL URL takes its auth token from the
     /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`, which
     /// goes only to a local host (any other `http://` host is refused). A
     /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
@@ -405,9 +408,14 @@ fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {
 
 #[cfg(feature = "postgres")]
 pub(crate) fn open_postgres(url: &str) -> Result<Session, CliError> {
-    use kiseri_postgres::{PostgresDialect, PostgresDriver};
+    use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
+    let (mode, url) = crate::tls::read(url)?;
+    let mut builder = PostgresDriver::builder(&url).runtime(TokioRuntime::new());
+    if let Some(connector) = crate::tls::connector(mode)? {
+        builder = builder.tls(connector);
+    }
     Ok(Session::new(
-        PostgresDialect::new(PostgresDriver::connect(url)?),
+        PostgresDialect::new(builder.build()?),
         crate::session::Engine::Postgres,
     ))
 }

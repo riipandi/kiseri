@@ -47,6 +47,9 @@ libsql = { version = "=0.10.0", default-features = false, features = ["remote"] 
 mysql_async = { version = "0.37.1", default-features = false, features = ["minimal-rust"] }
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
+# The TLS stack of `kiseri-mysql`'s `tls` feature (`mysql_async` on `rustls` 0.23 and `ring`), so a build holds one: the CLI
+# gives `kiseri-postgres` its connector from it. No default features: they pick no crypto provider.
+rustls = { version = "0.23.49", default-features = false, features = ["std", "ring", "tls12"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
@@ -57,11 +60,14 @@ syn = { version = "3.0.10", default-features = false, features = ["derive", "ful
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", default-features = false }
 tokio-postgres = { version = "0.7.19", default-features = false }
+tokio-postgres-rustls = { version = "0.14.0", default-features = false, features = ["ring"] }
 toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 # An exact pre-release pin: 0.9.0-pre.10 is the first version with `Connection::interrupt`, and 0.8.4 has none. No default features: they install a global allocator and build C code.
 turso = { version = "=0.9.0-pre.10", default-features = false }
 uuid = { version = "1.29.3", default-features = false }
+# The Mozilla roots `verify-full` checks a Postgres certificate against; the same crate and version `mysql_async` uses.
+webpki-roots = { version = "1.0.12", default-features = false }
 # Wipes the encryption key a builder holds; `alloc` is what `Zeroizing<String>` needs.
 zeroize = { version = "1.9.2", default-features = false, features = ["alloc"] }
 

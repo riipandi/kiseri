@@ -21,6 +21,7 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 **CLI**
 
 - Let the `kiseri` command connect to MariaDB: it accepts `mariadb://` URLs, and on a `mysql://` or `mariadb://` URL it reads from the server whether it is MySQL or MariaDB, so `schema:generate` and the other commands use the right dialect. `database:create`, `database:drop`, and `database:reset` work on MariaDB. ([#78](https://github.com/riipandi/kiseri/pull/78))
+- Connect the `kiseri` command to Postgres over TLS: the `sslmode` of a `postgres://` URL decides. `disable` stays in the clear, `prefer` (the default when the URL has no `sslmode`) uses TLS when the server offers it, and `require` insists on it, both without checking the certificate, as libpq does. `verify-full` checks the certificate and the host name against the bundled Mozilla roots. `allow`, `verify-ca`, and any other value are refused with an error, and a private CA cannot be named yet. ([#78](https://github.com/riipandi/kiseri/pull/78))
 - Breaking: `Context::connect` in `kiseri-cli` is now `async`, so write `context.connect().await?`. A `mysql://` or `mariadb://` URL gets the dialect of the server it reaches, which means the call reaches the server and a wrong host or password fails there. Call it inside a tokio runtime. ([#78](https://github.com/riipandi/kiseri/pull/78))
 
 ## v0.3.1

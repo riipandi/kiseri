@@ -422,7 +422,7 @@ fn host_of(entry: &str) -> Option<&str> {
 }
 
 /// Decodes `%XX` escapes; a malformed escape stays as written.
-fn percent_decode(text: &str) -> String {
+pub(crate) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
