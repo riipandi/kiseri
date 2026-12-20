@@ -5,7 +5,7 @@ description: "Dukungan MSSQL yang direncanakan di Kiseri: akan seperti apa, dan 
 
 # MSSQL (direncanakan)
 
-:::warning Direncanakan untuk v0.5.0
+:::warning Direncanakan untuk v0.7.0
 Belum ada crate atau API, jadi tidak ada yang bisa dipakai di sini.
 :::
 

@@ -75,7 +75,7 @@ Identifier selalu di-quote. Daftar parameter statement schema selalu kosong, kar
 
 Tipe data adalah teks dari daftar tetap: `integer`, `int2`, `int4`, `int8`, `smallint`, `bigint`, `real`, `double precision`, `float4`, `float8`, `decimal`, `numeric`, `boolean`, `text`, `varchar`, `char`, `binary`, `varbinary`, `bytea`, `blob`, `date`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, `datetime2`, `serial`, `bigserial`, `uuid`, `json`, `jsonb`, dan tipe range Postgres `int4range`, `int8range`, `numrange`, `tsrange`, `tstzrange`, dan `daterange`, masing-masing dengan tipe multirange yang sepadan (`int4multirange` dan seterusnya). `varchar`, `char`, `binary`, `varbinary`, `time`, `timetz`, `timestamp`, `timestamptz`, `datetime`, dan `datetime2` menerima ukuran, seperti `varchar(255)`, dan `decimal` serta `numeric` menerima `(precision, scale)`, seperti `numeric(10, 2)`.
 
-Teks lain tidak ditulis ke SQL. `compile()` mengembalikan `Error::InvalidDataType`, yang menangkap typo sebelum database melakukannya:
+Tipe bawaan MySQL, seperti `tinyint`, `mediumint`, `longtext`, dan `enum`, juga tidak ada di daftar, begitu pula tipe yang teksnya memuat `unsigned`: untuk integer unsigned, pertahankan tipe dasarnya dan panggil `unsigned()` pada kolom ([Kolom MySQL](#mysql-columns)). Teks lain tidak ditulis ke SQL. `compile()` mengembalikan `Error::InvalidDataType`, yang menangkap typo sebelum database melakukannya:
 
 ```rust
 let error = db
@@ -111,7 +111,7 @@ create table "owl" ("flight" int4range)
 
 ## Nilai default {#defaults}
 
-`default_to` menulis nilai ke SQL, karena klausa `default` tidak bisa menerima parameter. Angka dan boolean ditulis apa adanya. Teks di-quote dan di-escape sesuai dialect: SQLite menggandakan `'`, dan Postgres menulis string `E'...'` dengan `\` dan `'` digandakan, yang benar apa pun nilai `standard_conforming_strings`.
+`default_to` menulis nilai ke SQL, karena klausa `default` tidak bisa menerima parameter. Angka dan boolean ditulis apa adanya. Teks di-quote dan di-escape sesuai dialect: SQLite menggandakan `'`, Postgres menulis string `E'...'` dengan `\` dan `'` digandakan, yang benar apa pun nilai `standard_conforming_strings`, dan MySQL menggandakan `\` dan `'`, yang benar karena driver mengeluarkan `NO_BACKSLASH_ESCAPES` dari `sql_mode` session. MySQL menerima default literal pada kolom `varchar` dan `char`, dan menolaknya pada `text` dan `blob`.
 
 ```text
 -- SQLite
@@ -162,6 +162,38 @@ alter table "wizard" add constraint "wizard_house_fk" foreign key ("house_id") r
 
 `alter_column` menerima closure dengan `set_data_type`, `set_default`, `drop_default`, `set_not_null`, dan `drop_not_null`. Method constraint-nya adalah `add_unique_constraint`, `add_check_constraint`, `add_primary_key_constraint`, `add_foreign_key_constraint`, `drop_constraint`, dan `rename_constraint`. Merantai dua panggilan `add_column` menulis satu statement dengan dua klausa, yang diterima Postgres dan ditolak SQLite, jadi di SQLite jalankan satu perubahan per statement.
 
+## Kolom MySQL {#mysql-columns}
+
+MySQL mengubah kolom dengan `modify_column`, yang mendefinisikan ulang kolomnya, sementara Postgres dan SQLite memakai `alter_column`. Kolom hanya mempertahankan opsi yang kamu berikan: opsi yang kamu lewatkan hilang dari kolom, jadi tulis `not_null` lagi kalau harus tetap ada. `modify_column(name, type)` tidak punya opsi, dan `modify_column_with(name, type, build)` menerima closure, seperti `add_column_with`. `unsigned()` menambahkan `unsigned` setelah type, dan `auto_increment()` menandai key. Snippet ini dikompilasi untuk MySQL dengan dialect `compile_only()` dan tidak menjalankan apa pun:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::MysqlDialect;
+
+let my = Kiseri::new(MysqlDialect::compile_only());
+
+let create = my
+    .schema()
+    .create_table("spell")
+    .add_column_with("id", "bigint", |column| column.unsigned().not_null().primary_key().auto_increment())
+    .compile()?;
+println!("{}", create.sql);
+
+let modify = my
+    .schema()
+    .alter_table("wizard")
+    .modify_column_with("last_name", "varchar(255)", |column| column.not_null())
+    .compile()?;
+println!("{}", modify.sql);
+```
+
+```text
+create table `spell` (`id` bigint unsigned not null primary key auto_increment)
+alter table `wizard` modify column `last_name` varchar(255) not null
+```
+
+SQLite dan Postgres menolak `modify_column` dan `unsigned` dengan `UnsupportedClause`. `add_index` pada `alter_table` ada di halaman [Index](/guide/schema/indexes#mysql-indexes).
+
 ## Menghapus tabel
 
 ```rust
@@ -172,7 +204,7 @@ db.schema().drop_table("student").if_exists().execute().await?;
 
 ## Dalam transaksi
 
-`schema()` juga ada di handle transaksi, sehingga DDL ikut dalam transaksi. SQLite dan Postgres sama-sama me-rollback DDL bersama transaksinya:
+`schema()` juga ada di handle transaksi, sehingga DDL ikut dalam transaksi. SQLite dan Postgres sama-sama me-rollback DDL bersama transaksinya. MySQL tidak: setiap statement DDL di-commit seketika, berikut transaksi tempat ia berjalan, jadi kegagalan di bagian akhir closure meninggalkan tabelnya:
 
 ```rust
 use kiseri::Error;

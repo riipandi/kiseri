@@ -1,4 +1,4 @@
-//! Kysely's `delete.test.ts`, for SQLite and Postgres: `ported 12 / skipped 27 of 39`.
+//! Kysely's `delete.test.ts`, for SQLite and Postgres: `ported 13 / skipped 26 of 39`.
 //!
 //! `using(['pet', 'toy'])` is one `using` call per table here. Kysely runs the `using` cases on
 //! Postgres only, and SQLite has no `using` in a `delete`, so its compiler fails with
@@ -7,8 +7,8 @@
 //!
 //! Skipped, with the feature each waits for:
 //!
-//! - `order_by` and `limit` on a delete: "should order and limit the deleted rows", "should order
-//!   and limit the amount of deleted rows and return"
+//! - `order_by` and `limit` on a delete with `returning`, which MySQL refuses and Kysely runs on
+//!   MariaDB only: "should order and limit the amount of deleted rows and return"
 //! - the conditional `$if` helper: "conditional returning statement should add optional fields"
 //! - `returning_all` for one table: "should delete from t1 using t2, t3 returning t2.*" (two
 //!   cases), "should delete from t1 using t2, t3 returning t1.*, t2.*", "should delete from t1
@@ -35,7 +35,11 @@ mod common;
 
 use kiseri::{Error, sql};
 
-use common::{expected, lines, test_error, test_sql, test_sql_postgres};
+use common::{
+    expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_mysql_only, test_sql_postgres,
+    test_sql_without_mysql,
+};
+use kiseri::query_compiler::Clause;
 
 #[test]
 fn should_delete_one_row() {
@@ -81,13 +85,14 @@ fn should_delete_zero_rows() {
 
 #[test]
 fn should_return_deleted_rows_when_returning_is_used() {
-    test_sql(
-        |db| {
-            db.delete_from("wizard")
-                .and_where("house_id", "=", 2)
-                .returning(["first_name", "last_name as last"])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.delete_from("wizard")
+            .and_where("house_id", "=", 2)
+            .returning(["first_name", "last_name as last"])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"delete from "wizard" where "house_id" = $1 returning "first_name", "last_name" as "last""#,
             params![2],
@@ -97,6 +102,7 @@ fn should_return_deleted_rows_when_returning_is_used() {
             params![2],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::DeleteReturning));
 }
 
 // Kysely runs this on Postgres only.
@@ -267,5 +273,33 @@ fn should_throw_when_joins_are_used_without_using() {
                 .compile()
         },
         |error| matches!(error, Error::InvalidJoin { message } if message.contains("`using`")),
+    );
+}
+
+#[test]
+fn should_order_and_limit_the_deleted_rows() {
+    test_sql_mysql_only(
+        |db| db.delete_from("wizard").order_by("first_name").limit(2).compile(),
+        Clause::DeleteOrderByLimit,
+        expected("delete from `wizard` order by `first_name` limit ?", params![2]),
+    );
+}
+
+#[test]
+fn a_delete_takes_a_condition_and_orders_in_both_directions() {
+    test_sql_mysql_only(
+        |db| {
+            db.delete_from("wizard")
+                .and_where("house_id", "=", 4)
+                .order_by("year")
+                .order_by(("id", "desc"))
+                .limit(5)
+                .compile()
+        },
+        Clause::DeleteOrderByLimit,
+        expected(
+            "delete from `wizard` where `house_id` = ? order by `year`, `id` desc limit ?",
+            params![4, 5],
+        ),
     );
 }

@@ -6,7 +6,8 @@
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InsertResult {
-    /// The row id of the last inserted row, for databases that report one (SQLite).
+    /// The row id of an inserted row, for databases that report one: the last row on SQLite, the
+    /// first row of the statement on MySQL.
     pub insert_id: Option<i64>,
     /// The number of rows inserted (or updated, by an upsert); `None` when the driver cannot say.
     pub num_inserted_or_updated_rows: Option<u64>,

@@ -21,12 +21,13 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | SQLite | Tidak ditetapkan. Driver membundel 3.55.0 | 3.55.0, build bawaan | `rusqlite` membangun SQLite ke dalam binary-mu, jadi library sistem tidak berpengaruh. Beberapa clause butuh SQLite yang lebih baru kalau kamu mengompilasi dengan driver lain. Lihat [versi SQLite](/guide/drivers/official/sqlite#supported-versions) |
 | Turso | Tidak ditetapkan | `turso` 0.9.0-pre.10, versi yang dipatok persis | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
 | libSQL | Tidak ditetapkan | `libsql` 0.10.0, pin persis, diuji terhadap `libsql-server` | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
+| MySQL | 8.4 | 8.4 dan 9.7; hadir di v0.3.0 | MySQL 8.0 mencapai end of life pada 30 April 2026. Server MariaDB ditolak sampai v0.4.0. Lihat [MySQL](/guide/drivers/official/mysql#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, dan libSQL.** MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, serta Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Hanya SQLite, PostgreSQL, Turso, libSQL, dan MySQL.** Crate driver MySQL hadir di v0.3.0, sedangkan MariaDB, DuckDB, MSSQL, ClickHouse, dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).
@@ -57,11 +58,25 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **`SmolRuntime` menjalankan setiap background task di thread-nya sendiri.** Jumlah thread dibatasi ukuran pool, yang cukup untuk aplikasi, bukan untuk ribuan koneksi.
 - **TLS butuh `sslmode=require` agar ketat.** Default `prefer` jatuh ke teks biasa ketika server tidak menawarkan TLS. Lihat [driver Postgres](/guide/drivers/official/postgres#tls).
 
+## Driver MySQL {#mysql-driver}
+
+- **Server MariaDB ditolak.** `MysqlDriver` membaca versi server saat koneksi dibuka dan gagal untuk MariaDB, dan URL `mariadb://` gagal saat driver dibangun, keduanya dengan pesan yang menyebut v0.4.0. Lihat [MariaDB](/guide/drivers/official/mariadb).
+- **MySQL tidak bisa menjalankan beberapa clause, dan compiler mengatakannya.** `returning` pada insert, update, dan delete, `on conflict`, `full join`, `filter (where ..)`, common table expression `materialized`, `update .. from`, `deferrable`, `if not exists` pada `create index`, `if exists` pada `drop index`, index parsial, `with` sebelum `insert`, row lock `for no key update` dan `for key share`, serta `offset` tanpa `limit` mengembalikan `Error::UnsupportedClause` dari `compile()`. MySQL punya bentuk sendiri untuk sebagian di antaranya: lihat [Insert, update, delete, dan merge](/guide/query-builder/writes#mysql-writes).
+- **`cast` memakai nama type MySQL.** Kiseri meneruskan type-nya, seperti Kysely, kecuali `text` yang ditulis sebagai `char`. `cast` MySQL menerima `signed` (atau `signed integer`), `unsigned`, `decimal`, `char`, `nchar`, `binary`, `date`, `datetime`, `time`, `year`, `json`, `double`, `float`, dan `real`. `cast` ke `integer`, `bigint`, `varchar(n)`, `numeric`, `boolean`, atau `timestamp` adalah error dari server.
+- **`nulls_not_distinct` sampai ke server.** Compiler menuliskannya pada index, dan MySQL menolak statement-nya.
+- **Migration tidak atomik.** MySQL meng-commit setiap statement DDL seketika, jadi migration yang gagal di tengah jalan meninggalkan statement sebelumnya yang sudah berlaku, dan tidak ada row di tabel migration. Lihat [Migration di MySQL](/guide/migrations#databases-that-cannot-roll-back-ddl).
+- **Driver hanya berjalan di tokio,** karena `mysql_async` panik di executor lain, dan driver harus dibangun di dalam runtime tokio.
+- **Statement yang tidak bisa di-prepare MySQL adalah error.** Query hasil kompilasi berjalan lewat binary protocol, jadi `lock tables` dan sejenisnya gagal. Driver mengirim `begin`, `commit`, `rollback`, dan savepoint sebagai teks, cara MySQL menerimanya.
+- **Stream yang macet kehilangan koneksinya.** Konsumen yang menunggu lebih lama dari `net_write_timeout` server (60 detik secara default) di antara dua chunk diputus.
+- **`insert_id` adalah id pertama dari insert multi-row,** sesuai yang dilaporkan MySQL. SQLite melaporkan yang terakhir.
+- **Sebagian type data MySQL tidak ada di daftar builder.** `tinyint`, `mediumint`, `longtext`, dan `enum` masuk sebagai `sql::raw("tinyint")`. Untuk integer unsigned, pertahankan type dasarnya dan panggil `unsigned()` pada kolom. Lihat [Tabel](/guide/schema/tables#mysql-columns).
+
 ## Migration dan CLI
 
 - **CLI berjalan di tokio.** Library tidak membutuhkannya, binary `kiseri` membutuhkannya.
 - **Migration Rust dan seed Rust butuh binary-mu sendiri.** Binary `kiseri` tidak bisa memuat kode Rust, jadi folder dengan file `.rs` menyerahkan perintah ke `[migrations] runner`, binary milikmu yang memanggil `kiseri_cli::run`. Lihat [Seed](/guide/cli/seeds#rust-seeds).
+- **CLI memeriksa sertifikat MySQL hanya terhadap root bawaan.** `require_ssl=true` mempercayai sertifikat `webpki-roots`, bukan store milik sistem, dan URL tidak bisa menyebut otoritas privat. Server dengan sertifikat sendiri butuh `verify_ca=false`, yang mengenkripsi koneksi tetapi tidak membuktikan siapa yang menjawab. Lihat [Driver MySQL](/guide/drivers/official/mysql#tls).
 - **CLI tidak punya TLS ke Postgres.** Ia terhubung tanpa enkripsi, dan `sslmode=require` gagal. Pakai SSH tunnel atau jaringan privat. Feature `tls` milik library tidak terpengaruh. Lihat [Batasan yang diketahui](/guide/cli#known-limits) dan [roadmap](/guide/roadmap#not-scheduled-yet).
 - **Runner belum diuji di Windows.** Ia baru dijalankan di macOS dan Linux.
 - **libSQL lewat TLS tidak diterima.** CLI menjangkau server libSQL lewat `http://` dan menolak URL `libsql://` dan `https://`, karena belum membawa konektor TLS. File Turso dan server `http://` berfungsi. Lihat [Batasan yang diketahui](/guide/cli#known-limits).
-- **`schema:generate` hanya memetakan SQLite dan Postgres**, dan menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).
+- **`schema:generate` hanya memetakan SQLite dan Postgres.** Setiap kolom MySQL menjadi `kiseri::Value`. Perintah ini menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).

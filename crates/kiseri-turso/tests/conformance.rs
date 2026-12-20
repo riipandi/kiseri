@@ -29,6 +29,26 @@ impl Harness for TursoMemory {
             endless_number: "(with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c)",
             // Turso walks this CTE about three times slower than SQLite, so the bound is lower than SQLite's.
             slow_number: "(with recursive c(x) as (select 1 union all select x + 1 from c where x < 1500000) select count(*) from c)",
+            returning_insert: true,
+            returning_update: true,
+            returning_delete: true,
+            on_conflict: true,
+            update_from: true,
+            with_before_insert: true,
+            materialized_ctes: true,
+            aggregate_filter: true,
+            index_if_exists: true,
+            drop_index_on_table: false,
+            view_columns_keep_shape: false,
+            partial_indexes: true,
+            inline_references: true,
+            transactional_ddl: true,
+            first_insert_id: false,
+            text_type: "text",
+            cast_integer: "bigint",
+            cast_float: "double precision",
+            uuid_as_text: false,
+            not_null_names_table: true,
         }
     }
 

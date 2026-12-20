@@ -2,7 +2,7 @@
 
 # The Rust gate: format, clippy, tests, docs, and the supply-chain check (the cargo half of
 # `just verify`), a check of every feature of every crate on its own, a check on the oldest supported
-# Rust, then the Postgres suite (on tokio and on smol) against a service container, the Turso suites
+# Rust, then the Postgres suite (on tokio and on smol) and the MySQL suite (8.4 and 9.7) against service containers, the Turso suites
 # (embedded, and a sync server downloaded and checksum-verified), and the libSQL suite against the
 # `libsql` service of `compose.yaml`. SQLite and Turso's embedded tests also run in the gate job. The toolchain and both caches (downloaded crates
 # and kache's compiler cache) come from `.github/actions/setup-sdk-rust`.
@@ -22,6 +22,7 @@ on:
       - '.cargo/**'
       - 'compose.yaml'
       - 'justfile'
+      - 'scripts/*.just'
       - '.github/workflows/ci-rust.yml'
       - '.github/actions/setup-sdk-rust/**'
   pull_request:
@@ -55,7 +56,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -63,7 +64,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install cargo-nextest and cargo-deny
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: cargo-nextest,cargo-deny
 
@@ -96,7 +97,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -104,7 +105,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install cargo-hack
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: cargo-hack
 
@@ -120,7 +121,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -129,6 +130,42 @@ jobs:
 
       - name: Check every target with every feature
         run: cargo +1.90.0 check --workspace --all-features --all-targets --locked
+
+      # `--all-features` turns on `tls`, so the builds without it need runs of their own.
+      - name: Check kiseri-mysql without TLS, and as the dialect alone
+        run: |
+          cargo +1.90.0 check -p kiseri-mysql --locked
+          cargo +1.90.0 check -p kiseri-mysql --no-default-features --locked
+
+  # Compares each crate's public API with its last release on crates.io. It reports and never blocks:
+  # below 1.0 a breaking change raises the minor number, so a finding is a note for the release notes,
+  # not a failure. `continue-on-error` keeps the run green; the report is in the job summary.
+  semver:
+    name: Public API changes
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Install cargo-semver-checks
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-semver-checks
+
+      - name: Compare with the last release on crates.io
+        run: |
+          status=0
+          cargo semver-checks --workspace --color never > "$RUNNER_TEMP/semver.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/semver.txt"
+          { echo '### Public API changes since the last release'; echo; echo '```text'; cat "$RUNNER_TEMP/semver.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   postgres:
     name: Postgres integration (${{ matrix.postgres }})
@@ -158,7 +195,7 @@ jobs:
       DATABASE_URL: postgres://kiseri:kiseri@localhost:5432/kiseri_test
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -167,7 +204,62 @@ jobs:
 
       # `--all-features` turns on both runtimes, so the conformance suite runs on tokio and on smol.
       - name: Run the Postgres and CLI suites, ignored tests included
-        run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored
+        run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored --skip against_mysql
+
+  mysql:
+    name: MySQL integration (${{ matrix.mysql }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The supported window: the 8.4 LTS and the current innovation release (M8).
+        mysql: ["8.4", "9.7"]
+    services:
+      mysql:
+        image: mysql:${{ matrix.mysql }}
+        # Throwaway credentials for the service container only. The suite creates and drops a
+        # database per case, so it connects as root.
+        env:
+          MYSQL_ROOT_PASSWORD: kiseri
+          MYSQL_DATABASE: kiseri_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -pkiseri --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      # Only for the test that the driver refuses a MariaDB server (v0.3.0 reads the server's version at
+      # connect and refuses it, with an error that names v0.4.0).
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: kiseri
+          MARIADB_DATABASE: kiseri_test
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      MYSQL_URL: mysql://root:kiseri@127.0.0.1:3306/kiseri_test
+      MARIADB_URL: mariadb://root:kiseri@127.0.0.1:3307/kiseri_test
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Run the MySQL suites, ignored tests included
+        run: |
+          cargo test -p kiseri-mysql --all-features --locked -- --include-ignored
+          cargo test -p kiseri-cli --all-features --locked --test mysql -- --include-ignored
 
   # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
   turso:
@@ -176,7 +268,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -194,7 +286,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -202,7 +294,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install just
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: just
 
@@ -217,7 +309,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

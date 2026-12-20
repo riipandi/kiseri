@@ -31,6 +31,8 @@ house (view: false)
 
 Kolom membawa `name`, `data_type`, `data_type_schema`, `is_nullable`, `is_auto_incrementing`, `has_default_value`, dan `comment`. Tipenya adalah nama yang dilaporkan database, jadi Postgres menyebut `int4` di tempat kamu menulis `integer`. Tabel membawa `name`, `schema`, `is_view`, `is_foreign`, dan `columns`.
 
+Di MySQL, `schema` sebuah tabel adalah database yang dipakai koneksi, dan `get_schemas()` mendaftar setiap database di server.
+
 `get_tables()` tidak menyertakan tabel milik migrator sendiri (`kiseri_migration`) dan tabel internal `sqlite_` milik SQLite. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() })` menyertakan tabel milik migrator; tabel `sqlite_` tetap tidak disertakan. Pemanggilan berjalan lewat handle mana pun yang kamu panggil, jadi `trx.introspection()` melihat perubahan transaksi yang belum di-commit.
 
 Kalau kamu mengganti nama tabel migrator dengan `.table(...)`, beri tahu introspector nama yang sama lewat `migration_table`, atau tabel itu dicantumkan seperti tabel lain. Ia menerima `table` atau `schema.table`, seperti `.table(...)`:

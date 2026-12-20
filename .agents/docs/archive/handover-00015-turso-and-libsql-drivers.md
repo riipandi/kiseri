@@ -1,10 +1,10 @@
 ---
-status: partial
+status: done
 created: 2026-12-18T17:04:45+07:00
 plan: plan-00017-turso-and-libsql-drivers
 ---
 
-# Handover: Turso and libSQL drivers are built and documented; final validation and the merge are the owner's
+# Handover: Turso and libSQL drivers are built and documented; superseded by handover-00016 (v0.2.0 released, plan-00017 archived)
 
 ## What this session did
 

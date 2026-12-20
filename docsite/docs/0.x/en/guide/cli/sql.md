@@ -37,7 +37,7 @@ How a value prints:
 | UUID | Hyphenated | A string |
 | JSON, `jsonb` | Compact, keys sorted | A nested value, not a string |
 
-Dates, UUIDs, and JSON come from Postgres columns. SQLite stores them as plain text or blobs and returns them that way. A Postgres column type `kiseri` has no value for fails with the driver's message; casting it in the query (`::text`) is the way around that.
+Dates, UUIDs, and JSON come from Postgres columns, and dates and JSON from MySQL ones. SQLite stores them as plain text or blobs and returns them that way. A Postgres column type `kiseri` has no value for fails with the driver's message; casting it in the query (`::text`) is the way around that.
 
 A statement that returns no rows prints differently in the two modes. A statement the database counted (an `insert`, `update`, `delete`, or DDL) reports its count, and any other statement, such as a `select` that matched nothing, reports no rows. The JSON array stays on stdout so a script can always parse it, and the count goes to stderr:
 

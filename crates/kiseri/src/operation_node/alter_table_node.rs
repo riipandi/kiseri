@@ -1,8 +1,8 @@
 //! Mirrors Kysely's `operation-node/alter-table-node.ts`.
 
 use super::{
-    AddColumnNode, AddConstraintNode, AlterColumnNode, DropColumnNode, DropConstraintNode, IdentifierNode,
-    RenameColumnNode, RenameConstraintNode, TableNode,
+    AddColumnNode, AddConstraintNode, AddIndexNode, AlterColumnNode, DropColumnNode, DropConstraintNode,
+    IdentifierNode, ModifyColumnNode, RenameColumnNode, RenameConstraintNode, TableNode,
 };
 
 /// One column alteration of an `alter table` statement.
@@ -18,6 +18,10 @@ pub enum AlterTableColumnAlterationNode {
     RenameColumn(RenameColumnNode),
     /// `alter column`.
     AlterColumn(AlterColumnNode),
+    /// `modify column`.
+    ///
+    /// Since v0.3.0.
+    ModifyColumn(Box<ModifyColumnNode>),
 }
 
 /// An `alter table` statement.
@@ -39,4 +43,8 @@ pub struct AlterTableNode {
     pub drop_constraint: Option<DropConstraintNode>,
     /// The constraint to rename.
     pub rename_constraint: Option<RenameConstraintNode>,
+    /// The index to add.
+    ///
+    /// Since v0.3.0.
+    pub add_index: Option<AddIndexNode>,
 }

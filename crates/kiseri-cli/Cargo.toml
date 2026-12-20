@@ -25,8 +25,9 @@ path = "src/lib.rs"
 # Each driver is a feature so an embedder compiles only the database it uses; a URL whose driver is
 # compiled out fails and names the feature.
 [features]
-default = ["postgres", "sqlite"]
+default = ["mysql", "postgres", "sqlite"]
 libsql = ["dep:kiseri-libsql"]
+mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver", "kiseri-mysql/tls"]
 postgres = ["dep:kiseri-postgres", "kiseri-postgres/driver"]
 sqlite = ["dep:kiseri-sqlite", "kiseri-sqlite/driver"]
 turso = ["dep:kiseri-turso"]
@@ -38,6 +39,7 @@ clap_complete.workspace = true
 # `timestamptz`, `uuid`, or `jsonb` column fails to decode without them.
 kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
 kiseri-libsql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
+kiseri-mysql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-postgres = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-sqlite = { workspace = true, optional = true }
 kiseri-turso = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }

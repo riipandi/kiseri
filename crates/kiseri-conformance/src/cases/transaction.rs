@@ -24,14 +24,22 @@ pub async fn a_transaction_commits_on_ok_and_returns_the_value(f: &Fixture) {
     let id =
         f.db.transaction()
             .execute(async |trx| {
-                let row = trx
-                    .insert_into("spell")
-                    .values(spell("Lumos"))
-                    .returning("id")
-                    .execute_take_first_or_throw()
-                    .await?;
+                let insert = trx.insert_into("spell").values(spell("Lumos"));
+                let id = if f.profile.returning_insert {
+                    insert
+                        .returning("id")
+                        .execute_take_first_or_throw()
+                        .await?
+                        .get::<i64>("id")?
+                } else {
+                    insert
+                        .execute_result()
+                        .await?
+                        .insert_id
+                        .expect("the driver reports the insert id")
+                };
                 trx.insert_into("spell").values(spell("Nox")).execute().await?;
-                row.get::<i64>("id")
+                Ok::<_, Error>(id)
             })
             .await
             .unwrap();
@@ -143,7 +151,8 @@ pub async fn transaction_settings_follow_the_profile(f: &Fixture) {
                 .set_isolation_level(IsolationLevel::Snapshot)
                 .execute()
                 .await;
-        assert!(matches!(snapshot, Err(Error::Database(_))));
+        // The database refuses the level, or the driver does before it sends the begin.
+        assert!(matches!(snapshot, Err(Error::Database(_) | Error::Driver(_))));
 
         let trx =
             f.db.start_transaction()
@@ -183,7 +192,7 @@ pub async fn a_closure_transaction_follows_the_settings_profile(f: &Fixture) {
     if f.profile.transaction_settings {
         // A read-only transaction refuses the write, and a level the database lacks fails the begin.
         assert!(matches!(read_only, Err(Error::Database(_))));
-        assert!(matches!(snapshot, Err(Error::Database(_))));
+        assert!(matches!(snapshot, Err(Error::Database(_) | Error::Driver(_))));
         assert_eq!(count(&f.db, "spell").await, 3);
         f.db.transaction()
             .set_isolation_level(IsolationLevel::RepeatableRead)

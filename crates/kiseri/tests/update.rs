@@ -1,4 +1,4 @@
-//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 9 / skipped 16 of 25`.
+//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 10 / skipped 15 of 25`.
 //!
 //! `set({ a, b })` with several columns is one `set` call per column here, and `set((eb) => ...)`
 //! is `set_expr(column, |eb| ...)`, so the call differs and the SQL is the same. Kysely runs
@@ -12,8 +12,8 @@
 //!   undefined values" (the same call as "should update one row")
 //! - `returning_all` for one table: "should update some rows and return joined rows when
 //!   `returningAll` is used"
-//! - `order_by` and `limit` on an update: "should order and limit the amount of updated rows and
-//!   return", "should order and limit the amount of updated rows"
+//! - `order_by` and `limit` on an update with `returning`, which MySQL refuses and Kysely runs on
+//!   MariaDB only: "should order and limit the amount of updated rows and return"
 //! - a list of tables in `update_table`, and many-column `set(object)` on a joined table:
 //!   "should update joined table using set(column, value) function", "should update joined
 //!   aliased table using set(column, value) function and", "should join expressions", "should
@@ -33,7 +33,10 @@ use kiseri::sql;
 
 use kiseri::Error;
 
-use common::{expected, lines, test_error, test_sql};
+use common::{
+    expected, lines, refused, test_error, test_sql, test_sql_mysql_error, test_sql_mysql_only, test_sql_without_mysql,
+};
+use kiseri::query_compiler::Clause;
 
 #[test]
 fn should_update_one_row() {
@@ -193,14 +196,15 @@ fn should_update_one_row_using_a_raw_expression() {
 
 #[test]
 fn should_update_some_rows_and_return_updated_rows_when_returning_is_used() {
-    test_sql(
-        |db| {
-            db.update_table("wizard")
-                .set("last_name", "Longbottom")
-                .and_where("house_id", "=", 2)
-                .returning(["first_name", "last_name"])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("wizard")
+            .set("last_name", "Longbottom")
+            .and_where("house_id", "=", 2)
+            .returning(["first_name", "last_name"])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"update "wizard" set "last_name" = $1 where "house_id" = $2 returning "first_name", "last_name""#,
             params!["Longbottom", 2],
@@ -210,20 +214,22 @@ fn should_update_some_rows_and_return_updated_rows_when_returning_is_used() {
             params!["Longbottom", 2],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateReturning));
 }
 
 #[test]
 fn should_update_some_rows_and_join_a_table_when_from_is_called() {
-    test_sql(
-        |db| {
-            db.update_table("wizard")
-                .from("spell")
-                .set_expr("first_name", |eb| eb.ref_("spell.name"))
-                .and_where_ref("spell.wizard_id", "=", "wizard.id")
-                .and_where("wizard.first_name", "=", "Hermione")
-                .returning("first_name")
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("wizard")
+            .from("spell")
+            .set_expr("first_name", |eb| eb.ref_("spell.name"))
+            .and_where_ref("spell.wizard_id", "=", "wizard.id")
+            .and_where("wizard.first_name", "=", "Hermione")
+            .returning("first_name")
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             lines(&[
                 r#"update "wizard" set "first_name" = "spell"."name" from "spell""#,
@@ -241,6 +247,7 @@ fn should_update_some_rows_and_join_a_table_when_from_is_called() {
             params!["Hermione"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateFrom));
 }
 
 #[test]
@@ -252,18 +259,20 @@ fn should_update_using_a_from_clause_and_a_join() {
             r#"where "s"."id" = "spell"."id""#,
         ])
     };
-    test_sql(
-        |db| {
-            db.update_table("spell as s")
-                .from("spell")
-                .and_where_ref("s.id", "=", "spell.id")
-                .inner_join("wizard", "wizard.id", "spell.wizard_id")
-                .set_expr("name", |eb| eb.fn_().coalesce(("wizard.first_name", eb.val(""))))
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("spell as s")
+            .from("spell")
+            .and_where_ref("s.id", "=", "spell.id")
+            .inner_join("wizard", "wizard.id", "spell.wizard_id")
+            .set_expr("name", |eb| eb.fn_().coalesce(("wizard.first_name", eb.val(""))))
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(sql_text("$1"), params![""]),
         expected(sql_text("?"), params![""]),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateFrom));
 }
 
 #[test]
@@ -272,21 +281,23 @@ fn from_takes_a_subquery_and_more_tables_and_the_joins_take_a_callback() {
         r#"update "wizard" set "house_id" = "h"."id" from (select "id", "name" from "house") as "h", "spell""#,
         r#"left join "artifact" on "artifact"."spell_id" = "spell"."id" and "artifact"."label" = "#,
     ]);
-    test_sql(
-        |db| {
-            db.update_table("wizard")
-                .from(db.select_from("house").select(["id", "name"]).as_("h"))
-                .from("spell")
-                .left_join_on("artifact", |join| {
-                    join.on_ref("artifact.spell_id", "=", "spell.id")
-                        .on("artifact.label", "=", "Elder Wand")
-                })
-                .set_expr("house_id", |eb| eb.ref_("h.id"))
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.update_table("wizard")
+            .from(db.select_from("house").select(["id", "name"]).as_("h"))
+            .from("spell")
+            .left_join_on("artifact", |join| {
+                join.on_ref("artifact.spell_id", "=", "spell.id")
+                    .on("artifact.label", "=", "Elder Wand")
+            })
+            .set_expr("house_id", |eb| eb.ref_("h.id"))
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(format!("{sql_text}$1"), params!["Elder Wand"]),
         expected(format!("{sql_text}?"), params!["Elder Wand"]),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateFrom));
 }
 
 #[test]
@@ -299,5 +310,48 @@ fn a_join_without_from_does_not_compile() {
                 .compile()
         },
         |error| matches!(error, Error::InvalidJoin { message } if message.contains("`from`")),
+    );
+}
+
+#[test]
+fn should_order_and_limit_the_amount_of_updated_rows() {
+    test_sql_mysql_only(
+        |db| {
+            db.update_table("wizard")
+                .set("first_name", "Neville")
+                .order_by("first_name")
+                .limit(2)
+                .compile()
+        },
+        Clause::UpdateOrderByLimit,
+        expected(
+            "update `wizard` set `first_name` = ? order by `first_name` limit ?",
+            params!["Neville", 2],
+        ),
+    );
+}
+
+#[test]
+fn an_update_takes_a_limit_alone_and_orders_by_several_columns() {
+    test_sql_mysql_only(
+        |db| {
+            db.update_table("wizard")
+                .set("year", 2)
+                .and_where("house_id", "=", 1)
+                .order_by("last_name")
+                .order_by(("first_name", "desc"))
+                .limit(3)
+                .compile()
+        },
+        Clause::UpdateOrderByLimit,
+        expected(
+            "update `wizard` set `year` = ? where `house_id` = ? order by `last_name`, `first_name` desc limit ?",
+            params![2, 1, 3],
+        ),
+    );
+    test_sql_mysql_only(
+        |db| db.update_table("wizard").set("year", 2).limit(1).compile(),
+        Clause::UpdateOrderByLimit,
+        expected("update `wizard` set `year` = ? limit ?", params![2, 1]),
     );
 }

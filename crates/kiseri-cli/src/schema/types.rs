@@ -53,6 +53,8 @@ pub(crate) fn map(engine: Engine, data_type: &str, data_type_schema: Option<&str
     match engine {
         Engine::Postgres => postgres(data_type, data_type_schema),
         Engine::Sqlite => sqlite(data_type),
+        // Every MySQL column is spelled `kiseri::Value` until a mapping exists.
+        Engine::Mysql => None,
     }
 }
 

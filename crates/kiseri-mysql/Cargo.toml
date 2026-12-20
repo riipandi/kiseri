@@ -1,0 +1,57 @@
+[package]
+name = "kiseri-mysql"
+description = "MySQL dialect for the Kiseri SQL query builder"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["sql", "query-builder", "mysql", "database"]
+categories.workspace = true
+
+# docs.rs builds every feature, so the optional items are documented, each labelled with its feature.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+deadpool = { workspace = true, optional = true }
+futures-core = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
+kiseri.workspace = true
+mysql_async = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["rt", "time", "sync"] }
+
+[dev-dependencies]
+# The shared behavior suite, run by `tests/conformance.rs`.
+kiseri-conformance.workspace = true
+# The scripted driver of the unit tests names `Stream` in a signature.
+futures-core.workspace = true
+# `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
+kiseri = { workspace = true, features = ["macros"] }
+# The integration tests (`#[tokio::test]`) and the scripted driver of the unit tests.
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "sync"] }
+uuid.workspace = true
+
+[features]
+default = ["driver"]
+# `MysqlDriver` and the libraries it wraps (`mysql_async` and `deadpool`, on tokio). Without it the
+# crate is the dialect alone (compiler, adapter, introspector), which compiles MySQL SQL and pulls
+# in no database client.
+driver = ["dep:mysql_async", "dep:deadpool", "dep:tokio", "dep:futures-core"]
+# TLS 1.2 and 1.3 to the server, with `rustls` on `ring` and the `webpki-roots` certificates. Off by
+# default; a connection string asks for it with `require_ssl=true`. `tls12` is on because a server
+# limited to TLS 1.2 (a `tls_version` setting, or an older build) offers nothing newer.
+tls = ["driver", "mysql_async/rustls-tls", "mysql_async/ring", "mysql_async/tls12"]
+# Each forwards to the core feature of the same name and, with `driver`, adds the matching `Value`
+# conversions.
+json = ["kiseri/json", "dep:serde_json"]
+uuid = ["kiseri/uuid"]
+jiff = ["kiseri/jiff", "dep:jiff"]
+
+[lints]
+workspace = true

@@ -23,6 +23,15 @@ pub trait DialectAdapter: Send + Sync {
         false
     }
 
+    /// The statement that returns the schema an unqualified table is created in, as one row with
+    /// one column named `schema`. The migrator runs it to find its own table. The default is
+    /// Postgres's `select current_schema() as schema`; MySQL says `database()` instead.
+    ///
+    /// Since v0.3.0.
+    fn current_schema_query(&self) -> &'static str {
+        "select current_schema() as schema"
+    }
+
     /// Takes the lock that keeps two migrators from running at once. `db` runs on the connection
     /// the migrator holds for the whole run. The returned [`MigrationLock`] carries whatever the
     /// adapter needs to know its own lock again (an owner id, say); the migrator hands it back to

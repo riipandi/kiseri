@@ -17,7 +17,8 @@ mod common;
 
 use kiseri::{Error, sql};
 
-use common::{expected, lines, test_sql, test_sql_postgres};
+use common::{expected, lines, refused, test_sql, test_sql_mysql_error, test_sql_postgres, test_sql_without_mysql};
+use kiseri::query_compiler::Clause;
 
 #[test]
 fn should_inner_join_a_table() {
@@ -144,14 +145,15 @@ fn should_right_join_a_table() {
 
 #[test]
 fn should_full_join_a_table() {
-    test_sql(
-        |db| {
-            db.select_from("wizard")
-                .full_join("spell", "spell.wizard_id", "wizard.id")
-                .select_all()
-                .order_by("wizard.first_name")
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .full_join("spell", "spell.wizard_id", "wizard.id")
+            .select_all()
+            .order_by("wizard.first_name")
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"select * from "wizard" full join "spell" on "spell"."wizard_id" = "wizard"."id" order by "wizard"."first_name""#,
             params![],
@@ -161,6 +163,7 @@ fn should_full_join_a_table() {
             params![],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::FullJoin));
 }
 
 #[test]
@@ -316,17 +319,18 @@ fn should_left_join_a_table_using_multiple_on_statements() {
 
 #[test]
 fn should_right_and_full_join_a_table_in_a_callback() {
-    test_sql(
-        |db| {
-            db.select_from("wizard")
-                .right_join_on("house", |join| {
-                    join.on_ref("house.id", "=", "wizard.house_id")
-                        .on("house.name", "=", "Gryffindor")
-                })
-                .full_join_on("spell", |join| join.on_ref("spell.wizard_id", "=", "wizard.id"))
-                .select_all()
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.select_from("wizard")
+            .right_join_on("house", |join| {
+                join.on_ref("house.id", "=", "wizard.house_id")
+                    .on("house.name", "=", "Gryffindor")
+            })
+            .full_join_on("spell", |join| join.on_ref("spell.wizard_id", "=", "wizard.id"))
+            .select_all()
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             lines(&[
                 r#"select * from "wizard" right join "house""#,
@@ -344,6 +348,7 @@ fn should_right_and_full_join_a_table_in_a_callback() {
             params!["Gryffindor"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::FullJoin));
 }
 
 #[test]

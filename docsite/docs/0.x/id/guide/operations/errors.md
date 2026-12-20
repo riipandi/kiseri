@@ -82,7 +82,7 @@ the transaction was aborted
 | Method | Mengembalikan |
 | --- | --- |
 | `message()` | Pesan yang diberikan database |
-| `code()` | Kode database: SQLSTATE di Postgres, extended result code di SQLite |
+| `code()` | Kode database: SQLSTATE di Postgres, nomor error di MySQL, extended result code di SQLite |
 | `constraint()` | Nama constraint yang gagal, ketika database melaporkannya |
 | `table()` | Tabel yang terkait dengan error, ketika database melaporkannya |
 | `kind()` | `DatabaseErrorKind` untuk dicocokkan |
@@ -140,6 +140,7 @@ database error: no such table: owl (code 1)
 Apa yang diisi setiap driver berbeda:
 
 - **SQLite** membaca tabel dari kegagalan unique atau `not null`, dan nama constraint dari kegagalan `check`, lewat pesan, karena SQLite tidak melaporkan lebih dari itu. Kegagalan unique tidak punya nama constraint. Kodenya adalah extended result code, sebagai teks (`2067` di atas). Tipe error milik SQLite sendiri tidak publik, jadi tidak ada yang bisa di-downcast.
+- **MySQL** melaporkan nomor error sebagai kode (`"1062"` untuk duplicate entry, nomor yang ditampilkan tool MySQL), karena SQLSTATE dipakai bersama oleh banyak error. `as_any()` di-downcast ke `kiseri_mysql::MysqlError`, yang `sql_state()`-nya memberikannya. Server tidak mengirim field untuk constraint dan tabel, jadi keduanya dibaca dari pesan. Pesan duplicate entry menyebut nilai yang bertabrakan, sehingga `MysqlError` membuang nilai itu dari apa yang dicetak dan dikembalikannya. Lihat [Driver MySQL](/guide/drivers/official/mysql#errors).
 - **Postgres** mengambil kode, constraint, dan tabel dari error response server. `as_any()` di-downcast ke `kiseri_postgres::PostgresError`, dan `db_error()`-nya memberi field server lainnya: detail, hint, kolom, dan schema. Teks error itu sendiri (`Display` dan `Debug`) tidak menyertakan detail dan hint, karena untuk pelanggaran unique atau foreign key, detail menyebut nilai row (`Key (name)=(Gryffindor) already exists`). Pesannya sendiri masih bisa mengutip nilai yang gagal di-parse server, jadi perlakukan teks error database sebagai data sensitif ketika kamu mencatatnya atau mengembalikannya ke klien.
 
 ```rust
@@ -173,4 +174,4 @@ duplicate key value violates unique constraint "house_name_key"
 Some("Key (name)=(Gryffindor) already exists.")
 ```
 
-Query yang dibatalkan Postgres (SQLSTATE `57014`) adalah `Error::Cancelled`, bukan `Error::Database`, siapa pun yang meminta pembatalan.
+Query yang dibatalkan Postgres (SQLSTATE `57014`) adalah `Error::Cancelled`, bukan `Error::Database`, siapa pun yang meminta pembatalan. Statement yang dihentikan MySQL (error 1317, dari `KILL QUERY`, atau 3024, dari `max_execution_time`) juga `Error::Cancelled`.

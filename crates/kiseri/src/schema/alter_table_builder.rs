@@ -1,5 +1,5 @@
 //! Mirrors Kysely's `schema/alter-table-builder.ts` and the builders it returns, for the
-//! alterations SQLite and Postgres have (MySQL's `modify column` and `add index` are left out).
+//! alterations SQLite and Postgres have, and MySQL's `modify column` and `add index`.
 //!
 //! As in Kysely the type says what may follow: after `rename_to` or a constraint only `compile`
 //! and `execute`, after a column alteration more column alterations.
@@ -11,16 +11,17 @@ use super::constraint_builders::{
 };
 use super::{AlterColumnBuilder, AlteredColumnBuilder, compile_methods, placeholder_table};
 use crate::operation_node::{
-    AddColumnNode, AddConstraintNode, AlterTableColumnAlterationNode, AlterTableNode, ConstraintNode, DropColumnNode,
-    DropConstraintModifier, DropConstraintNode, ForeignKeyConstraintNode, OnModifyForeignAction, RenameColumnNode,
-    RenameConstraintNode, RootNode,
+    AddColumnNode, AddConstraintNode, AddIndexNode, AlterTableColumnAlterationNode, AlterTableNode, ConstraintNode,
+    DropColumnNode, DropConstraintModifier, DropConstraintNode, ForeignKeyConstraintNode, ModifyColumnNode,
+    OnModifyForeignAction, RawNode, RenameColumnNode, RenameConstraintNode, RootNode,
 };
 use crate::parser::data_type_parser::IntoDataType;
 use crate::parser::identifier;
-use crate::parser::reference_parser::{IntoNames, parse_column_name};
+use crate::parser::reference_parser::{IntoNames, parse_column_name, parse_ordered_column_name};
 use crate::parser::table_parser::parse_table;
 use crate::query_builder::{QueryContext, keep};
 use crate::query_id::QueryId;
+use crate::sql::IntoRawSql;
 use crate::{Error, Expression};
 
 type Parts = (QueryContext, AlterTableNode, Option<Error>, QueryId);
@@ -88,6 +89,14 @@ alter_table_builder!(
     ///
     /// Since v0.1.0.
     AlterTableColumnAlteringBuilder
+);
+
+alter_table_builder!(
+    /// An `alter table ... add index` statement (MySQL and MariaDB): the columns, the type, and
+    /// `unique` follow; then `compile` and `execute`.
+    ///
+    /// Since v0.3.0.
+    AlterTableAddIndexBuilder
 );
 
 alter_table_builder!(
@@ -166,6 +175,7 @@ impl AlterTableBuilder {
                 add_constraint: None,
                 drop_constraint: None,
                 rename_constraint: None,
+                add_index: None,
             },
             error,
             query_id: QueryId::new(),
@@ -243,6 +253,57 @@ impl AlterTableBuilder {
         build: impl FnOnce(ColumnDefinitionBuilder) -> ColumnDefinitionBuilder,
     ) -> AlterTableColumnAlteringBuilder {
         AlterTableColumnAlteringBuilder::from_parts(self.into_parts()).add_column_with(column_name, data_type, build)
+    }
+
+    /// Adds a `modify column` with no options (MySQL and MariaDB): the column takes the new type.
+    ///
+    /// Since v0.3.0.
+    pub fn modify_column(self, column_name: &str, data_type: impl IntoDataType) -> AlterTableColumnAlteringBuilder {
+        AlterTableColumnAlteringBuilder::from_parts(self.into_parts()).modify_column(column_name, data_type)
+    }
+
+    /// Adds a `modify column` and sets its options in the closure. The column is redefined, so an
+    /// option the closure leaves out is gone from the column. Postgres and SQLite have no
+    /// `modify column`, so `compile()` fails there with [`Error::UnsupportedClause`].
+    ///
+    /// ```
+    /// use kiseri::{Clause, Error, Kiseri};
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let error = db
+    ///     .schema()
+    ///     .alter_table("wizard")
+    ///     .modify_column_with("last_name", "varchar(255)", |column| column.not_null())
+    ///     .compile()
+    ///     .unwrap_err();
+    /// assert!(matches!(error, Error::UnsupportedClause { clause, .. } if clause == Clause::ModifyColumn.name()));
+    /// ```
+    ///
+    /// Since v0.3.0.
+    pub fn modify_column_with(
+        self,
+        column_name: &str,
+        data_type: impl IntoDataType,
+        build: impl FnOnce(ColumnDefinitionBuilder) -> ColumnDefinitionBuilder,
+    ) -> AlterTableColumnAlteringBuilder {
+        AlterTableColumnAlteringBuilder::from_parts(self.into_parts()).modify_column_with(column_name, data_type, build)
+    }
+
+    /// Starts `add index <index_name>` (MySQL and MariaDB); the returned builder takes its
+    /// columns. Postgres and SQLite create an index with
+    /// [`create_index`](crate::schema::SchemaModule::create_index), so `compile()` fails there
+    /// with [`Error::UnsupportedClause`].
+    ///
+    /// Since v0.3.0.
+    pub fn add_index(mut self, index_name: &str) -> AlterTableAddIndexBuilder {
+        self.node.add_index = Some(AddIndexNode {
+            name: identifier(index_name),
+            columns: Vec::new(),
+            unique: false,
+            using: None,
+        });
+        AlterTableAddIndexBuilder::from_parts(self.into_parts())
     }
 
     /// Writes `add constraint ... unique (...)`.
@@ -435,6 +496,87 @@ impl AlterTableColumnAlteringBuilder {
                 .column_alterations
                 .push(AlterTableColumnAlterationNode::AddColumn(Box::new(AddColumnNode { column })));
         }
+        self
+    }
+}
+
+impl AlterTableColumnAlteringBuilder {
+    /// Adds a `modify column` with no options.
+    ///
+    /// Since v0.3.0.
+    pub fn modify_column(self, column_name: &str, data_type: impl IntoDataType) -> Self {
+        self.modify_column_with(column_name, data_type, |column| column)
+    }
+
+    /// Adds a `modify column` and sets its options in the closure.
+    ///
+    /// Since v0.3.0.
+    pub fn modify_column_with(
+        mut self,
+        column_name: &str,
+        data_type: impl IntoDataType,
+        build: impl FnOnce(ColumnDefinitionBuilder) -> ColumnDefinitionBuilder,
+    ) -> Self {
+        if let Some(column) = keep(&mut self.error, define_column(column_name, data_type, build)) {
+            self.node
+                .column_alterations
+                .push(AlterTableColumnAlterationNode::ModifyColumn(Box::new(ModifyColumnNode {
+                    column,
+                })));
+        }
+        self
+    }
+}
+
+impl AlterTableAddIndexBuilder {
+    fn index(&mut self) -> &mut AddIndexNode {
+        self.node.add_index.as_mut().expect("add_index sets the node")
+    }
+
+    /// Makes the index `unique`.
+    ///
+    /// Since v0.3.0.
+    pub fn unique(mut self) -> Self {
+        self.index().unique = true;
+        self
+    }
+
+    /// Adds a column, with an optional direction: `"first_name"` or `"first_name desc"`. Any other
+    /// word after the name is an [`Error::InvalidOrderDirection`].
+    ///
+    /// Since v0.3.0.
+    pub fn column(self, column: &str) -> Self {
+        self.columns([column])
+    }
+
+    /// Adds columns, each as [`column`](Self::column) reads it.
+    ///
+    /// Since v0.3.0.
+    pub fn columns(mut self, columns: impl IntoNames) -> Self {
+        for column in columns.into_bare_names() {
+            if let Some(column) = keep(&mut self.error, parse_ordered_column_name(&column)) {
+                self.index().columns.push(column);
+            }
+        }
+        self
+    }
+
+    /// Adds an expression as a column, as in `column_expr(sql::raw("(lower(last_name))"))`.
+    ///
+    /// Since v0.3.0.
+    pub fn column_expr(mut self, expression: Expression) -> Self {
+        if let Some(expression) = keep(&mut self.error, expression.into_node()) {
+            self.index().columns.push(expression);
+        }
+        self
+    }
+
+    /// Adds `using <index type>`, such as `"btree"` or `"hash"`. The text goes into the SQL as it
+    /// is, so it is a string literal or an `AssertSqlSafe` text.
+    ///
+    /// Since v0.3.0.
+    pub fn using(mut self, index_type: impl IntoRawSql) -> Self {
+        self.index().using = Some(RawNode::new(index_type, Vec::new()));
         self
     }
 }

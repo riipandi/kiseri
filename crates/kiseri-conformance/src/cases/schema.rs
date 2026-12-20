@@ -5,7 +5,7 @@
 use kiseri::operation_node::OnModifyForeignAction;
 use kiseri::{DatabaseErrorKind, Error};
 
-use super::table_names;
+use super::{assert_refused, table_names};
 use crate::Fixture;
 
 fn kind<T: std::fmt::Debug>(result: kiseri::Result<T>) -> DatabaseErrorKind {
@@ -19,7 +19,7 @@ pub async fn a_text_default_with_a_quote_and_a_backslash_round_trips(f: &Fixture
     let incantation = r"Expecto \ 'Patronum'; drop table house --";
     f.db.schema()
         .create_table("spell_note")
-        .add_column_with("incantation", "text", |col| col.default_to(incantation))
+        .add_column_with("incantation", f.profile.text_type, |col| col.default_to(incantation))
         .execute()
         .await
         .unwrap();
@@ -37,19 +37,30 @@ pub async fn a_text_default_with_a_quote_and_a_backslash_round_trips(f: &Fixture
 
 pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture) {
     let db = &f.db;
-    db.schema()
+    let mut relic = db
+        .schema()
         .create_table("relic")
         .add_column_with("id", "integer", |col| col.primary_key())
-        .add_column_with("name", "text", |col| col.not_null().default_to("Cup 'of' Hufflepuff"))
+        .add_column_with("name", f.profile.text_type, |col| {
+            col.not_null().default_to("Cup 'of' Hufflepuff")
+        })
         .add_column_with("owner_id", "integer", |col| {
-            col.references("wizard.id").on_delete(OnModifyForeignAction::Cascade)
+            if f.profile.inline_references {
+                col.references("wizard.id").on_delete(OnModifyForeignAction::Cascade)
+            } else {
+                col
+            }
         })
         .add_column_with("weight", "integer", |col| col.default_to(2))
         .add_check_constraint("relic_weight_is_positive", kiseri::sql::raw("weight > 0"))
-        .add_unique_constraint("relic_name_unique", ["name"])
-        .execute()
-        .await
-        .unwrap();
+        .add_unique_constraint("relic_name_unique", ["name"]);
+    if !f.profile.inline_references {
+        // The database ignores a column's `references`, so the key is a table constraint.
+        relic = relic.add_foreign_key_constraint_with("relic_owner_id_fk", ["owner_id"], "wizard", ["id"], |key| {
+            key.on_delete(OnModifyForeignAction::Cascade)
+        });
+    }
+    relic.execute().await.unwrap();
     assert!(table_names(f).await.contains(&"relic".to_owned()));
 
     db.insert_into("relic")
@@ -126,14 +137,14 @@ pub async fn alter_table_runs_the_forms_every_driver_supports(f: &Fixture) {
     let db = &f.db;
     db.schema()
         .create_table("patronus")
-        .add_column("form", "text")
-        .add_column("wand", "text")
+        .add_column("form", f.profile.text_type)
+        .add_column("wand", f.profile.text_type)
         .execute()
         .await
         .unwrap();
     db.schema()
         .alter_table("patronus")
-        .add_column_with("note", "text", |col| col.default_to("none"))
+        .add_column_with("note", f.profile.text_type, |col| col.default_to("none"))
         .execute()
         .await
         .unwrap();
@@ -177,22 +188,33 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
     let db = &f.db;
     db.schema()
         .create_table("student")
-        .add_column("first_name", "text")
-        .add_column("last_name", "text")
+        .add_column("first_name", f.profile.text_type)
+        .add_column("last_name", f.profile.text_type)
         .add_column("year", "integer")
         .execute()
         .await
         .unwrap();
-    db.schema()
-        .create_index("student_name_index")
-        .unique()
-        .if_not_exists()
-        .on("student")
-        .columns(["first_name", "last_name desc"])
-        .and_where("year", ">", 0)
-        .execute()
-        .await
-        .unwrap();
+    let index = || {
+        db.schema()
+            .create_index("student_name_index")
+            .unique()
+            .on("student")
+            .columns(["first_name", "last_name desc"])
+    };
+    if !f.profile.index_if_exists {
+        assert_refused(index().if_not_exists().execute().await);
+    }
+    if !f.profile.partial_indexes {
+        assert_refused(index().and_where("year", ">", 0).execute().await);
+    }
+    let mut named = index();
+    if f.profile.index_if_exists {
+        named = named.if_not_exists();
+    }
+    if f.profile.partial_indexes {
+        named = named.and_where("year", ">", 0);
+    }
+    named.execute().await.unwrap();
     db.schema()
         .create_index("student_lower_name_index")
         .on("student")
@@ -214,20 +236,23 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
     enroll(f).await.unwrap();
     assert_eq!(kind(enroll(f).await), DatabaseErrorKind::UniqueViolation);
 
-    db.schema().drop_index("student_name_index").execute().await.unwrap();
+    let drop = |name: &str| {
+        let drop = db.schema().drop_index(name);
+        if f.profile.drop_index_on_table {
+            drop.on("student")
+        } else {
+            drop
+        }
+    };
+    drop("student_name_index").execute().await.unwrap();
     enroll(f).await.unwrap();
     // Dropping without `if exists` finds the second index, so it was created.
-    db.schema()
-        .drop_index("student_lower_name_index")
-        .execute()
-        .await
-        .unwrap();
-    db.schema()
-        .drop_index("student_lower_name_index")
-        .if_exists()
-        .execute()
-        .await
-        .unwrap();
+    drop("student_lower_name_index").execute().await.unwrap();
+    if f.profile.index_if_exists {
+        drop("student_lower_name_index").if_exists().execute().await.unwrap();
+    } else {
+        assert_refused(drop("student_lower_name_index").if_exists().execute().await);
+    }
 }
 
 pub async fn ddl_runs_inside_a_transaction_and_rolls_back_with_it(f: &Fixture) {
@@ -255,5 +280,6 @@ pub async fn ddl_runs_inside_a_transaction_and_rolls_back_with_it(f: &Fixture) {
             })
             .await;
     assert!(outcome.is_err());
-    assert!(!table_names(f).await.contains(&"broom".to_owned()));
+    // Without transactional DDL the `create table` committed as it ran.
+    assert_eq!(table_names(f).await.contains(&"broom".to_owned()), !f.profile.transactional_ddl);
 }

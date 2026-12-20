@@ -7,7 +7,7 @@ description: What a Kiseri driver does, which databases have one, and how to use
 
 A driver runs the SQL that a dialect compiles. It opens the connection to the database, sends each query with its bound parameters, and turns the reply into rows and counts. The core crate, `kiseri`, defines the two traits a driver implements and knows no database by name; each database has one crate that holds both its dialect and its driver.
 
-You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, or `LibsqlDialect::new(driver)`), and give the dialect to `Kiseri::new`. For SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` is all the imports you need.
+You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, `MysqlDialect::new(driver)`, or `LibsqlDialect::new(driver)`), and give the dialect to `Kiseri::new`. For SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` is all the imports you need.
 
 | Database | Crate | Built on | Status |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `Postg
 | Postgres | `kiseri-postgres` | `tokio-postgres`, on tokio or smol or a runtime of yours | Works |
 | Turso (embedded) | `kiseri-turso` | `turso`, a Rust rewrite of SQLite | Works |
 | libSQL (remote) | `kiseri-libsql` | `libsql`, over HTTP, on tokio | Works |
+| MySQL | `kiseri-mysql` | `mysql_async`, on tokio | Works, from v0.3.0 |
 
 ## In this section
 
@@ -25,11 +26,12 @@ You build a driver, give it to the dialect (`SqliteDialect::new(driver)`, `Postg
 | [Postgres](/guide/drivers/official/postgres) | You connect to a server, choose a runtime and pool settings, or turn on TLS |
 | [Turso](/guide/drivers/official/turso) | You open an embedded Turso file, and want encryption, MVCC, or sync with Turso Cloud |
 | [libSQL](/guide/drivers/official/libsql) | You connect to a `libsql-server` or Turso Cloud, and want the pool, timeouts, and TLS |
+| [MySQL](/guide/drivers/official/mysql) | You connect to a MySQL server, and want the pool, TLS, the session settings, and what MySQL cannot run |
 | [Building your driver](/guide/drivers/building) | You write a driver and a dialect for a database that has none |
 
 ## Compile-only use without the driver
 
-The driver is the default Cargo feature `driver` of `kiseri-sqlite` and `kiseri-postgres`. With `default-features = false` a crate is the dialect alone: it compiles SQL through `SqliteDialect::compile_only()` or `PostgresDialect::compile_only()` and builds neither `rusqlite` (a C library) nor `tokio-postgres` and its pool. Use it when you only need the SQL text, or when you write a driver of your own for the same database.
+The driver is the default Cargo feature `driver` of `kiseri-sqlite`, `kiseri-postgres`, and `kiseri-mysql`. With `default-features = false` a crate is the dialect alone: it compiles SQL through `SqliteDialect::compile_only()`, `PostgresDialect::compile_only()`, or `MysqlDialect::compile_only()` and builds neither `rusqlite` (a C library), nor `tokio-postgres` and its pool, nor `mysql_async`. Use it when you only need the SQL text, or when you write a driver of your own for the same database.
 
 ```toml
 [dependencies]

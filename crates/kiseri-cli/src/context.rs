@@ -293,7 +293,7 @@ impl Context {
     /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
     /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
     /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
-    /// the environment. The scheme picks the driver (`postgres://`, `postgresql://`,
+    /// the environment. The scheme picks the driver (`mysql://`, `postgres://`, `postgresql://`,
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
     /// `turso::memory:`, `http://`, `https://`, `libsql://`); a relative SQLite or Turso path
     /// resolves against the config directory. A libSQL URL takes its auth token from the
@@ -311,6 +311,7 @@ impl Context {
     pub(crate) fn open(&self) -> Result<Session, CliError> {
         match self.target()? {
             Target::Postgres(url) => open_postgres(&url),
+            Target::Mysql(url) => open_mysql(&url),
             Target::SqliteMemory => open_sqlite(None),
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
             Target::TursoMemory => open_turso(None),
@@ -412,6 +413,22 @@ pub(crate) fn open_postgres(_: &str) -> Result<Session, CliError> {
     Err(missing_driver("Postgres", "postgres"))
 }
 
+/// Opens MySQL. The driver keeps the handle of the runtime it is built in, so this runs inside the
+/// one that runs the command.
+#[cfg(feature = "mysql")]
+pub(crate) fn open_mysql(url: &str) -> Result<Session, CliError> {
+    use kiseri_mysql::{MysqlDialect, MysqlDriver};
+    Ok(Session::new(
+        MysqlDialect::new(MysqlDriver::connect(url)?),
+        crate::session::Engine::Mysql,
+    ))
+}
+
+#[cfg(not(feature = "mysql"))]
+pub(crate) fn open_mysql(_: &str) -> Result<Session, CliError> {
+    Err(missing_driver("MySQL", "mysql"))
+}
+
 #[cfg(feature = "sqlite")]
 fn open_sqlite(path: Option<&Path>) -> Result<Session, CliError> {
     use kiseri_sqlite::{SqliteDialect, SqliteDriver};
@@ -500,6 +517,7 @@ fn open_libsql(_: &str, _: Option<&str>) -> Result<Session, CliError> {
 }
 
 #[cfg(any(
+    not(feature = "mysql"),
     not(feature = "postgres"),
     not(feature = "sqlite"),
     not(feature = "turso"),

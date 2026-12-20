@@ -62,7 +62,7 @@ create index concurrently wizard_names_idx on wizard (last_name, first_name);
 drop index concurrently wizard_names_idx;
 ```
 
-Such a migration runs on its own. If it fails part-way, its earlier statements stay, and no row is written, so keep these migrations to one statement each.
+Such a migration runs on its own. If it fails part-way, its earlier statements stay, and no row is written, so keep these migrations to one statement each. MySQL runs every migration this way: see [Databases that cannot roll back DDL](/guide/migrations#databases-that-cannot-roll-back-ddl).
 
 ## Where to go next
 

@@ -9,7 +9,7 @@ Snippet memakai tabel `wizard` dan `owl` serta `db` dari [persiapan di ikhtisar]
 
 Destructor tidak bisa await, jadi transaksi yang di-drop di-rollback oleh driver, di latar belakang, sebelum koneksinya dipakai lagi.
 
-- **`ControlledTransaction` yang di-drop sebelum `commit` atau `rollback` akan di-rollback.** Rollback terjadi sebelum koneksinya dipakai lagi. Ini berlaku bahkan kalau builder yang dibuat dari transaksi itu masih ada. Di Postgres, rollback berjalan sebagai task di `Runtime` milik driver. Runtime yang tidak bisa menjalankannya (misalnya `TokioRuntime` yang dibuat dan di-drop di luar runtime tokio) menutup koneksi sebagai gantinya, dan server yang melakukan rollback. Task yang macet ditutup setelah 30 detik, dan koneksinya tidak pernah dipakai ulang.
+- **`ControlledTransaction` yang di-drop sebelum `commit` atau `rollback` akan di-rollback.** Rollback terjadi sebelum koneksinya dipakai lagi. Ini berlaku bahkan kalau builder yang dibuat dari transaksi itu masih ada. Di Postgres, rollback berjalan sebagai task di `Runtime` milik driver. Di MySQL, task di runtime tokio tempat driver dibangun me-reset koneksi, yang me-rollback transaksi, sebelum pool menyerahkannya lagi. Runtime yang tidak bisa menjalankannya (misalnya `TokioRuntime` yang dibuat dan di-drop di luar runtime tokio) menutup koneksi sebagai gantinya, dan server yang melakukan rollback. Task yang macet ditutup setelah 30 detik, dan koneksinya tidak pernah dipakai ulang.
 - **Men-drop future dari `transaction().execute(..)` juga melakukan rollback.**
 - **Query yang future-nya di-drop di tengah jalan menggugurkan transaksi.** Koneksi ikut hilang bersama query itu, karena tidak ada yang tahu dalam keadaan apa koneksi itu. Query berikutnya mengembalikan `Error::TransactionAborted`. Lihat [Pembatalan](/guide/operations/cancellation).
 - **Builder atau stream yang hidup lebih lama dari transaksinya** mengembalikan `Error::TransactionCommitted` atau `Error::TransactionAborted` ketika dijalankan.
@@ -32,7 +32,7 @@ println!("{} rows named Crookshanks", crookshanks.len());
 `db` di dalam closure `transaction` tetap instance luar, bukan transaksinya. Akibatnya bergantung pada driver:
 
 - SQLite hanya punya satu koneksi. Query luar menunggu koneksi itu, dan mengembalikan `Error::ConnectionBusy` setelah acquire timeout driver (default 5 detik), bukan menunggu selamanya.
-- Postgres mengambil koneksi lain dari pool. Query itu berjalan di luar transaksi, jadi hanya melihat data yang sudah di-commit.
+- Postgres dan MySQL mengambil koneksi lain dari pool. Query itu berjalan di luar transaksi, jadi hanya melihat data yang sudah di-commit.
 
 Pakai `trx` untuk apa pun yang menjadi bagian dari transaksi.
 

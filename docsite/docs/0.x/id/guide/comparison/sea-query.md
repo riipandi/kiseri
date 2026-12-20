@@ -27,9 +27,9 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 
 | | Kiseri 0.2.0 | SeaQuery |
 | --- | --- | --- |
-| Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL hanya berjalan di tokio | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite dan Postgres menyimpan driver di balik feature `driver` yang aktif secara default | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
+| Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, MySQL hadir di v0.3.0, lainnya di [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL dan MySQL hanya berjalan di tokio | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, dan `kiseri-mysql` di atas `mysql_async` (v0.3.0), lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite, Postgres, dan MySQL menyimpan driver di balik feature `driver` yang aktif secara default | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Tidak ada di SeaQuery. SeaORM memetakan row ke entity |
 
 ## Migration dan tooling

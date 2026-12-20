@@ -36,7 +36,7 @@ runs:
       run: rustup toolchain install
 
     - name: Restore the downloaded crates (registry, git, and binaries)
-      uses: Swatinem/rust-cache@v2
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         cache-targets: false
         save-if: ${{ inputs.save-cache }}
@@ -67,7 +67,7 @@ runs:
     # its store in the GitHub Actions cache. The PR comment needs `pull-requests: write`, which the
     # workflows do not grant; the stats go to the job summary.
     - name: Set up the kache compiler cache (${{ steps.store.outputs.backend }} store)
-      uses: kunobi-ninja/kache-action@v1
+      uses: kunobi-ninja/kache-action@66f8e9fa2c4dc1d4e3e1b2018a2cd8161ae41288 # v1
       with:
         pr-comment: false
         save-cache: ${{ inputs.save-cache }}

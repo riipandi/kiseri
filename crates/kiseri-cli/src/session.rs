@@ -19,6 +19,8 @@ pub(crate) enum Engine {
     // A build without a driver feature constructs neither.
     #[cfg_attr(not(feature = "postgres"), allow(dead_code))]
     Postgres,
+    #[cfg_attr(not(feature = "mysql"), allow(dead_code))]
+    Mysql,
     // Turso and libSQL speak SQLite's dialect, so they run as `Sqlite`.
     #[cfg_attr(
         not(any(feature = "sqlite", feature = "turso", feature = "libsql")),
@@ -37,7 +39,13 @@ pub(crate) struct Session {
 
 impl Session {
     #[cfg_attr(
-        not(any(feature = "postgres", feature = "sqlite", feature = "turso", feature = "libsql")),
+        not(any(
+            feature = "mysql",
+            feature = "postgres",
+            feature = "sqlite",
+            feature = "turso",
+            feature = "libsql"
+        )),
         allow(dead_code)
     )]
     pub(crate) fn new(dialect: impl Dialect + 'static, engine: Engine) -> Self {

@@ -10,7 +10,7 @@ mod common;
 use kiseri::Error;
 use kiseri::table::Table;
 
-use common::{expected, test_error, test_sql, test_sql_postgres};
+use common::{expected, test_error, test_sql, test_sql_mysql, test_sql_postgres, test_sql_without_mysql};
 
 #[derive(Debug, PartialEq, Table)]
 struct Wizard {
@@ -63,32 +63,40 @@ fn a_new_row_writes_its_fields_and_leaves_out_the_default_it_does_not_set() {
 
 #[test]
 fn several_rows_write_default_where_a_default_field_is_none() {
-    test_sql(
-        |db| {
-            db.insert_into(Wizard::TABLE)
-                .values(vec![
-                    harry(),
-                    NewWizard {
-                        first_name: "Luna".into(),
-                        house_id: Some(None),
-                        year: Some(4),
-                        age: 16,
-                    },
-                    NewWizard {
-                        first_name: "Draco".into(),
-                        house_id: None,
-                        year: None,
-                        age: 17,
-                    },
-                ])
-                .compile()
-        },
+    let build = |db: &kiseri::Kiseri| {
+        db.insert_into(Wizard::TABLE)
+            .values(vec![
+                harry(),
+                NewWizard {
+                    first_name: "Luna".into(),
+                    house_id: Some(None),
+                    year: Some(4),
+                    age: 16,
+                },
+                NewWizard {
+                    first_name: "Draco".into(),
+                    house_id: None,
+                    year: None,
+                    age: 17,
+                },
+            ])
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"insert into "wizard" ("first_name", "house_id", "age", "year") values ($1, $2, $3, default), ($4, $5, $6, $7), ($8, default, $9, default)"#,
             params!["Harry", 1, 17, "Luna", kiseri::Value::Null, 16, 4, "Draco", 17],
         ),
         expected(
             r#"insert into "wizard" ("first_name", "house_id", "age", "year") values (?, ?, ?, null), (?, ?, ?, ?), (?, null, ?, null)"#,
+            params!["Harry", 1, 17, "Luna", kiseri::Value::Null, 16, 4, "Draco", 17],
+        ),
+    );
+    test_sql_mysql(
+        build,
+        expected(
+            "insert into `wizard` (`first_name`, `house_id`, `age`, `year`) values (?, ?, ?, default), (?, ?, ?, ?), (?, default, ?, default)",
             params!["Harry", 1, 17, "Luna", kiseri::Value::Null, 16, 4, "Draco", 17],
         ),
     );

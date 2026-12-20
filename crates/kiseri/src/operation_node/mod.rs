@@ -7,6 +7,7 @@
 
 mod add_column_node;
 mod add_constraint_node;
+mod add_index_node;
 mod aggregate_function_node;
 mod alias_node;
 mod alter_column_node;
@@ -49,8 +50,10 @@ mod json_path_node;
 mod json_reference_node;
 mod limit_node;
 mod merge_query_node;
+mod modify_column_node;
 mod offset_node;
 mod on_conflict_node;
+mod on_duplicate_key_node;
 mod on_node;
 mod operation_node_transformer;
 mod operation_node_visitor;
@@ -92,6 +95,7 @@ mod with_node;
 
 pub use add_column_node::AddColumnNode;
 pub use add_constraint_node::AddConstraintNode;
+pub use add_index_node::AddIndexNode;
 pub use aggregate_function_node::AggregateFunctionNode;
 pub use alias_node::AliasNode;
 pub use alter_column_node::AlterColumnNode;
@@ -134,8 +138,10 @@ pub use json_path_node::JsonPathNode;
 pub use json_reference_node::{JsonReferenceNode, JsonTraversal};
 pub use limit_node::LimitNode;
 pub use merge_query_node::{MergeAction, MergeMatch, MergeQueryNode, MergeWhenNode};
+pub use modify_column_node::ModifyColumnNode;
 pub use offset_node::OffsetNode;
 pub use on_conflict_node::OnConflictNode;
+pub use on_duplicate_key_node::OnDuplicateKeyNode;
 pub use on_node::OnNode;
 pub use operation_node_transformer::OperationNodeTransformer;
 pub(crate) use operation_node_transformer::{

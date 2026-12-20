@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json
 
 # The databases the integration suites run against: `just compose-up`, then `just test-pg` (and
-# the libSQL suite). SQLite and Turso are embedded and need no service. The credentials match
+# the libSQL, MySQL, and MariaDB suites). SQLite and Turso are embedded and need no service. The credentials match
 # `.env.example` and CI's service container; they are throwaway test values.
 
 name: kiseri
@@ -61,6 +61,51 @@ services:
       timeout: 5s
       retries: 5
 
+  mysql:
+    <<: *common
+    image: docker.io/mysql:${MYSQL_VERSION:-8.4}
+    hostname: mysql
+    # Loopback only: the throwaway credentials are in the repository.
+    ports: ["127.0.0.1:${MYSQL_PORT:-3306}:3306"]
+    volumes: ["mysql_data:/var/lib/mysql:rw"]
+    environment:
+      MYSQL_DATABASE: kiseri_test
+      MYSQL_USER: kiseri
+      MYSQL_PASSWORD: kiseri
+      MYSQL_ROOT_PASSWORD: kiseri
+    # utf8mb4 with a binary collation, so comparisons match the other suites' byte order.
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_bin"]
+    configs: [{ source: mysql_multidb, target: /docker-entrypoint-initdb.d/multidb.sql }]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      start_period: 40s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  mariadb:
+    <<: *common
+    image: docker.io/mariadb:${MARIADB_VERSION:-11.4}
+    hostname: mariadb
+    # Loopback only, on 3307 so it runs next to the MySQL service.
+    ports: ["127.0.0.1:${MARIADB_PORT:-3307}:3306"]
+    volumes: ["mariadb_data:/var/lib/mysql:rw"]
+    environment:
+      MARIADB_DATABASE: kiseri_test
+      MARIADB_USER: kiseri
+      MARIADB_PASSWORD: kiseri
+      MARIADB_ROOT_PASSWORD: kiseri
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_bin"]
+    configs: [{ source: mysql_multidb, target: /docker-entrypoint-initdb.d/multidb.sql }]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 40s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
 configs:
   pgsql_multidb:
     content: |
@@ -73,10 +118,19 @@ configs:
         psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
           -c "CREATE DATABASE \"$$db\" WITH OWNER = \"$$POSTGRES_USER\" ENCODING = 'UTF8' TEMPLATE = template0;"
       done
+  # Runs as root on first start: the dev database, and the rights the suites need to create and drop
+  # a database per test run (`database:create`, `database:drop`).
+  mysql_multidb:
+    content: |
+      CREATE DATABASE IF NOT EXISTS kiseri_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+      GRANT ALL PRIVILEGES ON *.* TO 'kiseri'@'%';
+      FLUSH PRIVILEGES;
 
 volumes:
   pgsql_data:
   libsql_data:
+  mysql_data:
+  mariadb_data:
 
 networks:
   intranet:

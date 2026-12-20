@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::CliError;
 
-const SCHEMES: &str = "postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
+const SCHEMES: &str = "mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
 turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://";
 
 /// The query parameter that carries a libSQL auth token, as libSQL clients write it.
@@ -49,6 +49,7 @@ impl fmt::Debug for Token {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Target {
     Postgres(String),
+    Mysql(String),
     SqliteMemory,
     SqliteFile(PathBuf),
     TursoMemory,
@@ -89,6 +90,12 @@ impl Target {
             };
         }
         match url.split_once(':').map(|(scheme, _)| scheme) {
+            Some(scheme) if scheme.eq_ignore_ascii_case("mysql") && url.contains("://") => {
+                Ok(Self::Mysql(url.to_owned()))
+            }
+            Some(scheme) if scheme.eq_ignore_ascii_case("mariadb") && url.contains("://") => Err(CliError::config(
+                "`mariadb://` URLs are not supported yet: MariaDB support arrives in Kiseri v0.4.0, and the MySQL driver refuses a MariaDB server; use `mysql://` for a MySQL server",
+            )),
             Some("http" | "https" | "libsql") if url.contains("://") => libsql_target(url),
             Some("postgres" | "postgresql") if url.contains("://") => Ok(Self::Postgres(url.to_owned())),
             _ if url.contains("://") => Err(CliError::config(format!(
@@ -302,6 +309,64 @@ impl PostgresAddress {
     }
 }
 
+/// The parts of a MySQL URL the guard and the `database:` commands read: where it connects and
+/// which database it names. It never keeps the password.
+///
+/// It reads the URL the way the `url` crate does, because that is the parser `mysql_async` connects
+/// with: the credentials end at the last `@` of the authority (a password may hold an `@`), the
+/// database is the first path segment, and the host is kept as written, so a percent-encoded or
+/// shortened spelling of `localhost` counts as remote. MySQL has no `host` or `hostaddr` parameter
+/// to read, and a URL with no host is no URL for the driver.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct MysqlAddress {
+    host: Option<String>,
+    /// The first path segment, percent-decoded.
+    pub(crate) database: Option<String>,
+}
+
+impl MysqlAddress {
+    pub(crate) fn parse(url: &str) -> Self {
+        let rest = url.trim().split_once("://").map_or("", |(_, rest)| rest);
+        let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+        let host_port = authority.rsplit_once('@').map_or(authority, |(_, host_port)| host_port);
+        let host = host_of(host_port).filter(|host| !host.is_empty()).map(str::to_owned);
+        let database = tail
+            .strip_prefix('/')
+            .map(|path| &path[..path.find(['/', '?', '#']).unwrap_or(path.len())])
+            .map(percent_decode)
+            .filter(|name| !name.is_empty());
+        Self { host, database }
+    }
+
+    /// Whether the URL can only reach this machine: the host is `localhost` or a loopback address.
+    /// A URL whose host cannot be read counts as remote.
+    pub(crate) fn is_local(&self) -> bool {
+        self.host
+            .as_deref()
+            .is_some_and(|host| host.eq_ignore_ascii_case("localhost") || is_loopback(host))
+    }
+
+    /// The host as text for a prompt.
+    pub(crate) fn host_label(&self) -> String {
+        self.host
+            .clone()
+            .unwrap_or_else(|| "an address Kiseri cannot read".to_owned())
+    }
+}
+
+/// The same server with no database in the path, so a session can `create database` and
+/// `drop database` without being inside the one it names. The credentials, host, port, and query
+/// stay as written.
+pub(crate) fn mysql_maintenance_url(url: &str) -> String {
+    let url = url.trim();
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let after_path = tail.find(['?', '#']).map_or("", |at| &tail[at..]);
+    format!("{scheme}://{authority}{after_path}")
+}
+
 fn is_loopback(address: &str) -> bool {
     address.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
@@ -492,6 +557,73 @@ mod tests {
     }
 
     #[test]
+    fn the_mysql_scheme_opens_mysql() {
+        for url in [
+            "mysql://harry@localhost/hogwarts",
+            "MYSQL://harry:wand@db.example.com:3307/hogwarts?x=1",
+        ] {
+            assert_eq!(Target::parse(url, &base()).unwrap(), Target::Mysql(url.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_mariadb_url_is_refused_with_the_release_and_never_echoed() {
+        for url in [
+            "mariadb://snape:potions@db.example.com/hogwarts",
+            "MariaDB://snape:potions@h/db",
+        ] {
+            let shown = message(url);
+            assert!(shown.contains("v0.4.0") && shown.contains("MariaDB"), "{shown}");
+            assert!(!shown.contains("potions") && !shown.contains("snape"), "{shown}");
+        }
+    }
+
+    #[test]
+    fn a_mysql_address_reads_the_host_and_the_database_as_the_driver_does() {
+        let read = |url: &str| {
+            let address = MysqlAddress::parse(url);
+            (address.host_label(), address.database.clone(), address.is_local())
+        };
+        assert_eq!(
+            read("mysql://harry@localhost/hogwarts"),
+            ("localhost".into(), Some("hogwarts".into()), true)
+        );
+        assert_eq!(
+            read("mysql://harry:pa@ss@127.0.0.1:3307/hogwarts?x=1"),
+            ("127.0.0.1".into(), Some("hogwarts".into()), true)
+        );
+        assert_eq!(read("mysql://[::1]/hogwarts"), ("::1".into(), Some("hogwarts".into()), true));
+        assert_eq!(
+            read("mysql://db.example.com/hogwarts%20hall"),
+            ("db.example.com".into(), Some("hogwarts hall".into()), false)
+        );
+        assert_eq!(read("mysql://localhost"), ("localhost".into(), None, true));
+        assert_eq!(read("mysql://localhost/"), ("localhost".into(), None, true));
+        // A host written another way is remote, and so is a URL whose host cannot be read.
+        assert!(!read("mysql://%6Cocalhost/hogwarts").2);
+        assert!(!read("mysql://127.1/hogwarts").2);
+        assert!(!read("mysql:///hogwarts").2);
+        // An `@` in the query is not the end of the credentials, so it cannot turn a remote host local.
+        assert_eq!(
+            read("mysql://harry@db.example.com/hogwarts?x=a@localhost"),
+            ("db.example.com".into(), Some("hogwarts".into()), false)
+        );
+    }
+
+    #[test]
+    fn the_maintenance_url_drops_only_the_database() {
+        assert_eq!(
+            mysql_maintenance_url("mysql://harry:pa%2Fss@db.example.com:3307/hogwarts?require_ssl=true#x"),
+            "mysql://harry:pa%2Fss@db.example.com:3307?require_ssl=true#x"
+        );
+        assert_eq!(
+            mysql_maintenance_url("mysql://harry@localhost/hogwarts"),
+            "mysql://harry@localhost"
+        );
+        assert_eq!(mysql_maintenance_url("mysql://harry@localhost"), "mysql://harry@localhost");
+    }
+
+    #[test]
     fn an_empty_sqlite_path_is_an_error() {
         assert!(message("sqlite:").contains("names no file"));
         assert!(message("sqlite://").contains("names no file"));
@@ -501,10 +633,10 @@ mod tests {
     fn an_unsupported_scheme_lists_the_supported_ones_and_masks_the_password() {
         let shown = message("ftp://db.example.com/hogwarts?authToken=Horcrux");
         assert!(shown.contains("authToken=***") && !shown.contains("Horcrux"), "{shown}");
-        let shown = message("mysql://snape:potions@db.example.com/hogwarts");
-        assert!(shown.contains("mysql://snape:***@db.example.com/hogwarts"), "{shown}");
+        let shown = message("redis://snape:potions@db.example.com/hogwarts");
+        assert!(shown.contains("redis://snape:***@db.example.com/hogwarts"), "{shown}");
         assert!(!shown.contains("potions"));
-        assert!(shown.contains("postgres://") && shown.contains("sqlite:"));
+        assert!(shown.contains("mysql://") && shown.contains("postgres://") && shown.contains("sqlite:"));
     }
 
     #[test]
@@ -534,6 +666,10 @@ mod tests {
         assert_eq!(
             mask_url("postgres://localhost/hogwarts?user=harry&password=wand&x=1#top"),
             "postgres://localhost/hogwarts?user=harry&password=***&x=1#top"
+        );
+        assert_eq!(
+            mask_url("mysql://harry:wand@localhost:3306/hogwarts?require_ssl=true"),
+            "mysql://harry:***@localhost:3306/hogwarts?require_ssl=true"
         );
         assert_eq!(mask_url("sqlite:wizards.db"), "sqlite:wizards.db");
         assert_eq!(mask_url("host=db password=wand"), "<hidden>");

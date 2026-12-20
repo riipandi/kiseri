@@ -5,7 +5,7 @@ description: The order Kiseri is built in, which steps have landed in the reposi
 
 # Roadmap
 
-The order is the order of work, and each step builds on the one before it. Steps 1 to 6 landed in v0.1.0, the first release. Step 7 landed in v0.2.0.
+The order is the order of work, and each step builds on the one before it. Steps 1 to 6 landed in v0.1.0, the first release. Step 7 landed in v0.2.0, and step 8 lands in v0.3.0.
 
 1. **The query tree and the SQL compilers.** Done in v0.1.0. The tree that every builder produces, and the compilers for SQLite and Postgres (each in its driver crate), tested against a reference set of expected SQL for each dialect. See the [query builder](/guide/query-builder).
 2. **Running queries.** Done in v0.1.0. Drivers for SQLite and Postgres, rows and `#[derive(FromRow)]`, transactions with savepoints, streams, and query cancellation. See [running queries](/guide/running-queries), [transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/operations/errors), and [cancellation](/guide/operations/cancellation).
@@ -14,28 +14,30 @@ The order is the order of work, and each step builds on the one before it. Steps
 5. **A wider query surface.** Done in v0.1.0. Joins with several conditions and lateral joins, functions, aggregates, window functions and `case`, set operations, common table expressions, `on_conflict`, JSON paths and helpers, `merge_into` on Postgres, and [plugins](/guide/plugins) (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`). See the [query builder](/guide/query-builder) and [limitations](/guide/limitations).
 6. **An optional typed layer.** Done in v0.1.0. `#[derive(Table)]` gives table and column handles that check a filter's value type and a join, `New` and `Patch` structs for inserts and updates, and `kiseri schema:generate` writes the structs from your database. The untyped builder stays complete on its own. See [typed queries](/guide/typed-queries) and [schema commands](/guide/cli/schema).
 7. **Turso and libSQL.** Done in v0.2.0. `kiseri-turso` runs an embedded Turso database, with encryption, MVCC, and sync with Turso Cloud. `kiseri-libsql` runs a remote libSQL database over HTTP, with a pool of its own and a migration lock. The `kiseri` command reaches both. See the [Turso driver](/guide/drivers/official/turso), the [libSQL driver](/guide/drivers/official/libsql), and [the `kiseri` command](/guide/cli).
+8. **MySQL.** Lands in v0.3.0. `kiseri-mysql` runs Kiseri on MySQL 8.4 and newer, on `mysql_async` with a pool of its own and optional TLS, and the migrator takes its lock with `get_lock`. The query builder gains what only MySQL runs: `ignore` and `on_duplicate_key_update` on an insert, `order_by` and `limit` on an update and a delete, `modify_column` and `add_index` on `alter_table`, and `unsigned`. The `kiseri` command reaches MySQL, over TLS too. See the [MySQL driver](/guide/drivers/official/mysql) and [the `kiseri` command](/guide/cli).
 
 ## Database support
 
-v0.1.0 shipped SQLite and Postgres, and v0.2.0 added Turso and libSQL. More databases follow, one release at a time:
+v0.1.0 shipped SQLite and Postgres, v0.2.0 added Turso and libSQL, and v0.3.0 adds MySQL. More databases follow, one release at a time:
 
 | Release | Databases |
 | --- | --- |
 | v0.2.0 | Turso, libSQL |
-| v0.3.0 | MySQL, MariaDB |
-| v0.4.0 | DuckDB |
-| v0.5.0 | MSSQL |
-| v0.6.0 | ClickHouse |
-| v0.7.0 | Neon |
+| v0.3.0 | MySQL |
+| v0.4.0 | MariaDB |
+| v0.6.0 | DuckDB |
+| v0.7.0 | MSSQL |
+| v0.8.0 | ClickHouse |
+| v0.9.0 | Neon |
 
-These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
+v0.5.0 adds no database. MySQL and MariaDB share one crate, `kiseri-mysql`. These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
 
 ## Not scheduled yet {#not-scheduled-yet}
 
 These have no release target. Each waits on a decision, and none is promised for a given release.
 
 - **Views, schemas, custom types, and comments in the schema builders.** The builders cover tables and indexes. Until they grow, run that SQL as a [raw statement](/guide/query-builder/raw-sql#run-a-statement), or write it in a [SQL migration](/guide/migrations/sql) file, which sends each statement as written.
-- **TLS in the `kiseri` command.** The library's `tls` feature works ([Postgres driver](/guide/drivers/official/postgres#tls)), and so does a TLS connector for libSQL ([libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud)). The command connects to Postgres in plain text and refuses `libsql://` and `https://` URLs, because TLS needs a crate that the binary does not bundle yet. For libSQL it waits until `libsql` moves to `hyper` 1. Against a remote server, use an SSH tunnel or a private network.
+- **TLS to libSQL in the `kiseri` command.** The library's `tls` feature works for Postgres ([Postgres driver](/guide/drivers/official/postgres#tls)), and so does a TLS connector for libSQL ([libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud)). The command refuses `libsql://` and `https://` URLs, because the TLS connector that fits `libsql` brings known security advisories. It waits until `libsql` moves to `hyper` 1. Against a remote server, use an SSH tunnel or a private network. TLS to Postgres in the command is planned for v0.4.0; until then the command connects to Postgres in plain text.
 - **More Postgres value types.** `numeric` comes back as text today. Arrays, `interval`, and `inet` fail to decode: cast the column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
 
 Follow progress in the [repository](https://github.com/riipandi/kiseri) and the [release notes](/releases).

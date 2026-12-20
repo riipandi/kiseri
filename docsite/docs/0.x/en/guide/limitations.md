@@ -21,12 +21,13 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | SQLite | None set. The driver bundles 3.55.0 | 3.55.0, the bundled build | `rusqlite` builds SQLite into your binary, so the system library does not matter. A few clauses need a newer SQLite if you compile with another driver. See [SQLite versions](/guide/drivers/official/sqlite#supported-versions) |
 | Turso | None set | `turso` 0.9.0-pre.10, an exact pin | See [Turso](/guide/drivers/official/turso#supported-versions) |
 | libSQL | None set | `libsql` 0.10.0, an exact pin, tested against `libsql-server` | See [libSQL](/guide/drivers/official/libsql#supported-versions) |
+| MySQL | 8.4 | 8.4 and 9.7; ships in v0.3.0 | MySQL 8.0 reached end of life on 30 April 2026. A MariaDB server is refused until v0.4.0. See [MySQL](/guide/drivers/official/mysql#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, and libSQL only.** MySQL, MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **SQLite, PostgreSQL, Turso, libSQL, and MySQL only.** The MySQL driver crate ships in v0.3.0, and MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).
@@ -57,11 +58,25 @@ A version below the minimum is unsupported and untested. The builder still write
 - **`SmolRuntime` runs each background task on its own thread.** The number of threads is bounded by the pool size, which is fine for an application, not for thousands of connections.
 - **TLS needs `sslmode=require` to be strict.** The default `prefer` falls back to plain text when the server does not offer TLS. See [Postgres driver](/guide/drivers/official/postgres#tls).
 
+## MySQL driver {#mysql-driver}
+
+- **A MariaDB server is refused.** `MysqlDriver` reads the server's version when a connection opens and fails for MariaDB, and a `mariadb://` URL fails when the driver is built, both with a message that names v0.4.0. See [MariaDB](/guide/drivers/official/mariadb).
+- **MySQL cannot run some clauses, and the compiler says so.** `returning` on insert, update, and delete, `on conflict`, `full join`, `filter (where ..)`, a `materialized` common table expression, `update .. from`, `deferrable`, `if not exists` on `create index`, `if exists` on `drop index`, a partial index, a `with` before `insert`, the row locks `for no key update` and `for key share`, and an `offset` with no `limit` return `Error::UnsupportedClause` from `compile()`. MySQL has its own forms for some of them: see [Insert, update, delete, and merge](/guide/query-builder/writes#mysql-writes).
+- **A `cast` takes MySQL's type names.** Kiseri passes the type through, as Kysely does, except that `text` is written as `char`. MySQL's `cast` takes `signed` (or `signed integer`), `unsigned`, `decimal`, `char`, `nchar`, `binary`, `date`, `datetime`, `time`, `year`, `json`, `double`, `float`, and `real`. A `cast` to `integer`, `bigint`, `varchar(n)`, `numeric`, `boolean`, or `timestamp` is an error from the server.
+- **`nulls_not_distinct` reaches the server.** The compiler writes it on an index, and MySQL rejects the statement.
+- **A migration is not atomic.** MySQL commits each DDL statement at once, so a migration that fails halfway leaves its earlier statements applied and no row in the migration table. See [Migrations on MySQL](/guide/migrations#databases-that-cannot-roll-back-ddl).
+- **The driver runs on tokio only,** because `mysql_async` panics on any other executor, and it must be built inside a tokio runtime.
+- **A statement MySQL cannot prepare is an error.** A compiled query goes over the binary protocol, so `lock tables` and its like fail. The driver sends `begin`, `commit`, `rollback`, and savepoints as text, which is how MySQL takes them.
+- **A stalled stream loses its connection.** A consumer that waits longer than the server's `net_write_timeout` (60 seconds by default) between two chunks is disconnected.
+- **`insert_id` is the first id of a multi-row insert,** which is what MySQL reports. SQLite reports the last.
+- **Some MySQL data types are not on the builders' list.** `tinyint`, `mediumint`, `longtext`, and `enum` go in as `sql::raw("tinyint")`. For an unsigned integer, keep the base type and call `unsigned()` on the column. See [Tables](/guide/schema/tables#mysql-columns).
+
 ## Migrations and the CLI
 
 - **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
 - **Rust migrations and Rust seeds need your own binary.** The `kiseri` binary cannot load Rust code, so a folder with an `.rs` file hands the command to `[migrations] runner`, a binary of yours that calls `kiseri_cli::run`. See [Seeds](/guide/cli/seeds#rust-seeds).
+- **The CLI checks a MySQL certificate against the bundled roots only.** `require_ssl=true` trusts the certificates of `webpki-roots`, not your system's store, and a URL cannot name a private authority. A server with a certificate of its own needs `verify_ca=false`, which encrypts the link and does not prove who answered. See [MySQL driver](/guide/drivers/official/mysql#tls).
 - **The CLI has no TLS to Postgres.** It connects in plain text, and `sslmode=require` fails. Use an SSH tunnel or a private network. The library's `tls` feature is not affected. See [Known limits](/guide/cli#known-limits) and the [roadmap](/guide/roadmap#not-scheduled-yet).
 - **The runner is untested on Windows.** It has run on macOS and Linux only.
 - **libSQL over TLS is not accepted.** The CLI reaches a libSQL server over `http://` and refuses `libsql://` and `https://` URLs, because it carries no TLS connector yet. Turso files and `http://` servers work. See [Known limits](/guide/cli#known-limits).
-- **`schema:generate` maps SQLite and Postgres only**, and writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).
+- **`schema:generate` maps SQLite and Postgres only.** Every MySQL column becomes `kiseri::Value`. It writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).

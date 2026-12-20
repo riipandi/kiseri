@@ -32,6 +32,8 @@ just test-pg
 
 `just test-libsql` runs the libSQL suite against the `libsql` service of the same file (namespaces are on, so each case gets its own database).
 
+`just test-mysql` runs the MySQL driver suite and the CLI's MySQL tests against the `mysql` service of the same file (MySQL 8.4 on 127.0.0.1:3306, `MYSQL_PORT` changes it). Set `MYSQL_URL` and `MARIADB_URL` from `.env.example` (the second is for the test that the driver refuses a MariaDB server, so the `mariadb` service on 3307 must run too); its user must be allowed to create and drop databases, because each case gets a database of its own (`compose.yaml`'s `kiseri` user is). To run another server version, start it on a free port and point `MYSQL_URL` there; CI runs 8.4 and 9.7.
+
 SQLite and Turso are embedded, so `just test`, `just test-sqlite`, and `just test-turso` need nothing else.
 
 ### The website
@@ -86,7 +88,7 @@ Every driver runs the same behavior suite, so a behavior one driver proves is pr
 
 To add a driver, write `tests/conformance.rs` in its crate, with `kiseri-conformance` as a dev-dependency:
 
-1. Implement `Harness`. `block_on` runs a future on the driver's runtime. `seeded` builds a fresh database, runs the seed for the driver's SQL (`seed::SQLITE` or `seed::POSTGRES`; add one for a new dialect), and returns a `Fixture`. The driver holds one connection or a pool of two, because a case may rely on no more than that. Drop the database again when the case ends: put the schema or temporary file in the fixture's guard.
+1. Implement `Harness`. `block_on` runs a future on the driver's runtime. `seeded` builds a fresh database, runs the seed for the driver's SQL (`seed::SQLITE`, `seed::POSTGRES`, or `seed::MYSQL`; add one for a new dialect), and returns a `Fixture`. The driver holds one connection or a pool of two, because a case may rely on no more than that. Drop the database again when the case ends: put the schema or temporary file in the fixture's guard.
 2. Fill the `Profile`. Each field names one way drivers differ on purpose, such as whether an insert reports the new row's id, whether a failed statement aborts the transaction, or the error codes of a unique violation and a missing table. A case asserts the behavior its field says, so a driver that differs says how there. A difference with no field is not skipped: add a field, or fix the driver.
 3. Call `kiseri_conformance::conformance_tests!(YourHarness)`. It generates one `#[test]` per case, so a failure names the case. Attributes after the type go on every test, as the Postgres suite does with `#[ignore = "needs DATABASE_URL"]`. The cases for `json`, `uuid`, and `jiff` are generated only when the driver crate enables the feature of that name.
 
@@ -100,6 +102,7 @@ just test-turso                                           # Turso, in memory and
 just test-turso-sync                                      # Turso sync, against a pinned local tursodb server
 just test-libsql                                          # libSQL, needs `just compose-up`
 just test-pg                                              # Postgres, needs DATABASE_URL
+just test-mysql                                           # MySQL, needs MYSQL_URL and MARIADB_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
 cargo test -p kiseri-turso --all-features --test conformance --test conformance_file
 cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored

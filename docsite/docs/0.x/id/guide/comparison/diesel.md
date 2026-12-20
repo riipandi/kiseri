@@ -26,9 +26,9 @@ Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proy
 
 | | Kiseri 0.2.0 | Diesel |
 | --- | --- | --- |
-| Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL hanya berjalan di tokio | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, dan `kiseri-libsql` di atas `libsql`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite dan Postgres menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
+| Database | SQLite, Postgres, Turso, dan libSQL sudah jalan, MySQL hadir di v0.3.0, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL dan MySQL hanya berjalan di tokio | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, dan `kiseri-mysql` di atas `mysql_async` (v0.3.0), lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite, Postgres, dan MySQL menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Derive `Queryable`, `Selectable`, dan `QueryableByName` |
 
 ## Migration dan tooling

@@ -15,9 +15,12 @@
 #[macro_use]
 mod common;
 
-use common::{expected, test_sql, test_sql_postgres};
+use common::{
+    expected, refused, test_sql, test_sql_mysql, test_sql_mysql_error, test_sql_postgres, test_sql_without_mysql,
+};
 use kiseri::operation_node::{IdentifierNode, OperationNodeTransformer, RootNode};
 use kiseri::plugin::{CamelCase, DeduplicateJoins, Plugin};
+use kiseri::query_compiler::Clause;
 use kiseri::{Kiseri, QueryId, sql};
 
 // WithSchema
@@ -320,11 +323,13 @@ fn with_schema_keeps_a_schema_the_table_already_has() {
 
 #[test]
 fn with_schema_quotes_the_schema() {
-    test_sql(
-        |db| db.with_schema(r#"a"b"#).select_from("wizard").select_all().compile(),
+    let build = |db: &kiseri::Kiseri| db.with_schema(r#"a"b"#).select_from("wizard").select_all().compile();
+    test_sql_without_mysql(
+        build,
         expected(r#"select * from "a""b"."wizard""#, params![]),
         expected(r#"select * from "a""b"."wizard""#, params![]),
     );
+    test_sql_mysql(build, expected(r#"select * from `a"b`.`wizard`"#, params![]));
 }
 
 #[test]
@@ -439,16 +444,17 @@ fn deduplicate_joins_preserves_the_order_of_joins() {
 
 #[test]
 fn deduplicate_joins_reaches_update_delete_and_nested_selects() {
-    test_sql(
-        |db| {
-            db.with_plugin(DeduplicateJoins::new())
-                .update_table("wizard")
-                .set("first_name", "Harry")
-                .from("house")
-                .inner_join("owl", "owl.wizard_id", "wizard.id")
-                .inner_join("owl", "owl.wizard_id", "wizard.id")
-                .compile()
-        },
+    let build = |db: &Kiseri| {
+        db.with_plugin(DeduplicateJoins::new())
+            .update_table("wizard")
+            .set("first_name", "Harry")
+            .from("house")
+            .inner_join("owl", "owl.wizard_id", "wizard.id")
+            .inner_join("owl", "owl.wizard_id", "wizard.id")
+            .compile()
+    };
+    test_sql_without_mysql(
+        build,
         expected(
             r#"update "wizard" set "first_name" = $1 from "house" inner join "owl" on "owl"."wizard_id" = "wizard"."id""#,
             params!["Harry"],
@@ -458,6 +464,7 @@ fn deduplicate_joins_reaches_update_delete_and_nested_selects() {
             params!["Harry"],
         ),
     );
+    test_sql_mysql_error(build, refused(Clause::UpdateFrom));
     let sql = r#"select * from "wizard" where "id" in (select "id" from "owl" inner join "spell" on "spell"."owl_id" = "owl"."id")"#;
     test_sql(
         |db| {
@@ -683,9 +690,13 @@ fn without_plugins_drops_them_and_leaves_the_original_alone() {
         |db| {
             let camel = db.with_plugin(CamelCase::new());
             let plain = camel.without_plugins();
-            assert_eq!(
-                camel.select_from("spellBook").select_all().compile()?.sql,
-                r#"select * from "spell_book""#
+            assert!(
+                camel
+                    .select_from("spellBook")
+                    .select_all()
+                    .compile()?
+                    .sql
+                    .contains("spell_book")
             );
             plain.select_from("spellBook").select_all().compile()
         },

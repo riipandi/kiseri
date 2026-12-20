@@ -48,7 +48,7 @@ File yang sudah diterapkan lalu diedit juga error, dan `migration:status` menamp
 error: migration error: migration `00000001_create_house_table` was applied with checksum f6fd0bae7dbf28175cc026c0927e4d1e101d6a671f63a4ce6c6ce0a728d93f3b but its file is now bd1d58ab8265d3f41b46afd50d70c0d928303504ff8e126e477adf9cb3ecda0a
 ```
 
-Di Postgres, migrator kedua yang mulai ketika yang lain memegang lock migration akan menunggunya, dan menyerah setelah satu jam dengan `waited 3600s for the migration lock and gave up: another migrator holds it` (`MigrationError::LockTimeout`) sebelum menyentuh database. SQLite punya satu koneksi dan tidak mengambil lock.
+Di Postgres, migrator kedua yang mulai ketika yang lain memegang lock migration akan menunggunya, dan menyerah setelah satu jam dengan `waited 3600s for the migration lock and gave up: another migrator holds it` (`MigrationError::LockTimeout`) sebelum menyentuh database. Di MySQL lock-nya adalah `get_lock`, yang di-poll dengan cara yang sama, dan migration tidak atomik: lihat [Database yang tidak bisa me-rollback DDL](/guide/migrations#databases-that-cannot-roll-back-ddl). SQLite punya satu koneksi dan tidak mengambil lock.
 
 ## migration:rollback {#migrationrollback}
 
@@ -79,7 +79,7 @@ migrated  00000002_create_wizard_table  (0 ms)
 seeded  sort_houses  (0 ms)
 ```
 
-Di Postgres setiap objek di-drop dengan `cascade`; di SQLite perintah ini mematikan `foreign_keys` selama proses drop dan memulihkannya sesudahnya. File migration dan seed dibaca sebelum apa pun di-drop, jadi folder yang rusak gagal dengan database yang utuh. Perintah ini dijaga dengan cara yang sama seperti `migration:reset`. [Batasan yang diketahui](/guide/cli#known-limits) mendaftar apa yang tidak ia drop.
+Di Postgres setiap objek di-drop dengan `cascade`; di MySQL, yang tidak punya `cascade`, ia men-drop view dalam satu statement dan tabel dalam statement lain, sehingga server mengurutkannya menurut foreign key, dan kegagalan di tengah jalan meninggalkan sebagian yang sudah di-drop, karena DDL langsung di-commit; di SQLite perintah ini mematikan `foreign_keys` selama proses drop dan memulihkannya sesudahnya. File migration dan seed dibaca sebelum apa pun di-drop, jadi folder yang rusak gagal dengan database yang utuh. Perintah ini dijaga dengan cara yang sama seperti `migration:reset`. [Batasan yang diketahui](/guide/cli#known-limits) mendaftar apa yang tidak ia drop.
 
 ## migration:status {#migrationstatus}
 

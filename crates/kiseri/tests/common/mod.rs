@@ -3,9 +3,119 @@
 
 #![allow(dead_code)]
 
+use std::sync::Arc;
+
+use kiseri::dialect::{Dialect, DialectAdapter};
+use kiseri::driver::{Driver, NoDriver};
+use kiseri::introspection::DatabaseIntrospector;
+use kiseri::query_compiler::{Clause, DefaultQueryCompiler, QueryCompiler};
 use kiseri::{CompiledQuery, Kiseri, Result, Value};
 use kiseri_postgres::PostgresDialect;
 use kiseri_sqlite::SqliteDialect;
+
+/// The SQL rules of MySQL, for tests that compile without a database: backticks, `?`,
+/// backslash doubling, the two JSON path escapes, and the clauses MySQL cannot run.
+pub(crate) struct MysqlTestCompiler;
+
+impl DefaultQueryCompiler for MysqlTestCompiler {
+    fn get_left_identifier_wrapper(&self) -> &'static str {
+        "`"
+    }
+
+    fn get_right_identifier_wrapper(&self) -> &'static str {
+        "`"
+    }
+
+    fn get_current_parameter_placeholder(&self, _: usize) -> String {
+        "?".to_owned()
+    }
+
+    fn sanitize_string_literal(&self, value: &str) -> String {
+        value.replace('\\', "\\\\").replace('\'', "''")
+    }
+
+    // The member sits between double quotes in a JSON path, and the path in a SQL string literal,
+    // so each character is escaped for the path first and then for the literal.
+    fn sanitize_json_path_member(&self, value: &str) -> String {
+        let mut sanitized = String::with_capacity(value.len());
+        for c in value.chars() {
+            match c {
+                '\\' => sanitized.push_str("\\\\\\\\"),
+                '\'' => sanitized.push_str("''"),
+                '"' => sanitized.push_str("\\\\\""),
+                c => sanitized.push(c),
+            }
+        }
+        sanitized
+    }
+
+    fn get_cast_data_type(&self, data_type: &str) -> String {
+        if data_type == "text" {
+            "char".to_owned()
+        } else {
+            data_type.to_owned()
+        }
+    }
+
+    fn visit_default_values(&self, sql: &mut String) {
+        sql.push_str("() values ()");
+    }
+
+    fn index_using_before_on(&self) -> bool {
+        true
+    }
+
+    fn check_clause(&self, clause: Clause) -> Result<()> {
+        match clause {
+            Clause::InsertReturning
+            | Clause::UpdateReturning
+            | Clause::DeleteReturning
+            | Clause::OnConflict
+            | Clause::OnConstraint
+            | Clause::FullJoin
+            | Clause::FilterWhere
+            | Clause::MaterializedCte
+            | Clause::DistinctOn
+            | Clause::MergeInto
+            | Clause::BetweenSymmetric
+            | Clause::InsertOrAction
+            | Clause::UpdateFrom
+            | Clause::Deferrable
+            | Clause::CreateIndexIfNotExists
+            | Clause::DropIndexIfExists
+            | Clause::PartialIndex
+            | Clause::WithBeforeInsert
+            | Clause::KeyRowLock
+            | Clause::OffsetWithoutLimit => Err(clause.unsupported_by("MySQL")),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// A dialect that compiles for MySQL and runs nothing.
+pub(crate) struct MysqlTestDialect;
+
+impl Dialect for MysqlTestDialect {
+    fn create_query_compiler(&self) -> Arc<dyn QueryCompiler> {
+        Arc::new(MysqlTestCompiler)
+    }
+
+    fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
+        SqliteDialect::compile_only().create_adapter()
+    }
+
+    fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
+        SqliteDialect::compile_only().create_introspector()
+    }
+
+    fn create_driver(&self) -> Arc<dyn Driver> {
+        Arc::new(NoDriver)
+    }
+}
+
+pub(crate) fn mysql_db() -> Kiseri {
+    Kiseri::new(MysqlTestDialect)
+}
 
 /// The SQL and parameters one dialect must produce.
 pub(crate) struct Expected {
@@ -45,10 +155,71 @@ macro_rules! params {
     };
 }
 
-/// Compiles the builder for both dialects and checks each against its expectation.
+/// Compiles the builder for Postgres, SQLite, and MySQL and checks each against its expectation.
+/// Kysely's MySQL expectation is the SQLite one with backticks around the identifiers (both bind
+/// with `?`), so MySQL's is derived from it; a test whose MySQL SQL differs, or that MySQL
+/// refuses, calls [`test_sql_without_mysql`] and has its own expectation in `mysql_compiler.rs`.
 pub(crate) fn test_sql(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, postgres: Expected, sqlite: Expected) {
+    let mysql = Expected {
+        sql: with_backticks(&sqlite.sql),
+        parameters: sqlite.parameters.clone(),
+    };
     test_sql_postgres(&build, postgres);
     test_sql_sqlite(&build, sqlite);
+    test_sql_mysql(&build, mysql);
+}
+
+/// Like [`test_sql`], for a case MySQL cannot run or writes differently.
+pub(crate) fn test_sql_without_mysql(
+    build: impl Fn(&Kiseri) -> Result<CompiledQuery>,
+    postgres: Expected,
+    sqlite: Expected,
+) {
+    test_sql_postgres(&build, postgres);
+    test_sql_sqlite(&build, sqlite);
+}
+
+/// For a case Kysely runs on MySQL.
+pub(crate) fn test_sql_mysql(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, mysql: Expected) {
+    check("mysql", build(&mysql_db()), mysql);
+}
+
+/// For a case only MySQL runs: Postgres and SQLite refuse `clause`.
+pub(crate) fn test_sql_mysql_only(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, clause: Clause, mysql: Expected) {
+    test_sql_postgres_error(&build, refused(clause));
+    test_sql_sqlite_error(&build, refused(clause));
+    test_sql_mysql(&build, mysql);
+}
+
+/// For a case that MySQL refuses.
+pub(crate) fn test_sql_mysql_error(
+    build: impl Fn(&Kiseri) -> Result<CompiledQuery>,
+    expected: impl Fn(&kiseri::Error) -> bool,
+) {
+    match build(&mysql_db()) {
+        Ok(query) => panic!("mysql: expected an error, compiled {:?}", query.sql),
+        Err(actual) => assert!(expected(&actual), "mysql: unexpected error {actual:?}"),
+    }
+}
+
+/// Accepts the error of a database that refuses `clause`.
+pub(crate) fn refused(clause: Clause) -> impl Fn(&kiseri::Error) -> bool {
+    move |error| matches!(error, kiseri::Error::UnsupportedClause { clause: name, .. } if *name == clause.name())
+}
+
+/// `sql` with each `"` outside a string literal turned into a backtick.
+pub(crate) fn with_backticks(sql: &str) -> String {
+    let mut in_literal = false;
+    sql.chars()
+        .map(|c| match c {
+            '\'' => {
+                in_literal = !in_literal;
+                c
+            }
+            '"' if !in_literal => '`',
+            c => c,
+        })
+        .collect()
 }
 
 /// For a case Kysely runs on Postgres only.
@@ -83,11 +254,12 @@ pub(crate) fn test_sql_postgres_error(
     }
 }
 
-/// Both dialects fail with an error that `expected` accepts.
+/// Every dialect fails with an error that `expected` accepts.
 pub(crate) fn test_error(build: impl Fn(&Kiseri) -> Result<CompiledQuery>, expected: impl Fn(&kiseri::Error) -> bool) {
     for (dialect, db) in [
         ("postgres", Kiseri::new(PostgresDialect::compile_only())),
         ("sqlite", Kiseri::new(SqliteDialect::compile_only())),
+        ("mysql", mysql_db()),
     ] {
         match build(&db) {
             Ok(query) => panic!("{dialect}: expected an error, compiled {:?}", query.sql),

@@ -35,4 +35,8 @@ pub struct ColumnDefinitionNode {
     pub nulls_not_distinct: bool,
     /// `if not exists`, for `add column`.
     pub if_not_exists: bool,
+    /// Whether the type is followed by `unsigned`.
+    ///
+    /// Since v0.3.0.
+    pub unsigned: bool,
 }

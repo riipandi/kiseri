@@ -352,3 +352,19 @@ fn a_json_column_is_traversed_by_operators_and_by_path() {
     .unwrap();
     assert_eq!(rows[0].get::<Option<String>>("x").unwrap(), None);
 }
+
+#[test]
+fn update_and_delete_take_no_order_by_or_limit() {
+    // The refusal in the SQLite compiler follows this: the bundled library is built without
+    // `SQLITE_ENABLE_UPDATE_DELETE_LIMIT`.
+    let (driver, _db) = seeded();
+    for statement in [
+        "update wizard set year = 2 order by id limit 1",
+        "update wizard set year = 2 limit 1",
+        "delete from wizard order by id limit 1",
+        "delete from wizard limit 1",
+    ] {
+        let error = block_on(run(&driver, &[statement])).unwrap_err();
+        assert!(error.to_string().contains("syntax error"), "{statement}: {error}");
+    }
+}

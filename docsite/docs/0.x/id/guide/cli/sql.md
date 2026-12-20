@@ -37,7 +37,7 @@ Cara sebuah nilai dicetak:
 | UUID | Dengan tanda hubung | String |
 | JSON, `jsonb` | Ringkas, key diurutkan | Nilai bersarang, bukan string |
 
-Date, UUID, dan JSON berasal dari kolom Postgres. SQLite menyimpannya sebagai teks atau blob biasa dan mengembalikannya begitu. Type kolom Postgres yang tidak punya nilai di `kiseri` gagal dengan pesan driver; meng-cast-nya di query (`::text`) adalah jalan keluarnya.
+Date, UUID, dan JSON berasal dari kolom Postgres, serta date dan JSON dari kolom MySQL. SQLite menyimpannya sebagai teks atau blob biasa dan mengembalikannya begitu. Type kolom Postgres yang tidak punya nilai di `kiseri` gagal dengan pesan driver; meng-cast-nya di query (`::text`) adalah jalan keluarnya.
 
 Statement yang tidak mengembalikan row tercetak berbeda di dua mode. Statement yang dihitung database (`insert`, `update`, `delete`, atau DDL) melaporkan jumlahnya, dan statement lain, seperti `select` yang tidak cocok dengan apa pun, melaporkan tanpa row. Array JSON tetap di stdout supaya skrip selalu bisa mem-parse-nya, dan jumlahnya masuk ke stderr:
 

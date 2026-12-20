@@ -42,6 +42,7 @@ fn definition(name: &str, type_name: &str) -> ColumnDefinitionNode {
         end_modifiers: vec![],
         nulls_not_distinct: false,
         if_not_exists: false,
+        unsigned: false,
     }
 }
 
@@ -75,6 +76,7 @@ fn alter_table(name: &str) -> AlterTableNode {
         add_constraint: None,
         drop_constraint: None,
         rename_constraint: None,
+        add_index: None,
     }
 }
 

@@ -1,11 +1,11 @@
 ---
 title: Insert, update, delete, dan merge
-description: Tulis row dengan insert, update, dan delete, selesaikan konflik dengan on_conflict, dan lakukan merge di Postgres, beserta SQL yang dihasilkan masing-masing.
+description: Tulis row dengan insert, update, dan delete, selesaikan konflik dengan on_conflict, lakukan merge di Postgres, dan pakai method tulis MySQL, beserta SQL yang dihasilkan masing-masing.
 ---
 
 # Insert, update, delete, dan merge
 
-Statement write pada [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, dan `merge_into`. Setiap snippet memakai `compile_only()`, jadi menampilkan SQL tanpa database.
+Statement write pada [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, dan `merge_into`, serta method tulis yang hanya dijalankan MySQL. Setiap snippet memakai `compile_only()`, jadi menampilkan SQL tanpa database.
 
 ## Insert, update, dan delete
 
@@ -131,6 +131,58 @@ println!("{}", replace.sql);
 insert or ignore into "house" ("name") values (?)
 replace into "house" ("id", "name") values (?, ?)
 ```
+
+## Penulisan di MySQL {#mysql-writes}
+
+MySQL tidak punya `returning` maupun `on conflict`, dan punya method tulis sendiri. `ignore` pada insert menulis `insert ignore into`, yang melewati row yang melanggar unique key. Ini terpisah dari `or_ignore`, bentuk SQLite yang ditolak MySQL. `on_duplicate_key_update(column, value)` mengubah row yang sudah ada sebagai ganti insert, dan `on_duplicate_key_update_expr(column, |eb| ..)` menerima ekspresi. Setiap panggilan menambah satu assignment, seperti `set` pada update. `order_by` dan `limit` pada update atau delete menentukan row mana yang berubah, dan `limit` di-bind sebagai parameter. Snippet ini dikompilasi untuk MySQL dengan dialect `compile_only()` dan tidak menjalankan apa pun:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::MysqlDialect;
+
+let db = Kiseri::new(MysqlDialect::compile_only());
+
+let ignore = db
+    .insert_into("house")
+    .ignore()
+    .values([("name", "Hufflepuff".into()), ("founder", "Helga Hufflepuff".into())])
+    .compile()?;
+
+let upsert = db
+    .insert_into("house")
+    .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+    .on_duplicate_key_update("founder", "Godric Gryffindor")
+    .on_duplicate_key_update_expr("updated_at", |eb| eb.fn_().call("now", ()))
+    .compile()?;
+
+let update = db
+    .update_table("wizard")
+    .set("house_id", 1)
+    .and_where("last_name", "=", "Weasley")
+    .order_by("first_name")
+    .limit(2)
+    .compile()?;
+
+let delete = db.delete_from("owl").order_by("id").limit(1).compile()?;
+
+for query in [ignore, upsert, update, delete] {
+    println!("{}", query.sql);
+    println!("{:?}", query.parameters);
+}
+```
+
+```text
+insert ignore into `house` (`name`, `founder`) values (?, ?)
+[Text("Hufflepuff"), Text("Helga Hufflepuff")]
+insert into `house` (`name`, `founder`) values (?, ?) on duplicate key update `founder` = ?, `updated_at` = now()
+[Text("Gryffindor"), Text("Godric Gryffindor"), Text("Godric Gryffindor")]
+update `wizard` set `house_id` = ? where `last_name` = ? order by `first_name` limit ?
+[I64(1), Text("Weasley"), I64(2)]
+delete from `owl` order by `id` limit ?
+[I64(1)]
+```
+
+SQLite dan Postgres menolak `ignore`, `on_duplicate_key_update`, serta `order_by` dan `limit` pada update atau delete dengan `UnsupportedClause`: library SQLite yang disertakan juga menolaknya, dan Postgres memakai `on_conflict`. `returning` ditolak di MySQL karena alasan yang sama, jadi baca `insert_id` dari hasilnya, yaitu id pertama dari insert multi-row. Lihat [driver MySQL](/guide/drivers/official/mysql#limits) untuk daftar lengkap yang ditolak MySQL.
 
 ## Merge into {#merge-into}
 

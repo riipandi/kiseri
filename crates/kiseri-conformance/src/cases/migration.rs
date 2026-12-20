@@ -279,8 +279,13 @@ pub async fn a_failing_migration_leaves_no_row_and_no_ddl(f: &Fixture) {
     assert_eq!(direction, MigrationDirection::Up);
     assert!(matches!(*cause, Error::Database(_)));
     assert_eq!(names(&completed), ["00000001_create_owl_table"]);
-    // The first statement's table was rolled back with the migration; the earlier one stays.
-    assert_eq!(table_names(f).await, ["kiseri_migration", "owl"]);
+    // The first statement's table was rolled back with the migration; the earlier one stays. Without
+    // transactional DDL the table is already committed, and only the row is missing.
+    if f.profile.transactional_ddl {
+        assert_eq!(table_names(f).await, ["kiseri_migration", "owl"]);
+    } else {
+        assert_eq!(table_names(f).await, ["broom", "kiseri_migration", "owl"]);
+    }
     assert_eq!(recorded(f).await, applied(&[("00000001_create_owl_table", 1)]));
 }
 
@@ -311,7 +316,12 @@ pub async fn a_down_that_fails_keeps_the_row_and_the_ddl(f: &Fixture) {
             ..
         }
     ));
-    assert_eq!(table_names(f).await, ["kiseri_migration", "owl"]);
+    // Without transactional DDL the first `drop table` committed before the second failed.
+    if f.profile.transactional_ddl {
+        assert_eq!(table_names(f).await, ["kiseri_migration", "owl"]);
+    } else {
+        assert_eq!(table_names(f).await, ["kiseri_migration"]);
+    }
     assert_eq!(recorded(f).await.len(), 1);
 }
 
@@ -520,7 +530,13 @@ pub async fn rust_migrations_run_up_and_down_on_the_migrators_connection(f: &Fix
 pub async fn a_rust_migration_rolls_back_with_its_transaction_and_runs_outside_one_when_asked(f: &Fixture) {
     let transactional = Migration::rust("00000001_create_broom_table.rs", "fn up() {}", fail_after_create);
     migration_error(Migrator::new(&f.db, [transactional]).migrate_to_latest().await);
-    assert_eq!(table_names(f).await, ["kiseri_migration"]);
+    if f.profile.transactional_ddl {
+        assert_eq!(table_names(f).await, ["kiseri_migration"]);
+    } else {
+        // The `create table` committed as it ran, whatever the migration's transaction.
+        assert_eq!(table_names(f).await, ["broom", "kiseri_migration"]);
+        f.db.schema().drop_table("broom").execute().await.unwrap();
+    }
 
     let plain = Migration::rust("00000001_create_broom_table.rs", "fn up() {}", fail_after_create).transaction(false);
     assert!(!plain.uses_transaction());

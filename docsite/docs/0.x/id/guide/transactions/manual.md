@@ -42,9 +42,9 @@ the transaction is already committed
 
 Setelah `commit`, transaksi tidak menerima query lagi: query mengembalikan `Error::TransactionCommitted`. Setelah `rollback`, atau setelah database mengakhiri transaksi sendiri, query mengembalikan `Error::TransactionAborted`. Kalau database melakukan rollback ketika kamu memintanya commit, `commit` juga mengembalikan `Error::TransactionAborted`. Kegagalan commit lainnya membiarkan transaksi tetap aktif, sehingga kamu masih bisa me-rollback-nya.
 
-## Isolation level dan access mode (Postgres) {#isolation-level-and-access-mode-postgres}
+## Isolation level dan access mode (Postgres dan MySQL) {#isolation-level-and-access-mode-postgres-and-mysql}
 
-`set_isolation_level` menerima `IsolationLevel` (`ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, `Serializable`, atau `Snapshot`), dan `set_access_mode` menerima `AccessMode` (`ReadOnly` atau `ReadWrite`). Di Postgres, keduanya memulai transaksi dengan `start transaction isolation level .. read only`. Postgres tidak punya level `Snapshot` dan menjawab dengan syntax error. SQLite mengabaikan kedua pengaturan dan memulai transaksi biasa.
+`set_isolation_level` menerima `IsolationLevel` (`ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, `Serializable`, atau `Snapshot`), dan `set_access_mode` menerima `AccessMode` (`ReadOnly` atau `ReadWrite`). Di Postgres, keduanya memulai transaksi dengan `start transaction isolation level .. read only`. Di MySQL, driver mengirim `set transaction isolation level .., read only`, lalu `begin`. Keduanya tidak punya level `Snapshot`: Postgres menjawab dengan syntax error, dan driver MySQL menolaknya sebelum mengirim apa pun. SQLite mengabaikan kedua pengaturan dan memulai transaksi biasa.
 
 Snippet ini berjalan di Postgres. Ia membuat tabel `house` lebih dulu, dengan helper `run_statement` yang sama:
 
@@ -80,4 +80,4 @@ trx.rollback().await?;
 database error: ERROR: cannot execute INSERT in a read-only transaction
 ```
 
-Setelah sebuah statement gagal, Postgres menolak setiap perintah di transaksi itu sampai transaksi berakhir (SQLSTATE `25P02`), jadi lakukan rollback lalu mulai lagi. `is_rolled_back()` tetap false sampai kamu melakukannya, karena transaksi masih terbuka di server.
+Setelah sebuah statement gagal, Postgres menolak setiap perintah di transaksi itu sampai transaksi berakhir (SQLSTATE `25P02`), jadi lakukan rollback lalu mulai lagi. `is_rolled_back()` tetap false sampai kamu melakukannya, karena transaksi masih terbuka di server. Di MySQL, write yang sama gagal dengan error 1792 (`Cannot execute statement in a READ ONLY transaction`), dan transaksinya tetap bisa dipakai.

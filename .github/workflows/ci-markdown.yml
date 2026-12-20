@@ -32,19 +32,19 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Lint Markdown and MDX (rumdl check)
-        uses: rvben/rumdl@v0
+        uses: rvben/rumdl@237760b9734bb27a55594226f9a5aa91eeb33d90 # v0.4.2
         with:
           version: '0.3.10'
           command: check
           report-type: annotations
 
       - name: Check Markdown and MDX formatting (rumdl fmt --check)
-        uses: rvben/rumdl@v0
+        uses: rvben/rumdl@237760b9734bb27a55594226f9a5aa91eeb33d90 # v0.4.2
         with:
           version: '0.3.10'
           command: fmt-check

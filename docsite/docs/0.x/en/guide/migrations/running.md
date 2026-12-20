@@ -172,6 +172,7 @@ migration error: migration `00000001_create_house_table` was applied with checks
 Two copies of an application that migrate on start, such as a rolling deploy, must not apply the same migration twice. Every operation holds one connection for its whole run and takes a lock on it first.
 
 - **Postgres** takes an advisory lock. A second migrator polls for it, waiting 100 ms between tries, and gives up after an hour with `MigrationError::LockTimeout`, which says how long it waited. When the first one ends, the second finds nothing left to do. Polling, rather than one blocking call, keeps a waiting migrator from deadlocking the other one when it runs `create index concurrently`.
+- **MySQL** polls `get_lock(name, 0)` every 100 ms and reads the answer, so a waiting migrator never blocks inside the server. The name is `kiseri_migration_` and the database's name, cut to 64 characters, the longest name MySQL takes. It gives up after an hour with `MigrationError::LockTimeout`. The lock belongs to the session and goes with it.
 - **SQLite** has one connection, which the migrator holds for the run.
 - **libSQL** keeps a lease of 60 seconds in a table of the database, which the migrator renews at the start of every migration. A run whose lease another run took over stops with `MigrationError::LockLost`. See [libSQL](/guide/drivers/official/libsql#migrations).
 

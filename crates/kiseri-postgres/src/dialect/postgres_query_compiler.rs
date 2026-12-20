@@ -24,7 +24,16 @@ impl DefaultQueryCompiler for PostgresQueryCompiler {
 
     fn check_clause(&self, clause: Clause) -> Result<()> {
         match clause {
-            Clause::InsertOrAction | Clause::ReplaceInto | Clause::JsonPath => Err(clause.unsupported_by("Postgres")),
+            Clause::InsertOrAction
+            | Clause::ReplaceInto
+            | Clause::JsonPath
+            | Clause::InsertIgnore
+            | Clause::OnDuplicateKeyUpdate
+            | Clause::UpdateOrderByLimit
+            | Clause::DeleteOrderByLimit
+            | Clause::ModifyColumn
+            | Clause::AddIndex
+            | Clause::Unsigned => Err(clause.unsupported_by("Postgres")),
             _ => Ok(()),
         }
     }

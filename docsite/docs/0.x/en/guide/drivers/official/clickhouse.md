@@ -5,7 +5,7 @@ description: "The planned ClickHouse support in Kiseri: what it will be, and whe
 
 # ClickHouse (planned)
 
-:::warning Planned for v0.6.0
+:::warning Planned for v0.8.0
 No crate or API exists yet, so nothing here can be used.
 :::
 

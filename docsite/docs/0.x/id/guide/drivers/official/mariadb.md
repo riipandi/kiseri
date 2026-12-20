@@ -5,10 +5,10 @@ description: "Dukungan MariaDB yang direncanakan di Kiseri: akan seperti apa, da
 
 # MariaDB (direncanakan)
 
-:::warning Direncanakan untuk v0.3.0
+:::warning Direncanakan untuk v0.4.0
 Belum ada API di crate-nya, jadi tidak ada yang bisa dipakai di sini.
 :::
 
-Dukungan MariaDB, kemungkinan memakai dialect dan driver MySQL selama keduanya sejalan. Riset dulu: di mana MariaDB berbeda dari MySQL, dan apakah connector Rust milik MariaDB lebih cocok jadi dasarnya.
+Dukungan MariaDB di crate `kiseri-mysql`, di samping MySQL: satu driver, dengan dialect sendiri untuk bagian yang berbeda dari MySQL, seperti `returning` pada insert dan delete. Sampai saat itu [driver MySQL](/guide/drivers/official/mysql) menolak server MariaDB saat terhubung, begitu juga URL `mariadb://`, dengan pesan yang menyebut v0.4.0.
 
-[Roadmap](/guide/roadmap#database-support) mencantumkan target rilis tiap database. Target bisa bergeser setelah hasil riset masuk.
+[Roadmap](/guide/roadmap#database-support) mencantumkan target rilis tiap database. Target masih bisa bergeser.

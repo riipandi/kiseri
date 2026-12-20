@@ -123,7 +123,8 @@ pub struct QueryResult {
     pub rows: Vec<Row>,
     /// The rows an `insert`, `update`, or `delete` changed; `None` when the driver cannot say.
     pub num_affected_rows: Option<u64>,
-    /// The row id of the last inserted row, for databases that report one (SQLite's `rowid`).
+    /// The row id of an inserted row, for databases that report one: SQLite's `rowid` of the last row,
+    /// MySQL's auto-increment value of the first row of the statement.
     pub insert_id: Option<i64>,
 }
 

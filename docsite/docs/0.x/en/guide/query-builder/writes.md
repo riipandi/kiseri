@@ -1,11 +1,11 @@
 ---
 title: Insert, update, delete, and merge
-description: Write rows with insert, update, and delete, resolve conflicts with on_conflict, and merge on Postgres, with the SQL each one compiles to.
+description: Write rows with insert, update, and delete, resolve conflicts with on_conflict, merge on Postgres, and use the MySQL write methods, with the SQL each one compiles to.
 ---
 
 # Insert, update, delete, and merge
 
-The write statements of the [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, and `merge_into`. Each snippet uses `compile_only()`, so it shows the SQL without a database.
+The write statements of the [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, and `merge_into`, and the write methods that only MySQL runs. Each snippet uses `compile_only()`, so it shows the SQL without a database.
 
 ## Insert, update, and delete
 
@@ -131,6 +131,58 @@ println!("{}", replace.sql);
 insert or ignore into "house" ("name") values (?)
 replace into "house" ("id", "name") values (?, ?)
 ```
+
+## MySQL writes {#mysql-writes}
+
+MySQL has no `returning` and no `on conflict`, and it has write methods of its own. `ignore` on an insert writes `insert ignore into`, which skips a row that breaks a unique key. It is separate from `or_ignore`, which is the SQLite form and which MySQL refuses. `on_duplicate_key_update(column, value)` updates the row that exists in place of the insert, and `on_duplicate_key_update_expr(column, |eb| ..)` takes an expression. Each call adds one assignment, as `set` does on an update. `order_by` and `limit` on an update or a delete pick which rows change, and `limit` is bound as a parameter. This snippet compiles for MySQL with a `compile_only()` dialect and runs nothing:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::MysqlDialect;
+
+let db = Kiseri::new(MysqlDialect::compile_only());
+
+let ignore = db
+    .insert_into("house")
+    .ignore()
+    .values([("name", "Hufflepuff".into()), ("founder", "Helga Hufflepuff".into())])
+    .compile()?;
+
+let upsert = db
+    .insert_into("house")
+    .values([("name", "Gryffindor".into()), ("founder", "Godric Gryffindor".into())])
+    .on_duplicate_key_update("founder", "Godric Gryffindor")
+    .on_duplicate_key_update_expr("updated_at", |eb| eb.fn_().call("now", ()))
+    .compile()?;
+
+let update = db
+    .update_table("wizard")
+    .set("house_id", 1)
+    .and_where("last_name", "=", "Weasley")
+    .order_by("first_name")
+    .limit(2)
+    .compile()?;
+
+let delete = db.delete_from("owl").order_by("id").limit(1).compile()?;
+
+for query in [ignore, upsert, update, delete] {
+    println!("{}", query.sql);
+    println!("{:?}", query.parameters);
+}
+```
+
+```text
+insert ignore into `house` (`name`, `founder`) values (?, ?)
+[Text("Hufflepuff"), Text("Helga Hufflepuff")]
+insert into `house` (`name`, `founder`) values (?, ?) on duplicate key update `founder` = ?, `updated_at` = now()
+[Text("Gryffindor"), Text("Godric Gryffindor"), Text("Godric Gryffindor")]
+update `wizard` set `house_id` = ? where `last_name` = ? order by `first_name` limit ?
+[I64(1), Text("Weasley"), I64(2)]
+delete from `owl` order by `id` limit ?
+[I64(1)]
+```
+
+SQLite and Postgres refuse `ignore`, `on_duplicate_key_update`, and `order_by` and `limit` on an update or a delete with `UnsupportedClause`: SQLite's bundled library rejects them too, and Postgres uses `on_conflict` instead. `returning` is refused on MySQL for the same reason, so read `insert_id` of the result, which is the first id of a multi-row insert. See the [MySQL driver](/guide/drivers/official/mysql#limits) for the full list of what MySQL refuses.
 
 ## Merge into
 
