@@ -525,10 +525,13 @@ impl Stream for Chunks {
 }
 
 /// The rows of a streamed query, one at a time, converted by `convert`. An error ends the stream.
+/// After a row that `convert` rejects, the next poll discards what is left of the result, so the
+/// query finishes and gives its connection back before the stream yields `None`.
 pub(crate) struct RowStream<T> {
     chunks: Chunks,
     buffer: VecDeque<Row>,
     convert: fn(Row) -> Result<T>,
+    draining: bool,
     ended: bool,
 }
 
@@ -538,6 +541,7 @@ impl<T> RowStream<T> {
             chunks,
             buffer: VecDeque::new(),
             convert,
+            draining: false,
             ended: false,
         }
     }
@@ -552,7 +556,7 @@ impl<T> Stream for RowStream<T> {
             if let Some(row) = this.buffer.pop_front() {
                 let item = (this.convert)(row);
                 if item.is_err() {
-                    this.ended = true;
+                    this.draining = true;
                     this.buffer.clear();
                 }
                 return Poll::Ready(Some(item));
@@ -561,10 +565,19 @@ impl<T> Stream for RowStream<T> {
                 return Poll::Ready(None);
             }
             match Pin::new(&mut this.chunks).poll_next(cx) {
-                Poll::Ready(Some(Ok(chunk))) => this.buffer.extend(chunk.rows),
+                Poll::Ready(Some(Ok(chunk))) => {
+                    if !this.draining {
+                        this.buffer.extend(chunk.rows);
+                    }
+                }
                 // Not marked ended: polled again, the body finishes and releases the connection,
-                // and that poll yields `None`.
-                Poll::Ready(Some(Err(error))) => return Poll::Ready(Some(Err(error))),
+                // and that poll yields `None`. While draining, the consumer already has an
+                // error, so this one is dropped.
+                Poll::Ready(Some(Err(error))) => {
+                    if !this.draining {
+                        return Poll::Ready(Some(Err(error)));
+                    }
+                }
                 Poll::Ready(None) => this.ended = true,
                 Poll::Pending => return Poll::Pending,
             }

@@ -67,6 +67,43 @@ pub async fn stream_as_decodes_into_a_struct(f: &Fixture) {
     assert_eq!(names, ["Patronus Charm", "Disarming Charm", "Killing Curse"]);
 }
 
+/// Decoding a text column as an integer fails on the first row.
+#[derive(Debug, FromRow)]
+#[allow(dead_code)]
+struct SpellNumber {
+    name: i64,
+}
+
+pub async fn a_decode_error_ends_the_stream_and_frees_its_connection(f: &Fixture) {
+    fill_spells(&f.db, 20).await;
+    let mut stream = pin!(f.db.select_from("spell").select(["name"]).stream_as::<SpellNumber>(2));
+    let first = poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
+    assert!(matches!(first, Some(Err(Error::Decode { .. }))));
+    // The stream is still alive: the rest of the result is read and dropped, and the
+    // connection is back before the stream is.
+    assert!(poll_fn(|cx| stream.as_mut().poll_next(cx)).await.is_none());
+    assert_eq!(count(&f.db, "spell").await, 23);
+}
+
+pub async fn a_decode_error_leaves_the_transaction_usable(f: &Fixture) {
+    fill_spells(&f.db, 20).await;
+    let trx = f.db.start_transaction().execute().await.unwrap();
+    let mut stream = pin!(trx.select_from("spell").select(["name"]).stream_as::<SpellNumber>(2));
+    let first = poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
+    assert!(matches!(first, Some(Err(Error::Decode { .. }))));
+    assert!(poll_fn(|cx| stream.as_mut().poll_next(cx)).await.is_none());
+    // Waits for the stream's connection, so it hangs if the stream still holds it.
+    let removed = trx
+        .delete_from("spell")
+        .and_where("name", "like", "Charm %")
+        .execute_result()
+        .await
+        .unwrap();
+    assert_eq!(removed.num_deleted_rows, 20);
+    trx.commit().await.unwrap();
+    assert_eq!(count(&f.db, "spell").await, 3);
+}
+
 pub async fn ten_thousand_rows_arrive_in_bounded_chunks(f: &Fixture) {
     fill_spells(&f.db, 10_000).await;
     let query =

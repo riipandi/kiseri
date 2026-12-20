@@ -38,7 +38,7 @@ Pakai `trx` untuk apa pun yang menjadi bagian dari transaksi.
 
 ## Stream menahan koneksi {#streams-hold-the-connection}
 
-[Stream](/guide/running-queries/streams) menahan koneksi transaksi sampai selesai atau di-drop, dan query lain dalam transaksi menunggunya. Selesaikan atau drop stream sebelum menjalankan query berikutnya. Stream yang berakhir karena error database melepas koneksi saat kamu membacanya sampai `None`. Row yang tidak bisa didekode `stream_as` mengakhiri stream selagi query masih berjalan, jadi drop stream itu sebelum query berikutnya; drop-nya membatalkan query dan membatalkan transaksi. `commit` dan `rollback` juga menunggu query yang sedang berjalan, jadi meng-await `commit` selagi masih memegang stream akan menunggu selamanya.
+[Stream](/guide/running-queries/streams) menahan koneksi transaksi sampai selesai atau di-drop, dan query lain dalam transaksi menunggunya. Selesaikan atau drop stream sebelum menjalankan query berikutnya. Stream yang berakhir karena error database melepas koneksi saat kamu membacanya sampai `None`. Begitu juga stream yang berhenti pada row yang tidak bisa didekode `stream_as`: poll itu lebih dulu membaca sisa hasil lalu membuangnya. Men-drop salah satu stream tepat setelah error-nya, tanpa poll terakhir itu, membatalkan query dan membatalkan transaksi. `commit` dan `rollback` juga menunggu query yang sedang berjalan, jadi meng-await `commit` selagi masih memegang stream akan menunggu selamanya.
 
 ```rust
 use futures_util::StreamExt;

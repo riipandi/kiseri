@@ -656,6 +656,34 @@ fn stream_as_decodes_each_row_and_a_decode_error_ends_the_stream() {
 }
 
 #[test]
+fn a_decode_error_drains_the_rest_of_the_result_and_releases_the_connection() {
+    let (db, events) = fixture();
+    // Two rows remain in the driver's stream after the first chunk.
+    let mut stream = Box::pin(db.select_from("wizard").select_all().stream_as::<Name>(2));
+    let first = block_on(poll_fn(|cx| stream.as_mut().poll_next(cx)));
+    assert!(matches!(first, Some(Err(Error::Decode { .. }))));
+    assert_eq!(events.take(), ["acquire", r#"stream select * from "wizard" 2"#]);
+    // The stream is still alive: the next poll finishes the query and gives the connection back.
+    assert!(block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).is_none());
+    assert_eq!(events.take(), ["release", "drop"]);
+}
+
+#[test]
+fn a_decode_error_leaves_the_transaction_usable() {
+    let (db, events) = fixture();
+    let trx = block_on(db.start_transaction().execute()).unwrap();
+    let mut stream = Box::pin(trx.select_from("wizard").select_all().stream_as::<Name>(2));
+    let first = block_on(poll_fn(|cx| stream.as_mut().poll_next(cx)));
+    assert!(matches!(first, Some(Err(Error::Decode { .. }))));
+    assert!(block_on(poll_fn(|cx| stream.as_mut().poll_next(cx))).is_none());
+    block_on(trx.delete_from("spell").execute()).unwrap();
+    block_on(trx.commit()).unwrap();
+    let events = events.take();
+    assert!(events.iter().any(|event| event == "commit"));
+    assert!(!events.iter().any(|event| event.starts_with("abort")));
+}
+
+#[test]
 fn a_query_that_does_not_compile_yields_its_error_once() {
     let (db, events) = fixture();
     let items = collect(Box::pin(db.select_from("wizard").stream(10)));

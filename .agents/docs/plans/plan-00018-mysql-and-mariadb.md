@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T16:56:00+07:00
+updated: 2026-12-20T18:17:25+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -71,12 +71,12 @@ phases:
       note: test matrix green on b4912ff's tree (cargo audit flags RUSTSEC-2026-0258, ignored in deny.toml since v0.2.0); released as v0.3.0 from release/v0.3.0
     - id: 14
       title: Release the connection after a stream_as decode error (RI-11)
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: after a decode error `RowStream` marks itself draining, and its next poll reads and discards the remaining chunks (an error among them is dropped) until the body finishes, so the lease is released and the stream yields None, as a database error does since 514aaae. No public item, no SQL change. Two core tests (the connection is released and the transaction commits) and two conformance cases on every driver. Ran: just verify, test-sqlite, test-turso, test-libsql, test-pg, test-mysql (MariaDB container up for the refusal test). Rustdoc of stream, the transaction doc, streams.md and dropped.md in both languages, and the release notes updated."
     - id: 15
       title: Docs, validation, and release of v0.3.1
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: the stream docs (rustdoc of stream, the transaction doc, streams.md and dropped.md in both languages) and the Unreleased entry landed with phase 14 in 4f68c2b; this commit records RI-11 as landed in roadmap-00003 and handover-00017. Docs gates green. The v0.3.1 release (release/v0.3.1, the tag, the release workflow) follows under the owner's ship request."
     - id: 16
       title: MariadbDialect and flavor detection
       status: pending

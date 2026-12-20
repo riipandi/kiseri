@@ -12,6 +12,10 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+**Streams**
+
+- Fix a `stream_as` stream that stopped on a row it could not decode: it kept its connection until it was dropped, and the drop cancelled the query and aborted an enclosing transaction. The next poll after the decode error now reads and discards the rest of the result, gives the connection back, and returns `None`, as a database error does. ([#74](https://github.com/riipandi/kiseri/pull/74))
+
 ## v0.3.0
 
 _Dec 20, 2026_
