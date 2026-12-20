@@ -1,6 +1,6 @@
 # kiseri-macros
 
-Procedural macros for [Kiseri](https://crates.io/crates/kiseri).
+The macros behind [Kiseri](https://crates.io/crates/kiseri): turn rows into your own structs, get typed table handles, and embed migrations and seeds in your binary. You use them through the `kiseri` crate, not on their own.
 
 > **Status:** v0.2.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, Turso, and libSQL databases, but it has not been proven in production yet.
 
@@ -12,17 +12,37 @@ Do not depend on this crate directly. Turn on the `macros` feature of `kiseri` a
 cargo add kiseri --features macros
 ```
 
-## What it holds
+## Quick usage
 
-- `#[derive(FromRow)]` decodes a query row into a struct with named fields. It reads each field from the column of the same name, and `#[kiseri(...)]` attributes change that: `rename_all` on the struct, and `rename`, `default`, `flatten`, `try_from`, and `json` on a field.
-- `#[derive(Table)]` gives a struct typed table and column handles (`Wizard::TABLE`, `Wizard::FIRST_NAME`) that the builders take in place of a name, and implements `FromRow` too, so do not derive both. `#[kiseri(table = "..", schema = "..")]` on the struct sets the table. The field attributes are those of `FromRow` plus `generated`, `db_default`, and `updatable`. For a struct named `Wizard` it also writes `NewWizard`, a row to insert, and `WizardPatch`, the columns of an update to change.
-- `migrations!("migrations")` embeds a folder of SQL and Rust migrations into your binary at compile time. Add `println!("cargo:rerun-if-changed=migrations");` to your `build.rs`, so a migration file you add is noticed.
-- `seeds!("seeds")` does the same for seeds, in file name order, for `kiseri_cli::run(migrations, seeds)`. Add `println!("cargo:rerun-if-changed=seeds");` to your `build.rs` too.
+```rust
+use kiseri::FromRow;
 
-## Documentation
+#[derive(Debug, FromRow)]
+struct Wizard {
+    first_name: String,
+    last_name: String,
+    wand: Option<String>,
+}
 
-- [Typed queries](https://riipandi.github.io/kiseri/guide/typed-queries) and [Rust migrations](https://riipandi.github.io/kiseri/guide/migrations/rust) in the guide.
-- [API reference](https://docs.rs/kiseri-macros).
+let wizards = db
+    .select_from("wizard")
+    .select(["first_name", "last_name", "wand"])
+    .order_by("first_name")
+    .execute_as::<Wizard>()
+    .await?;
+```
+
+## What you can do
+
+- Decode a row into your own struct by adding a derive. Each field reads the column of the same name, and attributes rename or convert a column. See [running queries into structs](https://riipandi.github.io/kiseri/guide/running-queries/from-row).
+- Get typed table and column handles that the builders take in place of names, so a filter with the wrong kind of value does not compile. See [typed queries](https://riipandi.github.io/kiseri/guide/typed-queries).
+- Embed a folder of SQL and Rust migrations, and your seeds, into your binary. Add a line to your build script so new files are noticed. See [Rust migrations](https://riipandi.github.io/kiseri/guide/migrations/rust).
+
+## Learn more
+
+- The [Kiseri docs](https://riipandi.github.io/kiseri/), starting with [typed queries](https://riipandi.github.io/kiseri/guide/typed-queries).
+- [API reference](https://docs.rs/kiseri-macros) on docs.rs.
+- [Examples](https://riipandi.github.io/kiseri/guide/examples): the `sqlite-from-row`, `sqlite-typed-queries`, and embedded migrations examples use these macros.
 
 ## License
 

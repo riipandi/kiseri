@@ -1,6 +1,6 @@
 # kiseri-cli
 
-The `kiseri` command for [Kiseri](https://crates.io/crates/kiseri): migrations, seeds, and one-off queries.
+The `kiseri` command for [Kiseri](https://crates.io/crates/kiseri): run migrations and seeds, create or drop a database, and try a query from your terminal.
 
 > **Status:** v0.2.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, Turso, and libSQL databases, but it has not been proven in production yet.
 
@@ -16,36 +16,28 @@ Every channel installs the same binary, `kiseri`.
 
 ## Commands
 
-Commands are grouped as `<group>:<verb>`. Every command takes `-c, --config <FILE>`, `-D, --dir <DIR>`, `--env-file <FILE>`, and `--database-url <URL>`.
+Commands are grouped as `<group>:<verb>`.
 
-| Command | What it does |
-| --- | --- |
-| `kiseri init` | Write `kiseri.toml` and an empty `migrations/` folder |
-| `kiseri completions <shell>` | Print a shell completion script |
-| `kiseri migration:create <name>` | Write a migration file (`--timestamp`, `--rust`) |
-| `kiseri migration:run` | Apply every pending migration (`--seed`, `--allow-unordered`, `--ignore-checksum`) |
-| `kiseri migration:rollback` | Roll back the last batch, `--step N`, or `--to <name>` |
-| `kiseri migration:reset` | Roll back every migration |
-| `kiseri migration:fresh` | Drop every table and view, then run every migration (`--seed`) |
-| `kiseri migration:status` | List every migration with its state |
-| `kiseri migration:fix` | Renumber timestamp migrations into the sequence |
-| `kiseri seed:create <name>`, `kiseri seed:run` | Write SQL or Rust (`--rust`) seeds and run them (`--only <name>`) |
-| `kiseri schema:generate` | Write a `#[derive(Table)]` struct for every table and view to `[schema] output` (`--output <file>`, or `--stdout`) |
-| `kiseri database:create`, `database:drop`, `database:reset` | Create, drop, or rebuild the database |
-| `kiseri sql "<query>"` | Run one statement; `--json` prints the rows as an array of objects |
+- `kiseri init` sets up a project with a config file and a migrations folder.
+- `kiseri migration:create`, `migration:run`, `migration:rollback`, and `migration:status` write, apply, undo, and list migrations. `migration:reset`, `migration:fresh`, and `migration:fix` start over or tidy the sequence.
+- `kiseri seed:create` and `seed:run` write and run seed data.
+- `kiseri schema:generate` writes a typed struct for every table and view.
+- `kiseri database:create`, `database:drop`, and `database:reset` manage the database itself.
+- `kiseri sql "<query>"` runs one statement, and can print the rows as JSON.
+- `kiseri completions <shell>` prints a shell completion script.
 
-The database comes from `--database-url`, `database_url` in `kiseri.toml`, or `DATABASE_URL` in the environment or a `.env` file, in that order. `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` ask you to type the database name before they touch a remote Postgres server; `--force` skips the question. A folder with Rust migrations goes to your own binary, set in `[migrations] runner`, which calls `kiseri_cli::run`.
+## What to know
 
-Every command works on SQLite and Postgres, and with the `turso` and `libsql` features on Turso files and libSQL servers over `http://` (`libsql://` and `https://` are refused until the CLI carries a TLS connector). The CLI connects to Postgres in plain text, so use it against a local server, through an SSH tunnel, or inside a private network; a URL with `sslmode=require` fails.
+- The database address comes from a flag, the config file, or the environment, in that order. It works on SQLite and Postgres, and with features on Turso files and libSQL servers over plain HTTP.
+- Commands that destroy data ask you to confirm before they touch a remote Postgres server.
+- The command connects to Postgres in plain text, so use it on a local server, through an SSH tunnel, or inside a private network.
+- Rust migrations run through your own small binary, which can also take these commands as a library.
 
-## As a library
+## Learn more
 
-The crate is a library too: its clap types and `execute` let your own CLI take these commands, and `kiseri_cli::run` is the entry point of a Rust migration runner.
-
-## Documentation
-
-- [CLI guide](https://riipandi.github.io/kiseri/guide/cli): every flag, the `kiseri.toml` keys, and the limits.
-- [API reference](https://docs.rs/kiseri-cli).
+- The [CLI guide](https://riipandi.github.io/kiseri/guide/cli) lists every flag and config key, and the [Kiseri docs](https://riipandi.github.io/kiseri/) cover the rest.
+- [API reference](https://docs.rs/kiseri-cli) on docs.rs.
+- [Examples](https://riipandi.github.io/kiseri/guide/examples): `cli-migrate-runner` shows a runner binary for Rust migrations and seeds.
 
 ## License
 
