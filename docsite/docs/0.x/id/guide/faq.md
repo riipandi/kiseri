@@ -26,7 +26,7 @@ Type ini ada di balik feature `jiff`, yang mati secara default. `chrono` dan `ti
 | Database | Minimum | Diuji |
 | --- | --- | --- |
 | PostgreSQL | 17 | 17, 18, dan 19 |
-| MySQL | 8.4 | 8.4 dan 9.7 (mulai v0.3.0) |
+| MySQL | 8.4 | 8.4 dan 9.7 |
 | SQLite | Tidak ada: driver membawa SQLite 3.55.0 | 3.55.0 |
 
 `rusqlite` membangun SQLite ke dalam binary-mu, jadi SQLite di sistem tidak berpengaruh. [Batasan](/guide/limitations#supported-database-versions) memuat detail untuk tiap database.
@@ -49,11 +49,11 @@ SQLite tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor 
 
 ## Kapan MariaDB dan database lain tersedia? {#when-do-mariadb-and-other-databases-arrive}
 
-Turso dan libSQL sudah hadir di v0.2.0, dan MySQL hadir di v0.3.0. MariaDB direncanakan untuk v0.4.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+Turso dan libSQL sudah hadir di v0.2.0, dan MySQL di v0.3.0. MariaDB direncanakan untuk v0.4.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 
 ## Apakah Kiseri sudah dirilis? {#is-kiseri-released}
 
-Sudah. v0.2.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, Turso, dan libSQL sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
+Sudah. v0.3.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, Turso, dan libSQL sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
 
 ## Bolehkah memakai Kiseri di proyek komersial atau closed-source? {#can-i-use-kiseri-in-a-commercial-or-closed-source-project}
 

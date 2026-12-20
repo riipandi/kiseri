@@ -7,7 +7,7 @@ description: Perbandingan Kiseri dengan string SQL tulis tangan di atas rusqlite
 
 Alternatif paling sederhana dari query builder adalah tanpa builder: kamu menulis string SQL dan menjalankannya di driver database, `rusqlite` untuk SQLite atau `tokio-postgres` untuk Postgres. Driver SQLite dan Postgres milik Kiseri berjalan di atas dua crate yang sama, jadi halaman ini membandingkan lapisan yang ditambahkan Kiseri di atasnya. [Ikhtisar](/guide/comparison/) membahas pilihan lainnya.
 
-Sisi Kiseri menggambarkan v0.2.0. Dicek terhadap `rusqlite` 0.44.0 dan `tokio-postgres` 0.7.19, versi yang ada di lockfile Kiseri, pada 2026-12-14 (lihat [Sumber](#sources)). Setiap snippet di halaman ini sudah dikompilasi dan dijalankan terhadap database SQLite in-memory dan server Postgres 18, dan snippet Kiseri dijalankan lagi terhadap v0.2.0 pada 2026-12-18. Apa pun tentang kedua crate itu yang tidak dikonfirmasi oleh dokumentasi atau source-nya dibuang.
+Sisi Kiseri menggambarkan v0.3.0. Dicek terhadap `rusqlite` 0.44.0 dan `tokio-postgres` 0.7.19, versi yang ada di lockfile Kiseri, pada 2026-12-14 (lihat [Sumber](#sources)). Setiap snippet di halaman ini sudah dikompilasi dan dijalankan terhadap database SQLite in-memory dan server Postgres 18, dan snippet Kiseri dijalankan lagi terhadap v0.2.0 pada 2026-12-18. Apa pun tentang kedua crate itu yang tidak dikonfirmasi oleh dokumentasi atau source-nya dibuang.
 
 ## Satu query, ditulis dua cara
 
@@ -224,7 +224,7 @@ Dengan memilih Kiseri daripada SQL tulis tangan, kamu melepas:
 
 - Teks SQL di depan matamu. Query adalah method chain, dan kamu membaca SQL-nya dengan `compile()`.
 - Jalur paling langsung ke driver. Fitur `rusqlite` atau `tokio-postgres` yang tidak diekspos Kiseri tidak terjangkau lewatnya.
-- API yang stabil. Kiseri ada di v0.2.0, dan rilis di bawah 1.0 bisa mengubah nama dan signature. `rusqlite` dan `tokio-postgres` sudah dipublikasikan lebih lama.
+- API yang stabil. Kiseri ada di v0.3.0, dan rilis di bawah 1.0 bisa mengubah nama dan signature. `rusqlite` dan `tokio-postgres` sudah dipublikasikan lebih lama.
 
 Yang kamu dapat:
 

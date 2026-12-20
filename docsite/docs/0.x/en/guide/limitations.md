@@ -21,13 +21,13 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | SQLite | None set. The driver bundles 3.55.0 | 3.55.0, the bundled build | `rusqlite` builds SQLite into your binary, so the system library does not matter. A few clauses need a newer SQLite if you compile with another driver. See [SQLite versions](/guide/drivers/official/sqlite#supported-versions) |
 | Turso | None set | `turso` 0.9.0-pre.10, an exact pin | See [Turso](/guide/drivers/official/turso#supported-versions) |
 | libSQL | None set | `libsql` 0.10.0, an exact pin, tested against `libsql-server` | See [libSQL](/guide/drivers/official/libsql#supported-versions) |
-| MySQL | 8.4 | 8.4 and 9.7; ships in v0.3.0 | MySQL 8.0 reached end of life on 30 April 2026. A MariaDB server is refused until v0.4.0. See [MySQL](/guide/drivers/official/mysql#supported-versions) |
+| MySQL | 8.4 | 8.4 and 9.7 | MySQL 8.0 reached end of life on 30 April 2026. A MariaDB server is refused until v0.4.0. See [MySQL](/guide/drivers/official/mysql#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, libSQL, and MySQL only.** The MySQL driver crate ships in v0.3.0, and MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **SQLite, PostgreSQL, Turso, libSQL, and MySQL only.** MariaDB, DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).

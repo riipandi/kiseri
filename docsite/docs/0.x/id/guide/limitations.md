@@ -21,13 +21,13 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | SQLite | Tidak ditetapkan. Driver membundel 3.55.0 | 3.55.0, build bawaan | `rusqlite` membangun SQLite ke dalam binary-mu, jadi library sistem tidak berpengaruh. Beberapa clause butuh SQLite yang lebih baru kalau kamu mengompilasi dengan driver lain. Lihat [versi SQLite](/guide/drivers/official/sqlite#supported-versions) |
 | Turso | Tidak ditetapkan | `turso` 0.9.0-pre.10, versi yang dipatok persis | Lihat [Turso](/guide/drivers/official/turso#supported-versions) |
 | libSQL | Tidak ditetapkan | `libsql` 0.10.0, pin persis, diuji terhadap `libsql-server` | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
-| MySQL | 8.4 | 8.4 dan 9.7; hadir di v0.3.0 | MySQL 8.0 mencapai end of life pada 30 April 2026. Server MariaDB ditolak sampai v0.4.0. Lihat [MySQL](/guide/drivers/official/mysql#supported-versions) |
+| MySQL | 8.4 | 8.4 dan 9.7 | MySQL 8.0 mencapai end of life pada 30 April 2026. Server MariaDB ditolak sampai v0.4.0. Lihat [MySQL](/guide/drivers/official/mysql#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, libSQL, dan MySQL.** Crate driver MySQL hadir di v0.3.0, sedangkan MariaDB, DuckDB, MSSQL, ClickHouse, dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Hanya SQLite, PostgreSQL, Turso, libSQL, dan MySQL.** MariaDB, DuckDB, MSSQL, ClickHouse, dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).

@@ -5,7 +5,7 @@ export const copy = {
     lines: ['Write queries in Rust.', 'See the SQL they run.'],
     tagline: 'A query builder for SQLite, Postgres, Turso, libSQL, and MySQL, with no ORM and no hidden queries.',
     getStarted: 'Get started',
-    release: 'v0.2.0',
+    release: 'v0.3.0',
     releaseTitle: 'The latest release, on crates.io.',
     factsLabel: 'Facts',
   },
@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Database-agnostic',
-        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite, Postgres, Turso, and libSQL run today, and MySQL ships in v0.3.0.',
+        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite, Postgres, MySQL, Turso, and libSQL all run.',
         links: [{ text: 'One query, two dialects', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {
@@ -81,16 +81,16 @@ export const copy = {
     ],
   },
   try: {
-    title: 'What v0.2.0 has',
-    lead: 'Everything marked Works is in v0.2.0, on crates.io.',
+    title: 'What v0.3.0 has',
+    lead: 'Everything marked Works is in v0.3.0, on crates.io.',
     status: [
-      { tag: 'Works', live: true, text: 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite, Postgres, Turso, and libSQL compilers', href: '/guide/query-builder' },
+      { tag: 'Works', live: true, text: 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite, Postgres, MySQL, Turso, and libSQL compilers', href: '/guide/query-builder' },
       { tag: 'Works', live: true, text: 'Plugins: schema, camelCase, JSON parsing, and duplicate joins, or your own', href: '/guide/plugins' },
       { tag: 'Works', live: true, text: 'Drivers: transactions, streams, cancellation, FromRow', href: '/guide/running-queries' },
       { tag: 'Works', live: true, text: 'Schema builders and migrations', href: '/guide/migrations' },
       { tag: 'Works', live: true, text: 'Typed queries: table handles, insert and update structs, and schema:generate', href: '/guide/typed-queries' },
       { tag: 'Works', live: true, text: 'The kiseri command', href: '/guide/cli' },
-      { tag: 'Works', live: true, text: 'Turso and libSQL drivers', href: '/guide/drivers/official' },
+      { tag: 'Works', live: true, text: 'Turso, libSQL, and MySQL drivers', href: '/guide/drivers/official' },
       { tag: 'Limits', live: false, text: 'What Kiseri does not do yet, and the trade-offs it makes on purpose', href: '/guide/limitations' },
     ],
     stepsTitle: 'Run an example in a minute',
@@ -119,7 +119,7 @@ export const copy = {
   },
   // The plain-text version of the page, for llms.txt.
   markdown: {
-    release: 'Kiseri v0.2.0 is on crates.io.',
+    release: 'Kiseri v0.3.0 is on crates.io.',
     installLink: { text: 'How to install it', href: '/guide/installation#add-the-library' },
     builtAround: 'Built around',
     worksToday: 'What works today',

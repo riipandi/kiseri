@@ -67,8 +67,8 @@ phases:
       note: "2026-12-20: K122 (the cast names MySQL takes, passed through not mapped), D1 (the eighth crate), and D76 (M13 amended for the CLI's TLS, the cancel note, a Landed paragraph) are current, and K1 to K143 are all in architecture.md (the only K-row cited in code, K141, exists). shape.md (docs.rs list), crates/AGENTS.md (the mysql_async driver), index.md (K range, plan and roadmap rows), roadmap-00002 DR-5 landed, roadmap-00003 RI-12 and RI-13 landed (RI-9 notes the MySQL CLI TLS); handover-00016 written and handover-00015 archived as done. The plan stays in-progress: phase 13 and phases 14 to 22 are the owner's."
     - id: 13
       title: Final validation and release of v0.3.0
-      status: pending
-      note: —
+      status: done
+      note: test matrix green on b4912ff's tree (cargo audit flags RUSTSEC-2026-0258, ignored in deny.toml since v0.2.0); released as v0.3.0 from release/v0.3.0
     - id: 14
       title: Release the connection after a stream_as decode error (RI-11)
       status: pending

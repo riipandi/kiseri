@@ -15,7 +15,7 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | Postgres | `kiseri-postgres` | `tokio-postgres`, di tokio atau smol atau runtime milikmu | Jalan |
 | Turso (embedded) | `kiseri-turso` | `turso`, tulis ulang SQLite dalam Rust | Jalan |
 | libSQL (jarak jauh) | `kiseri-libsql` | `libsql`, lewat HTTP, di tokio | Jalan |
-| MySQL | `kiseri-mysql` | `mysql_async`, di tokio | Jalan, mulai v0.3.0 |
+| MySQL | `kiseri-mysql` | `mysql_async`, di tokio | Jalan |
 
 ## Di bagian ini
 
@@ -35,8 +35,8 @@ Driver adalah feature Cargo default `driver` pada `kiseri-sqlite`, `kiseri-postg
 
 ```toml
 [dependencies]
-kiseri = "0.2"
-kiseri-postgres = { version = "0.2", default-features = false }
+kiseri = "0.3"
+kiseri-postgres = { version = "0.3", default-features = false }
 ```
 
 ```rust
