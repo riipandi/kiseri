@@ -118,7 +118,7 @@ The MySQL family (roadmap-00002 DR-5 MySQL and DR-4 MariaDB) and four parked imp
 | v0.3.0 | `kiseri-mysql` with `MysqlDialect` and its driver on `mysql_async`; the write-path builders (`ignore`, `on_duplicate_key_update`, update and delete `limit` and `order_by`, `modify_column`, `add_index`, `unsigned`); the migrator on MySQL; the CLI on `mysql://`; actions pinned by SHA and a semver check in CI | `feat/mysql-and-mariadb-driver`, PR #71 |
 | v0.3.1 | A fix: a `stream_as` decode error frees the connection | `fix/stream-decode-error-frees-connection` |
 | v0.4.0 | `MariadbDialect` with `returning` on insert and delete, flavor detection, MariaDB in CI and in the CLI; the CLI reaches Postgres over TLS | `feat/mariadb-dialect` |
-| v0.5.0 | Multi-table update and delete, `explain`, and `modify_end` | `feat/multi-table-writes-and-explain` |
+| v0.5.0 | Multi-table update and delete, `explain`, and `modify_end`; a private root CA in the CLI's TLS (issue-00010) | `feat/multi-table-writes-and-explain` |
 
 The other databases move back one target each: DuckDB v0.6.0, MSSQL v0.7.0, ClickHouse v0.8.0, Neon v0.9.0 (R4). The boundary: no other database, no smol runtime for MySQL, no change to the migration table's schema.
 
@@ -135,6 +135,15 @@ The other databases move back one target each: DuckDB v0.6.0, MSSQL v0.7.0, Clic
 - **Ledgers.** K-rows end at K121 and D-rows at D75 (`architecture.md`). `## Unreleased` in `docsite/docs/0.x/en/releases.md` is empty. The workspace is at `0.2.0` and the MSRV is 1.90 (`Cargo.toml:6-8`).
 
 Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and 9.7 and MariaDB 10.11.20, 11.4.14, 11.8.10) and `research/kysely-mysql.md` (Kysely `5c32a230`, `src/dialect/mysql/`, 324 MySQL SQL expectations, 15 MariaDB departures). Both land in Phase 1.
+
+## CLI root CA picks (2026-12-21)
+
+| ID | Question | Pick |
+| --- | --- | --- |
+| C1 | How a CLI user names a private root CA | `sslrootcert=<path>` in the URL, as libpq reads it. No CLI flag or config key. A relative path resolves against the config directory. |
+| C2 | `sslmode=verify-ca` | Supported: the chain is checked, the host name is not. |
+| C3 | MySQL and MariaDB | The same `sslrootcert` parameter on `mysql://` and `mariadb://` URLs. |
+| C4 | Release | v0.5.0, as Phase 22. |
 
 ## Release picks (2026-12-20)
 
@@ -285,11 +294,15 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
     - **Lands.** Multi-table update and delete (`update a, b set ..`, `delete a from a join b ..`); `explain` with format and analyze options on select, insert, update, and delete builders; `modify_end` on the query builders. Each one has its K-row.
     - **Validation.** Snapshot tests on all four compilers. `explain` runs on SQLite, Postgres, MySQL, and MariaDB in the suite.
     - _Commit: `feat(core): add multi-table writes, explain, and modify_end`._
-22. **Docs, ledger close, validation, and release of v0.5.0.** The query builder pages and release notes in both languages; K-rows, `index.md`, and a handover; the plan moves to `archive/`. Then the full matrix and `ship` on the owner's word. _Commit: `docs: close the MySQL and MariaDB plan`, then the release commit._
+22. **A private root CA in the CLI's TLS** (issue-00010, picks C1 to C4).
+    - **Lands.** `sslrootcert=<path>` in a `postgres://` URL (C1): the CLI takes it out of the URL before `tokio-postgres` sees it, reads the PEM file once, and adds its certificates to the `verify-full` root store next to `webpki-roots`. `sslmode=verify-ca` (C2): the chain is checked against the same store and the host name is not. The same `sslrootcert` on a `mysql://` or `mariadb://` URL (C3), handed to `mysql_async` through `OptsBuilder`. PEM parsing through `rustls-pki-types` (`pem` feature), already in the lockfile; a direct dependency on it waits for the owner's approval. An unreadable or empty file fails with an error that names the path and never the URL's password. A K-row if the CLI's URL handling differs from Kysely's (it has no CLI, as K141 and K152).
+    - **Validation.** Unit tests for the URL rewrite and each mode. A live run against a throwaway Postgres and MySQL container with a certificate from a private CA: `verify-full` and `verify-ca` connect with `sslrootcert`, fail without it, and `verify-full` fails on a host name the certificate lacks while `verify-ca` connects. `cargo deny check`. `security-review`.
+    - _Commit: `feat(cli): verify TLS against a private root CA`._
+23. **Docs, ledger close, validation, and release of v0.5.0.** The CLI configuration page (`sslrootcert`, `verify-ca`) in both languages, issue-00010 closed, and the query builder pages and release notes in both languages; K-rows, `index.md`, and a handover; the plan moves to `archive/`. Then the full matrix and `ship` on the owner's word. _Commit: `docs: close the MySQL and MariaDB plan`, then the release commit._
 
 ## Test matrix
 
-Each release phase runs the rows its release touches; Phase 22 runs them all.
+Each release phase runs the rows its release touches; Phase 23 runs them all.
 
 | What | How | Green |
 | --- | --- | --- |
