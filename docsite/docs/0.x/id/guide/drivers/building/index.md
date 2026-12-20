@@ -32,7 +32,7 @@ Ikuti tata letak crate resmi: satu crate untuk database itu, dengan dialect yang
 
 ```toml
 [dependencies]
-kiseri = "0.4"
+kiseri = "0.5"
 
 [features]
 default = ["driver"]

@@ -5,7 +5,7 @@ export const copy = {
     lines: ['Susun SQL di Rust.', 'Yang jalan, persis yang kamu susun.'],
     tagline: 'Query builder untuk Rust yang mengompilasi satu query untuk tiap database yang didukung. Tanpa ORM, tanpa query tersembunyi.',
     getStarted: 'Mulai',
-    release: 'v0.4.0',
+    release: 'v0.5.0',
     releaseTitle: 'Rilis terbaru, ada di crates.io.',
     factsLabel: 'Fakta singkat',
   },
@@ -81,8 +81,8 @@ export const copy = {
     ],
   },
   try: {
-    title: 'Isi v0.4.0',
-    lead: 'Semua yang berlabel Jalan ada di v0.4.0, di crates.io.',
+    title: 'Isi v0.5.0',
+    lead: 'Semua yang berlabel Jalan ada di v0.5.0, di crates.io.',
     status: [
       { tag: 'Jalan', live: true, text: 'Query builder (join, CTE, window function, upsert, JSON, merge), dengan compiler SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL', href: '/guide/query-builder' },
       { tag: 'Jalan', live: true, text: 'Plugin: schema, camelCase, parsing JSON, dan join ganda, atau buat sendiri', href: '/guide/plugins' },
@@ -119,7 +119,7 @@ export const copy = {
   },
   // Versi teks biasa halaman ini, untuk llms.txt.
   markdown: {
-    release: 'Kiseri v0.4.0 ada di crates.io.',
+    release: 'Kiseri v0.5.0 ada di crates.io.',
     installLink: { text: 'Cara memasangnya', href: '/guide/installation#add-the-library' },
     builtAround: 'Dibangun di atas',
     worksToday: 'Yang sudah jalan',

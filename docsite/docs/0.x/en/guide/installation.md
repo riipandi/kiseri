@@ -5,7 +5,7 @@ description: Install the Kiseri command, see which crates make up the library, a
 
 # Installation
 
-Kiseri v0.4.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL compilers, and drivers that run queries on all of them. [Below](#add-the-library) is how to add it to a project.
+Kiseri v0.5.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL compilers, and drivers that run queries on all of them. [Below](#add-the-library) is how to add it to a project.
 
 ## The CLI
 
@@ -30,7 +30,7 @@ kiseri --version
 Each release also puts the command in an image on GitHub Container Registry, for `linux/amd64` and `linux/arm64`. Mount your project at `/work`, where the image runs:
 
 ```sh
-docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.4 migration:run
+docker run --rm -v "$PWD:/work" -e DATABASE_URL ghcr.io/riipandi/kiseri:0.5 migration:run
 ```
 
 The tags are `X.Y.Z`, `X.Y`, and `latest`, the newest release, and none has a `v`. The image runs SQL migrations and seeds itself. Rust migrations and Rust seeds need your own binary and cargo, which the image does not carry: see [Seeds](/guide/cli/seeds#rust-seeds).
@@ -64,16 +64,16 @@ Or write the dependencies in `Cargo.toml` and pick the features you need:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.4", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.4", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.5", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.5", features = ["json", "uuid", "jiff"] }
 ```
 
 For Postgres, swap the driver. It runs on tokio by default (`runtime-tokio`), so add tokio for your `main`. The SQLite driver runs on a thread of its own and needs no async runtime:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.4", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.4", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.5", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.5", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -81,14 +81,14 @@ For Turso, add `kiseri-turso`; it needs no async runtime. For libSQL, add `kiser
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.4"
-kiseri-turso = "0.4"
+kiseri = "0.5"
+kiseri-turso = "0.5"
 ```
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.4"
-kiseri-libsql = "0.4"
+kiseri = "0.5"
+kiseri-libsql = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -96,12 +96,12 @@ For MySQL or MariaDB, add `kiseri-mysql` and tokio, because `mysql_async` panics
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.4"
-kiseri-mysql = "0.4"
+kiseri = "0.5"
+kiseri-mysql = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.4"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
+Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.5"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
 
 The pages describe the `main` branch, which can be ahead of the release you use. To try what is on `main`, clone the repository next to your project (`git clone https://github.com/riipandi/kiseri`, Git 2.29 or later) and depend on it by path, for example `kiseri = { path = "../kiseri/crates/kiseri" }`. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories.
 

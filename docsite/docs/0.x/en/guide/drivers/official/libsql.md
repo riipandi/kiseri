@@ -15,8 +15,8 @@ The TLS connector you need for Turso Cloud is yours to bring: see [TLS and Turso
 
 ```toml
 [dependencies]
-kiseri = "0.4"
-kiseri-libsql = "0.4"
+kiseri = "0.5"
+kiseri-libsql = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
