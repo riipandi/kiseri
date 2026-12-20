@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T14:00:00+07:00
+updated: 2026-12-20T16:00:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -42,8 +42,8 @@ phases:
       note: "2026-12-20: crates/kiseri-mysql (publish = false, in the workspace) with MysqlDialect, MysqlQueryCompiler, MysqlAdapter (no transactional DDL; get_lock(name, 0) polled, K132), and MysqlIntrospector (lower-case aliases, MariaDB's text NULL default, K133); all three hold a crate-private Flavor, built as MariaDB only by unit tests, so v0.4.0 adds MariadbDialect with no public change. The driver feature exists and is empty until Phase 7. Eight more refusing Clause variants (UpdateFrom, Deferrable, CreateIndexIfNotExists, DropIndexIfExists, PartialIndex, WithBeforeInsert, KeyRowLock, OffsetWithoutLimit), each checked against MySQL 8.4.13 (all error 1064) and with a snapshot test; SQLite and Postgres output unchanged; K123 rewritten. Open: MySQL cast takes only char, signed, unsigned, decimal, double, float, real, binary, date, datetime, time, json, so cast to integer, varchar, numeric, boolean, or timestamp fails at the server (K122 says so; a mapping needs an owner pick)."
     - id: 7
       title: The MySQL driver
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: MysqlDriver, MysqlDriverBuilder (max_size, wait_timeout, statement_cache_size), and MysqlError in crates/kiseri-mysql on mysql_async 0.37.1 (minimal-rust) and deadpool's core. Each statement runs on a task that owns the pooled connection; a dropped future gets KILL QUERY from a second connection, a reset, and a return to the pool (KillSession closes it, IgnoreQuery waits). Session setup (utf8mb4, time_zone +00:00, sql_mode without NO_BACKSLASH_ESCAPES, CLIENT_FOUND_ROWS, prefer_socket off) runs on connect and after every reset. Transaction control and savepoints go as text; release savepoint is rewritten to the long form MySQL needs. A MariaDB server and a mariadb:// URL are refused with a message that names v0.4.0. tls feature (rustls + ring, TLS 1.3 only, deny.toml allows CDLA-Permissive-2.0). K134 to K140. tests/driver.rs ran 17 cases against MySQL 8.4.13 and the refusal against MariaDB 11.4. Open: connect_timeout and the idle check are fixed, not builder options; tls12 is off."
     - id: 8
       title: Conformance and CI on MySQL
       status: pending

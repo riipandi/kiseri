@@ -18,22 +18,37 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
+deadpool = { workspace = true, optional = true }
+futures-core = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
 kiseri.workspace = true
+mysql_async = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["rt", "time", "sync"] }
 
 [dev-dependencies]
-# The unit tests' scripted driver names `Stream` in a signature.
+# The scripted driver of the unit tests names `Stream` in a signature.
 futures-core.workspace = true
+# `#[derive(FromRow)]` in the integration tests; the feature variants run under `--all-features`.
 kiseri = { workspace = true, features = ["macros"] }
+# The integration tests (`#[tokio::test]`) and the scripted driver of the unit tests.
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "sync"] }
+uuid.workspace = true
 
 [features]
 default = ["driver"]
-# The driver and the libraries it wraps. Without it the crate is the dialect alone (compiler,
-# adapter, introspector), which compiles MySQL SQL and pulls in no database client.
-driver = []
-# Each forwards to the core feature of the same name.
-json = ["kiseri/json"]
+# `MysqlDriver` and the libraries it wraps (`mysql_async` and `deadpool`, on tokio). Without it the
+# crate is the dialect alone (compiler, adapter, introspector), which compiles MySQL SQL and pulls
+# in no database client.
+driver = ["dep:mysql_async", "dep:deadpool", "dep:tokio", "dep:futures-core"]
+# TLS to the server, with `rustls` on `ring` and the `webpki-roots` certificates. Off by default; a
+# connection string asks for it with `require_ssl=true`.
+tls = ["driver", "mysql_async/rustls-tls", "mysql_async/ring"]
+# Each forwards to the core feature of the same name and, with `driver`, adds the matching `Value`
+# conversions.
+json = ["kiseri/json", "dep:serde_json"]
 uuid = ["kiseri/uuid"]
-jiff = ["kiseri/jiff"]
+jiff = ["kiseri/jiff", "dep:jiff"]
 
 [lints]
 workspace = true

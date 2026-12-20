@@ -1,0 +1,177 @@
+//! The builder that turns a connection string and a few settings into a [`MysqlDriver`].
+
+use std::fmt;
+use std::io;
+use std::sync::Arc;
+use std::time::Duration;
+
+use kiseri::{Error, Result};
+use tokio::runtime::Handle;
+
+use crate::driver::MysqlDriver;
+use crate::pool::{DEFAULT_STATEMENT_CACHE_SIZE, DEFAULT_TIMEOUT, Manager, Pool, options};
+
+/// Builds a [`MysqlDriver`]: the pool's size and wait, and the statement cache. Get one from
+/// [`MysqlDriver::builder`].
+///
+/// Everything has a default: the pool size `deadpool` picks (two connections per logical CPU), five
+/// seconds for a query to wait for a free connection, five seconds for a connection to open, a
+/// cache of 100 prepared statements per connection, and a check of a connection that sat idle for
+/// 30 seconds. [`build`](Self::build) must run inside a tokio runtime.
+///
+/// Since v0.3.0.
+#[must_use]
+pub struct MysqlDriverBuilder {
+    url: String,
+    max_size: Option<usize>,
+    wait_timeout: Duration,
+    statement_cache_size: usize,
+}
+
+// Not derived: the connection string can hold a password, which the printout must not show.
+impl fmt::Debug for MysqlDriverBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MysqlDriverBuilder")
+            .field("max_size", &self.max_size)
+            .field("wait_timeout", &self.wait_timeout)
+            .field("statement_cache_size", &self.statement_cache_size)
+            .finish_non_exhaustive()
+    }
+}
+
+impl MysqlDriverBuilder {
+    pub(crate) fn new(url: &str) -> Self {
+        Self {
+            url: url.to_owned(),
+            max_size: None,
+            wait_timeout: DEFAULT_TIMEOUT,
+            statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
+        }
+    }
+
+    /// The most connections the pool holds open. Zero is refused by [`build`](Self::build).
+    ///
+    /// Since v0.3.0.
+    pub fn max_size(mut self, max_size: usize) -> Self {
+        self.max_size = Some(max_size);
+        self
+    }
+
+    /// The longest a query waits for a free connection when the pool is full, before it fails
+    /// with [`Error::ConnectionBusy`]. A connection that is being opened is not a wait for a
+    /// free one: it is bounded by its own five-second limit.
+    ///
+    /// A wait always has a limit: the default is 5 s, and there is no way to wait for ever, so a
+    /// pool that is stuck fails its callers instead of hanging them.
+    ///
+    /// Since v0.3.0.
+    pub fn wait_timeout(mut self, timeout: Duration) -> Self {
+        self.wait_timeout = timeout;
+        self
+    }
+
+    /// How many prepared statements each connection keeps, by SQL text. A statement that runs
+    /// again skips the prepare round trip; when the cache is full, the least recently used
+    /// statement is closed on the server. The default is 100. `0` turns the cache off, so every
+    /// run prepares its statement first and closes it after.
+    ///
+    /// Since v0.3.0.
+    pub fn statement_cache_size(mut self, size: usize) -> Self {
+        self.statement_cache_size = size;
+        self
+    }
+
+    /// Builds the driver. The pool opens connections on first use, so a wrong host or password
+    /// fails the first query, not this call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Driver`] when the connection string does not parse, its scheme is `mariadb://`
+    /// (MariaDB is supported from v0.4.0), no tokio runtime is running, or
+    /// [`max_size`](Self::max_size) is zero.
+    ///
+    /// Since v0.3.0.
+    pub fn build(self) -> Result<MysqlDriver> {
+        if self.url.trim_start().to_ascii_lowercase().starts_with("mariadb:") {
+            return Err(invalid(
+                "MariaDB is supported from Kiseri v0.4.0; this release connects to MySQL only",
+            ));
+        }
+        let opts = options(&self.url, self.statement_cache_size).map_err(|error| Error::Driver(Arc::new(error)))?;
+        let handle = Handle::try_current()
+            .map_err(|_| invalid("no tokio runtime: build the MySQL driver inside one, and use it there"))?;
+        if self.max_size == Some(0) {
+            return Err(invalid("max_size must be at least 1"));
+        }
+        let manager = Manager::new(opts, handle, self.wait_timeout);
+        let mut pool = Pool::builder(manager);
+        if let Some(max_size) = self.max_size {
+            pool = pool.max_size(max_size);
+        }
+        let pool = pool.build().map_err(|error| Error::Driver(Arc::new(error)))?;
+        Ok(MysqlDriver::with_pool(pool))
+    }
+}
+
+fn invalid(message: &str) -> Error {
+    Error::Driver(Arc::new(io::Error::new(io::ErrorKind::InvalidInput, message.to_owned())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const URL: &str = "mysql://hermione:crookshanks@db.example.com/hogwarts";
+
+    #[test]
+    fn a_driver_outside_a_runtime_is_an_error_not_a_panic() {
+        let error = MysqlDriver::builder(URL).build().unwrap_err();
+        assert!(
+            matches!(&error, Error::Driver(inner) if inner.to_string().contains("no tokio runtime")),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn debug_leaves_out_the_connection_string() {
+        let shown = format!("{:?}", MysqlDriver::builder(URL));
+        assert!(!shown.contains("crookshanks") && !shown.contains("hermione"), "{shown}");
+    }
+
+    #[tokio::test]
+    async fn a_pool_of_zero_connections_is_refused() {
+        let error = MysqlDriver::builder(URL).max_size(0).build().unwrap_err();
+        assert!(
+            matches!(&error, Error::Driver(inner) if inner.to_string().contains("max_size")),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_mariadb_url_names_the_release_that_supports_it() {
+        let error = MysqlDriver::builder("mariadb://hermione:crookshanks@db.example.com/hogwarts")
+            .build()
+            .unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("v0.4.0") && !message.contains("crookshanks"), "{message}");
+    }
+
+    #[tokio::test]
+    async fn a_url_that_does_not_parse_is_an_error_without_the_password() {
+        let error = MysqlDriver::builder("postgres://hermione:crookshanks@db.example.com/hogwarts")
+            .build()
+            .unwrap_err();
+        assert!(matches!(&error, Error::Driver(_)), "{error:?}");
+        assert!(!error.to_string().contains("crookshanks"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_valid_url_builds_without_connecting() {
+        let driver = MysqlDriver::builder(URL)
+            .max_size(2)
+            .statement_cache_size(0)
+            .build()
+            .unwrap();
+        assert!(!format!("{driver:?}").contains("crookshanks"));
+    }
+}

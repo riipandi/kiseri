@@ -42,6 +42,8 @@ kiseri-sqlite = { version = "0.2.0", path = "crates/kiseri-sqlite" }
 kiseri-turso = { version = "0.2.0", path = "crates/kiseri-turso" }
 # An exact pin; `remote` only: the embedded and replica modes build a C fork of SQLite that cannot link with `rusqlite`'s.
 libsql = { version = "=0.10.0", default-features = false, features = ["remote"] }
+# `minimal-rust`: no C code (`flate2` on its Rust backend, no `libz-sys`), and no TLS; the crate's own `tls` feature adds `rustls-tls`.
+mysql_async = { version = "0.37.1", default-features = false, features = ["minimal-rust"] }
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
