@@ -38,7 +38,7 @@ Use `trx` for anything that belongs to the transaction.
 
 ## Streams hold the connection
 
-A [stream](/guide/running-queries/streams) keeps the transaction's connection until it ends or is dropped, and the transaction's other queries wait for it. Finish or drop the stream before you run the next query. A stream that ends on a database error gives the connection back when you read it to `None`. A row that `stream_as` cannot decode ends the stream while the query is still running, so drop it before the next query; the drop cancels the query and aborts the transaction. `commit` and `rollback` also wait for running queries, so awaiting `commit` while you still hold a stream waits forever.
+A [stream](/guide/running-queries/streams) keeps the transaction's connection until it ends or is dropped, and the transaction's other queries wait for it. Finish or drop the stream before you run the next query. A stream that ends on a database error gives the connection back when you read it to `None`, and so does one that stops on a row `stream_as` cannot decode: that poll reads and discards the rest of the result first. Dropping either stream right after its error, without that last poll, cancels the query and aborts the transaction. `commit` and `rollback` also wait for running queries, so awaiting `commit` while you still hold a stream waits forever.
 
 ```rust
 use futures_util::StreamExt;

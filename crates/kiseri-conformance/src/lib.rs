@@ -77,6 +77,8 @@ macro_rules! conformance_tests {
                 a_connection_block_pins_one_connection,
                 stream_yields_every_row_one_at_a_time,
                 stream_as_decodes_into_a_struct,
+                a_decode_error_ends_the_stream_and_frees_its_connection,
+                a_decode_error_leaves_the_transaction_usable,
                 ten_thousand_rows_arrive_in_bounded_chunks,
                 an_empty_result_ends_without_a_chunk,
                 a_chunk_size_of_zero_streams_one_row_at_a_time,

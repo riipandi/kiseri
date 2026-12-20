@@ -289,8 +289,8 @@ impl ControlledTransactionBuilder {
 /// `commit` and `rollback` wait for the queries running on the transaction. A stream holds the
 /// transaction's connection until it ends or is dropped, so finish or drop it first; awaiting
 /// `commit` while holding a stream waits forever. A stream that ends on a database error gives
-/// the connection back when it returns `None`; one that stops on a row it cannot decode is still
-/// running its query, and dropping it aborts the transaction.
+/// the connection back when it returns `None`, and so does one that stops on a row it cannot
+/// decode. Dropping either right after its error, without that last poll, aborts the transaction.
 ///
 /// Since v0.1.0.
 pub struct ControlledTransaction {
