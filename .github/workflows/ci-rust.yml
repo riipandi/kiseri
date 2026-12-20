@@ -230,8 +230,8 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-      # Only for the test that the driver refuses a MariaDB server (v0.3.0 reads the server's version at
-      # connect and refuses it, with an error that names v0.4.0).
+      # For the tests of `tests/mariadb.rs`: the flavor `connect` reads from the server, and what the MariaDB
+      # dialect runs against it.
       mariadb:
         image: mariadb:11.4
         env:

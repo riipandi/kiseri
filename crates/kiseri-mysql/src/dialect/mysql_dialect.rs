@@ -7,15 +7,18 @@ use kiseri::driver::{CancelStrategy, Driver, NoDriver};
 use kiseri::introspection::DatabaseIntrospector;
 use kiseri::query_compiler::QueryCompiler;
 
-use super::{MysqlAdapter, MysqlIntrospector, MysqlQueryCompiler};
+use super::{Flavor, parts::Parts};
 
 /// The MySQL dialect.
+///
+/// For a MariaDB server use [`MariadbDialect`](crate::MariadbDialect), which allows `returning` on
+/// an insert and a delete and refuses what MariaDB does not run. With the `driver` feature,
+/// [`connect`](crate::connect) reads the server's flavor and returns the matching dialect.
 ///
 /// Since v0.3.0.
 #[derive(Clone)]
 pub struct MysqlDialect {
-    driver: Arc<dyn Driver>,
-    cancel_strategy: CancelStrategy,
+    parts: Parts,
 }
 
 impl MysqlDialect {
@@ -24,8 +27,7 @@ impl MysqlDialect {
     /// Since v0.3.0.
     pub fn new(driver: impl Driver + 'static) -> Self {
         Self {
-            driver: Arc::new(driver),
-            cancel_strategy: CancelStrategy::default(),
+            parts: Parts::new(driver, Flavor::Mysql),
         }
     }
 
@@ -35,7 +37,7 @@ impl MysqlDialect {
     ///
     /// Since v0.3.0.
     pub fn cancel_strategy(mut self, strategy: CancelStrategy) -> Self {
-        self.cancel_strategy = strategy;
+        self.parts = self.parts.cancel_strategy(strategy);
         self
     }
 
@@ -56,22 +58,22 @@ impl std::fmt::Debug for MysqlDialect {
 
 impl Dialect for MysqlDialect {
     fn create_query_compiler(&self) -> Arc<dyn QueryCompiler> {
-        Arc::new(MysqlQueryCompiler::default())
+        self.parts.compiler()
     }
 
     fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
-        Arc::new(MysqlAdapter::default())
+        self.parts.adapter()
     }
 
     fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
-        Arc::new(MysqlIntrospector::default())
+        self.parts.introspector()
     }
 
     fn create_driver(&self) -> Arc<dyn Driver> {
-        Arc::clone(&self.driver)
+        self.parts.driver()
     }
 
     fn default_cancel_strategy(&self) -> CancelStrategy {
-        self.cancel_strategy
+        self.parts.default_cancel_strategy()
     }
 }

@@ -86,18 +86,13 @@ impl MysqlDriverBuilder {
     ///
     /// # Errors
     ///
-    /// [`Error::Driver`] when the connection string does not parse, its scheme is `mariadb://`
-    /// (MariaDB is supported from v0.4.0), no tokio runtime is running, or
-    /// [`max_size`](Self::max_size) is zero.
+    /// [`Error::Driver`] when the connection string does not parse, no tokio runtime is running,
+    /// or [`max_size`](Self::max_size) is zero.
     ///
     /// Since v0.3.0.
     pub fn build(self) -> Result<MysqlDriver> {
-        if self.url.trim_start().to_ascii_lowercase().starts_with("mariadb:") {
-            return Err(invalid(
-                "MariaDB is supported from Kiseri v0.4.0; this release connects to MySQL only",
-            ));
-        }
-        let opts = options(&self.url, self.statement_cache_size).map_err(|error| Error::Driver(Arc::new(error)))?;
+        let url = mysql_scheme(&self.url);
+        let opts = options(&url, self.statement_cache_size).map_err(|error| Error::Driver(Arc::new(error)))?;
         let handle = Handle::try_current()
             .map_err(|_| invalid("no tokio runtime: build the MySQL driver inside one, and use it there"))?;
         if self.max_size == Some(0) {
@@ -110,6 +105,16 @@ impl MysqlDriverBuilder {
         }
         let pool = pool.build().map_err(|error| Error::Driver(Arc::new(error)))?;
         Ok(MysqlDriver::with_pool(pool))
+    }
+}
+
+/// `url` with a `mariadb://` scheme read as `mysql://`: the two servers speak one protocol, and
+/// `mysql_async` accepts the second name only.
+fn mysql_scheme(url: &str) -> String {
+    let trimmed = url.trim_start();
+    match trimmed.get(..8) {
+        Some(scheme) if scheme.eq_ignore_ascii_case("mariadb:") => format!("mysql:{}", &trimmed[8..]),
+        _ => url.to_owned(),
     }
 }
 
@@ -147,13 +152,28 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_mariadb_scheme_is_read_as_the_mysql_one() {
+        assert_eq!(
+            mysql_scheme("mariadb://root:pw@db.example.com/hogwarts"),
+            "mysql://root:pw@db.example.com/hogwarts"
+        );
+        assert_eq!(
+            mysql_scheme("  MariaDB://root@db.example.com/hogwarts"),
+            "mysql://root@db.example.com/hogwarts"
+        );
+        assert_eq!(
+            mysql_scheme("mysql://root@db.example.com/hogwarts"),
+            "mysql://root@db.example.com/hogwarts"
+        );
+        assert_eq!(mysql_scheme("maria"), "maria");
+    }
+
     #[tokio::test]
-    async fn a_mariadb_url_names_the_release_that_supports_it() {
-        let error = MysqlDriver::builder("mariadb://hermione:crookshanks@db.example.com/hogwarts")
+    async fn a_mariadb_url_builds_a_driver() {
+        MysqlDriver::builder("mariadb://hermione:crookshanks@db.example.com/hogwarts")
             .build()
-            .unwrap_err();
-        let message = error.to_string();
-        assert!(message.contains("v0.4.0") && !message.contains("crookshanks"), "{message}");
+            .unwrap();
     }
 
     #[tokio::test]

@@ -1,11 +1,11 @@
-//! The pool's connection manager: it opens each connection, refuses a MariaDB server, and checks
-//! an idle connection before it is handed out.
+//! The pool's connection manager: it opens each connection, notes whether the server is MySQL or
+//! MariaDB, and checks an idle connection before it is handed out.
 
 use std::error::Error as StdError;
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::pin::pin;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
@@ -14,6 +14,8 @@ use mysql_async::prelude::Queryable;
 use mysql_async::{Conn, Error as MyError, Opts};
 use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
+
+use crate::dialect::Flavor;
 
 /// How many prepared statements a connection keeps unless the builder says otherwise.
 pub(crate) const DEFAULT_STATEMENT_CACHE_SIZE: usize = 100;
@@ -36,8 +38,6 @@ pub(crate) type Client = managed::Object<Manager>;
 pub(crate) enum ConnectError {
     /// The server, or the protocol, refused or failed.
     Mysql(MyError),
-    /// The server is MariaDB, which this release does not support.
-    Mariadb(String),
     /// Opening the connection took longer than the connect timeout.
     TimedOut,
 }
@@ -46,10 +46,6 @@ impl fmt::Display for ConnectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Mysql(error) => write!(f, "cannot connect: {error}"),
-            Self::Mariadb(version) => write!(
-                f,
-                "the server is MariaDB ({version}); MariaDB is supported from Kiseri v0.4.0, and this release connects to MySQL only"
-            ),
             Self::TimedOut => f.write_str("connecting timed out"),
         }
     }
@@ -59,7 +55,7 @@ impl StdError for ConnectError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::Mysql(error) => Some(error),
-            Self::Mariadb(_) | Self::TimedOut => None,
+            Self::TimedOut => None,
         }
     }
 }
@@ -96,6 +92,69 @@ pub(crate) fn options(url: &str, statement_cache_size: usize) -> Result<Opts, My
         .into())
 }
 
+/// The flavor of the server the pool reaches and the flavor the dialect was picked for, each
+/// learned at a different time (the first connection, the dialect's construction), so a mismatch
+/// is found by whichever comes second.
+#[derive(Debug, Default)]
+struct FlavorWatch {
+    server: AtomicU8,
+    picked: AtomicU8,
+    warned: AtomicBool,
+}
+
+impl FlavorWatch {
+    // 0 is "not known yet".
+    fn encode(flavor: Flavor) -> u8 {
+        match flavor {
+            Flavor::Mysql => 1,
+            Flavor::Mariadb => 2,
+        }
+    }
+
+    fn decode(code: u8) -> Option<Flavor> {
+        match code {
+            1 => Some(Flavor::Mysql),
+            2 => Some(Flavor::Mariadb),
+            _ => None,
+        }
+    }
+
+    fn server(&self) -> Option<Flavor> {
+        Self::decode(self.server.load(Ordering::Acquire))
+    }
+
+    fn set_server(&self, flavor: Flavor) {
+        self.server.store(Self::encode(flavor), Ordering::Release);
+        self.compare();
+    }
+
+    fn set_picked(&self, flavor: Flavor) {
+        self.picked.store(Self::encode(flavor), Ordering::Release);
+        self.compare();
+    }
+
+    /// Warns once when both are known and differ. The pick is never changed: it wins.
+    fn compare(&self) {
+        let (Some(server), Some(picked)) = (
+            Self::decode(self.server.load(Ordering::Acquire)),
+            Self::decode(self.picked.load(Ordering::Acquire)),
+        ) else {
+            return;
+        };
+        if server != picked && !self.warned.swap(true, Ordering::AcqRel) {
+            tracing::warn!(
+                picked = picked.name(),
+                server = server.name(),
+                "the dialect was picked for {} but the server is {}; the pick stays, and SQL it \
+                 compiles for {} may fail on this server",
+                picked.name(),
+                server.name(),
+                picked.name(),
+            );
+        }
+    }
+}
+
 /// Opens, checks, and closes the pool's connections.
 ///
 /// A connection is "recycled" before it is handed out: when it has sat idle for a while, a ping
@@ -105,6 +164,7 @@ pub(crate) struct Manager {
     handle: Handle,
     connect_timeout: Duration,
     wait_timeout: Duration,
+    flavor: FlavorWatch,
     /// How many `create` calls and health checks are running, so a waiter's timer does not cut a
     /// connection short.
     creating: AtomicUsize,
@@ -127,6 +187,7 @@ impl Manager {
             handle,
             connect_timeout: DEFAULT_TIMEOUT,
             wait_timeout,
+            flavor: FlavorWatch::default(),
             creating: AtomicUsize::new(0),
         }
     }
@@ -134,6 +195,16 @@ impl Manager {
     /// The runtime the driver's tasks run on.
     pub(crate) fn handle(&self) -> &Handle {
         &self.handle
+    }
+
+    /// The flavor of the server, once a connection has opened.
+    pub(crate) fn server_flavor(&self) -> Option<Flavor> {
+        self.flavor.server()
+    }
+
+    /// Records the flavor a dialect was picked for, to warn when the server is the other one.
+    pub(crate) fn expect_flavor(&self, flavor: Flavor) {
+        self.flavor.set_picked(flavor);
     }
 
     pub(crate) fn connect_timeout(&self) -> Duration {
@@ -181,10 +252,10 @@ impl Manager {
             Ok(version) => version.map_err(ConnectError::Mysql)?,
             Err(_) => return Err(ConnectError::TimedOut),
         };
-        match version {
-            Some(version) if version.to_ascii_lowercase().contains("mariadb") => Err(ConnectError::Mariadb(version)),
-            _ => Ok(conn),
+        if let Some(version) = version {
+            self.flavor.set_server(Flavor::of_version(&version));
         }
+        Ok(conn)
     }
 }
 
@@ -271,8 +342,80 @@ mod tests {
     }
 
     #[test]
-    fn a_mariadb_server_is_refused_with_a_message_that_names_the_release() {
-        let message = ConnectError::Mariadb("11.4.14-MariaDB".to_owned()).to_string();
-        assert!(message.contains("v0.4.0") && message.contains("11.4.14"), "{message}");
+    fn the_flavor_of_the_server_is_read_from_its_version_string() {
+        assert_eq!(Flavor::of_version("8.4.13"), Flavor::Mysql);
+        assert_eq!(Flavor::of_version("9.7.0-commercial"), Flavor::Mysql);
+        assert_eq!(Flavor::of_version("11.4.14-MariaDB-ubu2404"), Flavor::Mariadb);
+        assert_eq!(Flavor::of_version("5.5.5-10.11.6-MariaDB"), Flavor::Mariadb);
+    }
+
+    /// Counts the events a closure emits at the warning level.
+    fn warnings(run: impl FnOnce()) -> usize {
+        use std::sync::Arc;
+        use tracing::span::{Attributes, Id, Record};
+        use tracing::{Event, Level, Metadata, Subscriber};
+
+        struct Count(Arc<AtomicUsize>);
+        impl Subscriber for Count {
+            fn enabled(&self, _: &Metadata<'_>) -> bool {
+                true
+            }
+            fn new_span(&self, _: &Attributes<'_>) -> Id {
+                Id::from_u64(1)
+            }
+            fn record(&self, _: &Id, _: &Record<'_>) {}
+            fn record_follows_from(&self, _: &Id, _: &Id) {}
+            fn event(&self, event: &Event<'_>) {
+                if *event.metadata().level() == Level::WARN {
+                    self.0.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+            fn enter(&self, _: &Id) {}
+            fn exit(&self, _: &Id) {}
+        }
+
+        let count = Arc::new(AtomicUsize::new(0));
+        tracing::subscriber::with_default(Count(Arc::clone(&count)), run);
+        count.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn a_mismatch_logs_one_warning_however_often_it_is_seen() {
+        let seen = warnings(|| {
+            let watch = FlavorWatch::default();
+            watch.set_picked(Flavor::Mysql);
+            watch.set_server(Flavor::Mariadb);
+            watch.set_server(Flavor::Mariadb);
+            watch.set_picked(Flavor::Mysql);
+        });
+        assert_eq!(seen, 1);
+        let matching = warnings(|| {
+            let watch = FlavorWatch::default();
+            watch.set_server(Flavor::Mysql);
+            watch.set_picked(Flavor::Mysql);
+        });
+        assert_eq!(matching, 0);
+    }
+
+    #[test]
+    fn a_flavor_is_unknown_until_a_connection_opens_and_a_pick_never_changes_it() {
+        let watch = FlavorWatch::default();
+        assert_eq!(watch.server(), None);
+        watch.set_picked(Flavor::Mysql);
+        assert_eq!(watch.server(), None);
+        watch.set_server(Flavor::Mariadb);
+        assert_eq!(watch.server(), Some(Flavor::Mariadb));
+        assert!(
+            watch.warned.load(Ordering::Acquire),
+            "a mismatch warns, whichever side came second"
+        );
+    }
+
+    #[test]
+    fn a_pick_that_matches_the_server_warns_nothing() {
+        let watch = FlavorWatch::default();
+        watch.set_server(Flavor::Mariadb);
+        watch.set_picked(Flavor::Mariadb);
+        assert!(!watch.warned.load(Ordering::Acquire));
     }
 }

@@ -12,6 +12,12 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+**MariaDB**
+
+- Add `MariadbDialect` to `kiseri-mysql`, with the MariaDB differences: `returning` on an insert and a delete (an update refuses it at `compile()`, because MariaDB rejects it), `create index if not exists` and `drop index if exists`, and no lateral join and no JSON path (`->` and `->>`), which it refuses at `compile()`. A failed check constraint is error 4025 and a `CheckViolation`. ([#78](https://github.com/riipandi/kiseri/pull/78))
+- Add `kiseri_mysql::connect(url)`, which opens the driver, reads whether the server is MySQL or MariaDB from its version, and returns an `AnyMysqlDialect` holding the matching dialect. `MysqlDialect::new` and `MariadbDialect::new` still pick the flavor yourself, and a pick that does not match the server only logs a `tracing` warning. ([#78](https://github.com/riipandi/kiseri/pull/78))
+- Connect `MysqlDriver` to a MariaDB server, which v0.3.0 refused, and read a `mariadb://` URL as `mysql://`. The `kiseri` command still refuses a `mariadb://` URL. ([#78](https://github.com/riipandi/kiseri/pull/78))
+
 ## v0.3.1
 
 _Dec 20, 2026_

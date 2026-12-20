@@ -20,7 +20,6 @@ pub struct MysqlIntrospector {
 }
 
 impl MysqlIntrospector {
-    #[cfg(test)]
     pub(crate) fn for_flavor(flavor: Flavor) -> Self {
         Self { flavor }
     }

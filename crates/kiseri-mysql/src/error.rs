@@ -17,8 +17,9 @@ const NOT_NULL_CODE: u16 = 1048;
 /// `ER_ROW_IS_REFERENCED_2` (a parent row still has children) and `ER_NO_REFERENCED_ROW_2` (a
 /// child row names no parent).
 const FOREIGN_KEY_CODES: [u16; 2] = [1451, 1452];
-/// `ER_CHECK_CONSTRAINT_VIOLATED`. MariaDB reports a failed check as 4025.
-const CHECK_CODE: u16 = 3819;
+/// `ER_CHECK_CONSTRAINT_VIOLATED` on MySQL, and `ER_CONSTRAINT_FAILED` on MariaDB, which reports a
+/// failed check as 4025.
+const CHECK_CODES: [u16; 2] = [3819, 4025];
 /// `ER_QUERY_INTERRUPTED`, the answer to `KILL QUERY`, and `ER_QUERY_TIMEOUT`, the answer to
 /// `max_execution_time`.
 const CANCELLED_CODES: [u16; 2] = [1317, 3024];
@@ -117,7 +118,7 @@ impl DatabaseError for MysqlError {
             DatabaseErrorKind::ForeignKeyViolation
         } else if self.number == NOT_NULL_CODE {
             DatabaseErrorKind::NotNullViolation
-        } else if self.number == CHECK_CODE {
+        } else if CHECK_CODES.contains(&self.number) {
             DatabaseErrorKind::CheckViolation
         } else {
             DatabaseErrorKind::Other
@@ -158,10 +159,18 @@ fn parse_message(code: u16, message: &str) -> (String, Option<String>, Option<St
             Some(after_schema.split_once('`')?.0.to_owned())
         });
         return (message.to_owned(), constraint, table);
-    } else if code == CHECK_CODE {
-        // `Check constraint 'name' is violated.`
-        let constraint = between(message, "Check constraint '", '\'').map(str::to_owned);
-        return (message.to_owned(), constraint, None);
+    } else if CHECK_CODES.contains(&code) {
+        // MySQL: `Check constraint 'name' is violated.`; MariaDB: ``CONSTRAINT `name` failed for
+        // `db`.`table```.
+        let constraint = between(message, "Check constraint '", '\'')
+            .or_else(|| between(message, "CONSTRAINT `", '`'))
+            .map(str::to_owned);
+        let table = message
+            .split_once(" failed for `")
+            .and_then(|(_, rest)| rest.split_once("`.`"))
+            .and_then(|(_, rest)| rest.split_once('`'))
+            .map(|(table, _)| table.to_owned());
+        return (message.to_owned(), constraint, table);
     }
     (message.to_owned(), None, None)
 }
@@ -272,6 +281,19 @@ mod tests {
         )));
         assert_eq!(check.constraint(), Some("power_positive"));
         assert_eq!(database(map_error(server(1146, "42S02", "x"))).code(), Some("1146"));
+    }
+
+    #[test]
+    fn mariadb_reports_a_failed_check_as_4025_and_names_the_constraint_and_table() {
+        let error = database(map_error(server(
+            4025,
+            "23000",
+            "CONSTRAINT `power_positive` failed for `hogwarts`.`wand`",
+        )));
+        assert_eq!(error.kind(), DatabaseErrorKind::CheckViolation);
+        assert_eq!(error.code(), Some("4025"));
+        assert_eq!(error.constraint(), Some("power_positive"));
+        assert_eq!(error.table(), Some("wand"));
     }
 
     #[test]

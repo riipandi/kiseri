@@ -5,7 +5,7 @@ use kiseri::query_compiler::{Clause, DefaultQueryCompiler};
 
 use super::Flavor;
 
-/// Compiles to MySQL SQL: `?` placeholders and backtick identifiers. A text value written into the
+/// Compiles to MySQL and MariaDB SQL: `?` placeholders and backtick identifiers. A text value written into the
 /// SQL (a column default) has `\` and `'` doubled, which is right as long as the session does not
 /// set `NO_BACKSLASH_ESCAPES`; the driver removes that mode when it connects. `create index`
 /// writes `using <method>` before `on <table>`, an insert with no columns writes `() values ()`,
@@ -18,6 +18,10 @@ use super::Flavor;
 /// `with` before an insert, `for no key update` and `for key share`, and an `offset` with no
 /// `limit`.
 ///
+/// The compiler of [`MariadbDialect`](crate::MariadbDialect) is this type for MariaDB: it allows
+/// `returning` on an insert and a delete and `if exists` and `if not exists` on an index, and it
+/// refuses a lateral join and a JSON path (`->` and `->>`), which MariaDB does not run.
+///
 /// Since v0.3.0.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MysqlQueryCompiler {
@@ -25,7 +29,6 @@ pub struct MysqlQueryCompiler {
 }
 
 impl MysqlQueryCompiler {
-    #[cfg(test)]
     pub(crate) fn for_flavor(flavor: Flavor) -> Self {
         Self { flavor }
     }
@@ -84,6 +87,7 @@ impl DefaultQueryCompiler for MysqlQueryCompiler {
         match clause {
             Clause::InsertReturning | Clause::DeleteReturning if mariadb => Ok(()),
             Clause::CreateIndexIfNotExists | Clause::DropIndexIfExists if mariadb => Ok(()),
+            Clause::LateralJoin | Clause::JsonPath if mariadb => Err(clause.unsupported_by(self.flavor.name())),
             Clause::InsertReturning
             | Clause::UpdateReturning
             | Clause::DeleteReturning
@@ -103,7 +107,7 @@ impl DefaultQueryCompiler for MysqlQueryCompiler {
             | Clause::PartialIndex
             | Clause::WithBeforeInsert
             | Clause::KeyRowLock
-            | Clause::OffsetWithoutLimit => Err(clause.unsupported_by(if mariadb { "MariaDB" } else { "MySQL" })),
+            | Clause::OffsetWithoutLimit => Err(clause.unsupported_by(self.flavor.name())),
             _ => Ok(()),
         }
     }
@@ -140,6 +144,14 @@ mod tests {
         for clause in [Clause::CreateIndexIfNotExists, Clause::DropIndexIfExists] {
             assert!(refused(Flavor::Mysql, clause), "{clause:?}");
             assert!(!refused(Flavor::Mariadb, clause), "{clause:?}");
+        }
+    }
+
+    #[test]
+    fn mariadb_refuses_a_lateral_join_and_a_json_path_and_mysql_takes_both() {
+        for clause in [Clause::LateralJoin, Clause::JsonPath] {
+            assert!(!refused(Flavor::Mysql, clause), "{clause:?}");
+            assert!(refused(Flavor::Mariadb, clause), "{clause:?}");
         }
     }
 

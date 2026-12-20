@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T18:17:25+07:00
+updated: 2026-12-20T20:00:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -79,8 +79,8 @@ phases:
       note: "2026-12-20: the stream docs (rustdoc of stream, the transaction doc, streams.md and dropped.md in both languages) and the Unreleased entry landed with phase 14 in 4f68c2b; this commit records RI-11 as landed in roadmap-00003 and handover-00017. Docs gates green. The v0.3.1 release (release/v0.3.1, the tag, the release workflow) follows under the owner's ship request."
     - id: 16
       title: MariadbDialect and flavor detection
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: MariadbDialect, AnyMysqlDialect (non_exhaustive, with cancel_strategy), and kiseri_mysql::connect(url).await, the only new public items. The compiler, adapter, and introspector of v0.3.0 already held the flavor, so the dialects share a crate-private Parts. MariaDB accepts returning on insert and delete and `if exists` on an index, and refuses update returning, lateral, and the JSON path (existing Clause variants). The driver no longer refuses MariaDB and reads a mariadb:// URL as mysql://; the pool reads select version() on each new connection, and a dialect picked for the other flavor logs one tracing warning (tracing, already a workspace dependency, joins the driver feature). Error 4025 is a CheckViolation. K144 to K148, with K123, K133, K136, and K139 amended. Open: `for share`, the `->` operator chain, `for update of`, and `delete .. as` stay server errors on MariaDB because refusing them needs new Clause variants (K146). Ran: just verify, the 6 MariaDB 11.4 tests of tests/mariadb.rs, and the MySQL suites; the docsite pages stay as released until phase 20, and releases.md has no id twin."
     - id: 17
       title: Conformance and CI on MariaDB
       status: pending

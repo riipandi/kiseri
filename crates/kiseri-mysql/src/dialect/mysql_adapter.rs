@@ -40,7 +40,6 @@ pub struct MysqlAdapter {
 }
 
 impl MysqlAdapter {
-    #[cfg(test)]
     pub(crate) fn for_flavor(flavor: Flavor) -> Self {
         Self { flavor }
     }

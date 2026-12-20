@@ -1,8 +1,8 @@
 # kiseri-mysql
 
-Run [Kiseri](https://crates.io/crates/kiseri) on MySQL. It brings the MySQL dialect and a driver built on [`mysql_async`](https://crates.io/crates/mysql_async) with a connection pool of its own. The driver runs on tokio.
+Run [Kiseri](https://crates.io/crates/kiseri) on MySQL and MariaDB. It brings the MySQL and MariaDB dialects and a driver built on [`mysql_async`](https://crates.io/crates/mysql_async) with a connection pool of its own. The driver runs on tokio.
 
-> **Status:** early development (v0.3.0 is the first release of this crate). It is usable, and its tests run against real MySQL 8.4 and 9.7 servers, but it has not been proven in production yet. MariaDB is refused until v0.4.0.
+> **Status:** early development (v0.3.0 is the first release of this crate). It is usable, and its tests run against real MySQL 8.4 and 9.7 servers, but it has not been proven in production yet. MariaDB support arrives in v0.4.0.
 
 ## Install
 
@@ -18,13 +18,15 @@ use kiseri_mysql::{MysqlDialect, MysqlDriver};
 
 let driver = MysqlDriver::connect("mysql://kiseri:kiseri@localhost:3306/kiseri_test")?;
 let db = Kiseri::new(MysqlDialect::new(driver));
+// Or let Kiseri read from the server whether it is MySQL or MariaDB:
+// let db = Kiseri::new(kiseri_mysql::connect("mysql://kiseri:kiseri@localhost:3306/kiseri_test").await?);
 let wizards = db.select_from("wizard").select_all().and_where("house_id", "=", 1).execute().await?;
 ```
 
 ## What you can rely on
 
 - A connection pool is built in, and a query waits only a few seconds for a free connection before it fails. See the [MySQL driver guide](https://riipandi.github.io/kiseri/guide/drivers/official/mysql).
-- A clause that MySQL cannot run, such as `returning` or `on conflict`, fails when the query compiles, not when the server rejects it. See the [limitations](https://riipandi.github.io/kiseri/guide/limitations).
+- A clause that your server cannot run, such as `returning` on MySQL or `on conflict`, fails when the query compiles, not when the server rejects it. See the [limitations](https://riipandi.github.io/kiseri/guide/limitations).
 - Transactions support isolation levels and savepoints, and a transaction you drop is rolled back. See [transactions](https://riipandi.github.io/kiseri/guide/transactions).
 - Large results stream in chunks, and a query you drop is killed on the server. See [streaming](https://riipandi.github.io/kiseri/guide/running-queries/streams) and [cancellation](https://riipandi.github.io/kiseri/guide/operations/cancellation).
 

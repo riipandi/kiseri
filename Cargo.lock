@@ -1861,6 +1861,7 @@ dependencies = [
  "mysql_async",
  "serde_json",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
