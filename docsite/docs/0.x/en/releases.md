@@ -12,6 +12,12 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.3.1
+
+_Dec 20, 2026_
+
+A `stream_as` stream that hits a row it cannot decode no longer holds its connection until it is dropped. Upgrade if you read rows with `stream_as` inside a transaction.
+
 **Streams**
 
 - Fix a `stream_as` stream that stopped on a row it could not decode: it kept its connection until it was dropped, and the drop cancelled the query and aborted an enclosing transaction. The next poll after the decode error now reads and discards the rest of the result, gives the connection back, and returns `None`, as a database error does. ([#74](https://github.com/riipandi/kiseri/pull/74))

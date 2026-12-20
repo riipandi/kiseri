@@ -2,7 +2,7 @@
 
 The `kiseri` command for [Kiseri](https://crates.io/crates/kiseri): run migrations and seeds, create or drop a database, and try a query from your terminal.
 
-> **Status:** v0.3.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet.
+> **Status:** v0.3.1, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet.
 
 ## Install
 

@@ -10,7 +10,7 @@ Kiseri adalah query builder SQL untuk Rust. Kamu menyusun query dengan method ch
 Kiseri netral soal runtime dan database, dengan dua catatan yang berlaku saat ini. `kiseri`, core-nya, dan `kiseri-sqlite` tidak butuh runtime async, sedangkan driver Postgres berjalan di runtime pilihanmu: tokio atau smol, atau runtime lain yang mengimplementasikan trait `Runtime`-nya. Kode Kiseri sendiri ditulis dalam Rust dan setiap crate Kiseri melarang `unsafe`, tetapi `kiseri-sqlite` menautkan library C SQLite lewat `rusqlite` (feature `bundled`), dan dependency bisa saja memakai `unsafe` sendiri.
 
 :::note Status
-Kiseri v0.3.0 punya query builder, dialect SQLite, Postgres, MySQL, Turso, dan libSQL, serta driver yang menjalankan query di kelimanya: query berjalan di dalam transaksi, men-stream row-nya, di-decode ke struct milikmu, dan dibatalkan saat future-nya di-drop. Schema builder, introspeksi schema, dan migration juga sudah berjalan di kelima database, dan perintah `kiseri` menjalankan migration, seed, dan query sekali jalan dari terminal. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor. Halaman dan fitur yang belum dibuat ditandai **Direncanakan**.
+Kiseri v0.3.1 punya query builder, dialect SQLite, Postgres, MySQL, Turso, dan libSQL, serta driver yang menjalankan query di kelimanya: query berjalan di dalam transaksi, men-stream row-nya, di-decode ke struct milikmu, dan dibatalkan saat future-nya di-drop. Schema builder, introspeksi schema, dan migration juga sudah berjalan di kelima database, dan perintah `kiseri` menjalankan migration, seed, dan query sekali jalan dari terminal. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor. Halaman dan fitur yang belum dibuat ditandai **Direncanakan**.
 :::
 
 ## Untuk siapa

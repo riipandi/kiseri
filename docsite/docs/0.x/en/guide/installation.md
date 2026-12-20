@@ -5,7 +5,7 @@ description: Install the Kiseri command, see which crates make up the library, a
 
 # Installation
 
-Kiseri v0.3.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, Turso, and libSQL compilers, and drivers that run queries on all five. [Below](#add-the-library) is how to add it to a project.
+Kiseri v0.3.1 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, Turso, and libSQL compilers, and drivers that run queries on all five. [Below](#add-the-library) is how to add it to a project.
 
 ## The CLI
 
