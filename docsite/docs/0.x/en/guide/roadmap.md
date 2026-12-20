@@ -22,20 +22,21 @@ v0.1.0 shipped SQLite and Postgres, and v0.2.0 added Turso and libSQL. More data
 | Release | Databases |
 | --- | --- |
 | v0.2.0 | Turso, libSQL |
-| v0.3.0 | MySQL, MariaDB |
-| v0.4.0 | DuckDB |
-| v0.5.0 | MSSQL |
-| v0.6.0 | ClickHouse |
-| v0.7.0 | Neon |
+| v0.3.0 | MySQL |
+| v0.4.0 | MariaDB |
+| v0.6.0 | DuckDB |
+| v0.7.0 | MSSQL |
+| v0.8.0 | ClickHouse |
+| v0.9.0 | Neon |
 
-These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
+v0.5.0 adds no database. MySQL and MariaDB share one crate, `kiseri-mysql`. These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
 
 ## Not scheduled yet {#not-scheduled-yet}
 
 These have no release target. Each waits on a decision, and none is promised for a given release.
 
 - **Views, schemas, custom types, and comments in the schema builders.** The builders cover tables and indexes. Until they grow, run that SQL as a [raw statement](/guide/query-builder/raw-sql#run-a-statement), or write it in a [SQL migration](/guide/migrations/sql) file, which sends each statement as written.
-- **TLS in the `kiseri` command.** The library's `tls` feature works ([Postgres driver](/guide/drivers/official/postgres#tls)), and so does a TLS connector for libSQL ([libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud)). The command connects to Postgres in plain text and refuses `libsql://` and `https://` URLs, because TLS needs a crate that the binary does not bundle yet. For libSQL it waits until `libsql` moves to `hyper` 1. Against a remote server, use an SSH tunnel or a private network.
+- **TLS to libSQL in the `kiseri` command.** The library's `tls` feature works for Postgres ([Postgres driver](/guide/drivers/official/postgres#tls)), and so does a TLS connector for libSQL ([libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud)). The command refuses `libsql://` and `https://` URLs, because the TLS connector that fits `libsql` brings known security advisories. It waits until `libsql` moves to `hyper` 1. Against a remote server, use an SSH tunnel or a private network. TLS to Postgres in the command is planned for v0.4.0; until then the command connects to Postgres in plain text.
 - **More Postgres value types.** `numeric` comes back as text today. Arrays, `interval`, and `inet` fail to decode: cast the column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values).
 
 Follow progress in the [repository](https://github.com/riipandi/kiseri) and the [release notes](/releases).

@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-20T12:15:00+07:00
+updated: 2026-12-20T11:02:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -14,13 +14,13 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K121), decision records (D1 to D75) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K121), decision records (D1 to D76) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00018-mysql-and-mariadb.md` | awaiting-approval (2026-12-20; picks M1 to M16, P1 to P4, R1 to R5 decided): the MySQL family over four releases: v0.3.0 `kiseri-mysql` with `MysqlDialect` on `mysql_async` (tokio only, optional rustls `tls`), the write-path builders, the migrator built from nodes, a polling `GET_LOCK` lock, the CLI, RI-12 and RI-13; v0.3.1 RI-11; v0.4.0 `MariadbDialect`, flavor detection, RI-9; v0.5.0 multi-table writes, `explain`, `modify_end`. Other databases move back one target each. |
+| `plans/plan-00018-mysql-and-mariadb.md` | in-progress (2026-12-20; phases 1 and 2 approved; picks M1 to M16, P1 to P4, R1 to R5 decided and recorded as D76): the MySQL family over four releases: v0.3.0 `kiseri-mysql` with `MysqlDialect` on `mysql_async` (tokio only, optional rustls `tls`), the write-path builders, the migrator built from nodes, a polling `GET_LOCK` lock, the CLI, RI-12 and RI-13; v0.3.1 RI-11; v0.4.0 `MariadbDialect`, flavor detection, RI-9; v0.5.0 multi-table writes, `explain`, `modify_end`. Other databases move back one target each. |
 | `research/mysql.md` | The Rust MySQL crates for a Kiseri driver (2026-12-20): `mysql_async`, `mysql`, `sqlx-mysql`, `zero-mysql` compared; cancel safety, TLS, MSRV, `GET_LOCK`, MySQL versus MariaDB probed on five servers. |
 | `research/kysely-mysql.md` | Kysely's MySQL dialect at `5c32a230` against Kiseri's compiler, adapter, introspector, builders, migrator, and conformance suite; MariaDB departures; decisions it raises. |
 | `archive/plan-00017-turso-and-libsql-drivers.md` | done (2026-12-18; v0.2.0; picks T1 to T15 and P1 to P5 recorded as D75): v0.2.0's Turso and libSQL drivers: an embedded Turso driver on `turso =0.9.0-pre.10` (worker thread, interrupt cancel, encryption, MVCC, opt-in sync), a remote libSQL driver on `libsql =0.10.0` `remote` (own pool, a migration lock row), new `Profile` fields for their differences, CLI features, MSRV 1.90, docs in both languages. |
@@ -48,9 +48,9 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `roadmap/roadmap-00003-after-first-release.md` | Improvements parked after v0.1.0: RI-7 (Windows runner testing), RI-8 (views, schemas, and types), RI-9 (CLI TLS), RI-10 (Postgres value types), moved from roadmap-00001 with their IDs, and RI-11 (`stream_as` decode error holds its connection), RI-12 (release workflow hardening), RI-13 (`cargo-semver-checks`) found while releasing; all parked. |
+| `roadmap/roadmap-00003-after-first-release.md` | Improvements parked after v0.1.0: RI-7 (Windows runner testing), RI-8 (views, schemas, and types), RI-9 (CLI TLS), RI-10 (Postgres value types), moved from roadmap-00001 with their IDs, and RI-11 (`stream_as` decode error holds its connection), RI-12 (release workflow hardening), RI-13 (`cargo-semver-checks`) found while releasing; RI-9, RI-11, RI-12, and RI-13 are taken by plan-00018, the rest parked. |
 | `archive/roadmap-00001-port-phases.md` | closed 2026-12-18: the port's phases 0 (AST and compiler) to 5 (typed layer) and RI-1 to RI-6, all landed and shipped in v0.1.0; RI-7 to RI-10 moved to roadmap-00003, Turso and libSQL to roadmap-00002 (DR-7, DR-8). |
-| `roadmap/roadmap-00002-database-drivers.md` | Databases to support later, recorded before research (2026-12-16): DR-7 Turso and DR-8 libSQL (landed in plan-00017, shipping in v0.2.0), then DR-1 Neon, DR-2 DuckDB, DR-3 ClickHouse, DR-4 MariaDB, DR-5 MySQL (SQLx as the reference), DR-6 MSSQL, which stay parked until researched and picked. |
+| `roadmap/roadmap-00002-database-drivers.md` | Databases to support later, recorded before research (2026-12-16; targets moved 2026-12-20): DR-7 Turso and DR-8 libSQL (landed in plan-00017, shipping in v0.2.0), DR-5 MySQL (v0.3.0) and DR-4 MariaDB (v0.4.0) taken by plan-00018 after the research of 2026-12-20, then DR-2 DuckDB (v0.6.0), DR-6 MSSQL (v0.7.0), DR-3 ClickHouse (v0.8.0), and DR-1 Neon (v0.9.0), which stay parked until researched and picked. |
 | `issues/issue-00002-execution-audit-leftovers.md` | considering: the final audit of plan-00002: three low findings fixed (`b3f3782`), a dead SQLite worker and integers in decode errors resolved (plan-00007), the Postgres cleanup deadline resolved (plan-00008 phase 4), the Postgres prepare round trip resolved (plan-00011 phase 1, D68), one item open with a trigger (the SQLite copy of values of 1 MiB and up, measured by `just bench`, numbers in the file). Open. |
 | `issues/issue-00008-runner-tests-race-on-a-stale-binary.md` | open (second occurrence 2026-12-18): the `kiseri-cli` runner tests failed once on macOS ("stopped by a signal") when the example runner binary was stale, suspected race of per-process `cargo build` calls under nextest; passed on rerun; trigger: a second occurrence or one in CI. |
 | `issues/issue-00009-cli-tls-connector-waits-for-libsql-hyper-1.md` | considering (2026-12-18; plan-00017 Phase 8): the CLI refuses `libsql://` and `https://` because the TLS connector that fits `libsql` 0.10.0's `hyper` 0.14 (`hyper-rustls` 0.24) brings seven advisories; the owner chose to wait for a `libsql` release on `hyper` 1 (D75, T15). |

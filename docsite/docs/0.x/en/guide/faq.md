@@ -48,7 +48,7 @@ SQLite needs none: its connection runs on a thread of its own, and any executor 
 
 ## When do MySQL, MariaDB, and other databases arrive?
 
-Turso and libSQL arrived in v0.2.0. MySQL and MariaDB are planned for v0.3.0, then DuckDB, MSSQL, ClickHouse, and Neon. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
+Turso and libSQL arrived in v0.2.0. MySQL is planned for v0.3.0 and MariaDB for v0.4.0, then DuckDB, MSSQL, ClickHouse, and Neon. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
 
 ## Is Kiseri released?
 

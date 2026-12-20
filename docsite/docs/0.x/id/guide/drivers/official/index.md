@@ -31,8 +31,9 @@ Setiap driver menjalankan conformance suite yang sama, jadi query, transaksi, st
 
 | Rilis | Database |
 | --- | --- |
-| v0.3.0 | [MySQL](/guide/drivers/official/mysql), [MariaDB](/guide/drivers/official/mariadb) |
-| v0.4.0 | [DuckDB](/guide/drivers/official/duckdb) |
-| v0.5.0 | [MSSQL](/guide/drivers/official/mssql) |
-| v0.6.0 | [ClickHouse](/guide/drivers/official/clickhouse) |
-| v0.7.0 | [Neon](/guide/drivers/official/neon) |
+| v0.3.0 | [MySQL](/guide/drivers/official/mysql) |
+| v0.4.0 | [MariaDB](/guide/drivers/official/mariadb) |
+| v0.6.0 | [DuckDB](/guide/drivers/official/duckdb) |
+| v0.7.0 | [MSSQL](/guide/drivers/official/mssql) |
+| v0.8.0 | [ClickHouse](/guide/drivers/official/clickhouse) |
+| v0.9.0 | [Neon](/guide/drivers/official/neon) |

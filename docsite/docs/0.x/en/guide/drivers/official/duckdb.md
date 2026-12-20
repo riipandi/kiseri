@@ -5,7 +5,7 @@ description: "The planned DuckDB support in Kiseri: what it will be, and where i
 
 # DuckDB (planned)
 
-:::warning Planned for v0.4.0
+:::warning Planned for v0.6.0
 No crate or API exists yet, so nothing here can be used.
 :::
 

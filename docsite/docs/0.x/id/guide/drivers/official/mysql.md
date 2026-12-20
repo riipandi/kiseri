@@ -9,6 +9,6 @@ description: "Dukungan MySQL yang direncanakan di Kiseri: akan seperti apa, dan 
 Belum ada API di crate-nya, jadi tidak ada yang bisa dipakai di sini.
 :::
 
-Dialect dan driver MySQL. Riset dulu: driver Rust mana yang jadi dasarnya, dengan SQLx sebagai acuan untuk protokol MySQL.
+Dialect dan driver MySQL di crate bernama `kiseri-mysql`, dibangun di atas library `mysql_async` dan berjalan di tokio.
 
-[Roadmap](/guide/roadmap#database-support) mencantumkan target rilis tiap database. Target bisa bergeser setelah hasil riset masuk.
+[Roadmap](/guide/roadmap#database-support) mencantumkan target rilis tiap database. Target masih bisa bergeser.

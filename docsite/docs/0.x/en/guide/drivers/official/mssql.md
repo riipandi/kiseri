@@ -5,7 +5,7 @@ description: "The planned MSSQL support in Kiseri: what it will be, and where it
 
 # MSSQL (planned)
 
-:::warning Planned for v0.5.0
+:::warning Planned for v0.7.0
 No crate or API exists yet, so nothing here can be used.
 :::
 

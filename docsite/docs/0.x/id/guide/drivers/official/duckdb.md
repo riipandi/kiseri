@@ -5,7 +5,7 @@ description: "Dukungan DuckDB yang direncanakan di Kiseri: akan seperti apa, dan
 
 # DuckDB (direncanakan)
 
-:::warning Direncanakan untuk v0.4.0
+:::warning Direncanakan untuk v0.6.0
 Belum ada crate atau API, jadi tidak ada yang bisa dipakai di sini.
 :::
 

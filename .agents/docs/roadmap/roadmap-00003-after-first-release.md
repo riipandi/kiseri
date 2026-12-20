@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-18T09:49:07+07:00
-updated: 2026-12-18T09:49:07+07:00
+updated: 2026-12-20T11:02:00+07:00
 references: archive/roadmap-00001-port-phases.md, architecture.md
 ---
 
@@ -15,11 +15,11 @@ references: archive/roadmap-00001-port-phases.md, architecture.md
 | --- | --- | --- | --- | --- |
 | RI-7 | Windows runner testing | parked (owner-deferred 2026-12-15; unlock: a Windows user or a Windows CI target) | `architecture.md` D61 | 2026-12-14 |
 | RI-8 | Views, schemas, and custom types in the schema builders | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | `architecture.md` K34 | 2026-12-18 |
-| RI-9 | TLS in the `kiseri` CLI | parked (owner-deferred 2026-12-18; unlock: the owner approves a TLS crate) | this file | 2026-12-18 |
+| RI-9 | TLS in the `kiseri` CLI | taken (plan-00018; Postgres in v0.4.0) | this file | 2026-12-20 |
 | RI-10 | Postgres `numeric`, array, `interval`, and `inet` values | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | this file | 2026-12-18 |
-| RI-11 | Release the connection after a `stream_as` decode error | parked (found 2026-12-18; unlock: a user hits it, or the owner picks it) | this file | 2026-12-18 |
-| RI-12 | Harden the release workflow | parked (found 2026-12-18; unlock: the owner picks it) | this file | 2026-12-18 |
-| RI-13 | Check public API changes with `cargo-semver-checks` | parked (found 2026-12-18; unlock: the owner picks it, before v0.2.0) | this file | 2026-12-18 |
+| RI-11 | Release the connection after a `stream_as` decode error | taken (plan-00018; v0.3.1) | this file | 2026-12-20 |
+| RI-12 | Harden the release workflow | taken (plan-00018; lands before v0.3.0) | this file | 2026-12-20 |
+| RI-13 | Check public API changes with `cargo-semver-checks` | taken (plan-00018; lands before v0.3.0) | this file | 2026-12-20 |
 
 ## Moved from the port roadmap
 
@@ -43,7 +43,7 @@ The schema builders cover tables and indexes (`create_table`, `alter_table`, `cr
 
 ### RI-9: TLS in the `kiseri` CLI
 
-- status: parked (owner-deferred 2026-12-18; unlock: the owner approves a TLS crate) · updated 2026-12-18
+- status: taken (plan-00018, phase 19; the CLI reaches Postgres over TLS in v0.4.0, on `tokio-postgres-rustls` with `ring` and `webpki-roots`; `architecture.md`, D76, P3) · updated 2026-12-20
 
 The CLI connects to Postgres through `PostgresDriver::connect`, which builds its pool with `NoTls` (`crates/kiseri-postgres/src/pool.rs:137`), so a URL with `sslmode=require` fails. The library already takes a connector through the `tls` feature and `PostgresDriverBuilder::tls` (RI-4); the binary bundles none, and bundling one is a new dependency (`rules.md`, "Dependencies").
 
@@ -61,7 +61,7 @@ The CLI connects to Postgres through `PostgresDriver::connect`, which builds its
 
 ### RI-11: Release the connection after a `stream_as` decode error
 
-- status: parked (found 2026-12-18; unlock: a user hits it, or the owner picks it) · updated 2026-12-18
+- status: taken (plan-00018, phases 14 and 15; v0.3.1; `architecture.md`, D76, P4) · updated 2026-12-20
 
 A row that `stream_as` cannot decode ends the stream while the driver query still runs, so the stream holds its connection until it is dropped, and the drop cancels the query and aborts an enclosing transaction. A database error does not have this problem since `514aaae`, which frees the connection when the stream ends. The rustdoc of `stream` and `running-queries/streams.md` document the decode case.
 
@@ -69,7 +69,7 @@ A row that `stream_as` cannot decode ends the stream while the driver query stil
 
 ### RI-12: Harden the release workflow
 
-- status: parked (found 2026-12-18; unlock: the owner picks it) · updated 2026-12-18
+- status: taken (plan-00018, phase 2; lands before v0.3.0) · updated 2026-12-20
 
 `.github/workflows/release.yml` pins its actions by major tag (`@v7`, `@v2`), not by commit SHA, and the `homebrew` job sets the tap token in job-level `env`, so every step of that job can read it. The v0.1.0 run (`50166825641`) passed with both as they are.
 
@@ -77,7 +77,7 @@ A row that `stream_as` cannot decode ends the stream while the driver query stil
 
 ### RI-13: Check public API changes with `cargo-semver-checks`
 
-- status: parked (found 2026-12-18; unlock: the owner picks it, before v0.2.0) · updated 2026-12-18
+- status: taken (plan-00018, phase 2; lands before v0.3.0) · updated 2026-12-20
 
 v0.1.0 is the first published version, so from v0.2.0 on a release can be compared with the last one on crates.io. Before 1.0 a breaking change raises the minor number (`ship/references/release.md`, "Version"), so a check would confirm the bump, not block it.
 

@@ -48,7 +48,7 @@ SQLite tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor 
 
 ## Kapan MySQL, MariaDB, dan database lain tersedia? {#when-do-mysql-mariadb-and-other-databases-arrive}
 
-Turso dan libSQL sudah hadir di v0.2.0. MySQL dan MariaDB direncanakan untuk v0.3.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+Turso dan libSQL sudah hadir di v0.2.0. MySQL direncanakan untuk v0.3.0 dan MariaDB untuk v0.4.0, lalu DuckDB, MSSQL, ClickHouse, dan Neon. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 
 ## Apakah Kiseri sudah dirilis? {#is-kiseri-released}
 

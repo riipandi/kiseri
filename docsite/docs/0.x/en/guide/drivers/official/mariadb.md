@@ -5,10 +5,10 @@ description: "The planned MariaDB support in Kiseri: what it will be, and where 
 
 # MariaDB (planned)
 
-:::warning Planned for v0.3.0
+:::warning Planned for v0.4.0
 No crate API exists yet, so nothing here can be used.
 :::
 
-MariaDB support, likely sharing the MySQL dialect and driver where the two agree. Research comes first: where MariaDB departs from MySQL, and whether MariaDB's Rust connector is a better base.
+MariaDB support in the `kiseri-mysql` crate, next to MySQL: one driver, and a dialect of its own where MariaDB departs from MySQL, such as `returning` on insert and delete.
 
-The [roadmap](/guide/roadmap#database-support) lists the release each database targets. A target can move once the research is in.
+The [roadmap](/guide/roadmap#database-support) lists the release each database targets. A target can still move.

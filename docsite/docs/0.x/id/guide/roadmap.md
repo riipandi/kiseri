@@ -22,20 +22,21 @@ v0.1.0 merilis SQLite dan Postgres, dan v0.2.0 menambah Turso dan libSQL. Databa
 | Rilis | Database |
 | --- | --- |
 | v0.2.0 | Turso, libSQL |
-| v0.3.0 | MySQL, MariaDB |
-| v0.4.0 | DuckDB |
-| v0.5.0 | MSSQL |
-| v0.6.0 | ClickHouse |
-| v0.7.0 | Neon |
+| v0.3.0 | MySQL |
+| v0.4.0 | MariaDB |
+| v0.6.0 | DuckDB |
+| v0.7.0 | MSSQL |
+| v0.8.0 | ClickHouse |
+| v0.9.0 | Neon |
 
-Ini target, bukan janji: tiap driver diriset dulu sebelum dibangun, dan hasil risetnya bisa menggeser jadwalnya.
+v0.5.0 tidak menambah database. MySQL dan MariaDB berbagi satu crate, `kiseri-mysql`. Ini target, bukan janji: tiap driver diriset dulu sebelum dibangun, dan hasil risetnya bisa menggeser jadwalnya.
 
 ## Belum dijadwalkan {#not-scheduled-yet}
 
 Hal-hal ini belum punya target rilis. Masing-masing menunggu sebuah keputusan, dan tidak ada yang dijanjikan untuk rilis tertentu.
 
 - **View, schema, tipe kustom, dan komentar di schema builder.** Builder mencakup tabel dan index. Sampai builder-nya bertambah, jalankan SQL itu sebagai [statement raw](/guide/query-builder/raw-sql#run-a-statement), atau tulis di file [migration SQL](/guide/migrations/sql), yang mengirim setiap statement apa adanya.
-- **TLS di perintah `kiseri`.** Feature `tls` milik library sudah berfungsi ([driver Postgres](/guide/drivers/official/postgres#tls)), begitu pula konektor TLS untuk libSQL ([driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud)). Perintahnya terhubung ke Postgres tanpa enkripsi dan menolak URL `libsql://` dan `https://`, karena TLS butuh crate yang belum disertakan binary. Untuk libSQL, ini menunggu `libsql` pindah ke `hyper` 1. Untuk server jarak jauh, pakai SSH tunnel atau jaringan privat.
+- **TLS ke libSQL di perintah `kiseri`.** Feature `tls` milik library sudah berfungsi untuk Postgres ([driver Postgres](/guide/drivers/official/postgres#tls)), begitu pula konektor TLS untuk libSQL ([driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud)). Perintahnya menolak URL `libsql://` dan `https://`, karena konektor TLS yang cocok dengan `libsql` membawa advisory keamanan yang sudah diketahui. Ini menunggu `libsql` pindah ke `hyper` 1. Untuk server jarak jauh, pakai SSH tunnel atau jaringan privat. TLS ke Postgres di perintah ini direncanakan untuk v0.4.0; sampai saat itu perintah terhubung ke Postgres tanpa enkripsi.
 - **Lebih banyak tipe nilai Postgres.** `numeric` saat ini dibaca sebagai teks. Array, `interval`, dan `inet` gagal di-decode: cast kolomnya ke `text` di query, atau jangan sertakan. Lihat [Men-decode nilai](/guide/drivers/official/postgres#decoding-values).
 
 Ikuti perkembangannya di [repositori](https://github.com/riipandi/kiseri) dan [catatan rilis](/releases).

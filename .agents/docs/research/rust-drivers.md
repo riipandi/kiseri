@@ -1,8 +1,12 @@
 # Rust drivers and support libraries
 
-updated: 2026-12-18T11:17:08+07:00
+updated: 2026-12-20T11:02:00+07:00
 
 Versions from the crates.io API on 2026-12-11; sources unpacked and built on aarch64-apple-darwin with Rust 1.100.1 (scratch, not in the repo). Every crate below has an MSRV at or under the workspace's `1.100` (highest: `async-sqlite` 1.95, `rusqlite` and `uuid` 1.89). Not run against a live Postgres; the Linux glibc 2.17 target was not built.
+
+## MySQL and MariaDB
+
+The MySQL crates (`mysql_async`, `mysql`, `sqlx-mysql`, `zero-mysql`), their cancel safety, TLS, MSRV, and MySQL against MariaDB on five servers are in `research/mysql.md`; Kysely's MySQL dialect against Kiseri's compiler, adapter, introspector, and builders is in `research/kysely-mysql.md`. The pick (`mysql_async`) is recorded in `architecture.md`, D76.
 
 ## Postgres
 
