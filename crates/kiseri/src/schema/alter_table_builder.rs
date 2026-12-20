@@ -274,7 +274,7 @@ impl AlterTableBuilder {
     /// let error = db
     ///     .schema()
     ///     .alter_table("wizard")
-    ///     .modify_column_with("last_name", "varchar(255)", |column| column.not_null())
+    ///     .modify_column_with("last_name", "varchar(255)", |col| col.not_null())
     ///     .compile()
     ///     .unwrap_err();
     /// assert!(matches!(error, Error::UnsupportedClause { clause, .. } if clause == Clause::ModifyColumn.name()));
@@ -439,7 +439,7 @@ impl AlterTableColumnAlteringBuilder {
     ///
     /// Since v0.1.0.
     pub fn drop_column(self, column: &str) -> Self {
-        self.drop_column_with(column, |column| column)
+        self.drop_column_with(column, |col| col)
     }
 
     /// Adds a `drop column` and sets its options in the closure.
@@ -479,7 +479,7 @@ impl AlterTableColumnAlteringBuilder {
     ///
     /// Since v0.1.0.
     pub fn add_column(self, column_name: &str, data_type: impl IntoDataType) -> Self {
-        self.add_column_with(column_name, data_type, |column| column)
+        self.add_column_with(column_name, data_type, |col| col)
     }
 
     /// Adds an `add column` and sets its options in the closure.
@@ -505,7 +505,7 @@ impl AlterTableColumnAlteringBuilder {
     ///
     /// Since v0.3.0.
     pub fn modify_column(self, column_name: &str, data_type: impl IntoDataType) -> Self {
-        self.modify_column_with(column_name, data_type, |column| column)
+        self.modify_column_with(column_name, data_type, |col| col)
     }
 
     /// Adds a `modify column` and sets its options in the closure.

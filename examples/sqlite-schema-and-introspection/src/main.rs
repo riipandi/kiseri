@@ -26,21 +26,21 @@ async fn main() -> Result<()> {
 
     db.schema()
         .create_table("house")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("name", "text", |column| column.not_null().unique())
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("name", "text", |col| col.not_null().unique())
         .execute()
         .await?;
     db.schema()
         .create_table("wizard")
         // Safe to run twice.
         .if_not_exists()
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("first_name", "text", |column| column.not_null())
-        .add_column_with("last_name", "text", |column| column.not_null())
-        .add_column_with("house_id", "integer", |column| {
-            column.references("house.id").on_delete(OnModifyForeignAction::SetNull)
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("first_name", "text", |col| col.not_null())
+        .add_column_with("last_name", "text", |col| col.not_null())
+        .add_column_with("house_id", "integer", |col| {
+            col.references("house.id").on_delete(OnModifyForeignAction::SetNull)
         })
-        .add_column_with("wand", "text", |column| column.default_to("Unknown"))
+        .add_column_with("wand", "text", |col| col.default_to("Unknown"))
         .execute()
         .await?;
     println!("--- created");

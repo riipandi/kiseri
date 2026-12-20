@@ -186,11 +186,11 @@ fn print_status(rows: &[MigrationStatus]) {
         })
         .collect();
     let header = ["name", "state", "batch", "applied at"];
-    let widths: [usize; 3] = std::array::from_fn(|column| {
+    let widths: [usize; 3] = std::array::from_fn(|col| {
         cells
             .iter()
-            .map(|row| row[column].chars().count())
-            .chain([header[column].len()])
+            .map(|row| row[col].chars().count())
+            .chain([header[col].len()])
             .max()
             .unwrap_or(0)
     });

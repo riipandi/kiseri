@@ -16,14 +16,14 @@ fn database() -> Kiseri {
     block_on(async {
         db.schema()
             .create_table("house")
-            .add_column_with("id", "integer", |column| column.primary_key())
-            .add_column_with("name", "text", |column| column.not_null())
+            .add_column_with("id", "integer", |col| col.primary_key())
+            .add_column_with("name", "text", |col| col.not_null())
             .execute()
             .await?;
         db.schema()
             .create_table("wizard")
-            .add_column_with("id", "integer", |column| column.primary_key())
-            .add_column_with("first_name", "text", |column| column.not_null())
+            .add_column_with("id", "integer", |col| col.primary_key())
+            .add_column_with("first_name", "text", |col| col.not_null())
             .add_column("house_id", "integer")
             .execute()
             .await

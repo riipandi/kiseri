@@ -153,7 +153,7 @@ impl Driver for SnapshotDriver {
 }
 
 fn row(columns: &[&str], values: Vec<Value>) -> Row {
-    Row::new(columns.iter().map(|column| (*column).to_owned()).collect(), values)
+    Row::new(columns.iter().map(|col| (*col).to_owned()).collect(), values)
 }
 
 impl DatabaseConnection for SnapshotConnection {

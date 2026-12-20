@@ -119,7 +119,7 @@ impl RowIndex for &str {
     fn position(&self, row: &Row) -> Result<usize> {
         row.columns
             .iter()
-            .position(|column| column == self)
+            .position(|col| col == self)
             .ok_or_else(|| Error::ColumnNotFound {
                 column: (*self).to_owned(),
             })

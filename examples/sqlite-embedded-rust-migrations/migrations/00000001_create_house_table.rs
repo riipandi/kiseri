@@ -5,8 +5,8 @@ use kiseri::{QueryCreator, Result};
 pub async fn up(db: &QueryCreator) -> Result<()> {
     db.schema()
         .create_table("house")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("name", "text", |column| column.not_null().unique())
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("name", "text", |col| col.not_null().unique())
         .execute()
         .await
 }

@@ -36,18 +36,18 @@ async fn main() -> kiseri::Result<()> {
     let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
     db.schema()
         .create_table("house")
-        .add_column_with("id", "integer", |column| column.primary_key().auto_increment())
-        .add_column_with("name", "text", |column| column.not_null())
+        .add_column_with("id", "integer", |col| col.primary_key().auto_increment())
+        .add_column_with("name", "text", |col| col.not_null())
         .add_column("founder", "text")
         .execute()
         .await?;
     db.schema()
         .create_table("wizard")
-        .add_column_with("id", "integer", |column| column.primary_key().auto_increment())
-        .add_column_with("first_name", "text", |column| column.not_null())
-        .add_column_with("last_name", "text", |column| column.not_null())
+        .add_column_with("id", "integer", |col| col.primary_key().auto_increment())
+        .add_column_with("first_name", "text", |col| col.not_null())
+        .add_column_with("last_name", "text", |col| col.not_null())
         .add_column("house_id", "integer")
-        .add_column_with("year", "integer", |column| column.not_null().default_to(1))
+        .add_column_with("year", "integer", |col| col.not_null().default_to(1))
         .execute()
         .await?;
 
