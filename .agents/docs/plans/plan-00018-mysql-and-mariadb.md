@@ -144,6 +144,7 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
 | C2 | `sslmode=verify-ca` | Supported: the chain is checked, the host name is not. |
 | C3 | MySQL and MariaDB | The same `sslrootcert` parameter on `mysql://` and `mariadb://` URLs. |
 | C4 | Release | v0.5.0, as Phase 22. |
+| C5 | PEM parsing | A direct dependency on `rustls-pki-types` with its `pem` feature (already in the lockfile), approved. |
 
 ## Release picks (2026-12-20)
 
@@ -295,7 +296,7 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
     - **Validation.** Snapshot tests on all four compilers. `explain` runs on SQLite, Postgres, MySQL, and MariaDB in the suite.
     - _Commit: `feat(core): add multi-table writes, explain, and modify_end`._
 22. **A private root CA in the CLI's TLS** (issue-00010, picks C1 to C4).
-    - **Lands.** `sslrootcert=<path>` in a `postgres://` URL (C1): the CLI takes it out of the URL before `tokio-postgres` sees it, reads the PEM file once, and adds its certificates to the `verify-full` root store next to `webpki-roots`. `sslmode=verify-ca` (C2): the chain is checked against the same store and the host name is not. The same `sslrootcert` on a `mysql://` or `mariadb://` URL (C3), handed to `mysql_async` through `OptsBuilder`. PEM parsing through `rustls-pki-types` (`pem` feature), already in the lockfile; a direct dependency on it waits for the owner's approval. An unreadable or empty file fails with an error that names the path and never the URL's password. A K-row if the CLI's URL handling differs from Kysely's (it has no CLI, as K141 and K152).
+    - **Lands.** `sslrootcert=<path>` in a `postgres://` URL (C1): the CLI takes it out of the URL before `tokio-postgres` sees it, reads the PEM file once, and adds its certificates to the `verify-full` root store next to `webpki-roots`. `sslmode=verify-ca` (C2): the chain is checked against the same store and the host name is not. The same `sslrootcert` on a `mysql://` or `mariadb://` URL (C3), handed to `mysql_async` through `OptsBuilder`. PEM parsing through `rustls-pki-types` (`pem` feature), already in the lockfile; the owner approved the direct dependency (2026-12-21). An unreadable or empty file fails with an error that names the path and never the URL's password. A K-row if the CLI's URL handling differs from Kysely's (it has no CLI, as K141 and K152).
     - **Validation.** Unit tests for the URL rewrite and each mode. A live run against a throwaway Postgres and MySQL container with a certificate from a private CA: `verify-full` and `verify-ca` connect with `sslrootcert`, fail without it, and `verify-full` fails on a host name the certificate lacks while `verify-ca` connects. `cargo deny check`. `security-review`.
     - _Commit: `feat(cli): verify TLS against a private root CA`._
 23. **Docs, ledger close, validation, and release of v0.5.0.** The CLI configuration page (`sslrootcert`, `verify-ca`) in both languages, issue-00010 closed, and the query builder pages and release notes in both languages; K-rows, `index.md`, and a handover; the plan moves to `archive/`. Then the full matrix and `ship` on the owner's word. _Commit: `docs: close the MySQL and MariaDB plan`, then the release commit._
