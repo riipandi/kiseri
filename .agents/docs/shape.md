@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-20T11:12:31+07:00
+updated: 2026-12-20T16:56:00+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -81,7 +81,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 | Postgres | `just test-pg` | needs `DATABASE_URL` (`.env.example`; `just` loads `.env` only when it exists, so export the variable otherwise); runs `kiseri-postgres` and `kiseri-cli`, ignored tests too, with `--all-features` so the `json`, `uuid`, and `jiff` tests run and the conformance suite runs on both runtimes (`runtime-tokio` and `runtime-smol`). The CLI tests create their own uniquely named databases on that server with `database:create` and drop them with `database:drop` |
 | MySQL | `just test-mysql` | needs `MYSQL_URL` (`.env.example`; `compose.yaml`'s `mysql` service on 3306, whose `kiseri` user may create and drop databases); runs `kiseri-mysql` with `--all-features`, ignored tests too: the conformance suite (113 cases, a database per case) and `tests/driver.rs`, then the CLI's `tests/mysql.rs` (a scratch database per test, through `database:create` and `database:drop`); about 15 s |
 | Bench | `just bench` | the timing tests (`kiseri-sqlite/tests/bench.rs`, `kiseri-postgres/tests/bench.rs`) with `--release --ignored --nocapture`: prints microseconds per run, asserts nothing; needs `DATABASE_URL` for the Postgres one. `just test-pg` also runs the Postgres one, in the debug profile |
-| Docs | `just doc` | rustdoc with every feature, `-D warnings`. docs.rs builds `kiseri`, `kiseri-sqlite`, and `kiseri-postgres` with `all-features` and `--cfg docsrs` on nightly (`[package.metadata.docs.rs]`; each `lib.rs` has `#![cfg_attr(docsrs, feature(doc_cfg))]` for the feature labels), so `--cfg docsrs` fails on a stable toolchain: check it with `cargo +nightly doc --ignore-rust-version` |
+| Docs | `just doc` | rustdoc with every feature, `-D warnings`. docs.rs builds `kiseri`, `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, `kiseri-turso`, and `kiseri-libsql` with `all-features` and `--cfg docsrs` on nightly (`[package.metadata.docs.rs]`; each `lib.rs` has `#![cfg_attr(docsrs, feature(doc_cfg))]` for the feature labels), so `--cfg docsrs` fails on a stable toolchain: check it with `cargo +nightly doc --ignore-rust-version` |
 | Supply chain | `just deny` | `cargo deny check` |
 | Features | `just hack` | `cargo hack test --each-feature`: every feature of every crate, built and tested on its own |
 | All | `just verify` | format-check, check, lint, test, doc, deny |

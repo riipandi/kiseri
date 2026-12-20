@@ -1,13 +1,13 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-20T11:02:00+07:00
+updated: 2026-12-20T16:56:00+07:00
 references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
 # Roadmap: more database drivers
 
-> Databases the owner wants Kiseri to support after the ones it shipped in v0.1.0 (SQLite, Postgres); Turso and libSQL (DR-7 and DR-8) have landed for v0.2.0. Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
+> Databases the owner wants Kiseri to support after the ones it shipped in v0.1.0 (SQLite, Postgres); Turso and libSQL (DR-7 and DR-8) have landed for v0.2.0, and MySQL (DR-5) for v0.3.0. Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
 
 ## Status
 
@@ -19,7 +19,7 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, arch
 | DR-2 | DuckDB | parked (target v0.6.0; unlock: research done) | this file | 2026-12-20 |
 | DR-3 | ClickHouse | parked (target v0.8.0; unlock: research done) | this file | 2026-12-20 |
 | DR-4 | MariaDB | taken (plan-00018; target v0.4.0) | this file | 2026-12-20 |
-| DR-5 | MySQL | taken (plan-00018; in progress for v0.3.0) | this file | 2026-12-20 |
+| DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
 | DR-6 | MSSQL | parked (target v0.7.0; unlock: research done) | this file | 2026-12-20 |
 
 ## Release targets
@@ -103,11 +103,11 @@ The owner's reference is <https://mariadb.com/docs/connectors/other/mariadb-rust
 
 ### DR-5: MySQL
 
-- status: taken (plan-00018; in progress for v0.3.0) · updated 2026-12-20
+- status: landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) · updated 2026-12-20
 
 The owner asked for research first, with SQLx as the reference (`research/sqlx.md` holds the existing SQLx notes). Kysely ships a MySQL dialect to follow for the compiler (`research/kysely.md` names the pinned commit).
 
-Researched on 2026-12-20 (`research/mysql.md`, `research/kysely-mysql.md`) and picked: `kiseri-mysql` on `mysql_async` 0.37, tokio only, with the write-path builders, in v0.3.0 (`architecture.md`, D76, M1 to M16, P1 to P4; plan-00018, phases 1 to 13). Later releases: v0.3.1 (a fix), v0.4.0 (MariaDB), v0.5.0 (the rest of the builder surface).
+Researched on 2026-12-20 (`research/mysql.md`, `research/kysely-mysql.md`) and picked: `kiseri-mysql` on `mysql_async` 0.37, tokio only, with the write-path builders, in v0.3.0 (`architecture.md`, D76, M1 to M16, P1 to P4; plan-00018, phases 1 to 13). Landed as `MysqlDialect` and `MysqlDriver` with TLS, the write-path builders, the polled `get_lock` migration lock, and `mysql://` in the CLI, tested on MySQL 8.4 and 9.7; a MariaDB server is refused until v0.4.0. Later releases: v0.3.1 (a fix), v0.4.0 (MariaDB), v0.5.0 (the rest of the builder surface).
 
 ## SQL Server
 

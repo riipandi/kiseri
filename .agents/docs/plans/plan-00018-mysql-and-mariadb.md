@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T16:50:00+07:00
+updated: 2026-12-20T16:56:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -63,8 +63,8 @@ phases:
       note: "2026-12-20: the MySQL page is a shipped page (Ships in v0.3.0 banner) with connect, pool, TLS, session, values, errors, transactions, cancellation, migrations, and limits; every snippet ran against the compose MySQL 8.4 from a scratch crate, and the compile-only ones were captured with their output. Updated in both languages: installation, drivers index, official drivers, MariaDB, migrations (non-transactional DDL and a recovery procedure), writes, tables, indexes, introspection, transactions, errors, cancellation, execute, limitations (a MySQL driver section: casts are passed through, refused clauses), roadmap, FAQ, introduction, comparison, the CLI pages (mysql://, the mariadb:// refusal naming v0.4.0, MySQL over TLS), and the homepage text; release notes under Unreleased (en only, as for every release); README.md and PRODUCT.md. The Indonesian text of the whole release (phase 1 included) was reviewed: a stray word at the end of a roadmap item removed, three phase 1 sentences made plainer, and the new pages written in kamu form with English technical terms and explicit English anchors. The anchor of the isolation level heading became isolation-level-and-access-mode-postgres-and-mysql in both languages."
     - id: 12
       title: Agent docs sync and handover for v0.3.0
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: K122 (the cast names MySQL takes, passed through not mapped), D1 (the eighth crate), and D76 (M13 amended for the CLI's TLS, the cancel note, a Landed paragraph) are current, and K1 to K143 are all in architecture.md (the only K-row cited in code, K141, exists). shape.md (docs.rs list), crates/AGENTS.md (the mysql_async driver), index.md (K range, plan and roadmap rows), roadmap-00002 DR-5 landed, roadmap-00003 RI-12 and RI-13 landed (RI-9 notes the MySQL CLI TLS); handover-00016 written and handover-00015 archived as done. The plan stays in-progress: phase 13 and phases 14 to 22 are the owner's."
     - id: 13
       title: Final validation and release of v0.3.0
       status: pending
