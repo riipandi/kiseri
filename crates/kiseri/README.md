@@ -33,6 +33,7 @@ let gryffindor = db
 - Queries read like SQL, and every value is bound as a parameter. See the [query builder](https://riipandi.github.io/kiseri/guide/query-builder).
 - Rows come back as values or as your own structs, and large results can be streamed. See [running queries](https://riipandi.github.io/kiseri/guide/running-queries).
 - Transactions and savepoints work on every driver, and dropping a query cancels it. See [transactions](https://riipandi.github.io/kiseri/guide/transactions).
+- Plugins can rewrite every query before it runs and every row after, for example to map camelCase names or to add a schema. See [plugins](https://riipandi.github.io/kiseri/guide/plugins).
 - Tables and migrations, in SQL or Rust, are built in. See [schema builders](https://riipandi.github.io/kiseri/guide/schema) and [migrations](https://riipandi.github.io/kiseri/guide/migrations).
 
 ## Features
