@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Delete caches unused for the threshold (or all of them)
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           # Optional: a token with `repo` scope raises the API limit from 1000 to 5000 requests an
           # hour. Without it, a run that ends with caches left over can simply be run again.

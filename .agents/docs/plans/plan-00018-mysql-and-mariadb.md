@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T11:02:00+07:00
+updated: 2026-12-20T11:12:31+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -22,8 +22,8 @@ phases:
       note: "2026-12-20: D76 records M1 to M16, P1 to P4, and R1 to R5, with every claim cited to the two research notes. roadmap-00002 and roadmap-00003 updated; docsite roadmap, drivers index, planned pages, FAQ, and PRODUCT.md moved to the new targets in both languages. P1 as written says mysql_async marks MariaDB in the handshake; the notes say the flag is private, so D76 has the driver read select version() and Phase 16 settles it."
     - id: 2
       title: Release workflow hardening and semver checks (RI-12, RI-13)
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: 17 actions pinned by SHA with their tags in 44 uses, in the workflows and the setup action; the tap and crates.io tokens moved to their steps; a non-blocking Public API changes job (cargo-semver-checks 0.52.0 ran clean against 0.2.0 locally); the formula placeholder check made to fail the step. actionlint clean, act dry run of release.yml, the render step run locally."
     - id: 3
       title: Migrator statements built from nodes
       status: pending
