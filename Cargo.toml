@@ -37,6 +37,7 @@ kiseri-cli = { version = "0.2.0", path = "crates/kiseri-cli" }
 kiseri-conformance = { path = "crates/kiseri-conformance" }
 kiseri-libsql = { version = "0.2.0", path = "crates/kiseri-libsql" }
 kiseri-macros = { version = "0.2.0", path = "crates/kiseri-macros" }
+kiseri-mysql = { version = "0.2.0", path = "crates/kiseri-mysql" }
 kiseri-postgres = { version = "0.2.0", path = "crates/kiseri-postgres" }
 kiseri-sqlite = { version = "0.2.0", path = "crates/kiseri-sqlite" }
 kiseri-turso = { version = "0.2.0", path = "crates/kiseri-turso" }

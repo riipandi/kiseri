@@ -3,10 +3,10 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 
 use crate::error::CliError;
-use crate::url::{LibsqlAddress, PostgresAddress, Target};
+use crate::url::{LibsqlAddress, MysqlAddress, PostgresAddress, Target};
 
 /// Lets `action` run against `target`: at once for a local database (a SQLite or Turso file, memory,
-/// a Unix socket, `localhost`, `127.0.0.1`, `::1`) or with `force`; otherwise the user must type the
+/// a Unix socket, `localhost`, `127.0.0.1`, `::1`; a MySQL URL has no socket form) or with `force`; otherwise the user must type the
 /// database name (for a libSQL server, its host). A stdin that is not a terminal cannot answer, so without `force` it fails
 /// before the command connects.
 pub(crate) fn confirm(target: &Target, action: &str, force: bool) -> Result<(), CliError> {
@@ -26,6 +26,10 @@ fn confirm_with(
     let (host, database, local) = match target {
         Target::Postgres(url) => {
             let address = PostgresAddress::parse(url);
+            (address.host_label(), address.database.clone(), address.is_local())
+        }
+        Target::Mysql(url) => {
+            let address = MysqlAddress::parse(url);
             (address.host_label(), address.database.clone(), address.is_local())
         }
         // A libSQL URL names a server, not a database, so the host is what the user types.
@@ -98,6 +102,9 @@ mod tests {
             Target::Postgres("postgres://harry@127.0.0.1/hogwarts".to_owned()),
             Target::Postgres("postgres://harry@[::1]/hogwarts".to_owned()),
             Target::Postgres("postgres://%2Fvar%2Frun%2Fpostgresql/hogwarts".to_owned()),
+            Target::Mysql("mysql://harry@localhost/hogwarts".to_owned()),
+            Target::Mysql("mysql://harry:wand@127.0.0.1:3307/hogwarts".to_owned()),
+            Target::Mysql("mysql://harry@[::1]/hogwarts".to_owned()),
         ] {
             let (result, shown) = ask(&target, false, false, "");
             assert!(result.is_ok() && shown.is_empty(), "{target:?}");
@@ -135,6 +142,24 @@ mod tests {
         assert!(result.is_ok() && !shown.contains("Horcrux"), "{shown}");
         assert!(ask(&remote, false, true, "azkaban\n").0.is_err());
         assert!(ask(&remote, true, false, "").0.is_ok());
+    }
+
+    #[test]
+    fn a_remote_mysql_database_is_confirmed_by_name_and_never_shows_the_password() {
+        let target = Target::Mysql("mysql://harry:horcrux@db.example.com:3306/hogwarts".to_owned());
+        let (result, _) = ask(&target, false, false, "");
+        let message = result.unwrap_err().to_string();
+        assert!(message.contains("db.example.com") && message.contains("--force"), "{message}");
+        assert!(!message.contains("horcrux"));
+        let (result, shown) = ask(&target, false, true, "hogwarts\n");
+        assert!(
+            result.is_ok() && shown.contains("`hogwarts` on db.example.com") && !shown.contains("horcrux"),
+            "{shown}"
+        );
+        assert!(ask(&target, false, true, "azkaban\n").0.is_err());
+        // An `@` in the query does not make a remote host local.
+        let tricky = Target::Mysql("mysql://harry@db.example.com/hogwarts?x=a@localhost".to_owned());
+        assert!(ask(&tricky, false, false, "").0.is_err());
     }
 
     #[test]

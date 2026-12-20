@@ -1802,6 +1802,7 @@ dependencies = [
  "clap_complete",
  "kiseri",
  "kiseri-libsql",
+ "kiseri-mysql",
  "kiseri-postgres",
  "kiseri-sqlite",
  "kiseri-turso",

@@ -2,8 +2,8 @@
 //! and [`execute`], so a program can embed Kiseri's commands beside its own.
 //!
 //! Configuration comes from the nearest `kiseri.toml` and a `.env` beside it; the database URL from
-//! `--database-url`, the config, or `DATABASE_URL`. The `postgres` and `sqlite` Cargo features
-//! (both on by default) choose which drivers the build contains.
+//! `--database-url`, the config, or `DATABASE_URL`. The `mysql`, `postgres`, and `sqlite` Cargo
+//! features (all on by default) choose which drivers the build contains.
 //!
 //! Since v0.1.0.
 

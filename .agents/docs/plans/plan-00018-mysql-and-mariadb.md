@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T18:00:00+07:00
+updated: 2026-12-20T20:00:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -50,8 +50,9 @@ phases:
       note: "2026-12-20: tests/conformance.rs in kiseri-mysql runs all 113 cases on MySQL 8.4 and 9.7, none skipped (a database per case, seed::MYSQL with varchar keys, `just test-mysql`, a CI matrix of 8.4 and 9.7 with a MariaDB service for the refusal test). Profile gained 20 fields (returning per statement kind, on_conflict, update_from, with_before_insert, materialized_ctes, aggregate_filter, index_if_exists, partial_indexes, drop_index_on_table, inline_references, transactional_ddl, first_insert_id, text_type, cast_integer, cast_float, uuid_as_text, view_columns_keep_shape, not_null_names_table), and the cases assert the compiler's refusal where a dialect cannot run a clause. No functional_indexes field: functional indexes run on MySQL 8.4 and 9.7 as the case writes them. The suite found a driver bug, fixed here: a connection whose stream was dropped or ended on an error answered the next statement with connection_gone; it now waits for the stream's task. Loosened: a syntax error message check (`syntax`), and the begin of an unsupported isolation level may fail as a driver error. TLS 1.2 landed in its own commit before this one."
     - id: 9
       title: The CLI on MySQL
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: the mysql feature is on by default in kiseri-cli, mysql:// opens MysqlDriver as Engine::Mysql, and mariadb:// is refused at parse with a message that names v0.4.0 and never echoes the URL. MysqlAddress reads the host and the database for the guard as the url crate does; database:create, drop, and reset run through a maintenance URL, the server's own databases are refused for drop, and migration:fresh drops views and tables in one statement each so the server orders the foreign keys. schema:generate writes every MySQL column as kiseri::Value (no mapping yet). tests/mysql.rs (ignored, module against_mysql, which just test-pg skips) and the CI mysql job run the CLI against scratch databases. K141 to K143. A live run of database:create, migration:run, status, rollback, seed:run, sql, migration:fresh, database:reset, and database:drop on MySQL 8.4 passed, and security-review found one issue, fixed here: a URL that asked for TLS (require_ssl=true) in a build without the tls feature made mysql_async panic, and now fails with a message (kiseri-mysql, so the CLI too). The CLI is built without TLS for MySQL."
+
     - id: 10
       title: Packaging kiseri-mysql
       status: pending

@@ -82,6 +82,12 @@ const SESSION_SETUP: &str = "set names utf8mb4, time_zone = '+00:00', \
 /// socket the server announces.
 pub(crate) fn options(url: &str, statement_cache_size: usize) -> Result<Opts, MyError> {
     let opts = Opts::from_url(url)?;
+    // Without a TLS backend `mysql_async` panics on the first connect when the URL asks for TLS.
+    if !cfg!(feature = "tls") && opts.ssl_opts().is_some() {
+        return Err(MyError::Other(
+            "the URL asks for TLS, but this build has no TLS support (the `tls` feature of kiseri-mysql)".into(),
+        ));
+    }
     Ok(mysql_async::OptsBuilder::from_opts(opts)
         .client_found_rows(true)
         .prefer_socket(false)
@@ -245,6 +251,14 @@ mod tests {
     #[test]
     fn a_url_that_is_not_mysql_is_refused_without_echoing_it() {
         let error = options("postgres://hermione:crookshanks@db.example.com/hogwarts", 7).unwrap_err();
+        assert!(!error.to_string().contains("crookshanks"), "{error}");
+    }
+
+    #[cfg(not(feature = "tls"))]
+    #[test]
+    fn a_url_that_asks_for_tls_is_refused_without_a_tls_feature() {
+        let error = options("mysql://hermione:crookshanks@db.example.com/hogwarts?require_ssl=true", 7).unwrap_err();
+        assert!(error.to_string().contains("no TLS support"), "{error}");
         assert!(!error.to_string().contains("crookshanks"), "{error}");
     }
 

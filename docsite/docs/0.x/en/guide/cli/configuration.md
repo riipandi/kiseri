@@ -86,6 +86,7 @@ The scheme picks the driver:
 
 | URL | Database |
 | --- | --- |
+| `mysql://user:password@host:3306/dbname` | MySQL. `mariadb://` URLs are refused until Kiseri v0.4.0 |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | A SQLite file. A relative path is relative to the config directory |
 | `sqlite:///var/lib/hogwarts.db` | A SQLite file at an absolute path |
@@ -97,7 +98,7 @@ The scheme picks the driver:
 Any other scheme is an error that lists the supported ones:
 
 ```text
-error: unsupported database URL `mysql://harry:***@db.example.com/hogwarts`; supported: postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
 An error shows a URL with its password replaced by `***`.

@@ -86,6 +86,7 @@ Skema memilih driver:
 
 | URL | Database |
 | --- | --- |
+| `mysql://user:password@host:3306/dbname` | MySQL. URL `mariadb://` ditolak sampai Kiseri v0.4.0 |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | File SQLite. Path relatif dihitung dari direktori config |
 | `sqlite:///var/lib/hogwarts.db` | File SQLite di path absolut |
@@ -97,7 +98,7 @@ Skema memilih driver:
 Skema lain adalah error yang mendaftar yang didukung:
 
 ```text
-error: unsupported database URL `mysql://harry:***@db.example.com/hogwarts`; supported: postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
 Error menampilkan URL dengan password diganti `***`.

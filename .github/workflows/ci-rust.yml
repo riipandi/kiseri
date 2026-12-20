@@ -197,7 +197,7 @@ jobs:
 
       # `--all-features` turns on both runtimes, so the conformance suite runs on tokio and on smol.
       - name: Run the Postgres and CLI suites, ignored tests included
-        run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored
+        run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored --skip against_mysql
 
   mysql:
     name: MySQL integration (${{ matrix.mysql }})
@@ -250,7 +250,9 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Run the MySQL suites, ignored tests included
-        run: cargo test -p kiseri-mysql --all-features --locked -- --include-ignored
+        run: |
+          cargo test -p kiseri-mysql --all-features --locked -- --include-ignored
+          cargo test -p kiseri-cli --all-features --locked --test mysql -- --include-ignored
 
   # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
   turso:

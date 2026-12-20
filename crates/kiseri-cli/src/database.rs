@@ -8,15 +8,19 @@ use std::path::Path;
 use kiseri::introspection::{DatabaseMetadataOptions, TableMetadata};
 
 use crate::cli::DatabaseCommand;
-use crate::context::{Context, open_postgres};
+use crate::context::{Context, open_mysql, open_postgres};
 use crate::error::CliError;
 use crate::guard;
 use crate::migration::{self, Source};
 use crate::session::{Engine, Session, identifier, statement, table, text, word};
-use crate::url::{PostgresAddress, Target, maintenance_url};
+use crate::url::{MysqlAddress, PostgresAddress, Target, maintenance_url, mysql_maintenance_url};
 
 /// The database every Postgres server has, where `create database` and `drop database` run.
 const MAINTENANCE_DATABASE: &str = "postgres";
+
+/// The databases every MySQL server has for itself: `drop database` on one would break the server,
+/// and Kiseri never creates them.
+const MYSQL_SYSTEM_DATABASES: [&str; 4] = ["mysql", "information_schema", "performance_schema", "sys"];
 
 /// SQLite keeps these beside the database file.
 const SQLITE_SIDE_FILES: [&str; 3] = ["-wal", "-shm", "-journal"];
@@ -74,6 +78,15 @@ async fn create(target: &Target) -> Result<(), CliError> {
             say(&format!("created database {name}"));
             Ok(())
         }
+        Target::Mysql(url) => {
+            let name = mysql_database_name(url)?;
+            let admin = open_mysql(&mysql_maintenance_url(url))?;
+            admin
+                .run(&statement("create database ", vec![identifier(&name)]))
+                .await?;
+            say(&format!("created database {name}"));
+            Ok(())
+        }
     }
 }
 
@@ -110,11 +123,45 @@ async fn drop_database(target: &Target) -> Result<(), CliError> {
             say(&format!("dropped database {name}"));
             Ok(())
         }
+        Target::Mysql(url) => {
+            let name = mysql_database_name(url)?;
+            if MYSQL_SYSTEM_DATABASES
+                .iter()
+                .any(|system| name.eq_ignore_ascii_case(system))
+            {
+                return Err(CliError::Invalid(format!(
+                    "refusing to drop `{name}`: it is one of the server's own databases"
+                )));
+            }
+            let admin = open_mysql(&mysql_maintenance_url(url))?;
+            let found = admin
+                .run(&statement(
+                    "select 1 from information_schema.schemata where schema_name = ",
+                    vec![text(&name)],
+                ))
+                .await?;
+            if found.rows.is_empty() {
+                say(&format!("nothing to drop: database {name} does not exist"));
+                return Ok(());
+            }
+            // `if exists` stays: another session may drop the database after the check.
+            admin
+                .run(&statement("drop database if exists ", vec![identifier(&name)]))
+                .await?;
+            say(&format!("dropped database {name}"));
+            Ok(())
+        }
     }
 }
 
 fn database_name(url: &str) -> Result<String, CliError> {
     PostgresAddress::parse(url)
+        .database
+        .ok_or_else(|| CliError::Invalid("the database URL names no database".to_owned()))
+}
+
+fn mysql_database_name(url: &str) -> Result<String, CliError> {
+    MysqlAddress::parse(url)
         .database
         .ok_or_else(|| CliError::Invalid("the database URL names no database".to_owned()))
 }
@@ -207,6 +254,7 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
     let objects = in_current_schema(session, found).await?;
     let result = match session.engine {
         Engine::Postgres => drop_objects(session, &objects, true).await,
+        Engine::Mysql => drop_mysql_objects(session, &objects).await,
         Engine::Sqlite => {
             let enabled = foreign_keys_enabled(session).await?;
             session.run(&statement("pragma foreign_keys = off", Vec::new())).await?;
@@ -237,19 +285,19 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
 fn cascade(engine: Engine) -> &'static str {
     match engine {
         Engine::Postgres => " cascade",
-        Engine::Sqlite => "",
+        Engine::Sqlite | Engine::Mysql => "",
     }
 }
 
-/// The objects the introspector lists in the schema the connection writes to. SQLite has none.
+/// The objects the introspector lists in the schema the connection writes to. SQLite has none; a
+/// MySQL database is the schema, so the current one is the database the URL names.
 async fn in_current_schema(session: &Session, found: Vec<TableMetadata>) -> Result<Vec<TableMetadata>, CliError> {
-    if session.engine == Engine::Sqlite {
-        return Ok(found);
-    }
-    let rows = session
-        .run(&statement("select current_schema()::text", Vec::new()))
-        .await?
-        .rows;
+    let current_schema = match session.engine {
+        Engine::Sqlite => return Ok(found),
+        Engine::Postgres => "select current_schema()::text",
+        Engine::Mysql => "select database()",
+    };
+    let rows = session.run(&statement(current_schema, Vec::new())).await?.rows;
     let current: Option<String> = match rows.first() {
         Some(row) => row.get(0)?,
         None => None,
@@ -282,6 +330,29 @@ async fn drop_objects(session: &Session, objects: &[TableMetadata], cascade_each
         }
         session.run(&statement(sql, parts)).await?;
         say(&format!("dropped  {}", object.name));
+    }
+    Ok(())
+}
+
+/// Drops the views in one statement and the tables in another, so the server orders each group by
+/// its foreign keys: MySQL has no `cascade`, and a table that others reference cannot go alone.
+async fn drop_mysql_objects(session: &Session, objects: &[TableMetadata]) -> Result<(), CliError> {
+    let (views, tables): (Vec<_>, Vec<_>) = objects.iter().partition(|object| object.is_view);
+    for (sql, group) in [("drop view if exists ", views), ("drop table if exists ", tables)] {
+        if group.is_empty() {
+            continue;
+        }
+        let mut parts = Vec::new();
+        for object in &group {
+            if !parts.is_empty() {
+                parts.push(word(", "));
+            }
+            parts.push(table(object.schema.as_deref(), &object.name));
+        }
+        session.run(&statement(sql, parts)).await?;
+        for object in group {
+            say(&format!("dropped  {}", object.name));
+        }
     }
     Ok(())
 }

@@ -488,11 +488,20 @@ async fn a_connection_whose_stream_was_dropped_serves_the_next_statement() {
     use kiseri::driver::Driver;
 
     let db = kiseri(1).await;
-    let _table = Table::new(&db, "smoke_dropped", "create table smoke_dropped (id int primary key)").await;
+    let _table = Table::new(
+        &db,
+        "smoke_chunks_dropped",
+        "create table smoke_chunks_dropped (id int primary key)",
+    )
+    .await;
     let rows: Vec<Vec<(&str, Value)>> = (1..=500).map(|id| vec![("id", Value::I64(id))]).collect();
-    db.insert_into("smoke_dropped").values(rows).execute().await.unwrap();
+    db.insert_into("smoke_chunks_dropped")
+        .values(rows)
+        .execute()
+        .await
+        .unwrap();
     let query = db
-        .select_from("smoke_dropped")
+        .select_from("smoke_chunks_dropped")
         .select("id")
         .order_by("id")
         .compile()
