@@ -150,6 +150,18 @@ pub enum Clause {
     ///
     /// Since v0.4.0.
     JsonOperatorChain,
+    /// More than one table in an `update`, as in `update "a", "b" set ..`.
+    ///
+    /// Since v0.5.0.
+    MultiTableUpdate,
+    /// More than one table in the `from` of a `delete`, as in `delete from "a", "b" using ..`.
+    ///
+    /// Since v0.5.0.
+    MultiTableDelete,
+    /// A `format` on `explain`.
+    ///
+    /// Since v0.5.0.
+    ExplainFormat,
 }
 
 impl Clause {
@@ -197,6 +209,9 @@ impl Clause {
             Self::OffsetWithoutLimit => "`offset` without `limit`",
             Self::ForShare => "`for share`",
             Self::JsonOperatorChain => "a JSON operator chain (`->` or `->>`)",
+            Self::MultiTableUpdate => "more than one table in an update",
+            Self::MultiTableDelete => "more than one table in a delete",
+            Self::ExplainFormat => "a `format` on `explain`",
         }
     }
 
@@ -349,6 +364,37 @@ pub trait DefaultQueryCompiler {
     /// Since v0.3.0.
     fn index_using_before_on(&self) -> bool {
         false
+    }
+
+    /// The text before the options and the format of an `explain`: Postgres writes
+    /// `explain (analyze, format json) ..`, so the default is `(`.
+    ///
+    /// Since v0.5.0.
+    fn get_left_explain_options_wrapper(&self) -> &'static str {
+        "("
+    }
+
+    /// The text between `format` and its value in an `explain`: a space for Postgres, `=` for
+    /// MySQL. The default is a space.
+    ///
+    /// Since v0.5.0.
+    fn get_explain_option_assignment(&self) -> &'static str {
+        " "
+    }
+
+    /// The text between the options and the format of an `explain`: `, ` for Postgres, a space for
+    /// MySQL. The default is `, `.
+    ///
+    /// Since v0.5.0.
+    fn get_explain_options_delimiter(&self) -> &'static str {
+        ", "
+    }
+
+    /// The text after the options and the format of an `explain`; the default is `)`.
+    ///
+    /// Since v0.5.0.
+    fn get_right_explain_options_wrapper(&self) -> &'static str {
+        ")"
     }
 
     /// Writes the `default` keyword of an insert row.
@@ -637,6 +683,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                     .unwrap_or_default(),
             });
         }
+        if let (Parent::Root, Some(n)) = (parent, &node.explain) {
+            self.explain(n)?;
+        }
         let wrap = !matches!(parent, Parent::Root | Parent::Parens);
         if wrap {
             self.append("(");
@@ -703,8 +752,44 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
             self.select_modifier(modifier)?;
         }
+        self.raw_end_modifiers(&node.raw_end_modifiers)?;
         if wrap {
             self.append(")");
+        }
+        Ok(())
+    }
+
+    /// The `explain` of a query that is the root of the statement, and the space after it.
+    fn explain(&mut self, node: &ExplainNode) -> Result<()> {
+        self.append("explain");
+        if node.options.is_some() || node.format.is_some() {
+            if node.format.is_some() {
+                self.hooks.check_clause(Clause::ExplainFormat)?;
+            }
+            self.append(" ");
+            self.append(self.hooks.get_left_explain_options_wrapper());
+            if let Some(options) = &node.options {
+                self.expression(options)?;
+                if node.format.is_some() {
+                    self.append(self.hooks.get_explain_options_delimiter());
+                }
+            }
+            if let Some(format) = node.format {
+                self.append("format");
+                self.append(self.hooks.get_explain_option_assignment());
+                self.append(format.as_str());
+            }
+            self.append(self.hooks.get_right_explain_options_wrapper());
+        }
+        self.append(" ");
+        Ok(())
+    }
+
+    /// The SQL `modify_end` added, each after a space.
+    fn raw_end_modifiers(&mut self, modifiers: &[ExpressionNode]) -> Result<()> {
+        for modifier in modifiers {
+            self.append(" ");
+            self.expression(modifier)?;
         }
         Ok(())
     }
@@ -794,6 +879,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 table: node.into.as_ref().map(|t| schemable_name(&t.table)).unwrap_or_default(),
             });
         }
+        if let (Parent::Root, Some(n)) = (parent, &node.explain) {
+            self.explain(n)?;
+        }
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
@@ -873,6 +961,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
             self.returning(n)?;
         }
+        self.raw_end_modifiers(&node.end_modifiers)?;
         if wrap {
             self.append(")");
         }
@@ -882,8 +971,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     fn update_query(&mut self, node: &UpdateQueryNode, parent: Parent) -> Result<()> {
         if node.updates.is_empty() {
             return Err(Error::EmptyUpdate {
-                table: node.table.as_ref().map(table_name).unwrap_or_default(),
+                table: node.tables.first().map(table_name).unwrap_or_default(),
             });
+        }
+        if let (Parent::Root, Some(n)) = (parent, &node.explain) {
+            self.explain(n)?;
         }
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
@@ -894,8 +986,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
         }
         self.append("update ");
-        if let Some(table) = &node.table {
-            self.expression(table)?;
+        if node.tables.len() > 1 {
+            self.hooks.check_clause(Clause::MultiTableUpdate)?;
+        }
+        if !node.tables.is_empty() {
+            self.list(&node.tables, ", ", |s, t| s.expression(t))?;
             self.append(" ");
         }
         self.append("set ");
@@ -930,6 +1025,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.hooks.check_clause(Clause::UpdateOrderByLimit)?;
             self.order_by_and_limit(node.order_by.as_ref(), node.limit.as_ref())?;
         }
+        self.raw_end_modifiers(&node.end_modifiers)?;
         if wrap {
             self.append(")");
         }
@@ -993,6 +1089,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn delete_query(&mut self, node: &DeleteQueryNode, parent: Parent) -> Result<()> {
+        if let (Parent::Root, Some(n)) = (parent, &node.explain) {
+            self.explain(n)?;
+        }
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
@@ -1002,6 +1101,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
         }
         self.append("delete ");
+        if node.from.froms.len() > 1 {
+            self.hooks.check_clause(Clause::MultiTableDelete)?;
+        }
         self.from(&node.from)?;
         if let Some(n) = &node.using {
             self.hooks.check_clause(Clause::DeleteUsing)?;
@@ -1029,6 +1131,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.hooks.check_clause(Clause::DeleteOrderByLimit)?;
             self.order_by_and_limit(node.order_by.as_ref(), node.limit.as_ref())?;
         }
+        self.raw_end_modifiers(&node.end_modifiers)?;
         if wrap {
             self.append(")");
         }

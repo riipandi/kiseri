@@ -61,6 +61,48 @@ impl IntoWriteTable for &str {
     }
 }
 
+/// What may stand where `update_table` and `delete_from` name their tables: anything
+/// [`IntoWriteTable`] takes, or an array or a `Vec` of them, for MySQL and MariaDB's
+/// `update a, b set ..` and `delete from a, b using ..`. An empty list is an error that `compile()`
+/// returns.
+///
+/// Since v0.5.0.
+pub trait IntoWriteTables {
+    /// Parses the tables, in order, or returns the first error.
+    fn into_aliased_tables(self) -> Result<Vec<ExpressionNode>>;
+}
+
+impl<T: IntoWriteTable> IntoWriteTables for T {
+    fn into_aliased_tables(self) -> Result<Vec<ExpressionNode>> {
+        Ok(vec![self.into_aliased_table()?])
+    }
+}
+
+impl<T: IntoWriteTable, const N: usize> IntoWriteTables for [T; N] {
+    fn into_aliased_tables(self) -> Result<Vec<ExpressionNode>> {
+        write_tables(self)
+    }
+}
+
+impl<T: IntoWriteTable> IntoWriteTables for Vec<T> {
+    fn into_aliased_tables(self) -> Result<Vec<ExpressionNode>> {
+        write_tables(self)
+    }
+}
+
+fn write_tables<T: IntoWriteTable>(tables: impl IntoIterator<Item = T>) -> Result<Vec<ExpressionNode>> {
+    let tables: Vec<_> = tables
+        .into_iter()
+        .map(IntoWriteTable::into_aliased_table)
+        .collect::<Result<_>>()?;
+    if tables.is_empty() {
+        return Err(Error::InvalidReference {
+            reference: String::new(),
+        });
+    }
+    Ok(tables)
+}
+
 /// Parses `table`, `schema.table`, and either followed by ` as alias`.
 ///
 /// Kysely keeps the first two dot parts and drops the rest, and treats `AS` as part of the name;

@@ -291,3 +291,60 @@ fn every_clause_mariadb_cannot_run_is_refused() {
         Clause::OffsetWithoutLimit,
     );
 }
+
+#[test]
+fn a_multi_table_update_and_delete_compile() {
+    let (sql, parameters) = sql_of(
+        db().update_table(["wizard", "house"])
+            .set("wizard.year", 7)
+            .set("house.founder", "Godric Gryffindor")
+            .and_where_ref("wizard.house_id", "=", "house.id")
+            .compile(),
+    );
+    assert_eq!(
+        sql,
+        "update `wizard`, `house` set `wizard`.`year` = ?, `house`.`founder` = ? where `wizard`.`house_id` = `house`.`id`"
+    );
+    assert_eq!(parameters, [Value::I64(7), Value::Text("Godric Gryffindor".to_owned())]);
+
+    let (sql, parameters) = sql_of(
+        db().delete_from(["wizard", "house"])
+            .using("wizard")
+            .inner_join("house", "house.id", "wizard.house_id")
+            .and_where("house.name", "=", "Slytherin")
+            .compile(),
+    );
+    assert_eq!(
+        sql,
+        "delete from `wizard`, `house` using `wizard` inner join `house` on `house`.`id` = `wizard`.`house_id` where `house`.`name` = ?"
+    );
+    assert_eq!(parameters, [Value::Text("Slytherin".to_owned())]);
+}
+
+#[test]
+fn explain_writes_its_options_and_format_bare() {
+    let (sql, _) = sql_of(
+        db().select_from("wizard")
+            .select("id")
+            .explain(Some(kiseri::ExplainFormat::Json), None)
+            .compile(),
+    );
+    assert_eq!(sql, "explain format=json select `id` from `wizard`");
+    let (sql, _) = sql_of(
+        db().delete_from("wizard")
+            .explain(Some(kiseri::ExplainFormat::Tree), Some(kiseri::sql::raw("analyze")))
+            .compile(),
+    );
+    assert_eq!(sql, "explain analyze format=tree delete from `wizard`");
+}
+
+#[test]
+fn modify_end_adds_sql_after_the_statement() {
+    let (sql, _) = sql_of(
+        db().select_from("wizard")
+            .select("id")
+            .modify_end(kiseri::sql::raw("for update"))
+            .compile(),
+    );
+    assert_eq!(sql, "select `id` from `wizard` for update");
+}

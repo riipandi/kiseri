@@ -65,6 +65,22 @@ impl DefaultQueryCompiler for MysqlTestCompiler {
         true
     }
 
+    fn get_left_explain_options_wrapper(&self) -> &'static str {
+        ""
+    }
+
+    fn get_explain_option_assignment(&self) -> &'static str {
+        "="
+    }
+
+    fn get_explain_options_delimiter(&self) -> &'static str {
+        " "
+    }
+
+    fn get_right_explain_options_wrapper(&self) -> &'static str {
+        ""
+    }
+
     fn check_clause(&self, clause: Clause) -> Result<()> {
         match clause {
             Clause::InsertReturning

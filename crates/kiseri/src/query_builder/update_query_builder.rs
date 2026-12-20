@@ -1,7 +1,9 @@
 //! Mirrors Kysely's `query-builder/update-query-builder.ts`.
 
-use super::{QueryContext, UpdateResult, execute_methods, join_methods, keep, returning_methods, where_methods};
-use crate::IntoWriteTable;
+use super::{
+    QueryContext, UpdateResult, execute_methods, explain_methods, join_methods, keep, returning_methods, where_methods,
+};
+use crate::IntoWriteTables;
 use crate::operation_node::{FromNode, LimitNode, OrderByNode, RootNode, UpdateQueryNode, WithNode};
 use crate::parser::order_by_parser::IntoOrderBy;
 use crate::parser::reference_parser::IntoReference;
@@ -38,16 +40,16 @@ pub struct UpdateQueryBuilder {
 }
 
 impl UpdateQueryBuilder {
-    pub(crate) fn new(context: QueryContext, table: impl IntoWriteTable) -> Self {
-        let (table, error) = match table.into_aliased_table() {
-            Ok(table) => (Some(table), None),
-            Err(error) => (None, Some(error)),
+    pub(crate) fn new(context: QueryContext, table: impl IntoWriteTables) -> Self {
+        let (tables, error) = match table.into_aliased_tables() {
+            Ok(tables) => (tables, None),
+            Err(error) => (Vec::new(), Some(error)),
         };
         Self {
             context,
             node: UpdateQueryNode {
                 with: None,
-                table,
+                tables,
                 from: None,
                 joins: Vec::new(),
                 where_: None,
@@ -55,6 +57,8 @@ impl UpdateQueryBuilder {
                 returning: None,
                 order_by: None,
                 limit: None,
+                end_modifiers: Vec::new(),
+                explain: None,
             },
             error,
             query_id: QueryId::new(),
@@ -200,6 +204,7 @@ impl UpdateQueryBuilder {
 where_methods!(UpdateQueryBuilder);
 join_methods!(UpdateQueryBuilder);
 returning_methods!(UpdateQueryBuilder);
+explain_methods!(UpdateQueryBuilder, end_modifiers);
 
 impl UpdateQueryBuilder {
     /// Runs the query and returns the number of rows updated (0 when the driver cannot say).

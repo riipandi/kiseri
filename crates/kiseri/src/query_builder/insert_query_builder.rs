@@ -1,6 +1,6 @@
 //! Mirrors Kysely's `query-builder/insert-query-builder.ts`.
 
-use super::{InsertResult, OnConflictBuilder, QueryContext, execute_methods, keep, returning_methods};
+use super::{InsertResult, OnConflictBuilder, QueryContext, execute_methods, explain_methods, keep, returning_methods};
 use crate::IntoWriteTable;
 use crate::operation_node::{InsertQueryNode, OnDuplicateKeyNode, OrAction, OrActionNode, RootNode, WithNode};
 use crate::parser::insert_values_parser::{IntoRows, parse_insert_expression};
@@ -60,6 +60,8 @@ impl InsertQueryBuilder {
                 replace: false,
                 returning: None,
                 default_values: false,
+                end_modifiers: Vec::new(),
+                explain: None,
             },
             error,
             query_id: QueryId::new(),
@@ -328,6 +330,7 @@ impl InsertQueryBuilder {
 }
 
 returning_methods!(InsertQueryBuilder);
+explain_methods!(InsertQueryBuilder, end_modifiers);
 
 impl InsertQueryBuilder {
     /// Runs the query and returns its summary: the id of the last inserted row (SQLite) and the

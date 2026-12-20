@@ -88,10 +88,22 @@ The URL decides how strict the check is:
 | URL parameter | What happens |
 | --- | --- |
 | `require_ssl=true` | The connection is encrypted. The certificate chain is checked against the bundled `webpki-roots` certificates, not the system's store, and the host name must match the certificate |
-| `require_ssl=true&verify_identity=false` | The same, except that a host name that does not match the certificate is accepted |
 | `require_ssl=true&verify_ca=false` | The connection is encrypted, but any certificate is accepted. Nothing proves who answered, so a machine in the middle can read and change the traffic |
 
-A server with a certificate of its own, such as the one MySQL makes for itself when you install it, or one signed by a private authority, fails the first form with `invalid peer certificate: UnknownIssuer`, because neither is in the bundled list. `mysql_async` reads a private root certificate from its own options and not from the URL, so the URL has no way to name one. For a server like that, use a certificate from a public authority, or accept the `verify_ca=false` trade-off on a network you control:
+A server with a certificate of its own, such as the one MySQL makes for itself when you install it, or one signed by a private authority, fails the first form with `invalid peer certificate: UnknownIssuer`, because neither is in the bundled list. `mysql_async` reads a private root certificate from its own options and not from the URL, so give the builder the PEM text of the authority's root certificate. Its certificates are trusted next to the bundled ones, and the URL must still ask for TLS:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::{MysqlDialect, MysqlDriver};
+
+let pem = std::fs::read("certs/hogwarts-root.pem")?;
+let driver = MysqlDriver::builder("mysql://hermione:crookshanks@db.hogwarts.test:3306/hogwarts?require_ssl=true")
+    .root_certificate(pem)
+    .build()?;
+let db = Kiseri::new(MysqlDialect::new(driver));
+```
+
+`kiseri_mysql::connect_with(builder)` does the same and picks the MySQL or MariaDB dialect from the server, as `connect(url)` does. The host name must still match the certificate. `verify_identity=false` does not skip that check: `mysql_async` 0.37.1 misses the name error `rustls` 0.23 returns, so a name that does not match fails anyway. Without a root certificate you can name, accept the `verify_ca=false` trade-off on a network you control:
 
 ```rust
 use kiseri::Kiseri;

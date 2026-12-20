@@ -298,8 +298,11 @@ impl Context {
     /// `turso::memory:`, `http://`, `https://`, `libsql://`); a relative SQLite or Turso path
     /// resolves against the config directory. A Postgres URL's `sslmode` picks the TLS: `disable`
     /// stays in the clear, `prefer` (the default) and `require` encrypt without checking the
-    /// certificate, as libpq does, and `verify-full` checks it against the bundled Mozilla roots;
-    /// `allow`, `verify-ca`, and any other value are refused. A libSQL URL takes its auth token from the
+    /// certificate, as libpq does, and `verify-ca` and `verify-full` check it against the bundled
+    /// Mozilla roots and the certificates of the PEM file `sslrootcert` names (a relative path resolves
+    /// against the config directory; `verify-ca` leaves the host name unchecked); `allow` and any other
+    /// value are refused. A `mysql://` or `mariadb://` URL takes `sslrootcert` too, with `require_ssl=true`.
+    /// A libSQL URL takes its auth token from the
     /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`, which
     /// goes only to a local host (any other `http://` host is refused). A
     /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
@@ -317,8 +320,8 @@ impl Context {
     /// `connect`, plus a way to run the DDL the schema builders lack.
     pub(crate) async fn open(&self) -> Result<Session, CliError> {
         match self.target()? {
-            Target::Postgres(url) => open_postgres(&url),
-            Target::Mysql(url) => open_mysql_detected(&url).await,
+            Target::Postgres(url) => open_postgres(&url, &self.config_dir),
+            Target::Mysql(url) => open_mysql_detected(&url, &self.config_dir).await,
             Target::SqliteMemory => open_sqlite(None),
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
             Target::TursoMemory => open_turso(None),
@@ -407,11 +410,11 @@ fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {
 }
 
 #[cfg(feature = "postgres")]
-pub(crate) fn open_postgres(url: &str) -> Result<Session, CliError> {
+pub(crate) fn open_postgres(url: &str, base: &Path) -> Result<Session, CliError> {
     use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
-    let (mode, url) = crate::tls::read(url)?;
-    let mut builder = PostgresDriver::builder(&url).runtime(TokioRuntime::new());
-    if let Some(connector) = crate::tls::connector(mode)? {
+    let tls = crate::tls::prepare(url, base)?;
+    let mut builder = PostgresDriver::builder(&tls.url).runtime(TokioRuntime::new());
+    if let Some(connector) = crate::tls::connector(tls.mode, tls.roots.as_ref())? {
         builder = builder.tls(connector);
     }
     Ok(Session::new(
@@ -421,7 +424,7 @@ pub(crate) fn open_postgres(url: &str) -> Result<Session, CliError> {
 }
 
 #[cfg(not(feature = "postgres"))]
-pub(crate) fn open_postgres(_: &str) -> Result<Session, CliError> {
+pub(crate) fn open_postgres(_: &str, _: &Path) -> Result<Session, CliError> {
     Err(missing_driver("Postgres", "postgres"))
 }
 
@@ -430,9 +433,9 @@ pub(crate) fn open_postgres(_: &str) -> Result<Session, CliError> {
 /// driver keeps the handle of the runtime it is built in, so this runs inside the one that runs the
 /// command.
 #[cfg(feature = "mysql")]
-pub(crate) fn open_mysql(url: &str) -> Result<Session, CliError> {
-    use kiseri_mysql::{MariadbDialect, MysqlDialect, MysqlDriver};
-    let driver = MysqlDriver::connect(url)?;
+pub(crate) fn open_mysql(url: &str, base: &Path) -> Result<Session, CliError> {
+    use kiseri_mysql::{MariadbDialect, MysqlDialect};
+    let driver = mysql_driver(url, base)?.build()?;
     let mariadb = url
         .trim()
         .split_once(':')
@@ -445,7 +448,7 @@ pub(crate) fn open_mysql(url: &str) -> Result<Session, CliError> {
 }
 
 #[cfg(not(feature = "mysql"))]
-pub(crate) fn open_mysql(_: &str) -> Result<Session, CliError> {
+pub(crate) fn open_mysql(_: &str, _: &Path) -> Result<Session, CliError> {
     Err(missing_driver("MySQL", "mysql"))
 }
 
@@ -453,12 +456,26 @@ pub(crate) fn open_mysql(_: &str) -> Result<Session, CliError> {
 /// a wrong host or password fails here and not on the first statement. The scheme (`mysql://` or
 /// `mariadb://`) only tells the driver how to read the URL.
 #[cfg(feature = "mysql")]
-async fn open_mysql_detected(url: &str) -> Result<Session, CliError> {
-    Ok(Session::new(kiseri_mysql::connect(url).await?, crate::session::Engine::Mysql))
+async fn open_mysql_detected(url: &str, base: &Path) -> Result<Session, CliError> {
+    let dialect = kiseri_mysql::connect_with(mysql_driver(url, base)?).await?;
+    Ok(Session::new(dialect, crate::session::Engine::Mysql))
+}
+
+/// The driver builder for `url`, with the root certificate its `sslrootcert` names: `mysql_async`
+/// has no URL parameter for one, so the CLI reads the file and hands it over. The host name is still
+/// checked: `verify_identity=false` does not skip it with the locked `mysql_async`.
+#[cfg(feature = "mysql")]
+fn mysql_driver(url: &str, base: &Path) -> Result<kiseri_mysql::MysqlDriverBuilder, CliError> {
+    let (roots, url) = crate::root_cert::take(url, base)?;
+    let mut builder = kiseri_mysql::MysqlDriver::builder(&url);
+    if let Some(roots) = roots {
+        builder = builder.root_certificate(roots.pem);
+    }
+    Ok(builder)
 }
 
 #[cfg(not(feature = "mysql"))]
-async fn open_mysql_detected(_: &str) -> Result<Session, CliError> {
+async fn open_mysql_detected(_: &str, _: &Path) -> Result<Session, CliError> {
     Err(missing_driver("MySQL", "mysql"))
 }
 

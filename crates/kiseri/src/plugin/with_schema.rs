@@ -198,7 +198,7 @@ impl OperationNodeTransformer for WithSchemaTransformer<'_> {
 
     fn transform_update_query(&mut self, node: UpdateQueryNode) -> UpdateQueryNode {
         let mut tables = Vec::new();
-        if let Some(table) = &node.table {
+        for table in &node.tables {
             table_expression(table, &mut tables);
         }
         for from in node.from.iter().flat_map(|from| &from.froms) {

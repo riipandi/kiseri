@@ -375,6 +375,58 @@ macro_rules! returning_methods {
     };
 }
 
+/// Adds `explain` and `modify_end` to a builder with `node.explain`, `context`, and `error`
+/// fields; `$end` is the field of `node` that holds the SQL `modify_end` adds.
+macro_rules! explain_methods {
+    ($builder:ident, $end:ident) => {
+        impl $builder {
+            /// Puts `explain` before the query, with the `format` of the plan and the `options`
+            /// between `explain` and the query, as in
+            /// `explain(Some(ExplainFormat::Json), Some(sql::raw("analyze")))`. The result is the
+            /// builder again: `compile()` returns the SQL of the `explain` statement, and `execute`
+            /// returns the rows of the plan.
+            ///
+            /// Postgres writes `explain (analyze, format json) select ..`; MySQL and MariaDB write
+            /// `explain analyze format=json select ..`; SQLite takes `options` only
+            /// (`sql::raw("query plan")`) and refuses a `format` with
+            /// [`Error::UnsupportedClause`](crate::Error::UnsupportedClause). The options are
+            /// written as given, and the database rejects ones it does not know. Options that run
+            /// the query (`analyze`) run a write for real.
+            ///
+            /// A later call replaces the format and the options. The `explain` is written only
+            /// when the statement is the root of the query, not when it is a subquery.
+            ///
+            /// Since v0.5.0.
+            pub fn explain(
+                mut self,
+                format: Option<$crate::ExplainFormat>,
+                options: Option<$crate::Expression>,
+            ) -> Self {
+                let options = match options {
+                    Some(options) => $crate::query_builder::keep(&mut self.error, options.into_node()),
+                    None => None,
+                };
+                self.node.explain = Some($crate::operation_node::ExplainNode { format, options });
+                self
+            }
+
+            /// Adds SQL at the end of the statement, after a space, as written: a comment, or a
+            /// clause the builder has no method for (`sql::raw("for update")`). Calls add in
+            /// order. The text is not checked, so it takes a string literal or an
+            /// [`AssertSqlSafe`](crate::sql::AssertSqlSafe) text, as [`sql::raw`](crate::sql::raw)
+            /// does.
+            ///
+            /// Since v0.5.0.
+            pub fn modify_end(mut self, modifier: $crate::Expression) -> Self {
+                if let Some(modifier) = $crate::query_builder::keep(&mut self.error, modifier.into_node()) {
+                    self.node.$end.push(modifier);
+                }
+                self
+            }
+        }
+    };
+}
+
 /// Adds the execute methods to a builder with a `context` field and a `compile` method.
 macro_rules! execute_methods {
     ($builder:ident) => {
@@ -486,6 +538,7 @@ macro_rules! execute_methods {
 }
 
 pub(crate) use execute_methods;
+pub(crate) use explain_methods;
 pub(crate) use join_methods;
 pub(crate) use returning_methods;
 pub(crate) use where_methods;

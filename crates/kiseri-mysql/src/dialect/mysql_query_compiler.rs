@@ -82,6 +82,23 @@ impl DefaultQueryCompiler for MysqlQueryCompiler {
         true
     }
 
+    // MySQL and MariaDB write the options and the format bare: `explain analyze format=tree ..`.
+    fn get_left_explain_options_wrapper(&self) -> &'static str {
+        ""
+    }
+
+    fn get_explain_option_assignment(&self) -> &'static str {
+        "="
+    }
+
+    fn get_explain_options_delimiter(&self) -> &'static str {
+        " "
+    }
+
+    fn get_right_explain_options_wrapper(&self) -> &'static str {
+        ""
+    }
+
     fn check_clause(&self, clause: Clause) -> Result<()> {
         let mariadb = self.flavor == Flavor::Mariadb;
         match clause {

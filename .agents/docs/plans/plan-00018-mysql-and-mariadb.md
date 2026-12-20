@@ -13,8 +13,8 @@ releases:
       scope: MariaDB, RI-9
       phases: 16-20
     - version: v0.5.0
-      scope: multi-table writes, explain, modify_end
-      phases: 21-22
+      scope: multi-table writes, explain, modify_end, a private root CA in the CLI
+      phases: 21-23
 phases:
     - id: 1
       title: Research, decision records, and the new release targets
@@ -99,9 +99,13 @@ phases:
       note: "2026-12-21: docs and validation are done: the MariaDB page and the CLI, limitations, roadmap, FAQ, comparison, drivers, and dialect pages in both languages (the MariaDB snippets ran on MariaDB 11.4), the READMEs and PRODUCT.md, DR-4 and RI-9 landed, handover-00018. The v0.4.0 matrix rows are green: just verify, cargo hack, MSRV 1.90, the six database suites, deny, a no-verify publish dry-run (the verify build needs the 0.4.0 bump), and the docsite gates. The merge, the 0.4.0 version bump, the release notes move, and the tag wait for the owner (ship)."
     - id: 21
       title: Multi-table update and delete, explain, modify_end
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-21: update_table and delete_from take an array or a Vec of tables (new trait IntoWriteTables over IntoWriteTable); UpdateQueryNode.table became tables. explain(format, options) and modify_end on the select, insert, update, and delete builders; new ExplainNode and ExplainFormat, four explain hooks on DefaultQueryCompiler (MySQL and SQLite override them). Clause::MultiTableUpdate, MultiTableDelete, and ExplainFormat: Postgres and SQLite refuse the multi-table forms, SQLite refuses a format. K153 to K155. Kysely's 14 delete, 3 update, and 6 explain cases ported (a subquery in the update list is not built), snapshot tests on SQLite, Postgres, MySQL, and MariaDB; four conformance cases (explain, explain format and options, modify_end, multi-table writes) pass on SQLite, Turso, libSQL, Postgres, MySQL 8.4, and MariaDB 11.4 with no skip; Profile gained multi_table_writes, explain_format, and explain_options. merge has neither method, and modify_front on the query builders is not built."
     - id: 22
+      title: A private root CA in the CLI's TLS
+      status: partially-done
+      note: "2026-12-21: sslrootcert=<path> on postgres://, mysql://, and mariadb:// URLs (root_cert.rs: taken out of the URL, read once, a relative path against the config directory, an error that names the path and never the URL), and sslmode=verify-ca on Postgres (tls.rs, ChainOnly over WebPkiServerVerifier). MySQL and MariaDB get the roots through two new kiseri-mysql public items, MysqlDriverBuilder::root_certificate and connect_with (K157). Open: MySQL and MariaDB have no verify-ca, because mysql_async 0.37.1 does not honour verify_identity=false on rustls 0.23 (its check looks for the text NotValidForName, which NotValidForNameContext no longer prints); the live run showed it, and the v0.4.0 docs that said it worked are corrected. rustls-pki-types 1.16.0 has no pem feature (the PEM reader is in std and alloc), so the dependency is added with std. K156, K157; issue-00010 stays open for the MySQL item."
+    - id: 23
       title: Docs, ledger close, validation, and release of v0.5.0
       status: pending
       note: —
@@ -144,7 +148,11 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
 | C2 | `sslmode=verify-ca` | Supported: the chain is checked, the host name is not. |
 | C3 | MySQL and MariaDB | The same `sslrootcert` parameter on `mysql://` and `mariadb://` URLs. |
 | C4 | Release | v0.5.0, as Phase 22. |
-| C5 | PEM parsing | A direct dependency on `rustls-pki-types` with its `pem` feature (already in the lockfile), approved. |
+| C5 | PEM parsing | A direct dependency on `rustls-pki-types` (already in the lockfile) with `features = ["std"]`: version 1.16.0 has no `pem` feature, and its PEM reader is part of `std`. Approved. |
+| C6 | `verify-ca` on MySQL and MariaDB | Postgres only, shipped as is (2026-12-21, phase 22 review). `mysql_async` 0.37.1 ignores `verify_identity=false` on `rustls` 0.23, so `sslrootcert` there gives full verification. Documented and logged in issue-00010. |
+| C7 | New public items in `kiseri-mysql` | `MysqlDriverBuilder::root_certificate` and `kiseri_mysql::connect_with` stay public (K157). |
+| C8 | `sslrootcert` with a Postgres mode that does not check the certificate | Refused for `disable`, `prefer`, and `require`. |
+| C9 | The `rustls-pki-types` features | `std` only, as C5 says. |
 
 ## Release picks (2026-12-20)
 
@@ -296,7 +304,7 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
     - **Validation.** Snapshot tests on all four compilers. `explain` runs on SQLite, Postgres, MySQL, and MariaDB in the suite.
     - _Commit: `feat(core): add multi-table writes, explain, and modify_end`._
 22. **A private root CA in the CLI's TLS** (issue-00010, picks C1 to C4).
-    - **Lands.** `sslrootcert=<path>` in a `postgres://` URL (C1): the CLI takes it out of the URL before `tokio-postgres` sees it, reads the PEM file once, and adds its certificates to the `verify-full` root store next to `webpki-roots`. `sslmode=verify-ca` (C2): the chain is checked against the same store and the host name is not. The same `sslrootcert` on a `mysql://` or `mariadb://` URL (C3), handed to `mysql_async` through `OptsBuilder`. PEM parsing through `rustls-pki-types` (`pem` feature), already in the lockfile; the owner approved the direct dependency (2026-12-21). An unreadable or empty file fails with an error that names the path and never the URL's password. A K-row if the CLI's URL handling differs from Kysely's (it has no CLI, as K141 and K152).
+    - **Lands.** `sslrootcert=<path>` in a `postgres://` URL (C1): the CLI takes it out of the URL before `tokio-postgres` sees it, reads the PEM file once, and adds its certificates to the `verify-full` root store next to `webpki-roots`. `sslmode=verify-ca` (C2): the chain is checked against the same store and the host name is not. The same `sslrootcert` on a `mysql://` or `mariadb://` URL (C3), handed to `mysql_async` through `OptsBuilder`. PEM parsing through `rustls-pki-types`, already in the lockfile (1.16.0 has no `pem` feature; the reader is part of `std`); the owner approved the direct dependency (2026-12-21). An unreadable or empty file fails with an error that names the path and never the URL's password. A K-row if the CLI's URL handling differs from Kysely's (it has no CLI, as K141 and K152).
     - **Validation.** Unit tests for the URL rewrite and each mode. A live run against a throwaway Postgres and MySQL container with a certificate from a private CA: `verify-full` and `verify-ca` connect with `sslrootcert`, fail without it, and `verify-full` fails on a host name the certificate lacks while `verify-ca` connects. `cargo deny check`. `security-review`.
     - _Commit: `feat(cli): verify TLS against a private root CA`._
 23. **Docs, ledger close, validation, and release of v0.5.0.** The CLI configuration page (`sslrootcert`, `verify-ca`) in both languages, issue-00010 closed, and the query builder pages and release notes in both languages; K-rows, `index.md`, and a handover; the plan moves to `archive/`. Then the full matrix and `ship` on the owner's word. _Commit: `docs: close the MySQL and MariaDB plan`, then the release commit._

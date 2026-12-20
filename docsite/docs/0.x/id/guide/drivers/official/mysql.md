@@ -88,10 +88,22 @@ URL menentukan seberapa ketat pemeriksaannya:
 | Parameter URL | Yang terjadi |
 | --- | --- |
 | `require_ssl=true` | Koneksi dienkripsi. Rantai sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan, bukan store milik sistem, dan nama host harus cocok dengan sertifikat |
-| `require_ssl=true&verify_identity=false` | Sama, kecuali nama host yang tidak cocok dengan sertifikat diterima |
 | `require_ssl=true&verify_ca=false` | Koneksi dienkripsi, tetapi sertifikat apa pun diterima. Tidak ada bukti siapa yang menjawab, jadi mesin di tengah jalan bisa membaca dan mengubah lalu lintasnya |
 
-Server dengan sertifikat sendiri, seperti yang dibuat MySQL untuk dirinya saat dipasang, atau yang ditandatangani otoritas privat, gagal di bentuk pertama dengan `invalid peer certificate: UnknownIssuer`, karena keduanya tidak ada di daftar yang disertakan. `mysql_async` membaca sertifikat root privat dari opsinya sendiri, bukan dari URL, jadi URL tidak punya cara untuk menyebutnya. Untuk server seperti itu, pakai sertifikat dari otoritas publik, atau terima kompromi `verify_ca=false` di jaringan yang kamu kuasai:
+Server dengan sertifikat sendiri, seperti yang dibuat MySQL untuk dirinya saat dipasang, atau yang ditandatangani otoritas privat, gagal di bentuk pertama dengan `invalid peer certificate: UnknownIssuer`, karena keduanya tidak ada di daftar yang disertakan. `mysql_async` membaca sertifikat root privat dari opsinya sendiri, bukan dari URL, jadi berikan teks PEM sertifikat root otoritas itu ke builder. Sertifikatnya dipercaya di samping yang disertakan, dan URL tetap harus meminta TLS:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::{MysqlDialect, MysqlDriver};
+
+let pem = std::fs::read("certs/hogwarts-root.pem")?;
+let driver = MysqlDriver::builder("mysql://hermione:crookshanks@db.hogwarts.test:3306/hogwarts?require_ssl=true")
+    .root_certificate(pem)
+    .build()?;
+let db = Kiseri::new(MysqlDialect::new(driver));
+```
+
+`kiseri_mysql::connect_with(builder)` melakukan hal yang sama dan memilih dialect MySQL atau MariaDB dari server, seperti `connect(url)`. Nama host tetap harus cocok dengan sertifikat. `verify_identity=false` tidak melewati pemeriksaan itu: `mysql_async` 0.37.1 tidak mengenali error nama yang dikembalikan `rustls` 0.23, jadi nama yang tidak cocok tetap gagal. Tanpa sertifikat root yang bisa kamu sebut, terima kompromi `verify_ca=false` di jaringan yang kamu kuasai:
 
 ```rust
 use kiseri::Kiseri;

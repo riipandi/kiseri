@@ -1,6 +1,8 @@
 //! Mirrors Kysely's `query-builder/select-query-builder.ts`.
 
-use super::{JoinBuilder, QueryContext, execute_methods, join_methods, keep, parse_selections, where_methods};
+use super::{
+    JoinBuilder, QueryContext, execute_methods, explain_methods, join_methods, keep, parse_selections, where_methods,
+};
 use crate::operation_node::{
     ExpressionNode, FromNode, GroupByItemNode, GroupByNode, HavingNode, JoinType, LimitNode, OffsetNode, OrderByNode,
     RootNode, SelectModifier, SelectModifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, SetOperationNode,
@@ -79,6 +81,8 @@ impl SelectQueryBuilder {
                 offset: None,
                 having: None,
                 end_modifiers: Vec::new(),
+                raw_end_modifiers: Vec::new(),
+                explain: None,
             },
             error,
             query_id: QueryId::new(),
@@ -596,4 +600,5 @@ impl From<SelectQueryBuilder> for Expression {
 where_methods!(SelectQueryBuilder);
 join_methods!(SelectQueryBuilder);
 
+explain_methods!(SelectQueryBuilder, raw_end_modifiers);
 execute_methods!(SelectQueryBuilder);

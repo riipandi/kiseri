@@ -1,6 +1,5 @@
 //! Mirrors Kysely's `query-creator.ts`: the methods that start a query.
 
-use crate::IntoWriteTable;
 use crate::operation_node::{CommonTableExpressionNode, WithNode};
 use crate::parser::table_parser::IntoTable;
 use crate::parser::with_parser::parse_common_table_expression_name;
@@ -9,6 +8,7 @@ use crate::query_builder::{
     UpdateQueryBuilder,
 };
 use crate::{AliasedExpression, Error, ExpressionBuilder};
+use crate::{IntoWriteTable, IntoWriteTables};
 use std::sync::Arc;
 
 use crate::introspection::Introspection;
@@ -259,18 +259,50 @@ impl QueryCreator {
     }
 
     /// Starts an `update` query on `table`: a string (which may carry an alias) or a
-    /// [`TableRef`](crate::table::TableRef) handle.
+    /// [`TableRef`](crate::table::TableRef) handle, or an array or a `Vec` of them for MySQL and
+    /// MariaDB's `update a, b set ..`. Postgres and SQLite have no such form, so `compile()` fails
+    /// there with [`Error::UnsupportedClause`].
     ///
-    /// Since v0.1.0.
-    pub fn update_table(&self, table: impl IntoWriteTable) -> UpdateQueryBuilder {
+    /// ```
+    /// use kiseri::{Clause, Error, Kiseri};
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let error = db
+    ///     .update_table(["wizard", "house"])
+    ///     .set("wizard.year", 7)
+    ///     .and_where_ref("wizard.house_id", "=", "house.id")
+    ///     .compile()
+    ///     .unwrap_err();
+    /// assert!(matches!(error, Error::UnsupportedClause { clause, .. } if clause == Clause::MultiTableUpdate.name()));
+    /// ```
+    ///
+    /// Since v0.1.0; the list form since v0.5.0.
+    pub fn update_table(&self, table: impl IntoWriteTables) -> UpdateQueryBuilder {
         UpdateQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 
     /// Starts a `delete` query on `table`: a string (which may carry an alias) or a
-    /// [`TableRef`](crate::table::TableRef) handle.
+    /// [`TableRef`](crate::table::TableRef) handle, or an array or a `Vec` of them for MySQL and
+    /// MariaDB's `delete from a, b using ..`. Postgres and SQLite have no such form, so `compile()`
+    /// fails there with [`Error::UnsupportedClause`].
     ///
-    /// Since v0.1.0.
-    pub fn delete_from(&self, table: impl IntoWriteTable) -> DeleteQueryBuilder {
+    /// ```
+    /// use kiseri::{Clause, Error, Kiseri};
+    /// use kiseri_postgres::PostgresDialect;
+    ///
+    /// let db = Kiseri::new(PostgresDialect::compile_only());
+    /// let error = db
+    ///     .delete_from(["wizard", "house"])
+    ///     .using("wizard")
+    ///     .inner_join("house", "house.id", "wizard.house_id")
+    ///     .compile()
+    ///     .unwrap_err();
+    /// assert!(matches!(error, Error::UnsupportedClause { clause, .. } if clause == Clause::MultiTableDelete.name()));
+    /// ```
+    ///
+    /// Since v0.1.0; the list form since v0.5.0.
+    pub fn delete_from(&self, table: impl IntoWriteTables) -> DeleteQueryBuilder {
         DeleteQueryBuilder::new(self.context.clone(), table).with_clause(self.with.clone(), self.error.clone())
     }
 

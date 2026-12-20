@@ -7,7 +7,8 @@ use kiseri::query_compiler::{Clause, DefaultQueryCompiler};
 /// syntax for: lateral joins, `between symmetric`, `using` in a `delete`, `within group`, a
 /// table wildcard as a function argument (`count("wizard".*)`), `intersect all`, `except all`,
 /// a parenthesized operand of a set operation, `on conflict on constraint`, `distinct on`, and the
-/// row locks (`for update`, `skip locked`, ...).
+/// row locks (`for update`, `skip locked`, ...), more than one table in an `update` or a `delete`,
+/// and a `format` on `explain`.
 ///
 /// Since v0.1.0.
 #[derive(Clone, Copy, Debug, Default)]
@@ -46,9 +47,22 @@ impl DefaultQueryCompiler for SqliteQueryCompiler {
             | Clause::DeleteOrderByLimit
             | Clause::ModifyColumn
             | Clause::AddIndex
-            | Clause::Unsigned => Err(clause.unsupported_by("SQLite")),
+            | Clause::Unsigned
+            | Clause::MultiTableUpdate
+            | Clause::MultiTableDelete
+            | Clause::ExplainFormat => Err(clause.unsupported_by("SQLite")),
             _ => Ok(()),
         }
+    }
+
+    // SQLite writes its explain options bare, as in `explain query plan select ..`, and has no
+    // `format`.
+    fn get_left_explain_options_wrapper(&self) -> &'static str {
+        ""
+    }
+
+    fn get_right_explain_options_wrapper(&self) -> &'static str {
+        ""
     }
 
     // SQLite has no `default` keyword in an insert row.

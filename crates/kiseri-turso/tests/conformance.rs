@@ -52,6 +52,9 @@ impl Harness for TursoMemory {
             unique_names_table: true,
             functional_indexes: true,
             json_as_text: false,
+            multi_table_writes: false,
+            explain_format: None,
+            explain_options: "query plan",
         }
     }
 

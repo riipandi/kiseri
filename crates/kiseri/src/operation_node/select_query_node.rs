@@ -1,7 +1,7 @@
 //! Mirrors Kysely's `operation-node/select-query-node.ts`.
 
 use super::{
-    ExpressionNode, FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode,
+    ExplainNode, ExpressionNode, FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode, OrderByNode,
     SelectModifierNode, SelectionNode, SetOperationNode, WhereNode, WithNode,
 };
 
@@ -39,4 +39,12 @@ pub struct SelectQueryNode {
     pub having: Option<HavingNode>,
     /// The keywords after `offset`, such as `for update` and `skip locked`, in the order written.
     pub end_modifiers: Vec<SelectModifierNode>,
+    /// The SQL `modify_end` adds after the keywords of `end_modifiers`, in the order written.
+    ///
+    /// Since v0.5.0.
+    pub raw_end_modifiers: Vec<ExpressionNode>,
+    /// The `explain` before the query.
+    ///
+    /// Since v0.5.0.
+    pub explain: Option<ExplainNode>,
 }

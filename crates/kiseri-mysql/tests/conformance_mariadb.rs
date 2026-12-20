@@ -56,6 +56,9 @@ impl Harness for Mariadb {
             unique_names_table: false,
             functional_indexes: false,
             json_as_text: true,
+            multi_table_writes: true,
+            explain_format: Some(kiseri::ExplainFormat::Json),
+            explain_options: "extended",
         }
     }
 

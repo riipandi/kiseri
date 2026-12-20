@@ -1,4 +1,4 @@
-//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 10 / skipped 15 of 25`.
+//! Kysely's `update.test.ts`, for SQLite and Postgres: `ported 14 / skipped 11 of 25`.
 //!
 //! `set({ a, b })` with several columns is one `set` call per column here, and `set((eb) => ...)`
 //! is `set_expr(column, |eb| ...)`, so the call differs and the SQL is the same. Kysely runs
@@ -14,12 +14,9 @@
 //!   `returningAll` is used"
 //! - `order_by` and `limit` on an update with `returning`, which MySQL refuses and Kysely runs on
 //!   MariaDB only: "should order and limit the amount of updated rows and return"
-//! - a list of tables in `update_table`, and many-column `set(object)` on a joined table:
-//!   "should update joined table using set(column, value) function", "should update joined
-//!   aliased table using set(column, value) function and", "should join expressions", "should
-//!   update joined table using set(object) function"
+//! - a subquery in the list of tables of `update_table`: "should join expressions" (the list takes
+//!   table names only)
 //! - CTEs: "should create an update query that uses a CTE"
-//! - `modify_end`: "modifyEnd should add arbitrary SQL to the end of the query"
 //! - `top`, `output`, and `from` after an aliased `update_table`, which only MSSQL has (no SQLite
 //!   or Postgres expectation): "should update one row with table alias in from clause", "should
 //!   update using a from clause and a join" (MSSQL), "should update top", "should update top
@@ -353,5 +350,78 @@ fn an_update_takes_a_limit_alone_and_orders_by_several_columns() {
         |db| db.update_table("wizard").set("year", 2).limit(1).compile(),
         Clause::UpdateOrderByLimit,
         expected("update `wizard` set `year` = ? limit ?", params![2, 1]),
+    );
+}
+
+#[test]
+fn should_update_joined_table_using_set_column_value() {
+    test_sql_mysql_only(
+        |db| {
+            db.update_table(["wizard", "spell"])
+                .set("wizard.first_name", "Neville")
+                .set("spell.name", "Lumos")
+                .and_where("wizard.first_name", "=", "Harry")
+                .and_where_ref("wizard.id", "=", "spell.wizard_id")
+                .compile()
+        },
+        Clause::MultiTableUpdate,
+        expected(
+            "update `wizard`, `spell` set `wizard`.`first_name` = ?, `spell`.`name` = ? where `wizard`.`first_name` = ? and `wizard`.`id` = `spell`.`wizard_id`",
+            params!["Neville", "Lumos", "Harry"],
+        ),
+    );
+}
+
+#[test]
+fn should_update_joined_aliased_table() {
+    test_sql_mysql_only(
+        |db| {
+            db.update_table(["wizard as w", "spell as s"])
+                .set("w.first_name", "Neville")
+                .set("s.name", "Lumos")
+                .and_where("w.first_name", "=", "Harry")
+                .and_where_ref("w.id", "=", "s.wizard_id")
+                .compile()
+        },
+        Clause::MultiTableUpdate,
+        expected(
+            "update `wizard` as `w`, `spell` as `s` set `w`.`first_name` = ?, `s`.`name` = ? where `w`.`first_name` = ? and `w`.`id` = `s`.`wizard_id`",
+            params!["Neville", "Lumos", "Harry"],
+        ),
+    );
+}
+
+#[test]
+fn should_update_joined_table_with_one_assignment() {
+    test_sql_mysql_only(
+        |db| {
+            db.update_table(vec!["wizard", "spell"])
+                .set("name", "Lumos")
+                .and_where("wizard.first_name", "=", "Harry")
+                .and_where_ref("wizard.id", "=", "spell.wizard_id")
+                .compile()
+        },
+        Clause::MultiTableUpdate,
+        expected(
+            "update `wizard`, `spell` set `name` = ? where `wizard`.`first_name` = ? and `wizard`.`id` = `spell`.`wizard_id`",
+            params!["Lumos", "Harry"],
+        ),
+    );
+}
+
+#[test]
+fn an_empty_list_of_tables_is_an_input_error() {
+    test_error(
+        |db| db.update_table(Vec::<&str>::new()).set("year", 2).compile(),
+        |error| matches!(error, Error::InvalidReference { reference } if reference.is_empty()),
+    );
+}
+
+#[test]
+fn a_list_of_one_table_is_a_single_table_update() {
+    test_sql(
+        |db| db.update_table(["wizard"]).set("year", 2).compile(),
+        expected(r#"update "wizard" set "year" = $1"#, params![2]),
+        expected(r#"update "wizard" set "year" = ?"#, params![2]),
     );
 }

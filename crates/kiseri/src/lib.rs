@@ -60,13 +60,13 @@ pub use kiseri::Kiseri;
 #[cfg(feature = "macros")]
 pub use kiseri_macros::{FromRow, migrations, seeds};
 pub use migration::Migrator;
-pub use operation_node::Op;
+pub use operation_node::{ExplainFormat, Op};
 pub use parser::data_type_parser::IntoDataType;
 pub use parser::insert_values_parser::{IntoRow, IntoRows};
 pub use parser::order_by_parser::{IntoOrderBy, OrderByDirection};
 pub use parser::reference_parser::{IntoArguments, IntoNames, IntoReference};
 pub use parser::set_operation_parser::IntoSetOperands;
-pub use parser::table_parser::{IntoTable, IntoWriteTable};
+pub use parser::table_parser::{IntoTable, IntoWriteTable, IntoWriteTables};
 pub use parser::update_set_parser::IntoAssignments;
 pub use parser::value_parser::IntoOperand;
 pub use query_builder::JsonOp;

@@ -373,6 +373,8 @@ impl Migrator {
             offset: None,
             having: None,
             end_modifiers: Vec::new(),
+            raw_end_modifiers: Vec::new(),
+            explain: None,
         };
         let result = execute_node(creator, RootNode::Select(Box::new(query))).await?;
         result
@@ -644,6 +646,8 @@ impl Migrator {
                     replace: false,
                     returning: None,
                     default_values: false,
+                    end_modifiers: Vec::new(),
+                    explain: None,
                 }))
             }
             MigrationDirection::Down => RootNode::Delete(Box::new(DeleteQueryNode {
@@ -659,6 +663,8 @@ impl Migrator {
                 returning: None,
                 order_by: None,
                 limit: None,
+                end_modifiers: Vec::new(),
+                explain: None,
             })),
         };
         execute_node(creator, root).await.map(drop)

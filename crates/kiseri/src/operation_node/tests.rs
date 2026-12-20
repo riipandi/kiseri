@@ -98,6 +98,8 @@ fn wizard_and_house() -> RootNode {
         offset: None,
         having: None,
         end_modifiers: vec![],
+        raw_end_modifiers: vec![],
+        explain: None,
     }))
 }
 
@@ -383,6 +385,8 @@ fn insert_from_a_recursive_cte() -> RootNode {
         offset: None,
         having: None,
         end_modifiers: vec![],
+        raw_end_modifiers: vec![],
+        explain: None,
     };
     let body = SelectQueryNode {
         set_operations: vec![SetOperationNode {
@@ -415,6 +419,8 @@ fn insert_from_a_recursive_cte() -> RootNode {
         replace: false,
         returning: None,
         default_values: false,
+        end_modifiers: vec![],
+        explain: None,
     }))
 }
 
@@ -500,6 +506,8 @@ fn upsert() -> RootNode {
         replace: false,
         returning: None,
         default_values: false,
+        end_modifiers: vec![],
+        explain: None,
     }))
 }
 

@@ -97,7 +97,23 @@ pub use error::MysqlError;
 #[cfg(feature = "driver")]
 #[cfg_attr(docsrs, doc(cfg(feature = "driver")))]
 pub async fn connect(url: &str) -> kiseri::Result<AnyMysqlDialect> {
-    let driver = MysqlDriver::connect(url)?;
+    connect_with(MysqlDriver::builder(url)).await
+}
+
+/// [`connect`] for a driver the caller configured: it builds `builder`, connects once, reads the
+/// server's flavor, and returns the matching dialect. Use it to set the pool, the statement
+/// cache, or the root certificates of a server whose certificate a private authority signed
+/// ([`MysqlDriverBuilder::root_certificate`]).
+///
+/// # Errors
+///
+/// What [`MysqlDriverBuilder::build`] and [`connect`] return.
+///
+/// Since v0.5.0.
+#[cfg(feature = "driver")]
+#[cfg_attr(docsrs, doc(cfg(feature = "driver")))]
+pub async fn connect_with(builder: MysqlDriverBuilder) -> kiseri::Result<AnyMysqlDialect> {
+    let driver = builder.build()?;
     Ok(match driver.detect_flavor().await? {
         dialect::Flavor::Mysql => AnyMysqlDialect::Mysql(MysqlDialect::new(driver)),
         dialect::Flavor::Mariadb => AnyMysqlDialect::Mariadb(MariadbDialect::new(driver)),

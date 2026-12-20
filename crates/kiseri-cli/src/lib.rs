@@ -16,6 +16,8 @@ mod error;
 mod execute;
 mod guard;
 mod migration;
+#[cfg(any(feature = "mysql", feature = "postgres"))]
+mod root_cert;
 mod runner;
 mod schema;
 mod seed;

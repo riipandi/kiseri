@@ -184,6 +184,46 @@ delete from `owl` order by `id` limit ?
 
 SQLite dan Postgres menolak `ignore`, `on_duplicate_key_update`, serta `order_by` dan `limit` pada update atau delete dengan `UnsupportedClause`: library SQLite yang disertakan juga menolaknya, dan Postgres memakai `on_conflict`. `returning` ditolak di MySQL karena alasan yang sama, jadi baca `insert_id` dari hasilnya, yaitu id pertama dari insert multi-row. MariaDB menjalankan `returning` pada insert dan delete, dan menolaknya pada update. Lihat [driver MySQL](/guide/drivers/official/mysql#limits) untuk daftar lengkap yang ditolak MySQL, dan [driver MariaDB](/guide/drivers/official/mariadb#runs) untuk yang dijalankan MariaDB.
 
+### Beberapa tabel dalam satu statement {#multi-table}
+
+`update_table` dan `delete_from` menerima array atau `Vec` berisi tabel kalau kamu menyebut lebih dari satu. Update lalu menyebut semuanya sebelum `set`, dan `where` yang menghubungkan tabel-tabel itu. Delete menyebut tabel tempat row dihapus setelah `from`, dan `using` menyebut tabel asal row, yang di-join seperti biasa. Keduanya bentuk MySQL dan MariaDB. Daftar itu berisi nama tabel dengan alias opsional, bukan subquery:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mysql::MysqlDialect;
+
+let db = Kiseri::new(MysqlDialect::compile_only());
+
+let update = db
+    .update_table(["wizard", "house"])
+    .set("wizard.year", 7)
+    .set("house.founder", "Godric Gryffindor")
+    .and_where_ref("wizard.house_id", "=", "house.id")
+    .and_where("house.name", "=", "Gryffindor")
+    .compile()?;
+
+let delete = db
+    .delete_from(["wizard", "house"])
+    .using("wizard")
+    .inner_join("house", "house.id", "wizard.house_id")
+    .and_where("house.name", "=", "Slytherin")
+    .compile()?;
+
+for query in [update, delete] {
+    println!("{}", query.sql);
+    println!("{:?}", query.parameters);
+}
+```
+
+```text
+update `wizard`, `house` set `wizard`.`year` = ?, `house`.`founder` = ? where `wizard`.`house_id` = `house`.`id` and `house`.`name` = ?
+[I64(7), Text("Godric Gryffindor"), Text("Gryffindor")]
+delete from `wizard`, `house` using `wizard` inner join `house` on `house`.`id` = `wizard`.`house_id` where `house`.`name` = ?
+[Text("Slytherin")]
+```
+
+Postgres dan SQLite menolak keduanya dengan `UnsupportedClause`. MySQL sendiri menolak `order_by`, `limit`, dan `returning` pada bentuk ini, dan errornya datang dari server.
+
 ## Merge into {#merge-into}
 
 `merge_into(table)` membandingkan tabel target dengan sebuah sumber dan bertindak atas setiap row sesuai cara row itu cocok. `using` menyebut sumber dan kondisi `on` (`using_on` menerima closure untuk lebih dari satu kondisi). Setiap `when_matched`, `when_not_matched`, atau `when_not_matched_by_source` memulai sebuah cabang, dan method `then_*` yang menyusul mengakhirinya, sehingga sebuah cabang selalu punya aksi. Cabang tanpa aksi tidak ada di tipe-tipenya, dan merge tanpa cabang sama sekali adalah error `InvalidMerge` dari `compile()`.

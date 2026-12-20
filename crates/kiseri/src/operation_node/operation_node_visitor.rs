@@ -5,7 +5,7 @@ use super::{
     AlterTableColumnAlterationNode, AlterTableNode, AndNode, BinaryOperationNode, CaseNode, CastNode,
     CheckConstraintNode, ColumnDefinitionNode, ColumnNode, ColumnUpdateNode, CommonTableExpressionNameNode,
     CommonTableExpressionNode, ConstraintNode, CreateIndexNode, CreateTableNode, DataTypeNode, DefaultInsertValueNode,
-    DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode,
+    DefaultValueNode, DeleteQueryNode, DropColumnNode, DropConstraintNode, DropIndexNode, DropTableNode, ExplainNode,
     ExpressionNode, ForeignKeyConstraintNode, FromNode, FunctionNode, GeneratedNode, GroupByItemNode, GroupByNode,
     HavingNode, IdentifierNode, InsertQueryNode, JoinNode, JsonOperatorChainNode, JsonPathLegNode, JsonPathNode,
     JsonReferenceNode, JsonTraversal, LimitNode, MergeAction, MergeQueryNode, MergeWhenNode, ModifyColumnNode,
@@ -116,6 +116,12 @@ pub trait OperationNodeVisitor {
         for n in &node.end_modifiers {
             self.visit_select_modifier(n);
         }
+        for n in &node.raw_end_modifiers {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.explain {
+            self.visit_explain(n);
+        }
     }
 
     /// Visits the children of the `InsertQueryNode`.
@@ -143,6 +149,12 @@ pub trait OperationNodeVisitor {
         }
         if let Some(n) = &node.returning {
             self.visit_returning(n);
+        }
+        for n in &node.end_modifiers {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.explain {
+            self.visit_explain(n);
         }
     }
 
@@ -189,7 +201,7 @@ pub trait OperationNodeVisitor {
         if let Some(n) = &node.with {
             self.visit_with(n);
         }
-        if let Some(n) = &node.table {
+        for n in &node.tables {
             self.visit_expression(n);
         }
         if let Some(n) = &node.from {
@@ -212,6 +224,12 @@ pub trait OperationNodeVisitor {
         }
         if let Some(n) = &node.limit {
             self.visit_limit(n);
+        }
+        for n in &node.end_modifiers {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.explain {
+            self.visit_explain(n);
         }
     }
 
@@ -238,6 +256,12 @@ pub trait OperationNodeVisitor {
         }
         if let Some(n) = &node.limit {
             self.visit_limit(n);
+        }
+        for n in &node.end_modifiers {
+            self.visit_expression(n);
+        }
+        if let Some(n) = &node.explain {
+            self.visit_explain(n);
         }
     }
 
@@ -298,6 +322,15 @@ pub trait OperationNodeVisitor {
 
     /// Visits the children of the `SelectModifierNode`.
     fn visit_select_modifier(&mut self, _node: &SelectModifierNode) {}
+
+    /// Visits the children of the `ExplainNode`.
+    ///
+    /// Since v0.5.0.
+    fn visit_explain(&mut self, node: &ExplainNode) {
+        if let Some(n) = &node.options {
+            self.visit_expression(n);
+        }
+    }
 
     /// Visits the children of the `SelectAllNode`.
     fn visit_select_all(&mut self, _node: &SelectAllNode) {}

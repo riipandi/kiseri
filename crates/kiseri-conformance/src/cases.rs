@@ -559,6 +559,159 @@ pub async fn update_from_reads_another_table(f: &Fixture) {
     assert_eq!(row.get::<i32>("year").unwrap(), 3);
 }
 
+pub async fn explain_returns_the_plan_and_runs_nothing(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select_all()
+            .explain(None, None)
+            .execute()
+            .await
+            .unwrap();
+    assert!(!rows.is_empty(), "a select");
+    let rows =
+        f.db.insert_into("house")
+            .values([("name", "Durmstrang".into())])
+            .explain(None, None)
+            .execute()
+            .await
+            .unwrap();
+    assert!(!rows.is_empty(), "an insert");
+    let rows =
+        f.db.update_table("wizard")
+            .set("year", 9)
+            .explain(None, None)
+            .execute()
+            .await
+            .unwrap();
+    assert!(!rows.is_empty(), "an update");
+    let rows = f.db.delete_from("spell").explain(None, None).execute().await.unwrap();
+    assert!(!rows.is_empty(), "a delete");
+
+    // The explained statements changed nothing.
+    let houses = f.db.select_from("house").select("id").execute().await.unwrap();
+    assert_eq!(houses.len(), 4);
+    let spells = f.db.select_from("spell").select("id").execute().await.unwrap();
+    assert_eq!(spells.len(), 3);
+    let years =
+        f.db.select_from("wizard")
+            .select("year")
+            .and_where("year", "=", 9)
+            .execute()
+            .await
+            .unwrap();
+    assert!(years.is_empty());
+}
+
+pub async fn explain_takes_the_format_and_options_the_database_has(f: &Fixture) {
+    let select = || f.db.select_from("wizard").select("id").and_where("id", "=", 1);
+    match f.profile.explain_format {
+        Some(format) => {
+            let rows = select().explain(Some(format), None).execute().await.unwrap();
+            assert!(!rows.is_empty(), "a format");
+        }
+        None => assert_refused(
+            select()
+                .explain(Some(kiseri::ExplainFormat::Json), None)
+                .execute()
+                .await,
+        ),
+    }
+    let rows = select()
+        .explain(None, Some(sql::raw(f.profile.explain_options)))
+        .execute()
+        .await
+        .unwrap();
+    assert!(!rows.is_empty(), "options");
+}
+
+pub async fn modify_end_adds_sql_to_the_end_of_the_statement(f: &Fixture) {
+    let rows =
+        f.db.select_from("wizard")
+            .select("id")
+            .and_where("id", "=", 1)
+            .modify_end(sql::raw("-- Expecto Patronum"))
+            .execute()
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 1);
+    f.db.update_table("wizard")
+        .set("year", 7)
+        .and_where("id", "=", 1)
+        .modify_end(sql::raw("-- Expecto Patronum"))
+        .execute()
+        .await
+        .unwrap();
+    let row =
+        f.db.select_from("wizard")
+            .select("year")
+            .and_where("id", "=", 1)
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(row.get::<i32>("year").unwrap(), 7);
+    f.db.delete_from("spell")
+        .and_where("id", "=", 3)
+        .modify_end(sql::raw("-- Expecto Patronum"))
+        .execute()
+        .await
+        .unwrap();
+    let spells = f.db.select_from("spell").select("id").execute().await.unwrap();
+    assert_eq!(spells.len(), 2);
+    f.db.insert_into("spell")
+        .values([("name", "Lumos".into())])
+        .modify_end(sql::raw("-- Expecto Patronum"))
+        .execute()
+        .await
+        .unwrap();
+    let spells = f.db.select_from("spell").select("id").execute().await.unwrap();
+    assert_eq!(spells.len(), 3);
+}
+
+pub async fn multi_table_updates_and_deletes_follow_the_profile(f: &Fixture) {
+    let update = || {
+        f.db.update_table(["wizard", "spell"])
+            .set("wizard.year", 7)
+            .set("spell.incantation", "Lumos Maxima")
+            .and_where_ref("spell.id", "=", "wizard.id")
+            .and_where("wizard.first_name", "=", "Harry")
+    };
+    let delete = || {
+        f.db.delete_from(["wizard", "spell"])
+            .using("wizard")
+            .inner_join("spell", "spell.id", "wizard.id")
+            .and_where("wizard.first_name", "=", "Draco")
+    };
+    if !f.profile.multi_table_writes {
+        assert_refused(update().execute().await);
+        assert_refused(delete().execute().await);
+        return;
+    }
+    update().execute().await.unwrap();
+    let wizard =
+        f.db.select_from("wizard")
+            .select("year")
+            .and_where("first_name", "=", "Harry")
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(wizard.get::<i32>("year").unwrap(), 7);
+    let spell =
+        f.db.select_from("spell")
+            .select("incantation")
+            .and_where("id", "=", 1)
+            .execute_take_first_or_throw()
+            .await
+            .unwrap();
+    assert_eq!(spell.get::<String>("incantation").unwrap(), "Lumos Maxima");
+
+    let deleted = delete().execute_result().await.unwrap();
+    assert!(deleted.num_deleted_rows >= 1, "{deleted:?}");
+    let wizards = f.db.select_from("wizard").select("id").execute().await.unwrap();
+    assert_eq!(wizards.len(), 5);
+    let spells = f.db.select_from("spell").select("id").execute().await.unwrap();
+    assert_eq!(spells.len(), 2);
+}
+
 pub async fn aggregates_group_filter_and_count_rows(f: &Fixture) {
     if !f.profile.aggregate_filter {
         assert_refused(

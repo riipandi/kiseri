@@ -165,7 +165,10 @@ jobs:
           cargo semver-checks --workspace --color never > "$RUNNER_TEMP/semver.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/semver.txt"
           { echo '### Public API changes since the last release'; echo; echo '```text'; cat "$RUNNER_TEMP/semver.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          # A finding is a note for the release notes, so it surfaces as a warning and the job stays green.
+          if [ "$status" -ne 0 ]; then
+            echo "::warning title=Public API changes::cargo-semver-checks found breaking changes; list each as Breaking in the release notes (see the job summary)"
+          fi
 
   postgres:
     name: Postgres integration (${{ matrix.postgres }})

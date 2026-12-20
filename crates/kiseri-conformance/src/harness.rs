@@ -125,6 +125,15 @@ pub struct Profile {
     /// A JSON value comes back as text even where the other value types come back native: MariaDB's
     /// `json` is an alias of `longtext`, so the column type says nothing about JSON.
     pub json_as_text: bool,
+    /// `update a, b set ..` and `delete from a, b using ..` run (MySQL, MariaDB). Without it the
+    /// compiler refuses both.
+    pub multi_table_writes: bool,
+    /// A `format` that `explain` takes: `Json` where the database has one, `None` where it has no
+    /// `format` (SQLite), and the case asserts the compiler's refusal.
+    pub explain_format: Option<kiseri::ExplainFormat>,
+    /// An option `explain` takes and the database runs on a `select` (`analyze` on Postgres and
+    /// MySQL, `extended` on MariaDB, `query plan` on SQLite). It is raw SQL, so it is dialect text.
+    pub explain_options: &'static str,
 }
 
 /// A database made for one case: a `Kiseri` over the seed, and the driver's [`Profile`].
