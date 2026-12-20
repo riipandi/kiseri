@@ -14,9 +14,9 @@ async fn main() -> kiseri::Result<()> {
 
     db.schema()
         .create_table("wizard")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("first_name", "text", |column| column.not_null())
-        .add_column_with("last_name", "text", |column| column.not_null())
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("first_name", "text", |col| col.not_null())
+        .add_column_with("last_name", "text", |col| col.not_null())
         .add_column("wand", "text")
         .execute()
         .await?;

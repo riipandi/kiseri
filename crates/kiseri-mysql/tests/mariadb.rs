@@ -169,7 +169,7 @@ mod against_mariadb {
             broom
                 .columns
                 .iter()
-                .find(|column| column.name == name)
+                .find(|col| col.name == name)
                 .unwrap_or_else(|| panic!("no column {name}"))
                 .has_default_value
         };

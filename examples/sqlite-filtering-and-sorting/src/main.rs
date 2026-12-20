@@ -16,9 +16,9 @@ async fn main() -> kiseri::Result<()> {
     let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
     db.schema()
         .create_table("wizard")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("first_name", "text", |column| column.not_null())
-        .add_column_with("last_name", "text", |column| column.not_null())
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("first_name", "text", |col| col.not_null())
+        .add_column_with("last_name", "text", |col| col.not_null())
         .add_column("year", "integer")
         .add_column("wand", "text")
         .execute()

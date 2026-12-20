@@ -30,7 +30,7 @@ fn creates_the_migration_table_with_the_recorded_columns() {
     .unwrap()
     .columns
     .into_iter()
-    .map(|column| (column.name, column.data_type.to_lowercase(), column.is_nullable))
+    .map(|col| (col.name, col.data_type.to_lowercase(), col.is_nullable))
     .collect();
     let expected = [
         ("name", "varchar(255)", true),

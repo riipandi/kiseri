@@ -23,8 +23,8 @@ use crate::{Error, Expression, Result};
 /// let query = db
 ///     .schema()
 ///     .create_table("house")
-///     .add_column_with("id", "integer", |column| column.primary_key().auto_increment().not_null())
-///     .add_column_with("name", "text", |column| column.unique().default_to("Gryffindor"))
+///     .add_column_with("id", "integer", |col| col.primary_key().auto_increment().not_null())
+///     .add_column_with("name", "text", |col| col.unique().default_to("Gryffindor"))
 ///     .compile()?;
 /// assert_eq!(
 ///     query.sql,

@@ -314,12 +314,12 @@ impl Migrator {
             .schema()
             .create_table(&self.table)
             .if_not_exists()
-            .add_column_with("name", "varchar(255)", |column| column.primary_key())
-            .add_column_with("version", "bigint", |column| column.not_null())
-            .add_column_with("batch", "integer", |column| column.not_null())
-            .add_column_with("checksum", "varchar(64)", |column| column.not_null())
-            .add_column_with("executed_at", "timestamp", |column| column.not_null())
-            .add_column_with("execution_time_ms", "integer", |column| column.not_null())
+            .add_column_with("name", "varchar(255)", |col| col.primary_key())
+            .add_column_with("version", "bigint", |col| col.not_null())
+            .add_column_with("batch", "integer", |col| col.not_null())
+            .add_column_with("checksum", "varchar(64)", |col| col.not_null())
+            .add_column_with("executed_at", "timestamp", |col| col.not_null())
+            .add_column_with("execution_time_ms", "integer", |col| col.not_null())
             .execute()
             .await
     }

@@ -430,7 +430,7 @@ fn counts(
 }
 
 fn column_names(columns: &[mysql_async::Column]) -> Arc<[String]> {
-    columns.iter().map(|column| column.name_str().into_owned()).collect()
+    columns.iter().map(|col| col.name_str().into_owned()).collect()
 }
 
 type Chunks = mpsc::Sender<Result<QueryResult>>;

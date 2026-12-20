@@ -36,9 +36,9 @@ async fn main() -> kiseri::Result<()> {
     trx.schema()
         .create_table("wizard")
         .temporary()
-        .add_column_with("id", "serial", |column| column.primary_key())
-        .add_column_with("first_name", "text", |column| column.not_null())
-        .add_column_with("last_name", "text", |column| column.not_null())
+        .add_column_with("id", "serial", |col| col.primary_key())
+        .add_column_with("first_name", "text", |col| col.not_null())
+        .add_column_with("last_name", "text", |col| col.not_null())
         .add_column("wand", "text")
         .execute()
         .await?;

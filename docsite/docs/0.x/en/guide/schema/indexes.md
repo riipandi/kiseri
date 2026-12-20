@@ -10,7 +10,7 @@ The snippets use the `db` of [the overview](/guide/schema), an in-memory SQLite 
 ```rust
 db.schema()
     .create_table("wizard")
-    .add_column_with("id", "integer", |column| column.primary_key())
+    .add_column_with("id", "integer", |col| col.primary_key())
     .add_column("first_name", "text")
     .add_column("last_name", "text")
     .add_column("wand", "text")

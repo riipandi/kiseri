@@ -433,11 +433,7 @@ impl Stream for Failed {
 }
 
 fn column_names(statement: &Statement) -> Arc<[String]> {
-    statement
-        .columns()
-        .iter()
-        .map(|column| column.name().to_owned())
-        .collect()
+    statement.columns().iter().map(|col| col.name().to_owned()).collect()
 }
 
 async fn next_row(stream: &mut Pin<&mut RowStream>) -> Option<std::result::Result<PgRow, PgError>> {

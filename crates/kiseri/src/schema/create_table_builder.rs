@@ -33,11 +33,11 @@ use crate::{Error, Expression};
 ///     .schema()
 ///     .create_table("spell")
 ///     .if_not_exists()
-///     .add_column_with("id", "bigserial", |column| column.primary_key())
-///     .add_column_with("wizard_id", "integer", |column| {
-///         column.references("wizard.id").on_delete(OnModifyForeignAction::Cascade)
+///     .add_column_with("id", "bigserial", |col| col.primary_key())
+///     .add_column_with("wizard_id", "integer", |col| {
+///         col.references("wizard.id").on_delete(OnModifyForeignAction::Cascade)
 ///     })
-///     .add_column_with("name", "text", |column| column.not_null().default_to("Lumos"))
+///     .add_column_with("name", "text", |col| col.not_null().default_to("Lumos"))
 ///     .add_unique_constraint("spell_name_unique", ["name"])
 ///     .compile()?;
 /// assert_eq!(
@@ -111,7 +111,7 @@ impl CreateTableBuilder {
     ///
     /// Since v0.1.0.
     pub fn add_column(self, name: &str, data_type: impl IntoDataType) -> Self {
-        self.add_column_with(name, data_type, |column| column)
+        self.add_column_with(name, data_type, |col| col)
     }
 
     /// Adds a column and sets its options in the closure.

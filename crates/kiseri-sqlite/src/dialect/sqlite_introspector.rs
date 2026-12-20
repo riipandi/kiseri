@@ -145,7 +145,7 @@ impl DatabaseIntrospector for SqliteIntrospector {
                     if auto_increment.is_none() {
                         // A lone `integer primary key` is the rowid alias, which fills itself in.
                         // https://www.sqlite.org/autoinc.html
-                        let mut keys = columns.iter().filter(|column| column.pk > 0);
+                        let mut keys = columns.iter().filter(|col| col.pk > 0);
                         if let (Some(key), None) = (keys.next(), keys.next())
                             && key.data_type.eq_ignore_ascii_case("integer")
                         {
@@ -158,14 +158,14 @@ impl DatabaseIntrospector for SqliteIntrospector {
                         schema: None,
                         columns: columns
                             .into_iter()
-                            .map(|column| ColumnMetadata {
-                                is_auto_incrementing: auto_increment.as_deref() == Some(&column.name),
-                                is_nullable: !column.not_null,
-                                has_default_value: column.has_default,
-                                data_type: column.data_type,
+                            .map(|col| ColumnMetadata {
+                                is_auto_incrementing: auto_increment.as_deref() == Some(&col.name),
+                                is_nullable: !col.not_null,
+                                has_default_value: col.has_default,
+                                data_type: col.data_type,
                                 data_type_schema: None,
                                 comment: None,
-                                name: column.name,
+                                name: col.name,
                             })
                             .collect(),
                         name,

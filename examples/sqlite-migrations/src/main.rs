@@ -48,7 +48,7 @@ async fn main() -> kiseri::Result<()> {
         .await?;
     println!("houses: {}", houses.len());
     for table in db.introspection().get_tables().await? {
-        let columns: Vec<_> = table.columns.iter().map(|column| column.name.as_str()).collect();
+        let columns: Vec<_> = table.columns.iter().map(|col| col.name.as_str()).collect();
         println!("table {} {columns:?}", table.name);
     }
 

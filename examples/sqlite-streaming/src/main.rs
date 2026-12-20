@@ -27,8 +27,8 @@ async fn main() -> kiseri::Result<()> {
     let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory()?));
     db.schema()
         .create_table("spell")
-        .add_column_with("id", "integer", |column| column.primary_key())
-        .add_column_with("name", "text", |column| column.not_null())
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .add_column_with("name", "text", |col| col.not_null())
         .execute()
         .await?;
     // One transaction for the whole batch; 500 rows are 500 inserts.
