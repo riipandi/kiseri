@@ -26,6 +26,7 @@ pub struct MysqlDriverBuilder {
     max_size: Option<usize>,
     wait_timeout: Duration,
     statement_cache_size: usize,
+    root_certificates: Vec<Vec<u8>>,
 }
 
 // Not derived: the connection string can hold a password, which the printout must not show.
@@ -35,6 +36,7 @@ impl fmt::Debug for MysqlDriverBuilder {
             .field("max_size", &self.max_size)
             .field("wait_timeout", &self.wait_timeout)
             .field("statement_cache_size", &self.statement_cache_size)
+            .field("root_certificates", &self.root_certificates.len())
             .finish_non_exhaustive()
     }
 }
@@ -46,6 +48,7 @@ impl MysqlDriverBuilder {
             max_size: None,
             wait_timeout: DEFAULT_TIMEOUT,
             statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
+            root_certificates: Vec::new(),
         }
     }
 
@@ -81,18 +84,35 @@ impl MysqlDriverBuilder {
         self
     }
 
+    /// Adds the certificates in `pem` (PEM text, one or more) to the roots that check the server's
+    /// certificate, next to the built-in ones: how a server whose certificate a private authority
+    /// signed is trusted. Call it again to add more files.
+    ///
+    /// The URL must ask for TLS (`require_ssl=true`) and the crate's `tls` feature must be on, or
+    /// [`build`](Self::build) fails. The host name is still checked against the certificate: the
+    /// `verify_identity=false` URL parameter does not turn that off: `mysql_async` 0.37.1 misses
+    /// the name error `rustls` 0.23 returns.
+    ///
+    /// Since v0.5.0.
+    pub fn root_certificate(mut self, pem: impl Into<Vec<u8>>) -> Self {
+        self.root_certificates.push(pem.into());
+        self
+    }
+
     /// Builds the driver. The pool opens connections on first use, so a wrong host or password
     /// fails the first query, not this call.
     ///
     /// # Errors
     ///
     /// [`Error::Driver`] when the connection string does not parse, no tokio runtime is running,
-    /// or [`max_size`](Self::max_size) is zero.
+    /// [`max_size`](Self::max_size) is zero, or a [`root_certificate`](Self::root_certificate) is
+    /// set and the URL does not ask for TLS.
     ///
     /// Since v0.3.0.
     pub fn build(self) -> Result<MysqlDriver> {
         let url = mysql_scheme(&self.url);
-        let opts = options(&url, self.statement_cache_size).map_err(|error| Error::Driver(Arc::new(error)))?;
+        let opts = options(&url, self.statement_cache_size, &self.root_certificates)
+            .map_err(|error| Error::Driver(Arc::new(error)))?;
         let handle = Handle::try_current()
             .map_err(|_| invalid("no tokio runtime: build the MySQL driver inside one, and use it there"))?;
         if self.max_size == Some(0) {
@@ -141,6 +161,16 @@ mod tests {
     fn debug_leaves_out_the_connection_string() {
         let shown = format!("{:?}", MysqlDriver::builder(URL));
         assert!(!shown.contains("crookshanks") && !shown.contains("hermione"), "{shown}");
+    }
+
+    #[tokio::test]
+    async fn a_root_certificate_needs_a_url_that_asks_for_tls() {
+        let error = MysqlDriver::builder(URL).root_certificate("pem").build().unwrap_err();
+        assert!(
+            matches!(&error, Error::Driver(inner) if inner.to_string().contains("require_ssl")),
+            "{error:?}"
+        );
+        assert!(!error.to_string().contains("crookshanks"), "{error}");
     }
 
     #[tokio::test]

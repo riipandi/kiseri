@@ -33,20 +33,20 @@ pub(crate) async fn execute(command: &DatabaseCommand, context: &Context, source
         DatabaseCommand::Create => {
             let target = context.target()?;
             manageable(&target, "create")?;
-            create(&target).await
+            create(&target, context.config_dir()).await
         }
         DatabaseCommand::Drop { force } => {
             let target = context.target()?;
             manageable(&target, "drop")?;
             guard::confirm(&target, "drop the database", *force)?;
-            drop_database(&target).await
+            drop_database(&target, context.config_dir()).await
         }
         DatabaseCommand::Reset { force } => {
             let target = context.target()?;
             manageable(&target, "reset")?;
             guard::confirm(&target, "drop, create, and migrate the database", *force)?;
-            drop_database(&target).await?;
-            create(&target).await?;
+            drop_database(&target, context.config_dir()).await?;
+            create(&target, context.config_dir()).await?;
             migration::migrate(context, source).await
         }
     }
@@ -63,7 +63,7 @@ fn manageable(target: &Target, verb: &str) -> Result<(), CliError> {
     }
 }
 
-async fn create(target: &Target) -> Result<(), CliError> {
+async fn create(target: &Target, base: &Path) -> Result<(), CliError> {
     match target {
         Target::SqliteMemory => Err(in_memory("sqlite", "create")),
         Target::TursoMemory => Err(in_memory("turso", "create")),
@@ -71,7 +71,7 @@ async fn create(target: &Target) -> Result<(), CliError> {
         Target::Libsql { .. } => manageable(target, "create"),
         Target::Postgres(url) => {
             let name = database_name(url)?;
-            let admin = open_postgres(&maintenance_url(url))?;
+            let admin = open_postgres(&maintenance_url(url), base)?;
             admin
                 .run(&statement("create database ", vec![identifier(&name)]))
                 .await?;
@@ -80,7 +80,7 @@ async fn create(target: &Target) -> Result<(), CliError> {
         }
         Target::Mysql(url) => {
             let name = mysql_database_name(url)?;
-            let admin = open_mysql(&mysql_maintenance_url(url))?;
+            let admin = open_mysql(&mysql_maintenance_url(url), base)?;
             admin
                 .run(&statement("create database ", vec![identifier(&name)]))
                 .await?;
@@ -90,7 +90,7 @@ async fn create(target: &Target) -> Result<(), CliError> {
     }
 }
 
-async fn drop_database(target: &Target) -> Result<(), CliError> {
+async fn drop_database(target: &Target, base: &Path) -> Result<(), CliError> {
     match target {
         Target::SqliteMemory => Err(in_memory("sqlite", "drop")),
         Target::TursoMemory => Err(in_memory("turso", "drop")),
@@ -104,7 +104,7 @@ async fn drop_database(target: &Target) -> Result<(), CliError> {
                     "refusing to drop `{MAINTENANCE_DATABASE}`: Kiseri connects to it to create and drop databases"
                 )));
             }
-            let admin = open_postgres(&maintenance_url(url))?;
+            let admin = open_postgres(&maintenance_url(url), base)?;
             // The double cast makes the server truncate a name past 63 bytes, as `create database` did.
             let found = admin
                 .run(&statement(
@@ -133,7 +133,7 @@ async fn drop_database(target: &Target) -> Result<(), CliError> {
                     "refusing to drop `{name}`: it is one of the server's own databases"
                 )));
             }
-            let admin = open_mysql(&mysql_maintenance_url(url))?;
+            let admin = open_mysql(&mysql_maintenance_url(url), base)?;
             let found = admin
                 .run(&statement(
                     "select 1 from information_schema.schemata where schema_name = ",

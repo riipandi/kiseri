@@ -357,7 +357,25 @@ fn sslmode_picks_the_connection_and_a_mode_that_is_not_supported_is_refused() {
         .kiseri(&["--database-url", &with("prefer"), "sql", "select 1"])
         .ok();
 
-    for mode in ["allow", "verify-ca", "bogus"] {
+    // `verify-ca` is a TLS mode: against a server without TLS it fails the handshake, as `require` does.
+    let ca = project
+        .kiseri(&["--database-url", &with("verify-ca"), "sql", "select 1"])
+        .failed();
+    assert!(ca.stderr.contains("does not support TLS"), "{}", ca.stderr);
+
+    // A root file that is not there fails with its path, not the URL.
+    let rooted = project
+        .kiseri(&[
+            "--database-url",
+            &format!("{}&sslrootcert=ca.pem", with("require")),
+            "sql",
+            "select 1",
+        ])
+        .failed();
+    assert!(rooted.stderr.contains("ca.pem"), "{}", rooted.stderr);
+    assert!(!rooted.stderr.contains(&database.url), "{}", rooted.stderr);
+
+    for mode in ["allow", "bogus"] {
         let refused = project
             .kiseri(&["--database-url", &with(mode), "sql", "select 1"])
             .failed();

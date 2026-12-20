@@ -117,10 +117,10 @@ The `kiseri` command is built with the `tls` feature of `kiseri-mysql`, so a `my
 | URL parameter | What happens |
 | --- | --- |
 | `require_ssl=true` | The link is encrypted. The certificate chain is checked against the bundled `webpki-roots` certificates, not your system's store, and the host name must match |
-| `require_ssl=true&verify_identity=false` | The same, except that a host name that does not match is accepted |
+| `require_ssl=true&sslrootcert=<path>` | The same, and the certificates in the PEM file are trusted too, next to the bundled ones |
 | `require_ssl=true&verify_ca=false` | The link is encrypted, but any certificate is accepted, so nothing proves who answered |
 
-A server with a certificate of its own, such as the one a fresh MySQL makes for itself, or one from a private authority, fails the first form with `invalid peer certificate: UnknownIssuer`. A URL cannot name a private root certificate, so for such a server the choice is `verify_ca=false` on a network you control. A build of `kiseri-cli` without the `mysql` feature fails on a `mysql://` URL and names the feature.
+A server with a certificate of its own, such as the one a fresh MySQL makes for itself, or one from a private authority, fails the first form with `invalid peer certificate: UnknownIssuer`. Name the root certificate of that authority with `sslrootcert`: the path of a PEM file, absolute or relative to the directory of `kiseri.toml`. The command reads the file once and takes the parameter out of the URL before the driver sees it. A file that cannot be read, is not PEM, or holds no certificate fails with an error that names the path and leaves the URL out. `sslrootcert` needs `require_ssl=true`, and it adds trust: the host name must still match the certificate. `verify_identity=false` does not skip that check yet, because `mysql_async` 0.37.1 misses the name error `rustls` 0.23 returns, so there is no MySQL form of `verify-ca`. On a network you control, `verify_ca=false` accepts any certificate. A build of `kiseri-cli` without the `mysql` feature fails on a `mysql://` URL and names the feature.
 
 ### Postgres over TLS {#postgres-over-tls}
 
@@ -131,12 +131,17 @@ The `kiseri` command is built with TLS for Postgres, through `rustls` on `ring` 
 | `disable` | Plain text, no TLS |
 | `prefer`, or no `sslmode` | TLS when the server offers it, plain text when it does not. The certificate is not checked |
 | `require` | TLS, or an error when the server does not offer it. The certificate is not checked |
-| `verify-full` | TLS, with the certificate chain checked against the bundled `webpki-roots` certificates and the host name checked against the certificate |
-| `allow`, `verify-ca`, or any other value | Refused, with a message that lists the four modes above and leaves the URL out |
+| `verify-ca` | TLS, with the certificate chain checked against the bundled `webpki-roots` certificates and the `sslrootcert` file, if any. The host name is not checked |
+| `verify-full` | `verify-ca`, and the host name is checked against the certificate |
+| `allow` or any other value | Refused, with a message that lists the five modes above and leaves the URL out |
 
-These are the meanings libpq gives the modes. `prefer` and `require` encrypt the link and do not prove who answered, so a machine in the middle can still read and change the traffic. Use `verify-full` against a server with a certificate from a public authority.
+These are the meanings libpq gives the modes. `prefer` and `require` encrypt the link and do not prove who answered, so a machine in the middle can still read and change the traffic. Use `verify-full` for a server you can reach by a name its certificate carries, and `verify-ca` when the chain is the proof you have, such as a server reached by IP address.
 
-`verify-full` has the same limit as `require_ssl=true` for MySQL: a server with a certificate of its own, or one from a private authority, fails with a certificate error, and a URL cannot name a private root certificate. For such a server on a network you control, `sslmode=require` encrypts the link without the check.
+A server whose certificate a private authority signed needs `sslrootcert=<path>`, as in libpq: the path of a PEM file with the root certificate, absolute or relative to the directory of `kiseri.toml`. The command reads it once, trusts its certificates next to the bundled ones, and takes the parameter out of the URL before the driver sees it. A file that cannot be read, is not PEM, or holds no certificate fails with an error that names the path and leaves the URL out. With a mode that does not check the certificate (`disable`, `prefer`, `require`), `sslrootcert` is refused: the file would be read and the chain still unchecked.
+
+```text
+postgres://harry:horcrux@db.hogwarts.test/hogwarts?sslmode=verify-full&sslrootcert=certs/hogwarts-root.pem
+```
 
 ### The libSQL auth token
 

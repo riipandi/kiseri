@@ -76,7 +76,7 @@ const SESSION_SETUP: &str = "set names utf8mb4, time_zone = '+00:00', \
 /// the matched-row count of `update` (`CLIENT_FOUND_ROWS`, as the other drivers count), and the
 /// statement cache. `prefer_socket` is off so a connection goes where the URL says, not to a Unix
 /// socket the server announces.
-pub(crate) fn options(url: &str, statement_cache_size: usize) -> Result<Opts, MyError> {
+pub(crate) fn options(url: &str, statement_cache_size: usize, root_certificates: &[Vec<u8>]) -> Result<Opts, MyError> {
     let opts = Opts::from_url(url)?;
     // Without a TLS backend `mysql_async` panics on the first connect when the URL asks for TLS.
     if !cfg!(feature = "tls") && opts.ssl_opts().is_some() {
@@ -84,7 +84,21 @@ pub(crate) fn options(url: &str, statement_cache_size: usize) -> Result<Opts, My
             "the URL asks for TLS, but this build has no TLS support (the `tls` feature of kiseri-mysql)".into(),
         ));
     }
+    let ssl_opts = match (opts.ssl_opts(), root_certificates.is_empty()) {
+        (Some(ssl), false) => {
+            let mut roots = ssl.root_certs().to_vec();
+            roots.extend(root_certificates.iter().map(|pem| pem.clone().into()));
+            Some(ssl.clone().with_root_certs(roots))
+        }
+        (None, false) => {
+            return Err(MyError::Other(
+                "a root certificate needs a URL that asks for TLS (`require_ssl=true`)".into(),
+            ));
+        }
+        (ssl, true) => ssl.cloned(),
+    };
     Ok(mysql_async::OptsBuilder::from_opts(opts)
+        .ssl_opts(ssl_opts)
         .client_found_rows(true)
         .prefer_socket(false)
         .stmt_cache_size(statement_cache_size)
@@ -310,7 +324,7 @@ mod tests {
 
     #[test]
     fn the_options_carry_the_session_setup_and_the_counts() {
-        let opts = options("mysql://hermione:crookshanks@db.example.com:3307/hogwarts", 7).unwrap();
+        let opts = options("mysql://hermione:crookshanks@db.example.com:3307/hogwarts", 7, &[]).unwrap();
         assert!(opts.client_found_rows());
         assert!(!opts.prefer_socket());
         assert_eq!(opts.stmt_cache_size(), 7);
@@ -321,16 +335,42 @@ mod tests {
 
     #[test]
     fn a_url_that_is_not_mysql_is_refused_without_echoing_it() {
-        let error = options("postgres://hermione:crookshanks@db.example.com/hogwarts", 7).unwrap_err();
+        let error = options("postgres://hermione:crookshanks@db.example.com/hogwarts", 7, &[]).unwrap_err();
         assert!(!error.to_string().contains("crookshanks"), "{error}");
     }
 
     #[cfg(not(feature = "tls"))]
     #[test]
     fn a_url_that_asks_for_tls_is_refused_without_a_tls_feature() {
-        let error = options("mysql://hermione:crookshanks@db.example.com/hogwarts?require_ssl=true", 7).unwrap_err();
+        let error =
+            options("mysql://hermione:crookshanks@db.example.com/hogwarts?require_ssl=true", 7, &[]).unwrap_err();
         assert!(error.to_string().contains("no TLS support"), "{error}");
         assert!(!error.to_string().contains("crookshanks"), "{error}");
+    }
+
+    #[test]
+    fn a_root_certificate_without_a_tls_url_is_refused() {
+        let error = options("mysql://hermione:crookshanks@db.example.com/hogwarts", 7, &[b"pem".to_vec()]).unwrap_err();
+        assert!(error.to_string().contains("require_ssl"), "{error}");
+        assert!(!error.to_string().contains("crookshanks"), "{error}");
+    }
+
+    #[cfg(feature = "tls")]
+    #[test]
+    fn a_root_certificate_joins_the_roots_of_a_tls_url() {
+        let url = "mysql://hermione:crookshanks@db.example.com/hogwarts?require_ssl=true&verify_identity=false";
+        let opts = options(url, 7, &[b"first".to_vec(), b"second".to_vec()]).unwrap();
+        let ssl = opts.ssl_opts().unwrap();
+        assert_eq!(ssl.root_certs().len(), 2);
+        assert!(ssl.skip_domain_validation());
+        assert!(
+            options(url, 7, &[])
+                .unwrap()
+                .ssl_opts()
+                .unwrap()
+                .root_certs()
+                .is_empty()
+        );
     }
 
     #[test]

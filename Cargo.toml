@@ -50,6 +50,8 @@ quote = "1.0.47"
 # The TLS stack of `kiseri-mysql`'s `tls` feature (`mysql_async` on `rustls` 0.23 and `ring`), so a build holds one: the CLI
 # gives `kiseri-postgres` its connector from it. No default features: they pick no crypto provider.
 rustls = { version = "0.23.49", default-features = false, features = ["std", "ring", "tls12"] }
+# Reads the PEM file of a private root CA (`sslrootcert` in a CLI database URL); the version `rustls` already uses.
+rustls-pki-types = { version = "1.16.0", default-features = false, features = ["std"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }

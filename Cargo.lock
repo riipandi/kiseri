@@ -1848,6 +1848,7 @@ dependencies = [
  "kiseri-sqlite",
  "kiseri-turso",
  "rustls",
+ "rustls-pki-types",
  "serde",
  "serde_json",
  "tokio",

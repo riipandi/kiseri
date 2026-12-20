@@ -117,10 +117,10 @@ Perintah `kiseri` dibangun dengan feature `tls` milik `kiseri-mysql`, jadi URL `
 | Parameter URL | Yang terjadi |
 | --- | --- |
 | `require_ssl=true` | Koneksi dienkripsi. Rantai sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan, bukan store milik sistem, dan nama host harus cocok |
-| `require_ssl=true&verify_identity=false` | Sama, kecuali nama host yang tidak cocok diterima |
+| `require_ssl=true&sslrootcert=<path>` | Sama, dan sertifikat di file PEM ikut dipercaya, di samping yang disertakan |
 | `require_ssl=true&verify_ca=false` | Koneksi dienkripsi, tetapi sertifikat apa pun diterima, jadi tidak ada bukti siapa yang menjawab |
 
-Server dengan sertifikat sendiri, seperti yang dibuat MySQL baru untuk dirinya, atau dari otoritas privat, gagal di bentuk pertama dengan `invalid peer certificate: UnknownIssuer`. URL tidak bisa menyebut sertifikat root privat, jadi untuk server seperti itu pilihannya `verify_ca=false` di jaringan yang kamu kuasai. Build `kiseri-cli` tanpa feature `mysql` gagal pada URL `mysql://` dan menyebut feature-nya.
+Server dengan sertifikat sendiri, seperti yang dibuat MySQL baru untuk dirinya, atau dari otoritas privat, gagal di bentuk pertama dengan `invalid peer certificate: UnknownIssuer`. Sebut sertifikat root otoritas itu dengan `sslrootcert`: path file PEM, absolut atau relatif terhadap direktori `kiseri.toml`. Perintah membaca file itu sekali dan mengeluarkan parameternya dari URL sebelum driver melihatnya. File yang tidak bisa dibaca, bukan PEM, atau tidak berisi sertifikat gagal dengan error yang menyebut path dan tidak memuat URL-nya. `sslrootcert` butuh `require_ssl=true`, dan ia menambah kepercayaan: nama host tetap harus cocok dengan sertifikat. `verify_identity=false` belum melewati pemeriksaan itu, karena `mysql_async` 0.37.1 tidak mengenali error nama yang dikembalikan `rustls` 0.23, jadi MySQL tidak punya bentuk `verify-ca`. Di jaringan yang kamu kuasai, `verify_ca=false` menerima sertifikat apa pun. Build `kiseri-cli` tanpa feature `mysql` gagal pada URL `mysql://` dan menyebut feature-nya.
 
 ### Postgres lewat TLS {#postgres-over-tls}
 
@@ -131,12 +131,17 @@ Perintah `kiseri` dibangun dengan TLS untuk Postgres, lewat `rustls` di atas `ri
 | `disable` | Teks biasa, tanpa TLS |
 | `prefer`, atau tanpa `sslmode` | TLS kalau server menawarkannya, teks biasa kalau tidak. Sertifikat tidak diperiksa |
 | `require` | TLS, atau error kalau server tidak menawarkannya. Sertifikat tidak diperiksa |
-| `verify-full` | TLS, dengan rantai sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan dan nama host diperiksa terhadap sertifikat |
-| `allow`, `verify-ca`, atau nilai lain | Ditolak, dengan pesan yang menyebut keempat mode di atas dan tidak memuat URL-nya |
+| `verify-ca` | TLS, dengan rantai sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan dan file `sslrootcert`, kalau ada. Nama host tidak diperiksa |
+| `verify-full` | `verify-ca`, dan nama host diperiksa terhadap sertifikat |
+| `allow` atau nilai lain | Ditolak, dengan pesan yang menyebut kelima mode di atas dan tidak memuat URL-nya |
 
-Ini arti yang diberikan libpq pada mode-mode tersebut. `prefer` dan `require` mengenkripsi koneksi dan tidak membuktikan siapa yang menjawab, jadi mesin di tengah masih bisa membaca dan mengubah lalu lintasnya. Pakai `verify-full` terhadap server dengan sertifikat dari otoritas publik.
+Ini arti yang diberikan libpq pada mode-mode tersebut. `prefer` dan `require` mengenkripsi koneksi dan tidak membuktikan siapa yang menjawab, jadi mesin di tengah masih bisa membaca dan mengubah lalu lintasnya. Pakai `verify-full` untuk server yang kamu jangkau lewat nama yang ada di sertifikatnya, dan `verify-ca` kalau rantai sertifikat adalah satu-satunya bukti yang ada, misalnya server yang dijangkau lewat alamat IP.
 
-`verify-full` punya batas yang sama dengan `require_ssl=true` di MySQL: server dengan sertifikat sendiri, atau dari otoritas privat, gagal dengan error sertifikat, dan URL tidak bisa menyebut sertifikat root privat. Untuk server seperti itu di jaringan yang kamu kuasai, `sslmode=require` mengenkripsi koneksi tanpa pemeriksaan itu.
+Server yang sertifikatnya ditandatangani otoritas privat butuh `sslrootcert=<path>`, seperti di libpq: path file PEM berisi sertifikat root, absolut atau relatif terhadap direktori `kiseri.toml`. Perintah membacanya sekali, mempercayai sertifikatnya di samping yang disertakan, dan mengeluarkan parameternya dari URL sebelum driver melihatnya. File yang tidak bisa dibaca, bukan PEM, atau tidak berisi sertifikat gagal dengan error yang menyebut path dan tidak memuat URL-nya. Dengan mode yang tidak memeriksa sertifikat (`disable`, `prefer`, `require`), `sslrootcert` ditolak: file akan dibaca padahal rantainya tetap tidak diperiksa.
+
+```text
+postgres://harry:horcrux@db.hogwarts.test/hogwarts?sslmode=verify-full&sslrootcert=certs/hogwarts-root.pem
+```
 
 ### Token auth libSQL
 
