@@ -12,6 +12,21 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.4.0
+
+_Dec 21, 2026_
+
+Kiseri runs on MariaDB, and the `kiseri` command reaches it and Postgres over TLS. One change breaks code that embeds the CLI: `Context::connect` is now `async`.
+
+**Highlights**
+
+- Run queries on MariaDB 10.11 and newer, with `returning` on an insert and a delete: [MariaDB driver](/guide/drivers/official/mariadb).
+- Let `kiseri_mysql::connect(url)` read whether the server is MySQL or MariaDB and pick the dialect: [MariaDB driver](/guide/drivers/official/mariadb).
+- Point the `kiseri` command at MariaDB, and at Postgres over TLS with `sslmode`: [The database URL](/guide/cli/configuration#the-database-url).
+
+<details>
+<summary>All changes (6)</summary>
+
 **MariaDB**
 
 - Add `MariadbDialect` to `kiseri-mysql`, with the MariaDB differences: `returning` on an insert and a delete (an update refuses it at `compile()`, because MariaDB rejects it), `create index if not exists` and `drop index if exists`, and no lateral join, no `for share`, and no JSON path or operator chain (`->` and `->>`), which it refuses at `compile()`. `kiseri::query_compiler::Clause` gains `ForShare` and `JsonOperatorChain` for the last two. A failed check constraint is error 4025 and a `CheckViolation`. ([#78](https://github.com/riipandi/kiseri/pull/78))
@@ -23,6 +38,8 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 - Let the `kiseri` command connect to MariaDB: it accepts `mariadb://` URLs, and on a `mysql://` or `mariadb://` URL it reads from the server whether it is MySQL or MariaDB, so `schema:generate` and the other commands use the right dialect. `database:create`, `database:drop`, and `database:reset` work on MariaDB. ([#78](https://github.com/riipandi/kiseri/pull/78))
 - Connect the `kiseri` command to Postgres over TLS: the `sslmode` of a `postgres://` URL decides. `disable` stays in the clear, `prefer` (the default when the URL has no `sslmode`) uses TLS when the server offers it, and `require` insists on it, both without checking the certificate, as libpq does. `verify-full` checks the certificate and the host name against the bundled Mozilla roots. `allow`, `verify-ca`, and any other value are refused with an error, and a private CA cannot be named yet. ([#78](https://github.com/riipandi/kiseri/pull/78))
 - Breaking: `Context::connect` in `kiseri-cli` is now `async`, so write `context.connect().await?`. A `mysql://` or `mariadb://` URL gets the dialect of the server it reaches, which means the call reaches the server and a wrong host or password fails there. Call it inside a tokio runtime. ([#78](https://github.com/riipandi/kiseri/pull/78))
+
+</details>
 
 ## v0.3.1
 

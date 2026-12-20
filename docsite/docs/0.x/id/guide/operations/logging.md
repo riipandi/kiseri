@@ -13,7 +13,7 @@ Aktifkan feature `tracing` di `kiseri` (lihat [Instalasi](/guide/installation)),
 
 ```toml
 [dependencies]
-kiseri = { version = "0.3", features = ["tracing"] }
+kiseri = { version = "0.4", features = ["tracing"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ```
 

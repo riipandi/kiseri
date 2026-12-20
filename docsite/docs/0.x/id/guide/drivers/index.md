@@ -37,8 +37,8 @@ Driver adalah feature Cargo default `driver` pada `kiseri-sqlite`, `kiseri-postg
 
 ```toml
 [dependencies]
-kiseri = "0.3"
-kiseri-postgres = { version = "0.3", default-features = false }
+kiseri = "0.4"
+kiseri-postgres = { version = "0.4", default-features = false }
 ```
 
 ```rust
