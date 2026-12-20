@@ -80,10 +80,11 @@ test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
     cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip against_mysql
 
-[doc('MySQL integration tests against MYSQL_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
+[doc('MySQL integration tests against MYSQL_URL and MARIADB_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
 [group('quality')]
 test-mysql *args: kache
     @[ -n "${MYSQL_URL:-}" ] || { echo 'error: set MYSQL_URL (see .env.example)' >&2; exit 1; }
+    @[ -n "${MARIADB_URL:-}" ] || { echo 'error: set MARIADB_URL (see .env.example); the MariaDB refusal test needs it' >&2; exit 1; }
     cargo test -p kiseri-mysql --all-features {{ args }} -- --include-ignored
     cargo test -p kiseri-cli --all-features --test mysql {{ args }} -- --include-ignored
 
