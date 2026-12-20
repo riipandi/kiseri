@@ -31,7 +31,7 @@ kiseri --version
 ```
 
 ```text
-kiseri 0.3.1
+kiseri 0.4.0
 ```
 
 Binary sebuah rilis membawa lima driver: MySQL dan MariaDB (satu driver), Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).

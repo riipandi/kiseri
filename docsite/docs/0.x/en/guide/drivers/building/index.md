@@ -32,7 +32,7 @@ Follow the layout of the official crates: one crate for the database, with the d
 
 ```toml
 [dependencies]
-kiseri = "0.3"
+kiseri = "0.4"
 
 [features]
 default = ["driver"]

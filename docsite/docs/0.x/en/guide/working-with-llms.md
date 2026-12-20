@@ -38,7 +38,7 @@ The pages describe the repository on `main`, and the version selector shows `0.x
 Write a function that lists the wizards of one house with Kiseri, on SQLite.
 
 Read https://riipandi.github.io/kiseri/llms.txt first. This project uses
-kiseri 0.3, so write code for that version. Build the
+kiseri 0.4, so write code for that version. Build the
 query with the query builder, call compile() and show me the SQL and the
 parameters, and only then run it with execute(). Bind every value; do not
 build SQL text from input.

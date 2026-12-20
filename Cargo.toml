@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.90"
 license = "MIT OR Apache-2.0"
@@ -32,15 +32,15 @@ futures-core = "0.3.34"
 # `HttpConnector` for plain `http://`: `libsql` without its `tls` feature panics unless it is given a connector, and 0.14 is the line it uses.
 hyper = { version = "0.14.32", default-features = false, features = ["client", "tcp"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
-kiseri = { version = "0.3.1", path = "crates/kiseri" }
-kiseri-cli = { version = "0.3.1", path = "crates/kiseri-cli" }
+kiseri = { version = "0.4.0", path = "crates/kiseri" }
+kiseri-cli = { version = "0.4.0", path = "crates/kiseri-cli" }
 kiseri-conformance = { path = "crates/kiseri-conformance" }
-kiseri-libsql = { version = "0.3.1", path = "crates/kiseri-libsql" }
-kiseri-macros = { version = "0.3.1", path = "crates/kiseri-macros" }
-kiseri-mysql = { version = "0.3.1", path = "crates/kiseri-mysql" }
-kiseri-postgres = { version = "0.3.1", path = "crates/kiseri-postgres" }
-kiseri-sqlite = { version = "0.3.1", path = "crates/kiseri-sqlite" }
-kiseri-turso = { version = "0.3.1", path = "crates/kiseri-turso" }
+kiseri-libsql = { version = "0.4.0", path = "crates/kiseri-libsql" }
+kiseri-macros = { version = "0.4.0", path = "crates/kiseri-macros" }
+kiseri-mysql = { version = "0.4.0", path = "crates/kiseri-mysql" }
+kiseri-postgres = { version = "0.4.0", path = "crates/kiseri-postgres" }
+kiseri-sqlite = { version = "0.4.0", path = "crates/kiseri-sqlite" }
+kiseri-turso = { version = "0.4.0", path = "crates/kiseri-turso" }
 # An exact pin; `remote` only: the embedded and replica modes build a C fork of SQLite that cannot link with `rusqlite`'s.
 libsql = { version = "=0.10.0", default-features = false, features = ["remote"] }
 # `minimal-rust`: no C code (`flate2` on its Rust backend, no `libz-sys`), and no TLS; the crate's own `tls` feature adds `rustls-tls`.
