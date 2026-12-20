@@ -316,6 +316,11 @@ html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-
 html.rp-dark :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu) {
   scrollbar-width: thin;
   scrollbar-color: var(--k-line) transparent;
+}
+
+/* Kept out of the dark-mode selector above: its extra class would outrank the overrides below and trap the wheel
+   over code blocks, tables, and the outline in dark mode. */
+html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu) {
   overscroll-behavior: contain;
 }
 
