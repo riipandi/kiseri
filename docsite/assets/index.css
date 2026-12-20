@@ -1,8 +1,57 @@
 @import '@fontsource-variable/geom/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 
-/* Brand tokens. Teal scale from #14b8a6 (500); text on white uses 700, text on the dark
-   background uses 400. Contrast is checked in docsite/brand/README.md. */
+/* Metric-matched fallbacks. Until the real font arrives the text is set in a system font scaled to the same
+   advance width, ascent, and descent, so the swap does not reflow lines or move the page. The numbers are
+   measured on the loaded fonts (average advance over a sample of the site's text, and the font's ascent and
+   descent at 100px), and each override is divided by the size adjustment, as the descriptors require.
+   Geom's bold is wider than its regular, so the bold face is tuned on its own. Both families put their
+   line gap at zero. */
+@font-face {
+  font-family: 'Geom Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  font-weight: 100 600;
+  size-adjust: 101.1%;
+  ascent-override: 99.9%;
+  descent-override: 23.7%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Geom Fallback';
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Helvetica Bold');
+  font-weight: 700 900;
+  size-adjust: 103.6%;
+  ascent-override: 97.5%;
+  descent-override: 23.2%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('Courier New'), local('Liberation Mono');
+  font-weight: 100 600;
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('Courier New Bold'), local('Liberation Mono Bold');
+  font-weight: 700 900;
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+/* Neo-brutalist tokens. Structure is drawn, not implied: a solid frame (`--k-line`) of 2 or 3px, a hard offset
+   shadow with no blur (`--k-shadow`), square corners, and flat color fills. Ink on off-white in light mode;
+   in dark mode the frame turns paper and the shadow turns teal, so neither disappears. Teal scale from
+   #14b8a6 (500); text on white uses 700, text on the dark background uses 400. Contrast is checked in
+   docsite/brand/README.md. */
 :root {
   --k-teal-300: #5eead4;
   --k-teal-400: #2dd4bf;
@@ -10,23 +59,83 @@
   --k-teal-600: #0d9488;
   --k-teal-700: #0f766e;
   --k-teal-800: #115e59;
-  --k-ink: #0b0f14;
-  /* Fill and text for the primary button: dark ink on teal 500 reads 7.7:1 in both themes. */
-  --k-accent: var(--k-teal-500);
-  --k-on-accent: #04110f;
+  --k-ink: #11151c;
+  --k-paper: #fbfaf6;
+  /* Flat accents. Each has a loud fill (ink text sits on it) and a pale tint for large surfaces. */
+  --k-sun: #ffd84d;
+  --k-sun-pale: #fff0b0;
+  --k-sky: #5b8def;
+  --k-sky-pale: #d6e6ff;
+  --k-coral: #ff7a4d;
+  --k-coral-pale: #ffdccd;
+  --k-mint-pale: #d3f4ec;
+  --k-lilac-pale: #e6dcff;
+  /* Everything that sits on the accent fill (the primary button, the active sidebar row, tags, badges, the copied
+     state) takes this one foreground. White on teal 700 reads 5.5:1; on hover the fill goes one step darker (teal 800,
+     7.5:1), so the label keeps AA in every state. Dark mode has its own pair below. */
+  --k-on-accent: #ffffff;
 
-  --rp-font-family-base: 'Geom Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --rp-font-family-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --k-b: 3px;
+  --k-b-thin: 2px;
+  --k-off: 6px;
+  --k-off-sm: 4px;
+  --k-hard: var(--k-off) var(--k-off) 0 0 var(--k-shadow);
+  --k-hard-sm: var(--k-off-sm) var(--k-off-sm) 0 0 var(--k-shadow);
+  --k-hard-lg: calc(var(--k-off) * 1.5) calc(var(--k-off) * 1.5) 0 0 var(--k-shadow);
+  --k-label: var(--rp-font-family-mono);
 
-  --rp-radius: 6px;
-  --rp-radius-small: 4px;
-  --rp-radius-large: 10px;
+  --rp-font-family-base: 'Geom Variable', 'Geom Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --rp-font-family-mono: 'JetBrains Mono Variable', 'JetBrains Mono Fallback', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* One radius scale. Small is for the bits set in a line or inside a control (inline code, keycaps, tags,
+     badges); medium is for every surface and control (buttons, cards, code blocks, callouts, tables, menus).
+     A child never has a larger radius than its parent. */
+  --k-r-none: 0px;
+  --k-r-sm: 4px;
+  --k-r-md: 8px;
+  --rp-radius: var(--k-r-md);
+  --rp-radius-small: var(--k-r-sm);
+  --rp-radius-large: var(--k-r-md);
+
+  /* Motion: one pair of values for every hover, press, and focus change (motion.css). */
+  --k-dur-fast: 120ms;
+  --k-dur: 150ms;
+  --k-dur-slow: 200ms;
+  --k-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A panel opens a little slower than it closes; the close eases in so it does not drag at the end. */
+  --k-dur-panel: 240ms;
+  --k-dur-panel-close: 180ms;
+  --k-ease-in: cubic-bezier(0.55, 0, 0.9, 0.4);
+
+  /* One focus ring for every focusable element. Rows inside a scrolling or clipping parent draw it inset
+     with the same color and width. */
+  --k-focus-w: 3px;
+  --k-focus-o: 3px;
   --rp-code-font-size: 0.875rem;
+  --rp-shadow-1: none;
+  --rp-shadow-2: var(--k-hard);
+
+  /* A code block is a frame like any other: the title strip is yellow in both themes. */
+  --rp-code-title-bg: var(--k-sun);
+  --rp-code-block-border: var(--k-b) solid var(--k-line);
+  --rp-code-block-shadow: var(--k-hard);
 }
 
 :root,
 html:not(.rp-dark):not(.dark) {
-  --k-focus: var(--k-teal-700);
+  --k-line: #11151c;
+  --k-line-soft: #c9ced6;
+  --k-shadow: #11151c;
+  --k-shadow-panel: var(--k-teal-500);
+  --k-accent: var(--k-teal-700);
+  --k-accent-hover: var(--k-teal-800);
+  --k-focus: var(--k-ink);
+  --k-hl: var(--k-sun);
+  --k-on-hl: var(--k-ink);
+  --k-hover: var(--k-sun-pale);
+  --k-band-a: var(--k-mint-pale);
+  --k-band-b: var(--k-sky-pale);
+  --k-card: #ffffff;
   --rp-c-brand: #0f766e;
   --rp-c-brand-light: #0d9488;
   --rp-c-brand-lighter: #99f6e4;
@@ -34,25 +143,25 @@ html:not(.rp-dark):not(.dark) {
   --rp-c-brand-darker: #134e4a;
   --rp-c-brand-tint: #14b8a61f;
 
-  --rp-c-bg: #ffffff;
-  --rp-c-bg-soft: #f6f8fa;
-  --rp-c-bg-mute: #edf0f3;
-  --rp-c-bg-alt: #ffffff;
-  --rp-c-divider: #cdd4dc;
-  --rp-c-divider-light: #e1e6eb;
+  --rp-c-bg: var(--k-paper);
+  --rp-c-bg-soft: #f1f0ea;
+  --rp-c-bg-mute: #e7e6de;
+  --rp-c-bg-alt: var(--k-paper);
+  --rp-c-divider: var(--k-line);
+  --rp-c-divider-light: var(--k-line-soft);
   --rp-c-text-0: #0b0f14;
-  --rp-c-text-1: #0f1720;
-  --rp-c-text-2: #4b5866;
-  --rp-c-text-3: #5f6b7a;
-  --rp-c-text-4: #0f17201f;
-  --rp-c-text-code: #115e59;
-  --rp-c-text-code-bg: #0f766e12;
-  --rp-c-text-code-border: #0f766e1f;
+  --rp-c-text-1: #11151c;
+  --rp-c-text-2: #39424f;
+  --rp-c-text-3: #515b69;
+  --rp-c-text-4: #11151c1f;
+  --rp-c-text-code: #11151c;
+  --rp-c-text-code-bg: #ecebe3;
+  --rp-c-text-code-border: #11151c33;
   --rp-c-link: #0f766e;
 
   --rp-code-block-color: #1e2733;
-  --rp-code-block-bg: #f6f8fa;
-  --rp-code-title-bg: #edf0f3;
+  --rp-code-block-bg: var(--k-card);
+  --k-code-line-no: #6b7685;
 
   --shiki-token-keyword: #0f766e;
   --shiki-token-string: #9a3412;
@@ -64,91 +173,128 @@ html:not(.rp-dark):not(.dark) {
   --shiki-token-punctuation: #3b4654;
   --shiki-token-link: #0f766e;
 
-  --rp-container-tip-text: #0f766e;
-  --rp-container-tip-bg: #14b8a614;
-  --rp-container-tip-border: #14b8a64d;
-  --rp-container-tip-code-bg: #14b8a61f;
-  --rp-container-info-text: #1d4ed8;
-  --rp-container-info-bg: #3b82f60f;
-  --rp-container-info-border: #3b82f640;
-  --rp-container-info-code-bg: #3b82f61a;
-  --rp-container-warning-text: #854d0e;
-  --rp-container-warning-bg: #f59e0b14;
-  --rp-container-warning-border: #d9770659;
-  --rp-container-warning-code-bg: #f59e0b24;
-  --rp-container-danger-text: #b91c1c;
-  --rp-container-danger-bg: #ef44440f;
-  --rp-container-danger-border: #ef444440;
-  --rp-container-danger-code-bg: #ef44441a;
+  --k-note-bg: #ecebe3;
+  --rp-container-note-border: var(--k-line);
+  --rp-container-note-bg: var(--k-note-bg);
+  --rp-container-note-text: var(--rp-c-text-0);
+  --rp-container-note-code-bg: #11151c14;
+  --rp-container-tip-text: #0b0f14;
+  --rp-container-tip-bg: var(--k-mint-pale);
+  --rp-container-tip-border: var(--k-line);
+  --rp-container-tip-code-bg: #11151c14;
+  --rp-container-info-text: #0b0f14;
+  --rp-container-info-bg: var(--k-sky-pale);
+  --rp-container-info-border: var(--k-line);
+  --rp-container-info-code-bg: #11151c14;
+  --rp-container-important-text: #0b0f14;
+  --rp-container-important-bg: var(--k-lilac-pale);
+  --rp-container-important-border: var(--k-line);
+  --rp-container-important-code-bg: #11151c14;
+  --rp-container-warning-text: #0b0f14;
+  --rp-container-warning-bg: var(--k-sun-pale);
+  --rp-container-warning-border: var(--k-line);
+  --rp-container-warning-code-bg: #11151c14;
+  --rp-container-danger-text: #0b0f14;
+  --rp-container-danger-bg: var(--k-coral-pale);
+  --rp-container-danger-border: var(--k-line);
+  --rp-container-danger-code-bg: #11151c14;
 }
 
 html.rp-dark,
 html.dark {
-  --k-focus: var(--k-teal-400);
-  --rp-c-brand: #2dd4bf;
-  --rp-c-brand-light: #5eead4;
+  /* Dark mode keeps the same layout and tokens and softens the values: a slate surface, never pure black or
+     white; a muted frame that is lighter than the surface; a dark, teal-tinted shadow; and accents a step
+     darker and less saturated. Text stays above AA contrast on every surface it sits on. */
+  --k-line: #5a6678;
+  --k-line-soft: #303946;
+  --k-shadow: #0a1719;
+  --k-shadow-panel: var(--k-shadow);
+  --k-focus: #e3c46a;
+  --k-hl: #6b5a26;
+  --k-on-hl: #f2f5f8;
+  --k-hover: #262f3b;
+  --k-band-a: #1a2b2f;
+  --k-band-b: #1b2740;
+  --k-card: #1f2631;
+  --k-sun: #cdae52;
+  --k-sky: #6f93d6;
+  --k-coral: #e08060;
+  --k-accent: #1f7a70;
+  --k-accent-hover: #19695f;
+  --k-on-accent: #f2f5f8;
+  --rp-c-brand: #4fbfb0;
+  --rp-c-brand-light: #6fd0c3;
   --rp-c-brand-lighter: #99f6e4;
-  --rp-c-brand-dark: #14b8a6;
-  --rp-c-brand-darker: #0d9488;
-  --rp-c-brand-tint: #2dd4bf1f;
+  --rp-c-brand-dark: #2f9d8f;
+  --rp-c-brand-darker: #25857a;
+  --rp-c-brand-tint: #4fbfb026;
 
-  --rp-c-bg: #0b0f14;
-  --rp-c-bg-soft: #11171e;
-  --rp-c-bg-mute: #18202a;
-  --rp-c-bg-alt: #080b0f;
-  --rp-c-divider: #2a3441;
-  --rp-c-divider-light: #1d2631;
-  --rp-c-text-0: #ffffff;
-  --rp-c-text-1: #e6edf3;
-  --rp-c-text-2: #9aa7b4;
-  --rp-c-text-3: #7d8a98;
-  --rp-c-text-4: #ffffff1f;
-  --rp-c-text-code: #99f6e4;
-  --rp-c-text-code-bg: #2dd4bf14;
-  --rp-c-text-code-border: #2dd4bf24;
-  --rp-c-link: #2dd4bf;
+  --rp-c-bg: #171c24;
+  --rp-c-bg-soft: #1c222b;
+  --rp-c-bg-mute: #262e39;
+  --rp-c-bg-alt: #12161c;
+  --rp-c-text-0: #f2f5f8;
+  --rp-c-text-1: #dde4ec;
+  --rp-c-text-2: #b0bbc7;
+  --rp-c-text-3: #909cab;
+  --rp-c-text-4: #f2f5f81f;
+  --rp-c-text-code: #c4ece6;
+  --rp-c-text-code-bg: #252d39;
+  --rp-c-text-code-border: #5a667833;
+  --rp-c-link: #5cc9ba;
 
-  --rp-code-block-color: #dbe4ec;
-  --rp-code-block-bg: #0f151c;
-  --rp-code-title-bg: #141c25;
+  --rp-code-block-color: #dde4ec;
+  --rp-code-block-bg: #12161c;
+  --k-code-line-no: #8693a2;
 
-  --shiki-token-keyword: #5eead4;
-  --shiki-token-string: #fdba74;
-  --shiki-token-string-expression: #fdba74;
-  --shiki-token-function: #93c5fd;
-  --shiki-token-constant: #c4b5fd;
-  --shiki-token-parameter: #fcd34d;
-  --shiki-token-comment: #7d8a98;
-  --shiki-token-punctuation: #9aa7b4;
-  --shiki-token-link: #5eead4;
+  --shiki-token-keyword: #7ddccf;
+  --shiki-token-string: #e9b98a;
+  --shiki-token-string-expression: #e9b98a;
+  --shiki-token-function: #9dbbea;
+  --shiki-token-constant: #bdb1ea;
+  --shiki-token-parameter: #e2c777;
+  --shiki-token-comment: #8693a2;
+  --shiki-token-punctuation: #a4afbc;
+  --shiki-token-link: #7ddccf;
 
-  --rp-container-tip-text: #5eead4;
-  --rp-container-tip-bg: #14b8a61a;
-  --rp-container-tip-border: #14b8a64d;
-  --rp-container-tip-code-bg: #14b8a626;
-  --rp-container-info-text: #93c5fd;
-  --rp-container-info-bg: #3b82f61a;
-  --rp-container-info-border: #3b82f64d;
-  --rp-container-info-code-bg: #3b82f626;
-  --rp-container-warning-text: #fcd34d;
-  --rp-container-warning-bg: #f59e0b1a;
-  --rp-container-warning-border: #f59e0b4d;
-  --rp-container-warning-code-bg: #f59e0b26;
-  --rp-container-danger-text: #fca5a5;
-  --rp-container-danger-bg: #ef44441a;
-  --rp-container-danger-border: #ef44444d;
-  --rp-container-danger-code-bg: #ef444426;
+  --k-note-bg: #1f2631;
+  --rp-container-note-bg: var(--k-note-bg);
+  --rp-container-note-text: #dde4ec;
+  --rp-container-note-code-bg: #ffffff14;
+  --rp-container-tip-text: #9be3d7;
+  --rp-container-tip-bg: #1a3433;
+  --rp-container-tip-code-bg: #ffffff14;
+  --rp-container-info-text: #b9d0f4;
+  --rp-container-info-bg: #1e2d4c;
+  --rp-container-info-code-bg: #ffffff14;
+  --rp-container-important-text: #d0c6f2;
+  --rp-container-important-bg: #2c2848;
+  --rp-container-important-code-bg: #ffffff14;
+  --rp-container-warning-text: #efd68a;
+  --rp-container-warning-bg: #342f1e;
+  --rp-container-warning-code-bg: #ffffff14;
+  --rp-container-danger-text: #f0b8a4;
+  --rp-container-danger-bg: #3a2a27;
+  --rp-container-danger-code-bg: #ffffff14;
+}
+
+/* A phone gets thinner shadows, so the cards keep their room inside the gutter. */
+@media (max-width: 560px) {
+  :root {
+    --k-off: 4px;
+    --k-off-sm: 3px;
+  }
 }
 
 /* Browser surfaces that would otherwise keep default styling. */
 ::selection {
-  background: #2dd4bf40;
-  color: inherit;
+  background: var(--k-sun);
+  color: var(--k-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 2px;
+  outline: var(--k-focus-w) solid var(--k-focus);
+  outline-offset: var(--k-focus-o);
 }
 
 input,
@@ -157,7 +303,84 @@ textarea {
 }
 
 html {
-  scrollbar-color: var(--rp-c-divider) transparent;
+  scrollbar-color: var(--k-line) transparent;
+}
+
+/* Scrolling. Every inner scroll container shares one scrollbar style and keeps its scroll to itself: reaching
+   the end of the sidebar, a menu, or the search results does not move the page behind. The sideways scrollers
+   (code, tables) only contain the horizontal axis, so a vertical swipe over them still scrolls the page.
+   Rspress draws its bars at 5% opacity, which hides a code block's sideways scroll: here the thumb is the line
+   token, with a transparent edge so it reads thinner than its track. Firefox gets the standard properties,
+   engines with the webkit pseudo-elements (Chromium, Safari) get the thumb. */
+html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu),
+html.rp-dark :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--k-line) transparent;
+  overscroll-behavior: contain;
+}
+
+html :is(.rp-codeblock__content__scroll-container, .rp-table-scroll-container) {
+  overscroll-behavior-y: auto;
+}
+
+/* The outline column is not an overlay: when it does not overflow, a wheel turn over it must reach the page. */
+html .rp-doc-layout__outline.rp-scrollbar,
+html .rp-outline__toc.rp-scrollbar {
+  overscroll-behavior: auto;
+}
+
+/* A code block only scrolls sideways, so it needs no gutter for a vertical bar. */
+html .rp-codeblock__content__scroll-container {
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  html :is(.rp-scrollbar, .rp-scrollbar--always, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu),
+  html.rp-dark :is(.rp-scrollbar, .rp-scrollbar--always, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu)::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu)::-webkit-scrollbar-track,
+  html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu)::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu)::-webkit-scrollbar-thumb,
+  html.rp-dark :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu)::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: var(--k-r-md);
+    background: var(--k-line);
+    background-clip: padding-box;
+  }
+
+  html :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu)::-webkit-scrollbar-thumb:hover,
+  html.rp-dark :is(.rp-scrollbar, .k-dropdown__list, .k-mobile-menu__panel, .rp-llms-view-options__menu)::-webkit-scrollbar-thumb:hover {
+    background-color: var(--rp-c-text-0);
+    background-clip: padding-box;
+  }
+}
+
+/* An anchor jump (an outline entry, a `#id` link, "Back to top") lands below the sticky header with a little
+   air, and glides there unless the visitor asks for less motion. */
+html:root {
+  scroll-padding-top: calc(var(--rp-banner-height, 0px) + var(--rp-nav-height) + var(--rp-sidebar-menu-height, 0px) + 16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:root {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  background: var(--rp-c-bg);
 }
 
 /* Docs pages */
@@ -165,30 +388,45 @@ html {
 .rp-doc h2,
 .rp-doc h3,
 .rp-doc h4 {
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
 .rp-doc h1 {
-  font-size: clamp(2rem, 1.4rem + 2vw, 2.75rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
+  font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
   margin-bottom: 1.5rem;
 }
 
+/* The page's one separator is the highlighter under each section title; the divider Rspress draws above the
+   first one goes. */
 .rp-doc h2 {
-  font-size: 1.5rem;
-  line-height: 1.25;
-  margin-top: 3.25rem;
-  margin-bottom: 1rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  margin-top: 3.5rem;
+  margin-bottom: 1.25rem;
+  /* A thick underline drawn behind the text is the marker; it wraps with the lines. */
+  text-decoration: underline var(--k-hl) 0.3em;
+  text-decoration-skip-ink: none;
+  text-underline-offset: -0.12em;
+}
+
+.rp-doc h2:first-of-type::before {
+  content: none;
 }
 
 .rp-doc h3 {
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.3;
-  margin-top: 2.25rem;
+  margin-top: 2.5rem;
   margin-bottom: 0.75rem;
+}
+
+.rp-doc h4 {
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
 }
 
 .rp-doc p,
@@ -205,17 +443,29 @@ html {
 }
 
 .rp-doc a.rp-link:not(.rp-header-anchor) {
+  font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--rp-c-link) 40%, transparent);
+  text-decoration-color: var(--k-accent);
+  text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
 
 .rp-doc a.rp-link:not(.rp-header-anchor):hover {
+  background: var(--k-hover);
   text-decoration-color: currentColor;
 }
 
 .rp-doc a.rp-link[target='_blank']::after {
   content: none;
+}
+
+.rp-doc hr {
+  border-top: var(--k-b) solid var(--k-line);
+}
+
+.rp-doc blockquote {
+  padding: 4px 0 4px 20px;
+  border-left: var(--k-b) solid var(--k-line);
 }
 
 /* Inline code sits in the line like a word: JetBrains Mono runs larger than Geom at the same size,
@@ -224,9 +474,10 @@ html {
 html .rp-doc :not(pre, .rp-not-doc *) > code {
   font-size: 0.84em;
   line-height: 1;
-  padding: 0.12em 0.32em;
-  border-radius: 4px;
-  border-color: transparent;
+  padding: 0.16em 0.4em;
+  border: 0;
+  border-radius: var(--k-r-sm);
+  color: var(--rp-c-text-code);
   font-variant-ligatures: none;
   letter-spacing: -0.01em;
   vertical-align: 0.04em;
@@ -234,27 +485,69 @@ html .rp-doc :not(pre, .rp-not-doc *) > code {
   -webkit-box-decoration-break: clone;
 }
 
-/* In a heading the chip follows the heading's weight and size, without the tint. */
+/* In a heading the chip follows the heading's weight and size, without the box. */
 html .rp-doc :is(h1, h2, h3, h4):not(pre, .rp-not-doc *) > code {
   font-size: 0.86em;
   font-weight: inherit;
   background-color: transparent;
+  border-color: transparent;
   padding: 0;
 }
 
-/* A link's code keeps the link color and loses the tint, so it reads as one link. */
+/* A link's code keeps the link color and loses the box, so it reads as one link. */
 html .rp-doc a:not(pre, .rp-not-doc *) > code {
   background-color: transparent;
+  border-color: transparent;
+  color: inherit;
   padding: 0;
 }
 
 .rp-doc ul > li::marker {
-  color: var(--k-teal-500);
+  color: var(--k-teal-600);
+}
+
+/* Tables: a solid frame, an ink header row with mono labels, and a firm rule between rows. The frame has no
+   shadow, because the scroll container around a wide table would clip it. */
+.rp-doc table {
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+}
+
+.rp-doc thead {
+  background: var(--k-ink);
+  color: #fff;
+}
+
+html.rp-dark .rp-doc thead,
+html.dark .rp-doc thead {
+  background: var(--k-line);
+  color: #0b0f14;
+}
+
+.rp-doc th {
+  font-family: var(--k-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.rp-doc td {
+  border-bottom: var(--k-b-thin) solid var(--k-line-soft);
 }
 
 .rp-doc th,
 .rp-doc td {
   font-size: 0.9375rem;
+}
+
+.rp-doc th {
+  font-size: 0.75rem;
+}
+
+.rp-doc tbody tr:hover td {
+  background: var(--k-hover);
 }
 
 /* A long identifier in a cell wraps instead of stretching the table past its scroll container. */
@@ -267,190 +560,535 @@ html .rp-doc a:not(pre, .rp-not-doc *) > code {
   min-width: 40rem;
 }
 
-.rp-doc table:has(th:nth-child(5)) th,
 .rp-doc table:has(th:nth-child(5)) td {
   font-size: 0.875rem;
   vertical-align: top;
 }
 
-/* Code blocks */
-.rp-codeblock {
-  border-radius: var(--rp-radius);
-  margin: 1.25rem 0;
+/* Accordion: a native `<details>` in the docs (the FAQ, the release notes' "All changes"). One frame, one
+   hard shadow; the summary is the click target, with a chevron that turns when it opens. The callout
+   container Rspress draws for `:::details` is its own component and keeps its own style. */
+.rp-doc details:not(.rp-callout) {
+  margin: 1rem 0;
+  /* Rspress pads the element, fades its background on hover, and shows a pointer over the whole panel. */
+  padding: 0;
+  cursor: auto;
+  transition: none;
+  overflow: hidden;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+  box-shadow: var(--k-hard-sm);
 }
 
-.rp-codeblock__title {
-  font-size: 0.8125rem;
+.rp-doc details:not(.rp-callout) > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 56px;
+  padding: 0.75rem 1.25rem;
+  color: var(--rp-c-text-0);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rp-doc details:not(.rp-callout) > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rp-doc details:not(.rp-callout) > summary::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.rp-doc details:not(.rp-callout)[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.rp-doc details:not(.rp-callout) > summary:hover {
+  background: var(--k-hover);
+}
+
+/* The open item says so: its summary is the accent block, with the same text color as every accent fill. */
+.rp-doc details:not(.rp-callout)[open] > summary {
+  border-bottom: var(--k-b-thin) solid var(--k-line);
+  background: var(--k-accent);
+  color: var(--k-on-accent);
+}
+
+.rp-doc details:not(.rp-callout)[open] > summary:hover {
+  background: var(--k-accent-hover);
+}
+
+/* Like a card: the frame lifts against its shadow on hover and presses on click. */
+@media (hover: hover) and (pointer: fine) {
+  .rp-doc details:not(.rp-callout):has(> summary:hover) {
+    box-shadow: var(--k-off) var(--k-off) 0 0 var(--k-shadow);
+    transform: translate(-2px, -2px);
+  }
+}
+
+.rp-doc details:not(.rp-callout):has(> summary:active) {
+  box-shadow: none;
+  transform: translate(var(--k-off-sm), var(--k-off-sm));
+}
+
+.rp-doc details:not(.rp-callout) > summary:focus-visible {
+  outline: var(--k-focus-w) solid var(--k-focus);
+  outline-offset: calc(var(--k-focus-w) * -1);
+}
+
+/* The answer sits inset from the frame; a block that has a frame of its own (a code block, a table) keeps its
+   shadow inside it. */
+.rp-doc details:not(.rp-callout) > :not(summary) {
+  margin-inline: 1.25rem 1.5rem;
+}
+
+.rp-doc details:not(.rp-callout) > summary + * {
+  margin-top: 1.25rem;
+}
+
+.rp-doc details:not(.rp-callout) > :last-child {
+  margin-bottom: 1.25rem;
+}
+
+/* Code blocks: solid frame, hard shadow, a yellow title strip. */
+html .rp-codeblock {
+  border-radius: var(--k-r-md);
+  margin: 1.5rem 0;
+  /* The block scrolls sideways, which would clip its own shadow; the margin on the right keeps room. */
+  overflow: visible;
+}
+
+html .rp-codeblock__title {
   padding: 0.5rem 1rem;
+  color: var(--k-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.rp-codeblock__content :where(code) {
+html .rp-codeblock__content :where(code) {
   line-height: 1.65;
   padding: 1rem 0;
 }
 
 /* Each line carries its own side padding (Rspress's .shiki .line), so the pre adds none. That lets a
    highlighted line be a band across the whole block. */
-.rp-codeblock__content :where(.shiki) {
+html .rp-codeblock__content :where(.shiki) {
   padding-inline: 0;
 }
 
 /* Line-number gutter: a counter on each line, so selecting or copying the code never includes it. */
-.rp-codeblock__content--line-numbers code .line::before {
-  color: var(--rp-c-text-3);
-  opacity: 0.7;
+html .rp-codeblock__content--line-numbers code .line::before {
+  color: var(--k-code-line-no);
   user-select: none;
 }
 
 /* Output and shell blocks, and blocks of one line, read better without numbers. */
-.rp-codeblock.language-text .rp-codeblock__content--line-numbers code .line::before,
-.rp-codeblock.language-txt .rp-codeblock__content--line-numbers code .line::before,
-.rp-codeblock.language-sh .rp-codeblock__content--line-numbers code .line::before,
-.rp-codeblock__content--line-numbers code:not(:has(.line:nth-child(2))) .line::before {
+html .rp-codeblock.language-text .rp-codeblock__content--line-numbers code .line::before,
+html .rp-codeblock.language-txt .rp-codeblock__content--line-numbers code .line::before,
+html .rp-codeblock.language-sh .rp-codeblock__content--line-numbers code .line::before,
+html .rp-codeblock__content--line-numbers code:not(:has(.line:nth-child(2))) .line::before {
   content: none;
 }
 
-/* Marked lines (`{2,4-6}` in a fence, or the `[!code highlight]` notations): a brand tint, no side stripe. */
-.rp-codeblock .shiki.has-highlighted .line.highlighted:not(.error):not(.warning) {
-  background-color: color-mix(in srgb, var(--rp-c-brand) 14%, transparent);
+/* Marked lines (`{2,4-6}` in a fence, or the `[!code highlight]` notations): a flat teal band. */
+html .rp-codeblock .shiki.has-highlighted .line.highlighted:not(.error):not(.warning) {
+  background-color: #14b8a633;
   box-shadow: none;
 }
 
-.rp-codeblock .shiki.has-highlighted .line.highlighted.error {
-  background-color: color-mix(in srgb, var(--rp-container-danger-text) 14%, transparent);
+html .rp-codeblock .shiki.has-highlighted .line.highlighted.error {
+  background-color: #ff7a4d3d;
   box-shadow: none;
 }
 
-.rp-codeblock .shiki.has-highlighted .line.highlighted.warning {
-  background-color: color-mix(in srgb, var(--rp-container-warning-text) 16%, transparent);
+html .rp-codeblock .shiki.has-highlighted .line.highlighted.warning {
+  background-color: #ffd84d33;
   box-shadow: none;
+}
+
+/* The copy button is a small framed key on the block. */
+html .rp-code-button-group__button {
+  border: var(--k-b-thin) solid var(--k-line);
+  border-radius: var(--k-r-sm);
+  background: var(--k-card);
+  color: var(--rp-c-text-0);
+}
+
+html .rp-code-button-group__button:hover {
+  background: var(--k-sun);
+  color: var(--k-ink);
 }
 
 /* The copy check grows in from half size, not from nothing (Rspress starts it at scale 0). */
-.rp-code-button-group__button .rp-code-copy-button__icon--success {
+html .rp-code-button-group__button .rp-code-copy-button__icon--success {
   transform: translate(-50%, -50%) scale(0.5);
 }
 
-.rp-code-button-group__button.rp-code-copy-button--copied .rp-code-copy-button__icon--success {
+html .rp-code-button-group__button.rp-code-copy-button--copied .rp-code-copy-button__icon--success {
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* Callouts: hairline box, a node marks the title instead of a side stripe. */
-.rp-callout {
-  border-radius: var(--rp-radius);
+/* Callouts: a flat pastel block in a solid frame with a hard shadow; a square marks the title. */
+html .rp-callout {
+  margin: 1.75rem 0;
   padding: 16px 20px 8px;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  box-shadow: var(--k-hard-sm);
 }
 
-.rp-callout__title {
+html .rp-callout__title {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--k-label);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.rp-callout .rp-callout__title::before {
+html .rp-callout .rp-callout__title::before {
   position: static;
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--k-line);
+  border-radius: var(--k-r-sm);
 }
 
-.rp-callout--note .rp-callout__title::before {
-  background-color: var(--rp-c-text-3);
+html .rp-callout--note .rp-callout__title::before {
+  background-color: var(--rp-c-bg);
+}
+
+html .rp-callout--tip .rp-callout__title::before {
+  background-color: var(--k-accent);
+}
+
+html .rp-callout--info .rp-callout__title::before {
+  background-color: var(--k-sky);
+}
+
+html .rp-callout--important .rp-callout__title::before {
+  background-color: #a78bfa;
+}
+
+html .rp-callout--warning .rp-callout__title::before {
+  background-color: var(--k-sun);
+}
+
+html .rp-callout--caution .rp-callout__title::before,
+html .rp-callout--danger .rp-callout__title::before {
+  background-color: var(--k-coral);
+}
+
+html .rp-callout__content {
+  font-size: 0.9375rem;
 }
 
 /* Navigation */
-.rp-nav__title__logo-text,
-.rp-nav__title__text {
-  font-weight: 650;
-  letter-spacing: -0.02em;
+html .rp-nav__title__logo-text,
+html .rp-nav__title__text {
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
-/* Sidebar: labelled groups split by dividers, muted rows, a guide line under each open
-   branch, and a tinted active row with an accent bar. Class names are Rspress 2's. */
-.rp-sidebar-section-header {
+/* Sidebar: mono group labels split by solid rules, plain rows, and one chunky active row, a teal block in its
+   own frame and shadow. Class names are Rspress 2's. */
+html .rp-sidebar-section-header {
   margin-top: 0;
   padding: 4px 12px;
 }
 
-.rp-sidebar-section-header__left {
+html .rp-sidebar-section-header__left {
   color: var(--rp-c-text-0);
-  font-size: 15px;
-  font-weight: 700;
+  font-family: var(--k-label);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.rp-sidebar-divider {
+html .rp-sidebar-divider {
   margin: 16px 0 12px;
-  border-top-color: var(--rp-c-divider);
+  border-top: var(--k-b-thin) solid var(--k-line);
 }
 
-.rp-sidebar-item {
+html .rp-sidebar-item {
   min-height: 36px;
-  margin-top: 1px;
+  margin-top: 2px;
+  /* Room for the active row's hard shadow, so it never reaches the sidebar's edge. */
+  margin-right: var(--k-off-sm);
   padding: 6px 12px;
-  border-radius: var(--rp-radius);
+  border: var(--k-b-thin) solid transparent;
+  border-radius: var(--k-r-md);
   color: var(--rp-c-text-2);
-  font-weight: 400;
-}
-
-.rp-sidebar-item:hover {
-  color: var(--rp-c-text-0);
-  background-color: var(--rp-c-bg-mute);
-}
-
-.rp-sidebar-item--active,
-.rp-sidebar-item--active:hover {
-  color: var(--rp-c-link);
-  background-color: var(--rp-c-brand-tint);
   font-weight: 500;
 }
 
-.rp-sidebar-item:focus-visible {
-  outline: 2px solid var(--k-focus);
-  outline-offset: -2px;
+html .rp-sidebar-item:hover {
+  border-color: var(--k-line);
+  color: var(--rp-c-text-0);
+  background-color: var(--k-hover);
 }
 
-.rp-sidebar-item--active::before {
-  content: '';
-  position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 0;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--rp-c-brand);
+html .rp-sidebar-item--active,
+html .rp-sidebar-item--active:hover {
+  border-color: var(--k-line);
+  background-color: var(--k-accent);
+  box-shadow: var(--k-off-sm) var(--k-off-sm) 0 0 var(--k-shadow);
+  color: var(--k-on-accent);
+  font-weight: 700;
 }
 
-/* Nested rows: the bar sits on the guide line, whose x the group sets inline. */
-.rp-sidebar-item.rp-sidebar-item--group-item.rp-sidebar-item--active::before {
-  display: none;
+html .rp-sidebar-item:focus-visible {
+  outline: var(--k-focus-w) solid var(--k-focus);
+  outline-offset: calc((var(--k-focus-w) + var(--k-b-thin)) * -1);
 }
 
-.rp-sidebar-item.rp-sidebar-item--group-item.rp-sidebar-item--active .rp-sidebar-item__left::before {
-  width: 2px;
-  border-radius: 2px;
-  left: -8px;
+html .rp-sidebar-item--group-item.rp-sidebar-item--active .rp-sidebar-item__left::before {
+  content: none;
 }
 
-.rp-sidebar-group__line {
-  background-color: var(--rp-c-divider);
+html .rp-sidebar-group__line {
+  background-color: var(--k-line);
 }
 
 /* Chevron: right when collapsed, down when open (Rspress rotates it inline). */
-.rp-sidebar-item__right svg {
+html .rp-sidebar-item__right svg {
   width: 16px;
   height: 16px;
-  color: var(--rp-c-text-3);
+  color: currentColor;
 }
 
-.rp-outline__title {
-  font-weight: 600;
+/* Entries read as one line of text: inline code in the outline is plain mono, no box. */
+html .rp-outline code {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.92em;
+  overflow-wrap: normal;
 }
 
-/* Primary buttons that Rspress itself renders (search, prev/next) keep the brand fill. */
-.rp-button--brand {
+/* A page without headings has no entries: the label, its list, and the divider go, and the edit and back-to-top
+   links stay. */
+html .rp-outline:not(:has(.rp-toc-item)) :is(.rp-outline__title, .rp-outline__toc, .rp-outline__divider) {
+  display: none;
+}
+
+/* Reading progress next to the title: hidden, the active entry already says where you are. */
+html .rp-progress-circle {
+  display: none;
+}
+
+html .rp-outline__title {
+  font-family: var(--k-label);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html .rp-toc-item--active .rp-toc-item__text,
+html .rp-toc-item--active .rp-toc-item__text code {
+  color: var(--rp-c-text-0);
+  font-weight: 700;
+}
+
+html .rp-toc-item--active::before {
+  width: 4px;
+  background-color: var(--k-accent);
+}
+
+html .rp-outline__divider {
+  height: 0;
+  border-top: var(--k-b-thin) solid var(--k-line);
+  background: none;
+}
+
+/* Page nav and the page actions under the content. */
+html .rp-doc-footer__divider {
+  height: var(--k-b);
+  background: var(--k-line);
+}
+
+html .rp-prev-next-page {
+  gap: 20px;
+}
+
+html .rp-prev-next-page__item {
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+  box-shadow: var(--k-hard-sm);
+  padding: 14px 16px;
+}
+
+html .rp-prev-next-page__item:hover {
+  background: var(--k-hover);
+  opacity: 1;
+  box-shadow: var(--k-off) var(--k-off) 0 0 var(--k-shadow);
+  transform: translate(-2px, -2px);
+}
+
+html .rp-prev-next-page__item:active {
+  box-shadow: none;
+  transform: translate(var(--k-off-sm), var(--k-off-sm));
+}
+
+html .rp-prev-next-page__item__title {
+  font-weight: 700;
+}
+
+html .rp-prev-next-page__item__desc {
+  font-family: var(--k-label);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Page actions (Copy Markdown and the view options): one split button. The container carries the frame, the
+   single divider is the second button's left border, and the hard shadow, the lift, and the press belong to
+   the pair, so they move together. The menu hangs from the container's left edge (the second button is not
+   positioned, so the container is the menu's anchor). */
+html .rp-llms-container {
+  position: relative;
+  width: fit-content;
+  gap: 0;
+  border: var(--k-b-thin) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+  box-shadow: var(--k-hard-sm);
+}
+
+html .rp-llms-button {
+  height: 36px;
+  border: 0;
+  border-radius: var(--k-r-none);
+  background: none;
+  box-shadow: none;
+  color: var(--rp-c-text-0);
+  font-family: var(--k-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html .rp-llms-copy-button {
+  border-radius: calc(var(--k-r-md) - var(--k-b-thin)) 0 0 calc(var(--k-r-md) - var(--k-b-thin));
+}
+
+html .rp-llms-view-options__trigger {
+  position: static;
+  padding-inline: 10px;
+  border-left: var(--k-b-thin) solid var(--k-line);
+  border-radius: 0 calc(var(--k-r-md) - var(--k-b-thin)) calc(var(--k-r-md) - var(--k-b-thin)) 0;
+}
+
+html .rp-llms-button:hover,
+html .rp-llms-view-options__trigger--active,
+html .rp-llms-view-options__trigger--active:hover {
+  background: var(--k-hover);
+  color: var(--rp-c-text-0);
+}
+
+html .rp-llms-container:has(> .rp-llms-button:hover),
+html .rp-llms-container:has(.rp-llms-view-options__menu) {
+  box-shadow: var(--k-off) var(--k-off) 0 0 var(--k-shadow);
+  transform: translate(-2px, -2px);
+}
+
+html .rp-llms-container:has(> .rp-llms-button:active):not(:has(.rp-llms-view-options__menu)) {
+  box-shadow: 0 0 0 0 var(--k-shadow);
+  transform: translate(var(--k-off-sm), var(--k-off-sm));
+}
+
+html .rp-llms-copy-button--success.rp-llms-copy-button {
   background: var(--k-accent);
   color: var(--k-on-accent);
+}
+
+html .rp-llms-copy-button__icon-success {
+  color: inherit;
+}
+
+/* Menus: the page actions menu uses the dropdown's frame, shadow, padding, and item style. */
+html .rp-llms-view-options__menu {
+  top: calc(100% + 6px);
+  left: calc(-1 * var(--k-b-thin));
+  min-width: 232px;
+  max-width: calc(100vw - 40px);
+  padding: 4px;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--rp-c-bg);
+  box-shadow: var(--k-hard);
+}
+
+html .rp-llms-view-options__menu-item {
+  padding: 7px 12px 7px 8px;
+  border: var(--k-b-thin) solid transparent;
+  border-radius: var(--k-r-sm);
+  color: var(--rp-c-text-1);
+  font-family: var(--rp-font-family-base);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+html .rp-llms-view-options__menu-item:hover,
+html .rp-llms-view-options__menu-item:active {
+  border-color: var(--k-line);
+  background: var(--k-hover);
+  color: var(--rp-c-text-0);
+}
+
+html .rp-llms-view-options__external-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  color: var(--rp-c-text-2);
+}
+
+html .rp-button--brand {
+  border: var(--k-b-thin) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-accent);
+  color: var(--k-on-accent);
+}
+
+/* Search panel: the frame and shadow again, and a flat scrim instead of a blur. */
+html .rp-search-panel__mask {
+  backdrop-filter: none;
+  background: #11151ccc;
+}
+
+html .rp-search-panel__modal {
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  box-shadow: var(--k-hard-lg);
+}
+
+html .rp-search-panel__results {
+  border-top: var(--k-b-thin) solid var(--k-line);
 }
 
 @media (prefers-reduced-motion: reduce) {

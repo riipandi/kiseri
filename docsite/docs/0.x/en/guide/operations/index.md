@@ -1,6 +1,6 @@
 ---
 title: Operations
-description: Handle what goes wrong or runs long in a running program with Kiseri: the Error type, cancelling a dropped query, and logging every query.
+description: "Handle what goes wrong or runs long in a running program with Kiseri: the Error type, cancelling a dropped query, and logging every query."
 ---
 
 # Operations

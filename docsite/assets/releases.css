@@ -33,7 +33,7 @@
   grid-template-columns: 10.5rem minmax(0, 1fr);
   column-gap: 3rem;
   padding: 3rem 0;
-  border-top: 1px solid var(--rp-c-divider-light);
+  border-top: var(--k-b) solid var(--k-line);
 }
 
 .release__meta {
@@ -50,10 +50,10 @@
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: 1.875rem;
-  font-weight: 700;
+  font-size: 2rem;
+  font-weight: 800;
   line-height: 1.1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
 }
 
 .rp-doc .release__meta h2::before {
@@ -62,28 +62,30 @@
 
 .rp-doc .release__date {
   margin: 0;
-  color: var(--rp-c-text-3);
-  font-size: 0.875rem;
+  color: var(--rp-c-text-2);
+  font-family: var(--k-label);
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
 .release__badge {
   margin-top: 0.35rem;
   padding: 0.125rem 0.55rem;
-  border: 1px solid var(--rp-c-divider);
-  border-radius: 999px;
-  color: var(--rp-c-text-2);
+  border: var(--k-b-thin) solid var(--k-line);
+  border-radius: var(--k-r-sm);
+  background: var(--k-card);
+  color: var(--rp-c-text-0);
+  font-family: var(--k-label);
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   line-height: 1.5;
   text-transform: uppercase;
 }
 
 .release__badge--latest {
-  border-color: var(--rp-c-text-code-border);
-  background: var(--rp-c-text-code-bg);
-  color: var(--rp-c-brand);
+  background: var(--k-accent);
+  color: var(--k-on-accent);
 }
 
 .release__body {
@@ -97,7 +99,8 @@
 /* "Highlights" (and, in a release with no disclosure, an area name): a small muted label. */
 .rp-doc .release__body > p:has(> strong:only-child) {
   margin: 1.75rem 0 0.5rem;
-  color: var(--rp-c-text-3);
+  color: var(--rp-c-text-0);
+  font-family: var(--k-label);
   font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -112,63 +115,13 @@
   line-height: 1.55;
 }
 
-/* "All changes (N)": a disclosure that holds every entry, grouped by area. */
-.release__body details {
-  margin-top: 1.75rem;
-  border: 1px solid var(--rp-c-divider-light);
-  border-radius: var(--rp-radius-large);
-}
-
-.release__body summary {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.7rem 1rem;
-  border-radius: var(--rp-radius-large);
-  color: var(--rp-c-text-1);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.release__body summary::-webkit-details-marker {
-  display: none;
-}
-
-.release__body summary::before {
-  content: '';
-  flex: none;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-right: 2px solid var(--rp-c-text-3);
-  border-bottom: 2px solid var(--rp-c-text-3);
-  transform: rotate(-45deg);
-}
-
-.release__body details[open] > summary::before {
-  transform: rotate(45deg);
-}
-
-.release__body summary:hover {
-  background: var(--rp-c-bg-soft);
-}
-
-.release__body summary:focus-visible {
-  outline: 2px solid var(--k-focus, var(--rp-c-brand));
-  outline-offset: -2px;
-}
-
-.release__body details > :not(summary) {
-  margin-inline: 1.25rem;
-}
-
+/* "All changes (N)": an accordion (index.css) that holds every entry, grouped by area. */
 .rp-doc .release__body details > p:has(> strong:only-child) {
   margin-top: 1.75rem;
   margin-bottom: 0.4rem;
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid var(--rp-c-divider-light);
-  color: var(--rp-c-text-1);
+  border-bottom: var(--k-b-thin) solid var(--k-line-soft);
+  color: var(--rp-c-text-0);
   font-size: 0.9375rem;
 }
 
@@ -181,10 +134,6 @@
   margin: 0.4rem 0;
   font-size: 0.9375rem;
   line-height: 1.55;
-}
-
-.rp-doc .release__body details > :last-child {
-  margin-bottom: 1rem;
 }
 
 @media (width <= 768px) {

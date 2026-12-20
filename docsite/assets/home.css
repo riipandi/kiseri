@@ -1,7 +1,7 @@
-/* Home page. Hairlines, small radii, teal on near-black: the query-tree look. The sections share the
-   header's container through `--k-gutter` (layout.css). */
+/* Home page. Solid frames, hard shadows, flat color bands: each section is a slab. The sections share the
+   header's container through `--k-gutter` (layout.css); a band runs edge to edge and keeps the text inside it
+   on that container. */
 .k-home {
-  --k-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --k-section: clamp(64px, 8vw, 112px);
   overflow-x: clip;
 }
@@ -38,51 +38,17 @@
   min-width: 0;
 }
 
-/* The one accent: a soft teal glow behind the demo card. It fades out before the next section and sits
-   behind the text, never under it. */
+
 .k-hero {
-  --k-glow: 14%;
-  --k-glow-at: 68% 40%;
   position: relative;
-  isolation: isolate;
-}
-
-html.rp-dark .k-hero,
-html.dark .k-hero {
-  --k-glow: 15%;
-}
-
-.k-hero::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(ellipse 52% 52% at var(--k-glow-at), color-mix(in srgb, var(--k-teal-500) var(--k-glow), transparent), transparent);
-  content: '';
-  pointer-events: none;
-}
-
-@media (max-width: 1040px) {
-  .k-hero {
-    --k-glow-at: 50% 62%;
-  }
-
-  .k-hero::before {
-    background-image: radial-gradient(ellipse 80% 50% at var(--k-glow-at), color-mix(in srgb, var(--k-teal-500) var(--k-glow), transparent), transparent);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .k-hero::before {
-    display: none;
-  }
 }
 
 .k-hero__title {
   margin: -0.1em 0 0;
-  font-size: clamp(2.125rem, 1.4rem + 2vw, 2.875rem);
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.375rem, 1.2rem + 3.2vw, 3.625rem);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
@@ -90,21 +56,26 @@ html.dark .k-hero {
   display: block;
 }
 
-.k-hero__line--accent {
-  color: var(--k-teal-700);
-}
-
-html.rp-dark .k-hero__line--accent,
-html.dark .k-hero__line--accent {
-  color: var(--k-teal-400);
+/* The second line is a marker stroke that hugs its words: an inline box, so it wraps with the text. The box is
+   the font's own content area, which the headline's line height clears, so wrapped lines never overlap and the
+   descenders sit inside. The room at the sides is drawn as a shadow, so the text keeps its left edge. */
+.k-hero__line.k-hero__line--accent {
+  display: inline;
+  padding-block: 0;
+  border-radius: var(--k-r-sm);
+  background: var(--k-hl);
+  box-shadow: -0.16em 0 0 var(--k-hl), 0.16em 0 0 var(--k-hl);
+  color: var(--k-on-hl);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .k-hero__tagline {
   max-width: 36ch;
-  margin: 16px 0 0;
-  color: var(--rp-c-text-2);
-  font-size: 1.125rem;
-  line-height: 1.6;
+  margin: 24px 0 0;
+  color: var(--rp-c-text-1);
+  font-size: 1.1875rem;
+  line-height: 1.55;
   text-wrap: pretty;
 }
 
@@ -113,11 +84,7 @@ html.dark .k-hero__line--accent {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 32px;
-}
-
-.k-hero .k-btn {
-  font-size: 0.875rem;
+  margin-top: 36px;
 }
 
 .k-hero__install {
@@ -125,46 +92,53 @@ html.dark .k-hero__line--accent {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin-top: 24px;
+  margin-top: 28px;
   font-size: 0.875rem;
 }
 
 .k-hero__install .k-tag {
   padding-inline: 8px;
-  font-size: inherit;
+  font-size: 0.75rem;
   text-decoration: none;
 }
 
 .k-hero__install .k-tag:hover {
-  border-color: var(--k-teal-500);
+  background: var(--k-sun);
+  color: var(--k-ink);
 }
 
 .k-section__lead a,
 .k-feature__links a {
   color: var(--rp-c-link);
+  text-decoration: underline;
+  text-decoration-color: var(--k-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
 .k-status a {
   color: var(--rp-c-text-1);
+  font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: var(--rp-c-divider);
+  text-decoration-color: var(--k-accent);
+  text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
 
 .k-status a:hover {
-  color: var(--rp-c-link);
-  text-decoration-color: currentColor;
+  background: var(--k-hover);
 }
 
 /* Facts under the install line: a 2 by 2 list, quiet until hovered. */
 .k-trust {
   display: grid;
   grid-template-columns: repeat(2, max-content);
-  gap: 8px 32px;
-  margin: 32px 0 0;
+  gap: 10px 32px;
+  margin: 36px 0 0;
   padding: 0;
-  color: var(--rp-c-text-2);
-  font-size: 0.875rem;
+  color: var(--rp-c-text-1);
+  font-size: 0.9375rem;
+  font-weight: 500;
   list-style: none;
 }
 
@@ -177,10 +151,11 @@ html.dark .k-hero__line--accent {
 
 .k-trust li::before {
   flex: none;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--k-teal-500);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--k-line);
+  border-radius: var(--k-r-sm);
+  background: var(--k-accent);
   content: '';
 }
 
@@ -190,24 +165,30 @@ html.dark .k-hero__line--accent {
 }
 
 .k-trust a:hover {
-  color: var(--rp-c-link);
   text-decoration: underline;
+  text-decoration-color: var(--k-accent);
+  text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
 
-/* Buttons */
+/* Buttons: mono capitals in a solid frame with a hard shadow. Hover lifts the button off its shadow; a press
+   drives it into the shadow. */
 .k-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 20px;
-  border: 1px solid transparent;
-  border-radius: var(--rp-radius);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  min-height: 48px;
+  padding: 0 22px;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  box-shadow: var(--k-hard);
+  font-family: var(--k-label);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   line-height: 1;
   text-decoration: none;
+  text-transform: uppercase;
 }
 
 .k-btn svg {
@@ -219,29 +200,45 @@ html.dark .k-hero__line--accent {
   color: var(--k-on-accent);
 }
 
+.k-btn--alt {
+  background: var(--k-card);
+  color: var(--rp-c-text-0);
+}
+
+.k-btn:hover {
+  box-shadow: 8px 8px 0 0 var(--k-shadow);
+}
+
 .k-btn--brand:hover {
-  background: var(--k-teal-400);
+  background: var(--k-accent-hover);
   color: var(--k-on-accent);
 }
 
-.k-btn--alt {
-  border-color: var(--rp-c-divider);
+.k-btn--alt:hover {
+  background: var(--k-sun);
+  color: var(--k-ink);
+}
+
+.k-btn:active {
+  box-shadow: 0 0 0 0 var(--k-shadow);
+  transform: translate(var(--k-off), var(--k-off));
+}
+
+/* A button with no frame, for the quiet third choice. */
+.k-btn--ghost {
+  padding-inline: 12px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
   color: var(--rp-c-text-1);
 }
 
-.k-btn--alt:hover {
-  border-color: var(--rp-c-text-3);
-  background: var(--rp-c-bg-soft);
-}
-
-.k-btn--ghost {
-  padding-inline: 12px;
-  color: var(--rp-c-text-2);
-}
-
-.k-btn--ghost:hover {
-  color: var(--rp-c-text-0);
-  background: var(--rp-c-bg-mute);
+.k-btn--ghost:hover,
+.k-btn--ghost:active {
+  border-color: var(--k-line);
+  background: var(--k-hover);
+  box-shadow: none;
+  transform: none;
 }
 
 .k-btn--star svg {
@@ -251,8 +248,7 @@ html.dark .k-hero__line--accent {
 .k-btn__count {
   margin-right: -6px;
   padding-left: 10px;
-  border-left: 1px solid var(--rp-c-divider);
-  color: var(--rp-c-text-2);
+  border-left: var(--k-b-thin) solid var(--k-line);
   font-variant-numeric: tabular-nums;
 }
 
@@ -262,19 +258,22 @@ html.dark .k-hero__line--accent {
   align-items: center;
   gap: 6px;
   padding: 2px 8px;
-  border: 1px solid var(--rp-c-divider);
-  border-radius: 4px;
-  color: var(--rp-c-text-2);
-  font-size: 0.75rem;
-  font-weight: 600;
+  border: var(--k-b-thin) solid var(--k-line);
+  border-radius: var(--k-r-sm);
+  background: var(--k-card);
+  color: var(--rp-c-text-0);
+  font-family: var(--k-label);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   line-height: 1.5;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .k-tag--live {
-  border-color: color-mix(in srgb, var(--k-teal-500) 55%, transparent);
-  background: color-mix(in srgb, var(--k-teal-500) 12%, transparent);
-  color: var(--rp-c-text-code);
+  background: var(--k-accent);
+  color: var(--k-on-accent);
 }
 
 /* Copy line: a command and its button. Dark panels restyle it through the --d-* variables. */
@@ -284,9 +283,9 @@ html.dark .k-hero__line--accent {
   gap: 8px;
   min-width: 0;
   padding: 4px 4px 4px 16px;
-  border: 1px solid var(--rp-c-divider);
-  border-radius: var(--rp-radius);
-  background: var(--rp-c-bg-soft);
+  border: var(--k-b-thin) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
 }
 
 .k-copy__text {
@@ -318,12 +317,15 @@ html.dark .k-hero__line--accent {
   gap: 6px;
   min-height: 36px;
   padding: 0 10px;
-  border: 0;
-  border-radius: var(--rp-radius-small);
+  border: var(--k-b-thin) solid transparent;
+  border-radius: var(--k-r-sm);
   background: transparent;
-  color: var(--rp-c-text-2);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  color: var(--rp-c-text-1);
+  font-family: var(--k-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -351,12 +353,15 @@ html.dark .k-hero__line--accent {
 }
 
 .k-copy__btn:hover {
-  background: var(--rp-c-bg-mute);
-  color: var(--rp-c-text-0);
+  border-color: var(--k-line);
+  background: var(--k-sun);
+  color: var(--k-ink);
 }
 
 .k-copy__btn[data-copied='true'] {
-  color: var(--rp-c-text-code);
+  border-color: var(--k-line);
+  background: var(--k-accent);
+  color: var(--k-on-accent);
 }
 
 /* The hero's install line: no box, just the command and an icon button. */
@@ -393,6 +398,22 @@ html.dark .k-hero__line--accent {
   padding-top: var(--k-section);
 }
 
+/* A band is a flat color slab between two solid rules; it takes space below as well as above. The sections
+   keep their text on the shared container, and the next section starts after the band's own padding. */
+.k-band {
+  margin-top: var(--k-section);
+  padding-block: var(--k-section);
+  border-block: var(--k-b) solid var(--k-line);
+}
+
+.k-band--a {
+  background: var(--k-band-a);
+}
+
+.k-band--b {
+  background: var(--k-band-b);
+}
+
 .k-run {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -413,33 +434,38 @@ html.dark .k-hero__line--accent {
 .k-demo__frame {
   --d-bg: #0f151c;
   --d-bar: #141c25;
-  --d-line: #263241;
-  --d-text: #e6edf3;
-  --d-muted: #93a1af;
+  --d-line: #3a4757;
+  --d-text: #e1e8ef;
+  --d-muted: #a3b0be;
 }
 
 .k-section__title {
   margin: 0;
-  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
-  font-weight: 650;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  font-size: clamp(1.875rem, 1.3rem + 1.8vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
   text-wrap: balance;
+  text-decoration: underline var(--k-hl) 0.3em;
+  text-decoration-skip-ink: none;
+  text-underline-offset: -0.12em;
 }
 
 .k-section__lead {
   max-width: 62ch;
-  margin: 12px 0 0;
-  color: var(--rp-c-text-2);
+  margin: 16px 0 0;
+  color: var(--rp-c-text-1);
+  font-size: 1.0625rem;
   line-height: 1.65;
 }
 
 /* Demo panel: always dark, so the code reads the same in both themes. */
 .k-demo__frame {
   overflow: hidden;
-  border: 1px solid var(--d-line);
-  border-radius: var(--rp-radius-large);
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
   background: var(--d-bg);
+  box-shadow: calc(var(--k-off) * 1.5) calc(var(--k-off) * 1.5) 0 0 var(--k-shadow-panel);
   color: var(--d-text);
 }
 
@@ -449,7 +475,9 @@ html.dark .k-hero__line--accent {
   justify-content: space-between;
   gap: 8px 16px;
   padding: 0 24px;
-  border-bottom: 1px solid var(--d-line);
+  border-bottom: var(--k-b) solid var(--k-line);
+  background: var(--k-sun);
+  color: var(--k-ink);
 }
 
 .k-demo__tabs {
@@ -465,8 +493,8 @@ html.dark .k-hero__line--accent {
   bottom: 0;
   left: 0;
   width: 1px;
-  height: 2px;
-  background: #5eead4;
+  height: 3px;
+  background: var(--k-ink);
   transform-origin: left;
   visibility: hidden;
 }
@@ -480,39 +508,47 @@ html.dark .k-hero__line--accent {
 }
 
 .k-demo__tab {
-  min-height: 44px;
+  min-height: 46px;
   padding: 0;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   background: transparent;
-  color: var(--d-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  color: #3a3f2a;
+  font-family: var(--k-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .k-demo__tab:hover {
-  color: var(--d-text);
+  color: var(--k-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .k-demo__tab[aria-selected='true'] {
-  border-bottom-color: #5eead4;
-  color: #5eead4;
+  border-bottom-color: var(--k-ink);
+  color: var(--k-ink);
 }
 
-.k-demo__tab:focus-visible,
-.k-pane__code:focus-visible,
-.k-steps .k-copy__btn:focus-visible {
-  outline-color: #5eead4;
+.k-demo__frame :focus-visible,
+.k-steps :focus-visible {
+  outline-color: var(--k-sun);
 }
 
 .k-demo__note {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  color: var(--d-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  min-height: 46px;
+  color: var(--k-ink);
+  font-family: var(--k-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .k-demo__panes {
@@ -533,8 +569,11 @@ html.dark .k-hero__line--accent {
 .k-pane__title {
   padding: 16px 24px 0;
   color: var(--d-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-family: var(--k-label);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .k-pane__code {
@@ -595,16 +634,16 @@ html.dark .k-hero__line--accent {
 }
 
 .k-tok-kw {
-  color: #5eead4;
+  color: #7ddccf;
 }
 .k-tok-str {
-  color: #fdba74;
+  color: #e9b98a;
 }
 .k-tok-fn {
-  color: #93c5fd;
+  color: #9dbbea;
 }
 .k-tok-param {
-  color: #c4b5fd;
+  color: #bdb1ea;
 }
 .k-tok-punct {
   color: #93a1af;
@@ -622,8 +661,8 @@ html.dark .k-hero__line--accent {
 
 .k-notes li {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 2px 12px;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 2px 14px;
   margin: 0;
   counter-increment: k-note;
 }
@@ -632,14 +671,15 @@ html.dark .k-hero__line--accent {
 .k-line[data-mark]::before {
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid color-mix(in srgb, var(--k-teal-500) 70%, transparent);
-  border-radius: 50%;
-  color: var(--k-teal-700);
-  font-family: var(--rp-font-family-base);
+  width: 22px;
+  height: 22px;
+  border: var(--k-b-thin) solid var(--k-line);
+  border-radius: var(--k-r-sm);
+  background: var(--k-accent);
+  color: var(--k-on-accent);
+  font-family: var(--k-label);
   font-size: 0.6875rem;
-  font-weight: 650;
+  font-weight: 800;
   line-height: 1;
 }
 
@@ -652,14 +692,14 @@ html.dark .k-hero__line--accent {
 .k-notes strong {
   grid-column: 2;
   color: var(--rp-c-text-0);
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.0625rem;
+  font-weight: 800;
   line-height: 1.5;
 }
 
 .k-notes span {
   grid-column: 2;
-  color: var(--rp-c-text-2);
+  color: var(--rp-c-text-1);
   font-size: 0.875rem;
   line-height: 1.6;
 }
@@ -678,11 +718,16 @@ html.dark .k-hero__line--accent {
 }
 
 .k-run__links a {
-  color: var(--rp-c-text-2);
+  color: var(--rp-c-text-0);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--k-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
 .k-run__links a:hover {
-  color: var(--rp-c-link);
+  background: var(--k-hover);
 }
 
 /* In the dark code card the mark reads as the card's teal. */
@@ -700,18 +745,20 @@ html.dark .k-hero__line--accent {
 
 .k-line[data-mark]::before {
   margin-right: 14px;
-  border-color: #5eead480;
-  color: #5eead4;
+  border-color: #7ddccf;
+  background: transparent;
+  color: #7ddccf;
   content: attr(data-mark);
   font-size: 0.6875rem;
   vertical-align: middle;
 }
 
-/* Features: one row per idea, separated by hairlines. */
+/* Features: one slab per idea, three columns wide, each in its own frame. */
 .k-features {
-  margin: 32px 0 0;
+  display: grid;
+  gap: 24px;
+  margin: 40px 0 0;
   padding: 0;
-  border-top: 1px solid var(--rp-c-divider);
   list-style: none;
 }
 
@@ -721,22 +768,25 @@ html.dark .k-hero__line--accent {
   gap: 8px 40px;
   align-items: start;
   margin: 0;
-  padding: 28px 0;
-  border-bottom: 1px solid var(--rp-c-divider-light);
+  padding: 24px 28px;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+  box-shadow: var(--k-hard);
 }
 
 .k-feature__title {
   margin: 0;
-  font-size: 1.1875rem;
-  font-weight: 650;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
 }
 
 .k-feature__text {
   margin: 0;
   max-width: 60ch;
-  color: var(--rp-c-text-2);
+  color: var(--rp-c-text-1);
   font-size: 0.9375rem;
   line-height: 1.7;
 }
@@ -747,7 +797,7 @@ html.dark .k-hero__line--accent {
   gap: 6px;
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 550;
+  font-weight: 700;
 }
 
 .k-feature__links a,
@@ -768,8 +818,11 @@ html.dark .k-hero__line--accent {
 .k-status {
   margin: 0;
   padding: 0;
-  border: 1px solid var(--rp-c-divider-light);
-  border-radius: var(--rp-radius-large);
+  overflow: hidden;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+  box-shadow: var(--k-hard);
   list-style: none;
 }
 
@@ -785,7 +838,7 @@ html.dark .k-hero__line--accent {
 }
 
 .k-status li + li {
-  border-top: 1px solid var(--rp-c-divider-light);
+  border-top: var(--k-b-thin) solid var(--k-line);
 }
 
 .k-status .k-tag {
@@ -795,22 +848,23 @@ html.dark .k-hero__line--accent {
 .k-steps {
   --d-bg: #0f151c;
   --d-bar: #141c25;
-  --d-line: #263241;
-  --d-text: #e6edf3;
-  --d-muted: #93a1af;
+  --d-line: #3a4757;
+  --d-text: #e1e8ef;
+  --d-muted: #a3b0be;
   display: flex;
   flex-direction: column;
   padding: 24px;
-  border: 1px solid var(--d-line);
-  border-radius: var(--rp-radius-large);
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
   background: var(--d-bg);
+  box-shadow: var(--k-off) var(--k-off) 0 0 var(--k-shadow-panel);
   color: var(--d-text);
 }
 
 .k-steps__title {
   margin: 0 0 16px;
-  font-size: 1rem;
-  font-weight: 650;
+  font-size: 1.125rem;
+  font-weight: 800;
 }
 
 .k-steps ol {
@@ -831,6 +885,10 @@ html.dark .k-hero__line--accent {
   background: var(--d-bar);
 }
 
+.k-steps .k-copy__btn:hover {
+  border-color: var(--d-line);
+}
+
 .k-steps .k-copy__text {
   color: var(--d-text);
 }
@@ -844,12 +902,13 @@ html.dark .k-hero__line--accent {
 }
 
 .k-steps .k-copy__btn:hover {
-  background: #ffffff14;
-  color: #fff;
+  background: var(--k-sun);
+  color: var(--k-ink);
 }
 
 .k-steps .k-copy__btn[data-copied='true'] {
-  color: #5eead4;
+  background: var(--k-accent);
+  color: var(--k-on-accent);
 }
 
 .k-steps__note {
@@ -861,27 +920,22 @@ html.dark .k-hero__line--accent {
 }
 
 .k-steps__note a {
-  color: #5eead4;
+  color: #7ddccf;
 }
 
-/* Comparison: four links in one hairline strip. */
+/* Comparison: four links, each its own frame; hover lifts it, a press drives it into the shadow. */
 .k-compare {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1px;
-  margin: 32px 0 0;
+  gap: 24px;
+  margin: 40px 0 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--rp-c-divider-light);
-  border-radius: var(--rp-radius-large);
-  background: var(--rp-c-divider-light);
   list-style: none;
 }
 
 .k-compare li {
   display: flex;
   margin: 0;
-  background: var(--rp-c-bg);
 }
 
 .k-compare__item {
@@ -889,27 +943,39 @@ html.dark .k-hero__line--accent {
   flex: 1;
   flex-direction: column;
   gap: 8px;
-  padding: 24px;
+  padding: 22px;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+  box-shadow: var(--k-hard);
   color: inherit;
 }
 
 .k-compare__item:hover {
-  background: var(--rp-c-bg-soft);
+  background: var(--k-sun);
+  box-shadow: 8px 8px 0 0 var(--k-shadow);
+  color: var(--k-ink);
+}
+
+.k-compare__item:active {
+  box-shadow: 0 0 0 0 var(--k-shadow);
+  transform: translate(var(--k-off), var(--k-off));
 }
 
 .k-compare__name {
   color: var(--rp-c-text-0);
-  font-size: 1.0625rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
 }
 
-.k-compare__item:hover .k-compare__name {
-  color: var(--rp-c-link);
+.k-compare__item:hover .k-compare__name,
+.k-compare__item:hover .k-compare__text {
+  color: var(--k-ink);
 }
 
 .k-compare__text {
-  color: var(--rp-c-text-2);
+  color: var(--rp-c-text-1);
   font-size: 0.9375rem;
   line-height: 1.6;
 }
@@ -920,63 +986,32 @@ html.dark .k-hero__line--accent {
 }
 
 .k-cta__panel {
-  --k-glow: 22%;
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: clamp(48px, 6vw, 80px) 24px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--k-teal-500) 35%, var(--rp-c-divider-light));
-  border-radius: var(--rp-radius-large);
-  background: var(--rp-c-bg-soft);
-  isolation: isolate;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-sun);
+  box-shadow: var(--k-hard-lg);
+  color: var(--k-ink);
   text-align: center;
-}
-
-html.rp-dark .k-cta__panel,
-html.dark .k-cta__panel {
-  --k-glow: 26%;
-}
-
-/* The hero's glow again, stronger, behind the buttons; and a teal edge that fades toward the corners. */
-.k-cta__panel::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, var(--k-teal-500) var(--k-glow), transparent), transparent);
-  content: '';
-  pointer-events: none;
-}
-
-.k-cta__panel::after {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--k-teal-500), transparent);
-  content: '';
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .k-cta__panel::before {
-    display: none;
-  }
 }
 
 .k-cta__title {
   max-width: 20ch;
   margin: 0;
-  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem);
-  font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  font-size: clamp(2rem, 1.3rem + 2.4vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
 .k-cta__text {
   max-width: 48ch;
   margin: 16px 0 0;
-  color: var(--rp-c-text-2);
+  color: var(--k-ink);
   line-height: 1.6;
   text-wrap: balance;
 }
@@ -992,21 +1027,21 @@ html.dark .k-cta__panel {
 }
 
 .k-cta__hint {
-  margin: 8px 0 0;
-  color: var(--rp-c-text-2);
+  margin: 12px 0 0;
+  color: var(--k-ink);
   font-size: 0.875rem;
 }
 
 .k-cta__hint a {
   color: inherit;
+  font-weight: 700;
   text-decoration: underline;
-  text-decoration-color: var(--rp-c-divider);
+  text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
 
 .k-cta__hint a:hover {
-  color: var(--rp-c-link);
-  text-decoration-color: currentColor;
+  background: #11151c1f;
 }
 
 @media (max-width: 1040px) {
@@ -1091,7 +1126,7 @@ html.dark .k-cta__panel {
   .k-feature {
     grid-template-columns: 1fr;
     gap: 10px;
-    padding: 24px 0;
+    padding: 22px 20px;
   }
 
   .k-feature__links {
@@ -1117,7 +1152,6 @@ html.dark .k-cta__panel {
    states change instantly. Only transform and opacity animate, apart from color shifts and the focus ring. */
 @media (prefers-reduced-motion: no-preference) {
   .k-home {
-    --k-out: cubic-bezier(0.23, 1, 0.32, 1);
     --k-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   }
 
@@ -1135,7 +1169,7 @@ html.dark .k-cta__panel {
   .k-hero__install,
   .k-trust,
   .k-hero__demo {
-    animation: k-rise 400ms var(--k-out) both;
+    animation: k-rise 400ms var(--k-ease) both;
   }
 
   .k-hero__tagline {
@@ -1164,51 +1198,17 @@ html.dark .k-cta__panel {
   .k-reveal.k-in {
     opacity: 1;
     transform: none;
-    transition: opacity 400ms var(--k-out), transform 400ms var(--k-out);
-  }
-
-  /* Buttons: a small lift, a press, and a focus ring that eases in. */
-  .k-btn {
-    outline: 2px solid transparent;
-    outline-offset: 0;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 160ms var(--k-out),
-      outline-color 160ms ease, outline-offset 160ms var(--k-out);
-  }
-
-  .k-btn:focus-visible {
-    outline-color: var(--k-focus);
-    outline-offset: 2px;
+    transition: opacity 400ms var(--k-ease), transform 400ms var(--k-ease);
   }
 
   .k-btn svg:last-child,
   .k-feature__links svg,
   .k-compare__name svg {
-    transition: transform 180ms var(--k-out);
-  }
-
-  .k-btn:active {
-    transform: scale(0.97);
-    transition-duration: 100ms;
-  }
-
-  .k-trust a,
-  .k-demo__tab,
-  .k-compare__item,
-  .k-hero__install .k-tag,
-  .k-run__links a {
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-  }
-
-  .k-copy__btn:active {
-    transform: scale(0.95);
-  }
-
-  .k-copy__btn {
-    transition: background-color 150ms ease, color 150ms ease, transform 100ms var(--k-out);
+    transition: transform 180ms var(--k-ease);
   }
 
   .k-copy__icon > svg {
-    transition: opacity 160ms ease, transform 160ms var(--k-out);
+    transition: opacity 160ms ease, transform 160ms var(--k-ease);
   }
 
   /* The demo: the underline slides, the SQL crossfades. */
@@ -1226,11 +1226,14 @@ html.dark .k-cta__panel {
 }
 
 /* Hover only where a pointer can hover, so a tap does not leave a button lifted. */
-@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-  .k-btn:hover:not(:active, .k-btn--ghost) {
-    transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .k-btn:hover:not(:active, .k-btn--ghost),
+  .k-compare__item:hover:not(:active) {
+    transform: translate(-2px, -2px);
   }
+}
 
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .k-btn--brand:hover svg:last-child,
   .k-feature__links a:hover svg,
   .k-compare__item:hover svg {

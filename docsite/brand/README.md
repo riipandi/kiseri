@@ -23,11 +23,27 @@ The wordmark text is outlined from Geom (SemiBold), so it renders without the fo
 | Name | Value | Use |
 | --- | --- | --- |
 | Teal 400 | `#2dd4bf` | Mark and links on dark backgrounds |
-| Teal 500 | `#14b8a6` | The brand color; buttons and accents. Not for text on white (2.5:1) |
+| Teal 500 | `#14b8a6` | The brand color; accents and the mark. Not for text on white (2.5:1) |
 | Teal 600 | `#0d9488` | Mark on light backgrounds (3.7:1 on white) |
-| Teal 700 | `#0f766e` | Text and links on light backgrounds (5.5:1 on white) |
+| Teal 700 | `#0f766e` | Text and links on light backgrounds (5.5:1 on white); the button and active-row fill in light mode, with white text (`--k-accent`, `--k-on-accent`) |
+| Teal 800 | `#115e59` | Hover and press fill of buttons and the active row in light mode (`--k-accent-hover`, 7.5:1 with white text) |
 | Ink | `#0b0f14` | Dark background, wordmark on light backgrounds |
 | Paper | `#f1f5f9` | Wordmark on dark backgrounds |
+| Sun | `#ffd84d` | Highlight marker, current nav link, and code-block title strip in light mode (`--k-sun`, `--k-hl`) |
+
+### Docsite dark mode
+
+The docsite's dark theme softens the palette: no pure black or white, a muted frame lighter than the background, and a dark tinted shadow. The same tokens carry the values.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--k-accent` | `#1f7a70` | Button and active-row fill (4.7:1 with `--k-on-accent`) |
+| `--k-accent-hover` | `#19695f` | Hover and press fill (5.8:1) |
+| `--k-on-accent` | `#f2f5f8` | Text on every accent fill |
+| `--k-sun`, `--k-hl` | `#cdae52`, `#6b5a26` | Current nav link and title strips, and the headline marker (text `#f2f5f8`) |
+| `--k-line`, `--k-line-soft` | `#5a6678`, `#303946` | Frames and rules |
+| `--k-shadow` | `#0a1719` | Hard offset shadow |
+| `--k-focus` | `#e3c46a` | Focus ring (ink `#11151c` in light mode) |
 
 ## Clear space and size
 
