@@ -1,6 +1,6 @@
 # Rust
 
-updated: 2026-12-18T12:13:22+07:00
+updated: 2026-12-20T12:00:00+07:00
 
 Contracts and traps of the Rust code. Decisions behind them: `architecture.md`.
 
