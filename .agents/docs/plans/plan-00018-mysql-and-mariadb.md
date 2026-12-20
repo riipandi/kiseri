@@ -1,7 +1,7 @@
 ---
 status: awaiting-approval
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T10:46:00+07:00
+updated: 2026-12-20T11:30:00+07:00
 phases:
     - id: 1
       title: Research and decision records
@@ -119,9 +119,9 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
 | M15 | Insert without columns | `insert into t () values ()`, valid on both servers. Kysely writes `default values`, a syntax error on both. This is a K-row. |
 | M16 | roadmap-00003 items | RI-9 (CLI TLS for Postgres), RI-11 (`stream_as` decode error), RI-12 (release workflow hardening), and RI-13 (`cargo-semver-checks`) all ship in v0.3.0. |
 
-## Open picks (asked in the reply, 2026-12-20)
+## Open picks (all accepted as recommended, 2026-12-20)
 
-| ID | Question | Recommendation |
+| ID | Question | Pick |
 | --- | --- | --- |
 | P1 | How the user picks a flavor and how detection works (M12) | `MysqlDialect::new(driver)` and `MariadbDialect::new(driver)` for an explicit pick. `kiseri_mysql::connect(url)` opens a driver, reads the flavor from the first connection's handshake (`mysql_async` marks MariaDB there), and returns an `AnyMysqlDialect` enum over the two. A pick that does not match the server only logs a `tracing` warning, since the user's pick wins. |
 | P2 | The pool | `deadpool`'s core with Kiseri's own manager, as `kiseri-postgres` does. It is already in the lockfile, and it gives `max_size`, `wait_timeout`, and discard-on-drop under Kiseri's control. Rejected: `mysql_async::Pool`, whose recycling cannot mark a connection broken after a dropped future. |
@@ -179,7 +179,7 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
    - **Undo.** Drop the driver module and keep Phase 6.
    - _Commit: `feat(mysql): add the MySQL driver on mysql_async`._
 8. **Conformance, local servers, and CI.**
-   - **Lands.** New `Profile` fields for each difference: `returning` per flavor, transactional DDL, the first insert id, inline `references`, and functional indexes. A MySQL seed with `varchar` keys. A harness for each flavor. `compose.yaml` services for MySQL 8.4 and MariaDB 11.4 on loopback. `just test-mysql` and `just test-mariadb`. A CI job with a matrix of MySQL 8.4 and 9.7 and MariaDB 10.11, 11.4, and 11.8 (M8).
+   - **Lands.** New `Profile` fields for each difference: `returning` per flavor, transactional DDL, the first insert id, inline `references`, and functional indexes. A MySQL seed with `varchar` keys. A harness for each flavor. `compose.yaml` services for MySQL 8.4 (port 3306) and MariaDB 11.4 (port 3307) on loopback, and `MYSQL_URL` and `MARIADB_URL` in `.env.example`, prepared on the owner's request (2026-12-20). `just test-mysql` and `just test-mariadb`. A CI job with a matrix of MySQL 8.4 and 9.7 and MariaDB 10.11, 11.4, and 11.8 (M8).
    - **Validation.** The whole suite passes on all five servers, and no case is skipped. SQLite, Postgres, Turso, and libSQL still pass.
    - _Commit: `test(conformance): run the suite on MySQL and MariaDB`._
 9. **The CLI on MySQL and MariaDB.**
