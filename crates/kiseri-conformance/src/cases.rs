@@ -1075,7 +1075,7 @@ pub async fn json_round_trips(f: &Fixture) {
     let doc = serde_json::json!({ "wand": { "wood": "holly", "core": "phoenix feather" }, "inches": 11 });
     let row = round_trip(&f.db, "doc", Value::Json(doc.clone())).await;
     assert_eq!(row.get::<serde_json::Value>("doc").unwrap(), doc);
-    if f.profile.native_value_types {
+    if f.profile.native_value_types && !f.profile.json_as_text {
         assert!(matches!(row.values()[0], Value::Json(_)));
     } else {
         assert!(matches!(row.values()[0], Value::Text(_)));
@@ -1197,7 +1197,7 @@ pub async fn a_unique_violation_maps_to_its_kind(f: &Fixture) {
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
     assert_eq!(database.code(), f.profile.unique_violation_code);
-    assert_eq!(database.table(), Some("wizard"));
+    assert_eq!(database.table(), f.profile.unique_names_table.then_some("wizard"));
 
     // The connection is usable after a failed statement.
     insert_wizard(&f.db, "Neville", "Longbottom", 1, 5).await.unwrap();

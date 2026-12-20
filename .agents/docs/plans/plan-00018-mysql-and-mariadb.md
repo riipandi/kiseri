@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T20:00:00+07:00
+updated: 2026-12-21T09:00:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -83,8 +83,8 @@ phases:
       note: "2026-12-20: MariadbDialect, AnyMysqlDialect (non_exhaustive, with cancel_strategy), and kiseri_mysql::connect(url).await, the only new public items. The compiler, adapter, and introspector of v0.3.0 already held the flavor, so the dialects share a crate-private Parts. MariaDB accepts returning on insert and delete and `if exists` on an index, and refuses update returning, lateral, and the JSON path (existing Clause variants). The driver no longer refuses MariaDB and reads a mariadb:// URL as mysql://; the pool reads select version() on each new connection, and a dialect picked for the other flavor logs one tracing warning (tracing, already a workspace dependency, joins the driver feature). Error 4025 is a CheckViolation. K144 to K148, with K123, K133, K136, and K139 amended. Open: `for share`, the `->` operator chain, `for update of`, and `delete .. as` stay server errors on MariaDB because refusing them needs new Clause variants (K146). Ran: just verify, the 6 MariaDB 11.4 tests of tests/mariadb.rs, and the MySQL suites; the docsite pages stay as released until phase 20, and releases.md has no id twin."
     - id: 17
       title: Conformance and CI on MariaDB
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-21: tests/conformance_mariadb.rs runs all 115 cases on MariaDB 10.11.x, 11.4.14, and 11.8.10, none skipped (`MariadbDialect`, database per case, shared setup in tests/common). Profile gained three fields: unique_names_table (MariaDB's duplicate message names the index only), functional_indexes (MariaDB has none, so the case asserts the server rejects the index), and json_as_text (its json is longtext). The MariaDB profile sets returning on insert and delete, index_if_exists, and inline_references; endless_number reads rows from the sequence engine, because a sleeping statement ended late after KILL QUERY on MariaDB and two parallel cancellation cases failed most runs. `just test-mariadb`, `just test-mysql` skips the module against_mariadb and needs no MARIADB_URL, and CI has a MariaDB matrix of 10.11, 11.4, and 11.8 (the MySQL job lost its MariaDB service)."
     - id: 18
       title: The CLI on MariaDB
       status: pending

@@ -215,13 +215,20 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
         named = named.and_where("year", ">", 0);
     }
     named.execute().await.unwrap();
-    db.schema()
-        .create_index("student_lower_name_index")
-        .on("student")
-        .column_expr(kiseri::sql::raw("(lower(last_name))"))
-        .execute()
-        .await
-        .unwrap();
+    let lower_index = || {
+        db.schema()
+            .create_index("student_lower_name_index")
+            .on("student")
+            .column_expr(kiseri::sql::raw("(lower(last_name))"))
+    };
+    if f.profile.functional_indexes {
+        lower_index().execute().await.unwrap();
+    } else {
+        assert!(
+            matches!(lower_index().execute().await, Err(Error::Database(_))),
+            "the server rejects an index on an expression"
+        );
+    }
 
     async fn enroll(f: &Fixture) -> kiseri::Result<Vec<kiseri::Row>> {
         f.db.insert_into("student")
@@ -246,12 +253,18 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
     };
     drop("student_name_index").execute().await.unwrap();
     enroll(f).await.unwrap();
-    // Dropping without `if exists` finds the second index, so it was created.
-    drop("student_lower_name_index").execute().await.unwrap();
-    if f.profile.index_if_exists {
-        drop("student_lower_name_index").if_exists().execute().await.unwrap();
+    // Dropping without `if exists` finds the second index, so it was created. A database with no
+    // functional index has no second index, and `if exists` is tried on the first, already dropped.
+    let last = if f.profile.functional_indexes {
+        drop("student_lower_name_index").execute().await.unwrap();
+        "student_lower_name_index"
     } else {
-        assert_refused(drop("student_lower_name_index").if_exists().execute().await);
+        "student_name_index"
+    };
+    if f.profile.index_if_exists {
+        drop(last).if_exists().execute().await.unwrap();
+    } else {
+        assert_refused(drop(last).if_exists().execute().await);
     }
 }
 
