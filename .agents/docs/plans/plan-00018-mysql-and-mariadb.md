@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T20:00:00+07:00
+updated: 2026-12-20T21:00:00+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -55,8 +55,8 @@ phases:
 
     - id: 10
       title: Packaging kiseri-mysql
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: publish = true, the two license files, docs.rs metadata, and a README in the style of the dual-license rewrite; the MSRV job also checks kiseri-mysql without tls and as the dialect alone (1.90.0 clean on all three feature sets); cargo publish --workspace --dry-run --locked packages eight crates (kiseri-macros, kiseri, kiseri-mysql, kiseri-postgres, kiseri-sqlite, kiseri-libsql, kiseri-turso, kiseri-cli); cargo deny check clean (CDLA-Permissive-2.0 already allowed). The release archives and the GHCR image build kiseri-cli with its defaults plus turso and libsql, so they include MySQL. Owner decision, 2026-12-20: kiseri-cli's mysql feature turns on kiseri-mysql/tls, so a remote mysql:// URL that asks for TLS works from the CLI (K141); require_ssl=true checks the chain against webpki-roots and the host name, verify_ca=false encrypts without authenticating, and a live run against the compose MySQL 8.4 (self-signed certificate) confirmed UnknownIssuer without verify_ca=false and TLS 1.3 with it. A CLI test covers both."
     - id: 11
       title: Docsite and READMEs for MySQL
       status: pending

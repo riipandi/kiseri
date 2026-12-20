@@ -131,6 +131,12 @@ jobs:
       - name: Check every target with every feature
         run: cargo +1.90.0 check --workspace --all-features --all-targets --locked
 
+      # `--all-features` turns on `tls`, so the builds without it need runs of their own.
+      - name: Check kiseri-mysql without TLS, and as the dialect alone
+        run: |
+          cargo +1.90.0 check -p kiseri-mysql --locked
+          cargo +1.90.0 check -p kiseri-mysql --no-default-features --locked
+
   # Compares each crate's public API with its last release on crates.io. It reports and never blocks:
   # below 1.0 a breaking change raises the minor number, so a finding is a note for the release notes,
   # not a failure. `continue-on-error` keeps the run green; the report is in the job summary.

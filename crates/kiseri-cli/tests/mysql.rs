@@ -165,4 +165,35 @@ mod against_mysql {
             wrong.stderr
         );
     }
+
+    /// The `mysql` image makes its own certificate, so a strict check has no issuer to trust and
+    /// `verify_ca=false` is what lets the connection through.
+    #[test]
+    #[ignore = "needs MYSQL_URL (just test-mysql)"]
+    fn a_tls_url_connects_when_it_skips_the_certificate_check() {
+        let (_project, database) = project("tls");
+        let url = |params: &str| {
+            let joint = if database.url.contains('?') { '&' } else { '?' };
+            format!("{}{joint}{params}", database.url)
+        };
+
+        let strict = run(
+            &std::env::temp_dir(),
+            &["--database-url", &url("require_ssl=true"), "sql", "select 1"],
+        )
+        .failed();
+        assert!(strict.stderr.contains("certificate"), "{}", strict.stderr);
+
+        let open = run(
+            &std::env::temp_dir(),
+            &[
+                "--database-url",
+                &url("require_ssl=true&verify_ca=false"),
+                "sql",
+                "show session status like 'Ssl_version'",
+            ],
+        )
+        .ok();
+        assert!(open.stdout.contains("TLSv1."), "{}", open.stdout);
+    }
 }

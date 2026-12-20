@@ -27,7 +27,7 @@ path = "src/lib.rs"
 [features]
 default = ["mysql", "postgres", "sqlite"]
 libsql = ["dep:kiseri-libsql"]
-mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver"]
+mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver", "kiseri-mysql/tls"]
 postgres = ["dep:kiseri-postgres", "kiseri-postgres/driver"]
 sqlite = ["dep:kiseri-sqlite", "kiseri-sqlite/driver"]
 turso = ["dep:kiseri-turso"]
