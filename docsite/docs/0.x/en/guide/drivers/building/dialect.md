@@ -38,6 +38,7 @@ Every hook has a default, and the defaults write Postgres-style SQL:
 | `get_auto_increment()` | The keyword of an auto-incrementing column | `auto_increment` |
 | `append_immediate_value(sql, value)` | A value written into the SQL text rather than bound, as in a column default | Null, booleans, integers, finite floats, and text. Anything else is `Error::InvalidImmediateValue` |
 | `visit_default_insert_value(sql)` | The `default` keyword of an insert row | `default` |
+| `get_cast_data_type(data_type)` | The type name that `cast(.. as <type>)` writes for a listed data type | The name as given. A database whose `cast` takes other names than its column types maps them here: MySQL casts to `char`, not `text` |
 | `check_clause(clause)` | Whether the database can run a `Clause` (a lateral join, `between symmetric`, `using` in a delete, `within group`, a table wildcard argument, `intersect all`, `except all`, a parenthesized set operand) | Accepts every clause |
 
 Two hooks protect against SQL injection, and an override must keep their contract. `sanitize_identifier` must return text that is one identifier between the wrappers whatever the input holds. `sanitize_string_literal` must return text that cannot end the literal early under any setting of the server. Postgres writes a text literal as `E'...'` with `\` and `'` doubled, so that it reads the same whatever `standard_conforming_strings` is set to. The SQLite compiler overrides the placeholder (`?`), the auto-increment keyword (`autoincrement`), and the default insert value (SQLite has no `default` there, so it writes `null`):
@@ -84,6 +85,7 @@ Test the compiler the way the official ones are tested: build a query on `compil
 | --- | --- | --- |
 | `supports_returning()` | `false` | The database accepts `returning` on insert, update, and delete |
 | `supports_transactional_ddl()` | `false` | DDL runs inside a transaction and rolls back with it |
+| `current_schema_query()` | `select current_schema() as schema` | The database names its current schema another way. The migrator runs this statement, which returns one row with one column named `schema`, to find its own table |
 | `acquire_migration_lock(db)` | No lock | Two migrators could run on one database at once, as on a pool. Take a lock on the connection the migrator holds, and return a `MigrationLock` that holds your own state (an owner id, say), or `MigrationLock::none()` |
 | `renew_migration_lock(db, lock)` | Does nothing | Your lock can lapse. The migrator calls it as the first statement of every migration, inside the migration's transaction. Extend the lease, and fail with `MigrationError::LockLost` when another run owns the lock now |
 | `release_migration_lock(db, lock)` | No lock | You took one. Free only the lock `lock` names |

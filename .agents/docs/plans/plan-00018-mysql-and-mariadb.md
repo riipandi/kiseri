@@ -26,8 +26,8 @@ phases:
       note: "2026-12-20: 17 actions pinned by SHA with their tags in 44 uses, in the workflows and the setup action; the tap and crates.io tokens moved to their steps; a non-blocking Public API changes job (cargo-semver-checks 0.52.0 ran clean against 0.2.0 locally); the formula placeholder check made to fail the step. actionlint clean, act dry run of release.yml, the render step run locally."
     - id: 3
       title: Migrator statements built from nodes
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: the read of applied rows, the insert, and the delete are nodes compiled without plugins. Two public hooks: DefaultQueryCompiler::get_cast_data_type (the cast type, text by default, char for MySQL) and DialectAdapter::current_schema_query (a statement, not a function name: the alias is `schema`, which MySQL reserves, and a node would quote it and change the Postgres text). tests/migrator_sql.rs pins the SQLite and Postgres statements, captured before the change and unchanged after it. K122."
     - id: 4
       title: Compiler hooks and refusals for MySQL
       status: pending

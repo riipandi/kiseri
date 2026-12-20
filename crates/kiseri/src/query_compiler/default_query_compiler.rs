@@ -202,6 +202,16 @@ pub trait DefaultQueryCompiler {
         Ok(())
     }
 
+    /// The data type that `cast(.. as <type>)` names for a `data_type` of the cast node, for a
+    /// database whose `cast` accepts other names than its column types: MySQL casts to `char`,
+    /// not `text`. The default is the name as given. Only a data type from the fixed list is
+    /// passed in, so the result is written as returned: it must be a type name and nothing else.
+    ///
+    /// Since v0.3.0.
+    fn get_cast_data_type(&self, data_type: &str) -> String {
+        data_type.to_owned()
+    }
+
     /// Writes the `default` keyword of an insert row.
     fn visit_default_insert_value(&self, sql: &mut String) {
         sql.push_str("default");
@@ -357,7 +367,13 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append("cast(");
                 self.expression(&n.node)?;
                 self.append(" as ");
-                self.expression(&n.data_type)?;
+                match &*n.data_type {
+                    ExpressionNode::DataType(data_type) => {
+                        let name = self.hooks.get_cast_data_type(data_type.data_type());
+                        self.append(&name);
+                    }
+                    data_type => self.expression(data_type)?,
+                }
                 self.append(")");
                 Ok(())
             }

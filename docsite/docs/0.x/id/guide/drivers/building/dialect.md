@@ -38,6 +38,7 @@ Setiap hook punya default, dan default-nya menulis SQL gaya Postgres:
 | `get_auto_increment()` | Keyword kolom auto-increment | `auto_increment` |
 | `append_immediate_value(sql, value)` | Nilai yang ditulis ke teks SQL, bukan di-bind, seperti pada default kolom | Null, boolean, integer, float terbatas, dan teks. Selain itu adalah `Error::InvalidImmediateValue` |
 | `visit_default_insert_value(sql)` | Keyword `default` pada row insert | `default` |
+| `get_cast_data_type(data_type)` | Nama tipe yang ditulis `cast(.. as <type>)` untuk sebuah data type dari daftar | Nama apa adanya. Database yang `cast`-nya menerima nama lain daripada tipe kolomnya memetakannya di sini: MySQL melakukan cast ke `char`, bukan `text` |
 | `check_clause(clause)` | Apakah database bisa menjalankan sebuah `Clause` (lateral join, `between symmetric`, `using` pada delete, `within group`, argumen wildcard tabel, `intersect all`, `except all`, operand set operation dalam kurung) | Menerima setiap clause |
 
 Dua hook melindungi dari SQL injection, dan override harus menjaga kontraknya. `sanitize_identifier` harus mengembalikan teks yang berupa satu identifier di antara pembungkus apa pun isi input-nya. `sanitize_string_literal` harus mengembalikan teks yang tidak bisa mengakhiri literal lebih awal pada pengaturan server mana pun. Postgres menulis literal teks sebagai `E'...'` dengan `\` dan `'` digandakan, sehingga terbaca sama apa pun nilai `standard_conforming_strings`. Compiler SQLite meng-override placeholder (`?`), keyword auto-increment (`autoincrement`), dan nilai insert default (SQLite tidak punya `default` di situ, jadi ia menulis `null`):
@@ -84,6 +85,7 @@ Uji compiler dengan cara yang sama seperti compiler resmi diuji: bangun query di
 | --- | --- | --- |
 | `supports_returning()` | `false` | Database menerima `returning` pada insert, update, dan delete |
 | `supports_transactional_ddl()` | `false` | DDL berjalan di dalam transaksi dan di-rollback bersamanya |
+| `current_schema_query()` | `select current_schema() as schema` | Database menyebut schema aktifnya dengan cara lain. Migrator menjalankan pernyataan ini, yang mengembalikan satu row dengan satu kolom bernama `schema`, untuk menemukan tabelnya sendiri |
 | `acquire_migration_lock(db)` | Tanpa lock | Dua migrator bisa berjalan di satu database sekaligus, seperti pada pool. Ambil lock pada koneksi yang dipegang migrator, dan kembalikan `MigrationLock` yang menyimpan state-mu sendiri (misalnya id pemilik), atau `MigrationLock::none()` |
 | `renew_migration_lock(db, lock)` | Tidak melakukan apa-apa | Lock-mu bisa lewat waktu. Migrator memanggilnya sebagai pernyataan pertama setiap migrasi, di dalam transaksi migrasi itu. Perpanjang lease, dan gagal dengan `MigrationError::LockLost` kalau run lain kini memiliki lock |
 | `release_migration_lock(db, lock)` | Tanpa lock | Kamu mengambil lock. Lepaskan hanya lock yang disebut `lock` |

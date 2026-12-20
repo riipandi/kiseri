@@ -14,12 +14,19 @@ use super::{
 };
 use crate::dialect::MigrationLock;
 use crate::executor::{Pinned, PinnedGuard};
-use crate::operation_node::{ExpressionNode, RawNode, RootNode};
+use crate::operation_node::{
+    AliasNode, CastNode, DataTypeNode, DeleteQueryNode, ExpressionNode, FromNode, InsertQueryNode, OrderByItemNode,
+    OrderByNode, RawNode, RootNode, SelectQueryNode, SelectionNode, SelectionNodeChild, ValueListNode, ValuesItemNode,
+    ValuesNode, WhereNode,
+};
+use crate::parser::reference_parser::{parse_column_name, parse_string_reference};
 use crate::parser::table_parser::parse_table;
+use crate::parser::value_parser::parse_value;
+use crate::parser::{binary_operation_parser::parse_value_comparison, identifier};
 use crate::query_builder::QueryContext;
 use crate::query_creator::QueryCreator;
 use crate::query_id::QueryId;
-use crate::sql::{self, AssertSqlSafe};
+use crate::sql::AssertSqlSafe;
 use crate::{CancelStrategy, Error, Kiseri, Result, Value};
 
 type InfoHook = Arc<dyn Fn(&MigrationInfo) + Send + Sync>;
@@ -319,16 +326,55 @@ impl Migrator {
 
     /// The applied migrations in the order they ran: by batch, then by version.
     async fn read_applied(&self, creator: &QueryCreator) -> Result<Vec<Applied>> {
-        let table = sql::table(&self.table).into_node()?;
-        let result = run_raw(
-            creator,
-            &[
-                "select \"name\", \"version\", \"batch\", \"checksum\", cast(\"executed_at\" as text) as \"executed_at\" from ",
-                " order by \"batch\", \"version\"",
+        let table = ExpressionNode::Table(parse_table(&self.table)?);
+        let reference = |name: &str| parse_string_reference(name);
+        let selection = |name: &str| {
+            Ok::<_, Error>(SelectionNode {
+                selection: SelectionNodeChild::Reference(reference(name)?),
+            })
+        };
+        // The column is read as text so the row decodes the same on every database; the type the
+        // cast names is the compiler's to spell.
+        let executed_at = SelectionNode {
+            selection: SelectionNodeChild::Alias(AliasNode {
+                node: Box::new(ExpressionNode::Cast(CastNode {
+                    node: Box::new(ExpressionNode::Reference(reference("executed_at")?)),
+                    data_type: Box::new(ExpressionNode::DataType(DataTypeNode::new("text")?)),
+                })),
+                alias: identifier("executed_at"),
+            }),
+        };
+        let order = |name: &str| {
+            Ok::<_, Error>(OrderByItemNode {
+                order_by: ExpressionNode::Reference(reference(name)?),
+                direction: None,
+            })
+        };
+        let query = SelectQueryNode {
+            with: None,
+            from: Some(FromNode { froms: vec![table] }),
+            distinct_on: Vec::new(),
+            front_modifiers: Vec::new(),
+            selections: vec![
+                selection("name")?,
+                selection("version")?,
+                selection("batch")?,
+                selection("checksum")?,
+                executed_at,
             ],
-            vec![table],
-        )
-        .await?;
+            joins: Vec::new(),
+            group_by: None,
+            set_operations: Vec::new(),
+            order_by: Some(OrderByNode {
+                items: vec![order("batch")?, order("version")?],
+            }),
+            where_: None,
+            limit: None,
+            offset: None,
+            having: None,
+            end_modifiers: Vec::new(),
+        };
+        let result = execute_node(creator, RootNode::Select(Box::new(query))).await?;
         result
             .rows
             .iter()
@@ -560,45 +606,58 @@ impl Migrator {
     }
 
     async fn record(&self, creator: &QueryCreator, step: &Step<'_>, elapsed: Duration) -> Result<()> {
-        let table = sql::table(&self.table).into_node()?;
+        let table = parse_table(&self.table)?;
         let migration = step.migration;
-        match step.direction {
+        let root = match step.direction {
             MigrationDirection::Up => {
                 // `integer` is 32 bits on Postgres; a migration that long saturates.
                 let millis = i64::from(i32::try_from(elapsed.as_millis()).unwrap_or(i32::MAX));
-                let value = |value: Value| sql::val(value).into_node();
-                run_raw(
-                    creator,
-                    &[
-                        "insert into ",
-                        " (\"name\", \"version\", \"batch\", \"checksum\", \"executed_at\", \"execution_time_ms\") values (",
-                        ", ",
-                        ", ",
-                        ", ",
-                        ", current_timestamp, ",
-                        ")",
-                    ],
-                    vec![
-                        table,
-                        value(migration.name().into())?,
-                        // INVARIANT: a version is at most `i64::MAX`, checked when the file name parses.
-                        value(Value::I64(migration.version() as i64))?,
-                        value(Value::I64(i64::from(step.batch)))?,
-                        value(migration.checksum().into())?,
-                        value(Value::I64(millis))?,
-                    ],
-                )
-                .await
-                .map(drop)
+                let columns = [
+                    "name",
+                    "version",
+                    "batch",
+                    "checksum",
+                    "executed_at",
+                    "execution_time_ms",
+                ];
+                let values = vec![
+                    parse_value(migration.name()),
+                    // INVARIANT: a version is at most `i64::MAX`, checked when the file name parses.
+                    parse_value(Value::I64(migration.version() as i64)),
+                    parse_value(Value::I64(i64::from(step.batch))),
+                    parse_value(migration.checksum()),
+                    ExpressionNode::Raw(RawNode::new(AssertSqlSafe("current_timestamp"), Vec::new())),
+                    parse_value(Value::I64(millis)),
+                ];
+                RootNode::Insert(Box::new(InsertQueryNode {
+                    with: None,
+                    into: Some(table),
+                    columns: columns.map(parse_column_name).to_vec(),
+                    values: Some(ValuesNode {
+                        values: vec![ValuesItemNode::ValueList(ValueListNode { values })],
+                    }),
+                    expression: None,
+                    on_conflict: None,
+                    or_action: None,
+                    replace: false,
+                    returning: None,
+                    default_values: false,
+                }))
             }
-            MigrationDirection::Down => run_raw(
-                creator,
-                &["delete from ", " where \"name\" = "],
-                vec![table, sql::val(migration.name()).into_node()?],
-            )
-            .await
-            .map(drop),
-        }
+            MigrationDirection::Down => RootNode::Delete(Box::new(DeleteQueryNode {
+                with: None,
+                from: FromNode {
+                    froms: vec![ExpressionNode::Table(table)],
+                },
+                using: None,
+                joins: Vec::new(),
+                where_: Some(WhereNode {
+                    where_: parse_value_comparison("name", "=", migration.name())?,
+                }),
+                returning: None,
+            })),
+        };
+        execute_node(creator, root).await.map(drop)
     }
 }
 
@@ -628,23 +687,14 @@ pub(super) async fn run_sql(creator: &QueryCreator, statements: &[String]) -> Re
         // The text is the developer's own migration file, never user input, so it goes in as
         // written; a statement cannot be bound as a parameter.
         let node = RawNode::new(AssertSqlSafe(statement.as_str()), Vec::new());
-        execute_node(creator, node).await?;
+        execute_node(creator, RootNode::Raw(node)).await?;
     }
     Ok(())
 }
 
-async fn run_raw(
-    creator: &QueryCreator,
-    fragments: &[&str],
-    parameters: Vec<ExpressionNode>,
-) -> Result<crate::driver::QueryResult> {
-    let fragments = fragments.iter().map(|fragment| (*fragment).to_owned()).collect();
-    execute_node(creator, RawNode::from_fragments(fragments, parameters)).await
-}
-
-async fn execute_node(creator: &QueryCreator, node: RawNode) -> Result<crate::driver::QueryResult> {
+async fn execute_node(creator: &QueryCreator, root: RootNode) -> Result<crate::driver::QueryResult> {
     let context = creator.context();
-    let query = context.compiler.compile_query(&RootNode::Raw(node), QueryId::new())?;
+    let query = context.compiler.compile_query(&root, QueryId::new())?;
     context.execute(&query).await
 }
 
@@ -655,8 +705,9 @@ async fn current_schema(creator: &QueryCreator) -> Result<Option<String>> {
     if creator.introspection().get_schemas().await?.is_empty() {
         return Ok(None);
     }
-    let rows =
-        crate::introspection::query(creator, AssertSqlSafe("select current_schema() as schema"), Vec::new()).await?;
+    // Written whole, like the other statements on the table: a plugin must not rewrite it.
+    let query = creator.context().adapter.current_schema_query();
+    let rows = crate::introspection::query(creator, AssertSqlSafe(query), Vec::new()).await?;
     let schema = rows
         .first()
         .map(|row| row.get::<Option<String>>("schema"))
