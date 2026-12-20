@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-18T09:49:07+07:00
-updated: 2026-12-20T16:56:00+07:00
+updated: 2026-12-20T18:17:25+07:00
 references: archive/roadmap-00001-port-phases.md, architecture.md
 ---
 
@@ -17,7 +17,7 @@ references: archive/roadmap-00001-port-phases.md, architecture.md
 | RI-8 | Views, schemas, and custom types in the schema builders | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | `architecture.md` K34 | 2026-12-18 |
 | RI-9 | TLS in the `kiseri` CLI | taken (plan-00018; Postgres in v0.4.0) | this file | 2026-12-20 |
 | RI-10 | Postgres `numeric`, array, `interval`, and `inet` values | parked (owner-deferred 2026-12-18; unlock: the owner picks it) | this file | 2026-12-18 |
-| RI-11 | Release the connection after a `stream_as` decode error | taken (plan-00018; v0.3.1) | this file | 2026-12-20 |
+| RI-11 | Release the connection after a `stream_as` decode error | landed (plan-00018 phase 14, 4f68c2b; ships with v0.3.1) | this file | 2026-12-20 |
 | RI-12 | Harden the release workflow | landed (plan-00018 phase 2, 6c00624; ships with v0.3.0) | this file | 2026-12-20 |
 | RI-13 | Check public API changes with `cargo-semver-checks` | landed (plan-00018 phase 2, 6c00624; ships with v0.3.0) | this file | 2026-12-20 |
 
@@ -61,7 +61,7 @@ The CLI connects to Postgres through `PostgresDriver::connect`, which builds its
 
 ### RI-11: Release the connection after a `stream_as` decode error
 
-- status: taken (plan-00018, phases 14 and 15; v0.3.1; `architecture.md`, D76, P4) · updated 2026-12-20
+- status: landed (plan-00018 phase 14, 4f68c2b: a decode error drains the remaining chunks and frees the connection, with a conformance case on every driver; ships with v0.3.1) · updated 2026-12-20
 
 A row that `stream_as` cannot decode ends the stream while the driver query still runs, so the stream holds its connection until it is dropped, and the drop cancels the query and aborts an enclosing transaction. A database error does not have this problem since `514aaae`, which frees the connection when the stream ends. The rustdoc of `stream` and `running-queries/streams.md` document the decode case.
 
