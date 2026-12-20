@@ -44,7 +44,7 @@ async fn main() -> ExitCode {
             AppCommand::Migration(command) => execute(&Command::Migration(command), &context).await,
             AppCommand::Seed(command) => execute(&Command::Seed(command), &context).await,
             AppCommand::Roster => {
-                let db = context.connect()?;
+                let db = context.connect().await?;
                 let wizards = db.select_from("wizard").select_all().execute().await?;
                 println!("{} wizards", wizards.len());
                 Ok(())
@@ -62,7 +62,7 @@ async fn main() -> ExitCode {
 }
 ```
 
-`GlobalArgs` menambahkan `-c`, `-D` (`--dir`), `--env-file`, dan `--database-url`. `Context::resolve` menemukan config, `.env`, dan URL persis seperti `kiseri`, dan `context.connect()` membuka database untuk perintahmu sendiri. `execute` menjalankan perintah dengan output dan [konfirmasi](/guide/cli/database#the-confirmation-on-destructive-commands) yang sama seperti `kiseri`. `Command` juga punya varian `Database`, `Sql`, `Init`, dan `Completions` kalau kamu menginginkannya.
+`GlobalArgs` menambahkan `-c`, `-D` (`--dir`), `--env-file`, dan `--database-url`. `Context::resolve` menemukan config, `.env`, dan URL persis seperti `kiseri`, dan `context.connect().await` membuka database untuk perintahmu sendiri, dan pada URL `mysql://` atau `mariadb://` ia membaca dari server apakah server itu MySQL atau MariaDB. `execute` menjalankan perintah dengan output dan [konfirmasi](/guide/cli/database#the-confirmation-on-destructive-commands) yang sama seperti `kiseri`. `Command` juga punya varian `Database`, `Sql`, `Init`, dan `Completions` kalau kamu menginginkannya.
 
 `execute` membaca file `.sql` di folder migration dan seed, dan gagal pada file `.rs`. Proyek dengan migration Rust atau [seed Rust](/guide/cli/seeds#rust-seeds) memakai [`kiseri_cli::run`](/guide/cli/migrations#rust-migrations), yang menyematkannya.
 

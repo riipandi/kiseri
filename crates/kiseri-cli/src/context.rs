@@ -302,29 +302,20 @@ impl Context {
     /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
     /// shows a password or a token.
     ///
-    /// This call cannot ask the server what it is, so a `mysql://` URL runs as MySQL and a
-    /// `mariadb://` URL as MariaDB, whatever answers. The commands of the `kiseri` binary read the
-    /// flavor from the server instead.
+    /// A `mysql://` or `mariadb://` URL gets the dialect of the server it reaches, MySQL or
+    /// MariaDB, read from its version, so this call reaches the server and a wrong host or
+    /// password fails here. Call it inside a tokio runtime.
     ///
-    /// Since v0.1.0.
-    pub fn connect(&self) -> Result<Kiseri, CliError> {
-        Ok(self.open()?.db)
-    }
-
-    /// `open`, except that a `mysql://` or `mariadb://` URL gets the dialect of the server it
-    /// reaches (MySQL or MariaDB), read from its version.
-    pub(crate) async fn session(&self) -> Result<Session, CliError> {
-        match self.target()? {
-            Target::Mysql(url) => open_mysql_detected(&url).await,
-            _ => self.open(),
-        }
+    /// Since v0.1.0. Async, and detecting the MySQL flavor, since v0.4.0.
+    pub async fn connect(&self) -> Result<Kiseri, CliError> {
+        Ok(self.open().await?.db)
     }
 
     /// `connect`, plus a way to run the DDL the schema builders lack.
-    pub(crate) fn open(&self) -> Result<Session, CliError> {
+    pub(crate) async fn open(&self) -> Result<Session, CliError> {
         match self.target()? {
             Target::Postgres(url) => open_postgres(&url),
-            Target::Mysql(url) => open_mysql(&url),
+            Target::Mysql(url) => open_mysql_detected(&url).await,
             Target::SqliteMemory => open_sqlite(None),
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
             Target::TursoMemory => open_turso(None),
@@ -426,7 +417,8 @@ pub(crate) fn open_postgres(_: &str) -> Result<Session, CliError> {
     Err(missing_driver("Postgres", "postgres"))
 }
 
-/// Opens MySQL or MariaDB with the dialect the scheme names, without asking the server. The
+/// Opens MySQL or MariaDB with the dialect the scheme names, without asking the server: the
+/// maintenance connection of `database:create` and `database:drop` runs no SQL that differs. The
 /// driver keeps the handle of the runtime it is built in, so this runs inside the one that runs the
 /// command.
 #[cfg(feature = "mysql")]

@@ -37,6 +37,21 @@ impl Drop for Scratch {
     }
 }
 
+/// `Context::connect` on a runtime of its own, for the tests that are not async.
+trait ConnectBlocking {
+    fn connect_blocking(&self) -> Result<Kiseri, CliError>;
+}
+
+impl ConnectBlocking for Context {
+    fn connect_blocking(&self) -> Result<Kiseri, CliError> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(self.connect())
+    }
+}
+
 fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
 }
@@ -341,14 +356,14 @@ fn connect_opens_sqlite_in_memory_and_creates_a_relative_file_beside_the_config(
     let root = Scratch::new("connect-sqlite");
     root.write("kiseri.toml", "database_url = \"sqlite:wizards.db\"\n");
     let deep = root.dir("src");
-    ok(&deep, &[]).connect().unwrap();
+    ok(&deep, &[]).connect_blocking().unwrap();
     assert!(root.0.join("wizards.db").is_file());
 
     let flag = GlobalArgs {
         database_url: Some("sqlite::memory:".into()),
         ..GlobalArgs::default()
     };
-    resolve(&root.0, &flag, &[]).unwrap().connect().unwrap();
+    resolve(&root.0, &flag, &[]).unwrap().connect_blocking().unwrap();
 }
 
 fn libsql_context(root: &Scratch, url: &str, process: &[(&str, &str)]) -> Context {
@@ -443,9 +458,9 @@ fn connect_opens_turso_in_memory_and_creates_a_relative_file_beside_the_config()
     let root = Scratch::new("connect-turso");
     root.write("kiseri.toml", "database_url = \"turso:wizards.db\"\n");
     let deep = root.dir("src");
-    ok(&deep, &[]).connect().unwrap();
+    ok(&deep, &[]).connect_blocking().unwrap();
     assert!(root.0.join("wizards.db").is_file());
-    libsql_context(&root, "turso::memory:", &[]).connect().unwrap();
+    libsql_context(&root, "turso::memory:", &[]).connect_blocking().unwrap();
 }
 
 #[cfg(not(feature = "turso"))]
@@ -453,7 +468,7 @@ fn connect_opens_turso_in_memory_and_creates_a_relative_file_beside_the_config()
 fn a_compiled_out_turso_driver_names_its_feature() {
     let root = Scratch::new("no-turso");
     let shown = libsql_context(&root, "turso::memory:", &[])
-        .connect()
+        .connect_blocking()
         .err()
         .unwrap()
         .to_string();
@@ -465,17 +480,21 @@ fn a_compiled_out_turso_driver_names_its_feature() {
 fn connect_builds_a_libsql_pool_without_reaching_the_server_and_refuses_tls_urls() {
     let root = Scratch::new("connect-libsql");
     libsql_context(&root, "http://127.0.0.1:1?authToken=Horcrux", &[])
-        .connect()
+        .connect_blocking()
         .unwrap();
     for url in [
         "libsql://hogwarts.turso.io?authToken=Horcrux",
         "https://hogwarts.example.com",
     ] {
-        let shown = libsql_context(&root, url, &[]).connect().err().unwrap().to_string();
+        let shown = libsql_context(&root, url, &[])
+            .connect_blocking()
+            .err()
+            .unwrap()
+            .to_string();
         assert!(shown.contains("need TLS") && !shown.contains("Horcrux"), "{shown}");
     }
     let shown = libsql_context(&root, "http://db.example.com:8080", &[("TURSO_AUTH_TOKEN", "Horcrux")])
-        .connect()
+        .connect_blocking()
         .err()
         .unwrap()
         .to_string();
@@ -487,7 +506,7 @@ fn connect_builds_a_libsql_pool_without_reaching_the_server_and_refuses_tls_urls
 fn a_compiled_out_libsql_driver_names_its_feature() {
     let root = Scratch::new("no-libsql");
     let shown = libsql_context(&root, "http://127.0.0.1:8080", &[])
-        .connect()
+        .connect_blocking()
         .err()
         .unwrap()
         .to_string();
@@ -502,7 +521,26 @@ fn connect_builds_a_postgres_pool_without_reaching_the_server() {
         database_url: Some("postgres://harry:wand@db.example.com/hogwarts".into()),
         ..GlobalArgs::default()
     };
-    resolve(&root.0, &flag, &[]).unwrap().connect().unwrap();
+    resolve(&root.0, &flag, &[]).unwrap().connect_blocking().unwrap();
+}
+
+#[cfg(feature = "mysql")]
+#[test]
+fn a_mysql_or_mariadb_url_fails_at_connect_and_never_shows_its_password() {
+    let root = Scratch::new("connect-mysql");
+    for scheme in ["mysql", "mariadb"] {
+        let flag = GlobalArgs {
+            database_url: Some(format!("{scheme}://harry:SECRETPW@127.0.0.1:1/hogwarts")),
+            ..GlobalArgs::default()
+        };
+        let shown = resolve(&root.0, &flag, &[])
+            .unwrap()
+            .connect_blocking()
+            .err()
+            .expect("nothing listens on port 1")
+            .to_string();
+        assert!(!shown.contains("SECRETPW"), "{shown}");
+    }
 }
 
 #[cfg(not(feature = "postgres"))]
@@ -515,7 +553,7 @@ fn a_compiled_out_postgres_driver_names_its_feature() {
     };
     let shown = resolve(&root.0, &flag, &[])
         .unwrap()
-        .connect()
+        .connect_blocking()
         .err()
         .unwrap()
         .to_string();
@@ -532,7 +570,7 @@ fn a_compiled_out_sqlite_driver_names_its_feature() {
     };
     let shown = resolve(&root.0, &flag, &[])
         .unwrap()
-        .connect()
+        .connect_blocking()
         .err()
         .unwrap()
         .to_string();

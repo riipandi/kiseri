@@ -57,7 +57,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             let applied = migrator.migrate_to_latest().await?;
             nothing_ran(&applied, "nothing to migrate");
             match seeds {
-                Some(seeds) => seed::apply(&context.session().await?.db, &seeds).await,
+                Some(seeds) => seed::apply(&context.connect().await?, &seeds).await,
                 None => Ok(()),
             }
         }
@@ -107,7 +107,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
                 None
             };
             guard::confirm(&context.target()?, "drop every table and view of the database", *force)?;
-            let session = context.session().await?;
+            let session = context.open().await?;
             database::drop_everything(&session, context.migration_table()).await?;
             let migrator = build(context, &session.db, migrations, false, false);
             nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
@@ -135,7 +135,7 @@ async fn migrator(
     ignore_checksum: bool,
 ) -> Result<Migrator, CliError> {
     let migrations = source.load(context)?;
-    let db = context.session().await?.db;
+    let db = context.connect().await?;
     Ok(build(context, &db, migrations, allow_unordered, ignore_checksum))
 }
 

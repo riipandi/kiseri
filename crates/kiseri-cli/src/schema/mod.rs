@@ -22,7 +22,7 @@ pub(crate) async fn execute(command: &SchemaCommand, context: &Context) -> Resul
 }
 
 async fn generate(context: &Context, output: Option<&Path>, stdout: bool) -> Result<(), CliError> {
-    let session = context.session().await?;
+    let session = context.open().await?;
     let tables = session
         .db
         .introspection()
