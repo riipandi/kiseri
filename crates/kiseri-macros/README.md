@@ -2,7 +2,7 @@
 
 The macros behind [Kiseri](https://crates.io/crates/kiseri): turn rows into your own structs, get typed table handles, and embed migrations and seeds in your binary. You use them through the `kiseri` crate, not on their own.
 
-> **Status:** v0.3.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet.
+> **Status:** v0.3.1, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet.
 
 ## Install
 

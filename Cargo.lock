@@ -817,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "example-cli-migrate-runner"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-cli",
@@ -825,7 +825,7 @@ dependencies = [
 
 [[package]]
 name = "example-postgres-basic"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-postgres",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-basic"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -843,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-embedded-rust-migrations"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-embedded-sql-migrations"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-filtering-and-sorting"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -870,7 +870,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-from-row"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-insert-update-delete"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -888,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-joins"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -897,7 +897,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-migrations"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -906,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-raw-sql"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-schema-and-introspection"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-streaming"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures-core",
  "kiseri",
@@ -934,7 +934,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-transactions"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -943,7 +943,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-typed-queries"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kiseri",
  "kiseri-sqlite",
@@ -952,7 +952,7 @@ dependencies = [
 
 [[package]]
 name = "example-sqlite-value-types"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "jiff",
  "kiseri",
@@ -1780,7 +1780,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures-core",
  "jiff",
@@ -1796,7 +1796,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clap",
  "clap_complete",
@@ -1814,7 +1814,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-conformance"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures-core",
  "jiff",
@@ -1826,7 +1826,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-libsql"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures-core",
  "hyper 0.14.32",
@@ -1842,7 +1842,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-macros"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-mysql"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "deadpool",
  "futures-core",
@@ -1866,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-postgres"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "async-io",
  "async-net",
@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-sqlite"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures-core",
  "jiff",
@@ -1897,7 +1897,7 @@ dependencies = [
 
 [[package]]
 name = "kiseri-turso"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures-core",
  "jiff",
