@@ -28,8 +28,8 @@
 //! decodes the rows; `MysqlDialect::new(driver)` joins it to the dialect. Build the driver inside a
 //! tokio runtime with `MysqlDriver::connect("mysql://user:password@host/database")`. It connects to
 //! MySQL only: a MariaDB server is refused until v0.4.0. The features `json`, `uuid`, and `jiff` add
-//! the matching `Value` conversions, and `tls` adds TLS (`require_ssl=true` in the connection
-//! string). With `default-features = false` the crate is the dialect alone and builds no client.
+//! the matching `Value` conversions, and `tls` adds TLS 1.2 and 1.3 (`require_ssl=true` in the
+//! connection string). With `default-features = false` the crate is the dialect alone and builds no client.
 //!
 //! Since v0.3.0.
 
