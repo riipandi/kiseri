@@ -1,30 +1,43 @@
 ---
 status: awaiting-approval
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T11:30:00+07:00
+updated: 2026-12-20T12:15:00+07:00
+releases:
+    - version: v0.3.0
+      scope: MySQL, the write-path builders, RI-12, RI-13
+      phases: 1-13
+    - version: v0.3.1
+      scope: RI-11
+      phases: 14-15
+    - version: v0.4.0
+      scope: MariaDB, RI-9
+      phases: 16-20
+    - version: v0.5.0
+      scope: multi-table writes, explain, modify_end
+      phases: 21-22
 phases:
     - id: 1
-      title: Research and decision records
+      title: Research, decision records, and the new release targets
       status: pending
       note: —
     - id: 2
-      title: Migrator statements built from nodes
+      title: Release workflow hardening and semver checks (RI-12, RI-13)
       status: pending
       note: —
     - id: 3
-      title: Compiler hooks and refusals for MySQL
+      title: Migrator statements built from nodes
       status: pending
       note: —
     - id: 4
-      title: MySQL write-path builders
+      title: Compiler hooks and refusals for MySQL
       status: pending
       note: —
     - id: 5
-      title: Multi-table update and delete, explain, modify_end
+      title: MySQL write-path builders
       status: pending
       note: —
     - id: 6
-      title: The kiseri-mysql dialects
+      title: The kiseri-mysql crate and MysqlDialect
       status: pending
       note: —
     - id: 7
@@ -32,57 +45,81 @@ phases:
       status: pending
       note: —
     - id: 8
-      title: Conformance, local servers, and CI
+      title: Conformance and CI on MySQL
       status: pending
       note: —
     - id: 9
-      title: The CLI on MySQL and MariaDB
+      title: The CLI on MySQL
       status: pending
       note: —
     - id: 10
-      title: Release the connection after a stream_as decode error (RI-11)
+      title: Packaging kiseri-mysql
       status: pending
       note: —
     - id: 11
-      title: TLS in the CLI for Postgres (RI-9)
+      title: Docsite and READMEs for MySQL
       status: pending
       note: —
     - id: 12
-      title: Release workflow hardening and semver checks (RI-12, RI-13)
+      title: Agent docs sync and handover for v0.3.0
       status: pending
       note: —
     - id: 13
-      title: Packaging
+      title: Final validation and release of v0.3.0
       status: pending
       note: —
     - id: 14
-      title: Docsite and READMEs
+      title: Release the connection after a stream_as decode error (RI-11)
       status: pending
       note: —
     - id: 15
-      title: Agent docs sync, ledger close, handover
+      title: Docs, validation, and release of v0.3.1
       status: pending
       note: —
     - id: 16
-      title: Final validation
+      title: MariadbDialect and flavor detection
+      status: pending
+      note: —
+    - id: 17
+      title: Conformance and CI on MariaDB
+      status: pending
+      note: —
+    - id: 18
+      title: The CLI on MariaDB
+      status: pending
+      note: —
+    - id: 19
+      title: TLS in the CLI for Postgres (RI-9)
+      status: pending
+      note: —
+    - id: 20
+      title: Docs, validation, and release of v0.4.0
+      status: pending
+      note: —
+    - id: 21
+      title: Multi-table update and delete, explain, modify_end
+      status: pending
+      note: —
+    - id: 22
+      title: Docs, ledger close, validation, and release of v0.5.0
       status: pending
       note: —
 ---
 
-# Ship MySQL and MariaDB in v0.3.0
+# Ship MySQL in v0.3.0, then MariaDB and the rest by v0.5.0
 
 ## Objective
 
-v0.3.0 adds the MySQL family (roadmap-00002 DR-5 MySQL and DR-4 MariaDB, target v0.3.0) and takes four parked improvements from roadmap-00003 (RI-9, RI-11, RI-12, RI-13). After this plan:
+The MySQL family (roadmap-00002 DR-5 MySQL and DR-4 MariaDB) and four parked improvements from roadmap-00003 (RI-9, RI-11, RI-12, RI-13) ship over four releases. MySQL comes first, and MariaDB and the rest follow (owner, 2026-12-20):
 
-- One crate, `kiseri-mysql`, holds `MysqlDialect` and `MariadbDialect` over one driver on `mysql_async`, tokio only, with an optional `tls` feature.
-- The builders carry Kysely's MySQL surface: `ignore`, `on_duplicate_key_update`, `limit` and `order_by` on update and delete, multi-table update and delete, `modify_column`, `add_index`, `unsigned`, `explain`, and `modify_end`.
-- The migrator runs on MySQL and MariaDB, with a non-blocking `GET_LOCK` lock; SQLite and Postgres emit the same SQL as today.
-- Both databases pass the shared conformance suite in CI (MySQL 8.4 and 9.7; MariaDB 10.11, 11.4, 11.8); every difference is a declared `Profile` field.
-- The `kiseri` CLI reaches `mysql://` and `mariadb://` by default, and Postgres over TLS.
-- The release workflow is pinned by SHA, and CI checks the public API against v0.2.0.
+| Release | Ships | Branch and pull request |
+| --- | --- | --- |
+| v0.3.0 | `kiseri-mysql` with `MysqlDialect` and its driver on `mysql_async`; the write-path builders (`ignore`, `on_duplicate_key_update`, update and delete `limit` and `order_by`, `modify_column`, `add_index`, `unsigned`); the migrator on MySQL; the CLI on `mysql://`; actions pinned by SHA and a semver check in CI | `feat/mysql-and-mariadb-driver`, PR #71 |
+| v0.3.1 | A fix: a `stream_as` decode error frees the connection | `fix/stream-decode-error-frees-connection` |
+| v0.4.0 | `MariadbDialect` with `returning` on insert and delete, flavor detection, MariaDB in CI and in the CLI; the CLI reaches Postgres over TLS | `feat/mariadb-dialect` |
+| v0.5.0 | Multi-table update and delete, `explain`, and `modify_end` | `feat/multi-table-writes-and-explain` |
 
-The boundary: no other database, no smol runtime for MySQL, no change to the migration table's schema.
+The other databases move back one target each: DuckDB v0.6.0, MSSQL v0.7.0, ClickHouse v0.8.0, Neon v0.9.0 (R4). The boundary: no other database, no smol runtime for MySQL, no change to the migration table's schema.
 
 ## Current state (verified in the tree, 2026-12-20, `main` at `1fb1f7d`)
 
@@ -98,32 +135,42 @@ The boundary: no other database, no smol runtime for MySQL, no change to the mig
 
 Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and 9.7 and MariaDB 10.11.20, 11.4.14, 11.8.10) and `research/kysely-mysql.md` (Kysely `5c32a230`, `src/dialect/mysql/`, 324 MySQL SQL expectations, 15 MariaDB departures). Both land in Phase 1.
 
+## Release picks (2026-12-20)
+
+| ID | Question | Pick |
+| --- | --- | --- |
+| R1 | Versioning | Unchanged: below 1.0, a release that adds or changes API raises the minor number, and a fix raises the patch number (`releases.md`). So MariaDB is v0.4.0, not v0.3.1. |
+| R2 | Release split | v0.3.0 MySQL, the write-path builders, RI-12, RI-13. v0.3.1 RI-11 (a fix). v0.4.0 MariaDB and RI-9. v0.5.0 multi-table writes, `explain`, `modify_end`. RI-12 and RI-13 change only CI, so they land before v0.3.0, and the semver check covers every release of this plan. |
+| R3 | A MariaDB server under v0.3.0 | `MysqlDriver` reads the handshake and refuses a MariaDB server at connect with an error that names v0.4.0. No half-working mode. v0.4.0 lifts the refusal. |
+| R4 | The other databases' targets | Each moves back after this plan: DuckDB v0.6.0, MSSQL v0.7.0, ClickHouse v0.8.0, Neon v0.9.0. roadmap-00002 and the docsite (roadmap page, drivers index, planned pages, in both languages) change in Phase 1. |
+| R5 | Plan shape | One plan, phases grouped by release. Each release has its own branch and pull request from `main`, opened after the previous release merges, and ends with its own validation and release phase. |
+
 ## Owner picks (2026-12-20)
 
 | ID | Question | Pick |
 | --- | --- | --- |
 | M1 | Crate shape | One crate, `kiseri-mysql`, with `MysqlDialect` and `MariadbDialect` over one driver. No `kiseri-mariadb`; the `crates/AGENTS.md` rule on driver crates stays. |
 | M2 | Base crate | `mysql_async` 0.37 (`default-features = false`, `minimal-rust`): no C code, builds on 1.90, statement cache, row streaming, `TxOpts`. |
-| M3 | Runtime | Tokio only, as `kiseri-libsql`. No smol support in v0.3.0. |
+| M3 | Runtime | Tokio only, as `kiseri-libsql`. No smol support in this plan. |
 | M4 | TLS | A `tls` feature, off by default, on `mysql_async`'s `rustls-tls` with `ring`. `deny.toml` allows `CDLA-Permissive-2.0` (`webpki-roots`). |
-| M5 | Builder scope | Kysely's full MySQL surface: `ignore`, `on_duplicate_key_update`, `modify_column`, `add_index`, update and delete `limit` and `order_by`, `unsigned`, multi-table update and delete, `explain`, `modify_end`. Each one gets a K-row. Index hints and `straight_join` stay out, because Kysely has neither. |
+| M5 | Builder scope | Kysely's full MySQL surface: `ignore`, `on_duplicate_key_update`, `modify_column`, `add_index`, update and delete `limit` and `order_by`, `unsigned`, multi-table update and delete, `explain`, `modify_end`. Each one gets a K-row. Split across releases by R2: the write path in v0.3.0, the rest in v0.5.0. Index hints and `straight_join` stay out, because Kysely has neither. |
 | M6 | `returning` on MariaDB | Allowed on `MariadbDialect` for insert and delete; update is refused at compile time. `MysqlDialect` refuses all three, as Kysely does. This is a K-row. |
 | M7 | The migrator's SQL | Built from nodes, so quoting and casts follow the dialect. SQLite and Postgres SQL stays byte-identical, and snapshot tests prove it. |
-| M8 | Server versions | CI runs MySQL 8.4 and 9.7, and MariaDB 10.11, 11.4, and 11.8. MySQL 8.0 (end of life 2026-04-30) is unsupported. |
+| M8 | Server versions | CI runs MySQL 8.4 and 9.7, and, from v0.4.0, MariaDB 10.11, 11.4, and 11.8. MySQL 8.0 (end of life 2026-04-30) is unsupported. |
 | M9 | Migration lock | Poll `get_lock(name, 0)` and read the result; never block (the Postgres rule from issue-00003). The name comes from the database name, cut to 64 characters. The lock dies with the session, and `Conn::reset()` frees it. |
 | M10 | Non-transactional DDL | Today's behavior: no transaction, the row is written after the body (Kysely's behavior). The docs explain how to recover from a migration that failed halfway. The migration table's schema does not change. |
 | M11 | Affected rows | `CLIENT_FOUND_ROWS` on: an update counts matched rows, as `mysql2` (Kysely's driver), Postgres, and SQLite do. |
-| M12 | Flavor | The user picks the dialect, or Kiseri detects it from the handshake at connect. The user's pick always wins. |
+| M12 | Flavor | The user picks the dialect, or Kiseri detects it from the handshake at connect. The user's pick always wins. Lands with MariaDB in v0.4.0 (R2); v0.3.0 refuses a MariaDB server (R3). |
 | M13 | CLI feature | `mysql` is a default feature of `kiseri-cli`, as `postgres` and `sqlite` are. Release archives and the GHCR image include it. |
 | M14 | `NO_BACKSLASH_ESCAPES` | The driver removes it from the session's `sql_mode` at connect, and the compiler doubles `\` as Kysely does. A `security-review` pass closes the phase. |
 | M15 | Insert without columns | `insert into t () values ()`, valid on both servers. Kysely writes `default values`, a syntax error on both. This is a K-row. |
-| M16 | roadmap-00003 items | RI-9 (CLI TLS for Postgres), RI-11 (`stream_as` decode error), RI-12 (release workflow hardening), and RI-13 (`cargo-semver-checks`) all ship in v0.3.0. |
+| M16 | roadmap-00003 items | RI-9 (CLI TLS for Postgres), RI-11 (`stream_as` decode error), RI-12 (release workflow hardening), and RI-13 (`cargo-semver-checks`) all ship in this plan, in the releases R2 names. |
 
 ## Open picks (all accepted as recommended, 2026-12-20)
 
 | ID | Question | Pick |
 | --- | --- | --- |
-| P1 | How the user picks a flavor and how detection works (M12) | `MysqlDialect::new(driver)` and `MariadbDialect::new(driver)` for an explicit pick. `kiseri_mysql::connect(url)` opens a driver, reads the flavor from the first connection's handshake (`mysql_async` marks MariaDB there), and returns an `AnyMysqlDialect` enum over the two. A pick that does not match the server only logs a `tracing` warning, since the user's pick wins. |
+| P1 | How the user picks a flavor and how detection works (M12) | `MysqlDialect::new(driver)` and `MariadbDialect::new(driver)` for an explicit pick. `kiseri_mysql::connect(url)` opens a driver, reads the flavor from the first connection's handshake (`mysql_async` marks MariaDB there), and returns an `AnyMysqlDialect` enum over the two. Lands in v0.4.0. A pick that does not match the server only logs a `tracing` warning, since the user's pick wins. |
 | P2 | The pool | `deadpool`'s core with Kiseri's own manager, as `kiseri-postgres` does. It is already in the lockfile, and it gives `max_size`, `wait_timeout`, and discard-on-drop under Kiseri's control. Rejected: `mysql_async::Pool`, whose recycling cannot mark a connection broken after a dropped future. |
 | P3 | RI-9's TLS crate | `tokio-postgres-rustls` with `ring` and `webpki-roots`, the same TLS stack M4 brings, so the CLI ships one TLS stack. The CLI maps `sslmode=disable`, `prefer`, and `require` (no certificate check for `require`, as libpq does), and `verify-full` checks the certificate. Rejected: `postgres-native-tls`, which brings OpenSSL into the Linux archives. |
 | P4 | RI-11's behavior | After a decode error, the stream drains the remaining chunks and frees the connection. A conformance case on every driver proves the connection comes back. Rejected: today's behavior, where the stream holds the connection until it is dropped. |
@@ -135,98 +182,128 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
 - **Session setup at connect.** `CLIENT_FOUND_ROWS` (M11), `sql_mode` without `NO_BACKSLASH_ESCAPES` (M14), `time_zone = '+00:00'`, and `utf8mb4`. `Conn::reset()` runs before a pooled connection is reused; it drops `GET_LOCK` locks, temp tables, and session variables, so the setup runs again after it.
 - **Error codes.** Unique 1062, not null 1048, foreign key 1452, missing table 1146 on both servers; check constraint 3819 on MySQL and 4025 on MariaDB. `code()` returns the number as text.
 - **`insert_id` of a multi-row insert is the first id** on both servers, not the last. A `Profile` field declares it, and the rustdoc says so.
-- **Kysely differences** get K-rows in the phase that lands them, numbered from K122: `() values ()` (M15), `returning` on MariaDB (M6), the polling lock (M9), `CLIENT_FOUND_ROWS` (M11), the session `sql_mode` (M14), the flavor (M12), tokio only, and each builder method whose shape differs from Kysely.
-- **Emitted SQL.** SQLite and Postgres output does not change. Phase 2 proves it with snapshot tests taken before the change and compared after it.
+- **The crate is built for both flavors from the start.** The compiler core, adapter, and introspector in v0.3.0 take a flavor internally, so v0.4.0 adds `MariadbDialect` without changing a public item of v0.3.0.
+- **Kysely differences** get K-rows in the phase that lands them, numbered from K122: `() values ()` (M15), the polling lock (M9), `CLIENT_FOUND_ROWS` (M11), the session `sql_mode` (M14), the MariaDB refusal (R3), tokio only, and each builder method whose shape differs from Kysely; in v0.4.0, `returning` on MariaDB (M6) and the flavor (M12).
+- **Emitted SQL.** SQLite and Postgres output does not change. Phase 3 proves it with snapshot tests taken before the change and compared after it.
 
 ## Execution rules
 
-- Branch `feat/mysql-and-mariadb-driver`, one draft pull request. One commit per phase with the message below, pushed to that pull request. Merging waits for the owner.
-- New public items end their doc comment with `Since v0.3.0.`. A Kysely difference gets its K-row in the same commit.
-- Docs land in the commit that changes behavior, in both languages, through the `clarity` skill. `node docsite/scripts/check-locales.mjs` passes after every phase that touches the docsite.
-- Gates per phase: `just verify`. `just test-sqlite` and `just test-pg` for Phases 2 to 5 and 10. `just test-mysql` and `just test-mariadb` from Phase 8 on. `just docsite-build` and `rumdl check .` for a docs change. A live CLI run against a scratch database for Phases 9 and 11. `security-review` for Phases 3, 7, 9, and 11 (quoting, binding, connection strings).
+- One branch and one draft pull request per release (R5); the table in the Objective names them. One commit per phase with the message below, pushed to that release's pull request. Merging and tagging wait for the owner's word, through the `ship` skill.
+- New public items end their doc comment with `Since v<x.y.z>.` for the release their phase sits in. A Kysely difference gets its K-row in the same commit.
+- Docs land in the commit that changes behavior, in both languages, through the `clarity` skill. `node docsite/scripts/check-locales.mjs` passes after every phase that touches the docsite. Each release's notes move from `## Unreleased` to its version heading in its release phase.
+- Gates per phase: `just verify`. `just test-sqlite` and `just test-pg` for phases that touch the core (3 to 5, 14, 21). `just test-mysql` from Phase 8, `just test-mariadb` from Phase 17. `just docsite-build` and `rumdl check .` for a docs change. A live CLI run against a scratch database for Phases 9, 18, and 19. `security-review` for Phases 4, 7, 9, 16, 18, and 19 (quoting, binding, connection strings, TLS).
 - Ask before: a public API beyond what this plan names, a dependency beyond M2, M4, P3, and `cargo-semver-checks`, and any change to SQLite or Postgres SQL output.
-- Phase 7 is the riskiest. Its undo is to drop the driver module and keep the compile-only dialects from Phase 6.
+- Phase 7 is the riskiest. Its undo is to drop the driver module and keep the compile-only dialect from Phase 6.
 
 ## Phases
 
-1. **Research and decision records.**
-   - **Lands.** `research/mysql.md` and `research/kysely-mysql.md`. `rust-drivers.md` points at them. A new D76 records M1 to M16 and P1 to P4. roadmap-00002 marks DR-4 and DR-5 as in progress. roadmap-00003 marks RI-9, RI-11, RI-12, and RI-13 as taken.
-   - **Validation.** `rumdl check .`. Every claim D76 cites resolves in the research notes.
-   - _Commit: `docs: record the MySQL and MariaDB research and picks`._
-2. **Migrator statements built from nodes** (M7).
-   - **Lands.** `read_applied`, the insert, and the delete in `migrator.rs` are built from nodes instead of hand-quoted text. `executed_at` is read through a dialect hook, because the cast it needs differs per dialect (`cast(.. as text)` on SQLite and Postgres, `cast(.. as char)` on MySQL). `current_schema()` goes behind the adapter.
-   - **Validation.** Snapshot tests of the migrator's SQL on SQLite and Postgres are captured before the change and match byte for byte after it. `just test-sqlite`, `just test-pg`, `just test-turso`, and `just test-libsql` pass.
+### v0.3.0: MySQL
+
+1. **Research, decision records, and the new release targets.**
+   - **Lands.** `research/mysql.md` and `research/kysely-mysql.md`; `rust-drivers.md` points at them. A new D76 records M1 to M16, P1 to P4, and R1 to R5. roadmap-00002: DR-5 in progress for v0.3.0, DR-4 retargeted to v0.4.0, and the others moved back (R4). roadmap-00003 marks RI-9, RI-11, RI-12, and RI-13 as taken, each with its release. The docsite roadmap page, the drivers index, and the planned pages (MariaDB v0.4.0, DuckDB v0.6.0, MSSQL v0.7.0, ClickHouse v0.8.0, Neon v0.9.0) in both languages.
+   - **Validation.** `rumdl check .`, `just docsite-build`, `check-locales.mjs`. Every claim D76 cites resolves in the research notes.
+   - _Commit: `docs: record the MySQL research, picks, and release targets`._
+2. **Release workflow hardening and semver checks** (RI-12, RI-13).
+   - **Lands.** Every action in `.github/workflows/*.yml` is pinned to the SHA of its current tag, with the tag in a comment. The tap token moves to the one step that pushes. A `cargo semver-checks` job runs against the last release on crates.io and reports without blocking, since a breaking change below 1.0 raises the minor number.
+   - **Validation.** `actionlint`. A `release.yml` dry run. The semver job's report on this branch.
+   - _Commit: `ci: pin actions by SHA and check public API changes`._
+3. **Migrator statements built from nodes** (M7).
+   - **Lands.** `read_applied`, the insert, and the delete in `migrator.rs` are built from nodes instead of hand-quoted text. `executed_at` is read through a dialect hook, because the cast differs per dialect (`cast(.. as text)` on SQLite and Postgres, `cast(.. as char)` on MySQL). `current_schema()` goes behind the adapter.
+   - **Validation.** Snapshot tests of the migrator's SQL on SQLite and Postgres, captured before the change, match byte for byte after it. `just test-sqlite`, `just test-pg`, `just test-turso`, and `just test-libsql` pass.
    - _Commit: `refactor(core): build the migrator's statements from nodes`._
-3. **Compiler hooks and refusals for MySQL.**
-   - **Lands.** New hooks on the default compiler: explain options, `create index .. using` placement, JSON path member escaping, and the insert without columns (M15). New `Clause` variants for what a dialect refuses (the K81 pattern): `returning` per statement kind (M6), `on conflict`, `full join`, `filter (where)`, and `materialized`. New adapter flags where the core needs them. A compile-only MySQL test compiler in `kiseri`'s tests ports Kysely's MySQL expectations for the existing builders.
+4. **Compiler hooks and refusals for MySQL.**
+   - **Lands.** New hooks on the default compiler: explain options (used in v0.5.0), `create index .. using` placement, JSON path member escaping, and the insert without columns (M15). New `Clause` variants for what a dialect refuses (the K81 pattern): `returning` per statement kind, `on conflict`, `full join`, `filter (where)`, and `materialized`. New adapter flags where the core needs them. A compile-only MySQL test compiler in `kiseri`'s tests ports Kysely's MySQL expectations for the existing builders.
    - **Validation.** Snapshot tests carry the SQL text and the parameters. Every existing SQLite and Postgres snapshot is unchanged. `security-review` covers the backslash escaping.
    - _Commit: `feat(core): add compiler hooks for MySQL`._
-4. **MySQL write-path builders** (M5, part one).
+5. **MySQL write-path builders** (M5, part one).
    - **Lands.** Insert `ignore` and `on_duplicate_key_update`; update and delete `limit` and `order_by`; `modify_column` and `add_index` on `alter_table`; `unsigned` on a column. Each one has its node, its builder method, Kysely's tests ported, and its K-row. SQLite and Postgres refuse what they cannot run, through `Clause`.
    - **Validation.** Snapshot tests on all three compilers.
    - _Commit: `feat(core): add MySQL insert, update, delete, and alter table builders`._
-5. **Multi-table update and delete, explain, modify_end** (M5, part two).
-   - **Lands.** Multi-table update and delete (`update a, b set ..`, `delete a from a join b ..`); `explain` with format and analyze options on select, insert, update, and delete builders; `modify_end` on the query builders. Each one has its K-row.
-   - **Validation.** Snapshot tests on all three compilers. `explain` runs against SQLite and Postgres in the suite.
-   - _Commit: `feat(core): add multi-table writes, explain, and modify_end`._
-6. **The `kiseri-mysql` dialects.**
-   - **Lands.** The crate `crates/kiseri-mysql` (approved in M1). Contents: `MysqlDialect` and `MariadbDialect`, a shared compiler core with backticks, `?`, and backslash doubling, and each flavor's refusals (M6). `MysqlAdapter` with `supports_transactional_ddl = false` and the polling `get_lock` lock (M9). `MysqlIntrospector` over `information_schema`, which handles MariaDB's text `NULL` default and its lower-case column names. A `driver` feature on by default, as in `kiseri-sqlite` and `kiseri-postgres`.
-   - **Validation.** `cargo hack check -p kiseri-mysql --each-feature`. Snapshot tests for both flavors.
-   - _Commit: `feat(mysql): add the MySQL and MariaDB dialects`._
+6. **The `kiseri-mysql` crate and `MysqlDialect`.**
+   - **Lands.** The crate `crates/kiseri-mysql` (approved in M1) with `MysqlDialect`: a compiler core with backticks, `?`, and backslash doubling, and MySQL's refusals. `MysqlAdapter` with `supports_transactional_ddl = false` and the polling `get_lock` lock (M9). `MysqlIntrospector` over `information_schema`. All three take a flavor internally (see Decisions). A `driver` feature on by default, as in `kiseri-sqlite` and `kiseri-postgres`.
+   - **Validation.** `cargo hack check -p kiseri-mysql --each-feature`. Snapshot tests.
+   - _Commit: `feat(mysql): add the MySQL dialect`._
 7. **The MySQL driver.**
-   - **Lands.** `MysqlDriver` (`connect(url)` and `builder(url)` with `max_size`, `wait_timeout`, `statement_cache_size`) on `mysql_async` and the pool from P2. It runs each statement in a task that owns its connection, cancels with `KILL QUERY`, and discards a connection after a dropped future. It sends transaction control as text, applies `TxOpts` isolation and read-only, runs the session setup, and streams rows. It decodes values with the `json`, `uuid`, and `jiff` features, maps the error codes, and detects the flavor (P1). The `tls` feature (M4).
-   - **Validation.** Unit tests. A smoke run against `compose.yaml`'s MySQL and MariaDB services. `security-review`.
+   - **Lands.** `MysqlDriver` (`connect(url)` and `builder(url)` with `max_size`, `wait_timeout`, `statement_cache_size`) on `mysql_async` and the pool from P2. It runs each statement in a task that owns its connection, cancels with `KILL QUERY`, and discards a connection after a dropped future. It sends transaction control as text, applies `TxOpts` isolation and read-only, runs the session setup, and streams rows. It decodes values with the `json`, `uuid`, and `jiff` features and maps the error codes. It refuses a MariaDB server at connect (R3). The `tls` feature (M4).
+   - **Validation.** Unit tests. A smoke run against `compose.yaml`'s MySQL service, and the refusal against its MariaDB service. `security-review`.
    - **Undo.** Drop the driver module and keep Phase 6.
    - _Commit: `feat(mysql): add the MySQL driver on mysql_async`._
-8. **Conformance, local servers, and CI.**
-   - **Lands.** New `Profile` fields for each difference: `returning` per flavor, transactional DDL, the first insert id, inline `references`, and functional indexes. A MySQL seed with `varchar` keys. A harness for each flavor. `compose.yaml` services for MySQL 8.4 (port 3306) and MariaDB 11.4 (port 3307) on loopback, and `MYSQL_URL` and `MARIADB_URL` in `.env.example`, prepared on the owner's request (2026-12-20). `just test-mysql` and `just test-mariadb`. A CI job with a matrix of MySQL 8.4 and 9.7 and MariaDB 10.11, 11.4, and 11.8 (M8).
-   - **Validation.** The whole suite passes on all five servers, and no case is skipped. SQLite, Postgres, Turso, and libSQL still pass.
-   - _Commit: `test(conformance): run the suite on MySQL and MariaDB`._
-9. **The CLI on MySQL and MariaDB.**
-   - **Lands.** A `mysql` feature in the defaults (M13). `mysql://` and `mariadb://` URLs: the scheme picks the dialect, and detection is the fallback (P1). An `Engine::Mysql` variant. `database:create`, `drop`, and `reset` work. The password is masked wherever the CLI prints a URL.
-   - **Validation.** A live run of `migrate:up`, `migrate:status`, `migrate:rollback`, `db:seed`, and `sql` against a scratch database on each server. `security-review`.
-   - _Commit: `feat(cli): connect to MySQL and MariaDB`._
-10. **Release the connection after a `stream_as` decode error** (RI-11, P4).
-    - **Lands.** A decode error drains the remaining chunks and frees the connection. A conformance case runs on every driver.
-    - **Validation.** The new case passes on all six databases.
-    - _Commit: `fix(core): free the connection after a stream decode error`._
-11. **TLS in the CLI for Postgres** (RI-9, P3).
-    - **Lands.** The CLI builds the Postgres driver with `PostgresDriverBuilder::tls` from the URL's `sslmode`, on the crate P3 picks.
-    - **Validation.** A live run against a Postgres container with a self-signed certificate under `require` and `verify-full`. `cargo deny check`. `security-review`.
-    - _Commit: `feat(cli): connect to Postgres over TLS`._
-12. **Release workflow hardening and semver checks** (RI-12, RI-13).
-    - **Lands.** Every action in `.github/workflows/*.yml` is pinned to the SHA of its current tag, with the tag in a comment. The tap token moves to the one step that pushes. A `cargo semver-checks` job runs against v0.2.0 and reports the change without blocking, since a breaking change below 1.0 raises the minor number.
-    - **Validation.** `actionlint`. A `release.yml` dry run. The semver job's report on this branch.
-    - _Commit: `ci: pin actions by SHA and check public API changes`._
-13. **Packaging.**
-    - **Lands.** `kiseri-mysql` gets `publish = true`, license files, docs.rs metadata, and a README. The publish order in `crates/AGENTS.md`. `deny.toml` allows `CDLA-Permissive-2.0` (M4). The MSRV job covers the crate with and without `tls`.
+8. **Conformance and CI on MySQL.**
+   - **Lands.** New `Profile` fields for each difference: `returning` per statement kind, transactional DDL, the first insert id, inline `references`, and functional indexes. A MySQL seed with `varchar` keys. A harness. `just test-mysql`. The `compose.yaml` services (MySQL 8.4 on 3306, MariaDB 11.4 on 3307) and `MYSQL_URL` and `MARIADB_URL` in `.env.example`, prepared on the owner's request (2026-12-20). A CI job with a matrix of MySQL 8.4 and 9.7 (M8).
+   - **Validation.** The whole suite passes on both MySQL versions, and no case is skipped. SQLite, Postgres, Turso, and libSQL still pass.
+   - _Commit: `test(conformance): run the suite on MySQL`._
+9. **The CLI on MySQL.**
+   - **Lands.** A `mysql` feature in the defaults (M13). `mysql://` URLs; `mariadb://` is recognized and refused with a message that names v0.4.0. An `Engine::Mysql` variant. `database:create`, `drop`, and `reset` work. The password is masked wherever the CLI prints a URL.
+   - **Validation.** A live run of `migrate:up`, `migrate:status`, `migrate:rollback`, `db:seed`, and `sql` against a scratch database. `security-review`.
+   - _Commit: `feat(cli): connect to MySQL`._
+10. **Packaging `kiseri-mysql`.**
+    - **Lands.** `publish = true`, license files, docs.rs metadata, and a README. The publish order in `crates/AGENTS.md`. `deny.toml` allows `CDLA-Permissive-2.0` (M4). The MSRV job covers the crate with and without `tls`.
     - **Validation.** `cargo publish --workspace --dry-run --locked` packages eight crates. `cargo deny check`. `cargo +1.90.0 check -p kiseri-mysql --all-features`.
     - _Commit: `chore(mysql): package kiseri-mysql for publishing`._
-14. **Docsite and READMEs.**
-    - **Lands.** The MySQL and MariaDB pages become shipped pages in both languages. Also updated: installation, the drivers index, migrations (non-transactional DDL and recovery, M10), limitations, roadmap, comparison, FAQ, the homepage copy, the CLI pages (URLs, TLS), and the release notes under `## Unreleased`. Every Rust snippet runs against both servers.
-    - **Validation.** `just docsite-build`, `node docsite/scripts/check-locales.mjs`, and `rumdl check .`.
-    - _Commit: `docs: document MySQL and MariaDB`._
-15. **Agent docs sync, ledger close, handover.**
-    - **Lands.** K-rows and D76 made current. `shape.md` (crates, commands, CI), `rust.md`, `crates/AGENTS.md`, and `index.md`. roadmap-00002 DR-4 and DR-5 marked landed. roadmap-00003 RI-9, RI-11, RI-12, and RI-13 marked landed. A handover. The plan moves to `archive/` after Phase 16.
+11. **Docsite and READMEs for MySQL.**
+    - **Lands.** The MySQL page becomes a shipped page in both languages. Also updated: installation, the drivers index, migrations (non-transactional DDL and recovery, M10), limitations, roadmap, comparison, FAQ, the homepage copy, the CLI pages, and the release notes under `## Unreleased`. Every Rust snippet runs against MySQL.
+    - **Validation.** `just docsite-build`, `check-locales.mjs`, and `rumdl check .`.
+    - _Commit: `docs: document MySQL`._
+12. **Agent docs sync and handover for v0.3.0.**
+    - **Lands.** K-rows and D76 made current. `shape.md` (crates, commands, CI), `rust.md`, `crates/AGENTS.md`, and `index.md`. roadmap-00002 DR-5 landed. roadmap-00003 RI-12 and RI-13 landed. A handover. This plan's phases 1 to 13 marked done; the plan stays in `plans/`.
     - **Validation.** The index agrees with the tree. Every K-row cited in the code exists.
-    - _Commit: `docs: close the MySQL and MariaDB plan`._
-16. **Final validation.** The matrix below, over the tree as it stands. _Commit: none if green._
+    - _Commit: `docs: record the MySQL release in the ledger`._
+13. **Final validation and release of v0.3.0.** The test matrix's v0.3.0 rows over the tree as it stands, then the `ship` skill on the owner's word: merge PR #71, the release notes under `## v0.3.0`, the tag, and the crates.io publish. _Commit: the release commit `ship` makes._
+
+### v0.3.1: the stream decode fix
+
+14. **Release the connection after a `stream_as` decode error** (RI-11, P4).
+    - **Lands.** A decode error drains the remaining chunks and frees the connection. A conformance case runs on every driver.
+    - **Validation.** The new case passes on SQLite, Postgres, Turso, libSQL, and MySQL.
+    - _Commit: `fix(core): free the connection after a stream decode error`._
+15. **Docs, validation, and release of v0.3.1.** The rustdoc of `stream` and `running-queries/streams.md` in both languages, the release notes, roadmap-00003 RI-11 landed, and a handover. Then the matrix's core rows and `ship` on the owner's word. _Commit: `docs: record the stream decode fix`, then the release commit._
+
+### v0.4.0: MariaDB
+
+16. **`MariadbDialect` and flavor detection.**
+    - **Lands.** `MariadbDialect`: `returning` on insert and delete, update refused (M6); the compiler differences (no `->` or `->>`, no `lateral`, no `for share`, no row alias in `on duplicate key update`, `create index if not exists`); the introspector's handling of MariaDB's text `NULL` default and lower-case column names; check constraint code 4025. The driver lifts the R3 refusal and detects the flavor; `kiseri_mysql::connect(url)` returns `AnyMysqlDialect` (P1). Each difference gets its K-row.
+    - **Validation.** Snapshot tests for both flavors; MySQL snapshots unchanged. `security-review`.
+    - _Commit: `feat(mysql): add the MariaDB dialect and flavor detection`._
+17. **Conformance and CI on MariaDB.**
+    - **Lands.** The MariaDB `Profile` and harness, `just test-mariadb`, and MariaDB 10.11, 11.4, and 11.8 in the CI matrix (M8).
+    - **Validation.** The suite passes on all five servers, none skipped.
+    - _Commit: `test(conformance): run the suite on MariaDB`._
+18. **The CLI on MariaDB.**
+    - **Lands.** `mariadb://` URLs; on `mysql://`, detection picks the flavor (P1).
+    - **Validation.** A live run of the Phase 9 commands against MariaDB. `security-review`.
+    - _Commit: `feat(cli): connect to MariaDB`._
+19. **TLS in the CLI for Postgres** (RI-9, P3).
+    - **Lands.** The CLI builds the Postgres driver with `PostgresDriverBuilder::tls` from the URL's `sslmode`, on `tokio-postgres-rustls`.
+    - **Validation.** A live run against a Postgres container with a self-signed certificate under `require` and `verify-full`. `cargo deny check`. `security-review`.
+    - _Commit: `feat(cli): connect to Postgres over TLS`._
+20. **Docs, validation, and release of v0.4.0.** The MariaDB page shipped in both languages, the CLI pages (URLs, TLS), the drivers index, roadmap, limitations, and release notes. Agent docs: K-rows, roadmap-00002 DR-4 landed, roadmap-00003 RI-9 landed, a handover. Then the matrix's v0.4.0 rows and `ship` on the owner's word. _Commit: `docs: document MariaDB and Postgres TLS in the CLI`, then the release commit._
+
+### v0.5.0: the rest of the MySQL builder surface
+
+21. **Multi-table update and delete, `explain`, `modify_end`** (M5, part two).
+    - **Lands.** Multi-table update and delete (`update a, b set ..`, `delete a from a join b ..`); `explain` with format and analyze options on select, insert, update, and delete builders; `modify_end` on the query builders. Each one has its K-row.
+    - **Validation.** Snapshot tests on all four compilers. `explain` runs on SQLite, Postgres, MySQL, and MariaDB in the suite.
+    - _Commit: `feat(core): add multi-table writes, explain, and modify_end`._
+22. **Docs, ledger close, validation, and release of v0.5.0.** The query builder pages and release notes in both languages; K-rows, `index.md`, and a handover; the plan moves to `archive/`. Then the full matrix and `ship` on the owner's word. _Commit: `docs: close the MySQL and MariaDB plan`, then the release commit._
 
 ## Test matrix
+
+Each release phase runs the rows its release touches; Phase 22 runs them all.
 
 | What | How | Green |
 | --- | --- | --- |
 | Gates | `just verify` (fmt, check, clippy `-D warnings`, nextest) | 0 warnings, all green |
 | Features | `cargo hack check --workspace --each-feature` | Every feature set builds |
 | MSRV | `cargo +1.90.0 check --workspace --all-features` | Builds |
-| SQL snapshots | Snapshot tests per dialect (SQLite, Postgres, MySQL, MariaDB) | SQLite and Postgres byte-identical to `main`; MySQL expectations ported from Kysely |
+| SQL snapshots | Snapshot tests per dialect (SQLite, Postgres, MySQL; MariaDB from v0.4.0) | SQLite and Postgres byte-identical to `main` before Phase 3; MySQL expectations ported from Kysely |
 | SQLite family | `just test-sqlite`, `just test-turso`, `just test-libsql` | Every case passes |
 | Postgres | `just test-pg` | Every case passes |
-| MySQL family | `just test-mysql`, `just test-mariadb`; CI on MySQL 8.4 and 9.7 and MariaDB 10.11, 11.4, and 11.8 | Every case passes, none skipped |
-| CLI | Live runs on MySQL, MariaDB, and Postgres over TLS against scratch databases under `/tmp` and in containers | Migrations, seeds, `sql`, and `database:*` behave; secrets are masked |
+| MySQL | `just test-mysql`; CI on MySQL 8.4 and 9.7 | Every case passes, none skipped |
+| MariaDB (v0.4.0 on) | `just test-mariadb`; CI on MariaDB 10.11, 11.4, and 11.8 | Every case passes, none skipped |
+| CLI | Live runs on MySQL (v0.3.0), MariaDB and Postgres over TLS (v0.4.0) against scratch databases | Migrations, seeds, `sql`, and `database:*` behave; secrets are masked |
 | Supply chain | `cargo deny check`, `cargo audit` | Clean, or each ignore approved by the owner |
 | Publish | `cargo publish --workspace --dry-run --locked` | Eight crates package |
-| Semver | `cargo semver-checks` against v0.2.0 | Report read; the breaking changes are listed in the release notes |
+| Semver | `cargo semver-checks` against the last release | Report read; the breaking changes are in the release notes; v0.3.1 has none |
 | Docsite | `just docsite-build`, `check-locales.mjs`, `rumdl check .` | Green |
 | Security | `security-review` over quoting, binding, connection strings, and TLS | No critical or high finding open |
 | E2E | n/a: Kiseri is a library and CLI with no UI; the CLI runs above cover it | — |
@@ -237,5 +314,5 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
 - **MySQL 8.0 and MariaDB before 10.11.** Both are end of life (M8).
 - **The SQLx-style `success` column.** It changes the migration table on every database (M10).
 - **Index hints and `straight_join`.** Kysely has neither.
-- **Other databases** (DuckDB, MSSQL, ClickHouse, Neon). Each keeps its own target in roadmap-00002.
+- **Other databases** (DuckDB, MSSQL, ClickHouse, Neon). They keep their order in roadmap-00002, moved back by R4.
 - **RI-7 (Windows) and RI-8 (views, schemas, types).** Both stay parked.

@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-20T10:46:00+07:00
+updated: 2026-12-20T12:15:00+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -20,7 +20,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00018-mysql-and-mariadb.md` | awaiting-approval (2026-12-20; picks M1 to M16 and P1 to P4 decided): v0.3.0's MySQL and MariaDB: one `kiseri-mysql` crate with `MysqlDialect` and `MariadbDialect` on `mysql_async` (tokio only, optional rustls `tls`), Kysely's full MySQL builder surface, the migrator built from nodes, a polling `GET_LOCK` lock, conformance on MySQL 8.4 and 9.7 and MariaDB 10.11, 11.4, 11.8, the CLI by default; plus RI-9, RI-11, RI-12, RI-13. |
+| `plans/plan-00018-mysql-and-mariadb.md` | awaiting-approval (2026-12-20; picks M1 to M16, P1 to P4, R1 to R5 decided): the MySQL family over four releases: v0.3.0 `kiseri-mysql` with `MysqlDialect` on `mysql_async` (tokio only, optional rustls `tls`), the write-path builders, the migrator built from nodes, a polling `GET_LOCK` lock, the CLI, RI-12 and RI-13; v0.3.1 RI-11; v0.4.0 `MariadbDialect`, flavor detection, RI-9; v0.5.0 multi-table writes, `explain`, `modify_end`. Other databases move back one target each. |
 | `research/mysql.md` | The Rust MySQL crates for a Kiseri driver (2026-12-20): `mysql_async`, `mysql`, `sqlx-mysql`, `zero-mysql` compared; cancel safety, TLS, MSRV, `GET_LOCK`, MySQL versus MariaDB probed on five servers. |
 | `research/kysely-mysql.md` | Kysely's MySQL dialect at `5c32a230` against Kiseri's compiler, adapter, introspector, builders, migrator, and conformance suite; MariaDB departures; decisions it raises. |
 | `archive/plan-00017-turso-and-libsql-drivers.md` | done (2026-12-18; v0.2.0; picks T1 to T15 and P1 to P5 recorded as D75): v0.2.0's Turso and libSQL drivers: an embedded Turso driver on `turso =0.9.0-pre.10` (worker thread, interrupt cancel, encryption, MVCC, opt-in sync), a remote libSQL driver on `libsql =0.10.0` `remote` (own pool, a migration lock row), new `Profile` fields for their differences, CLI features, MSRV 1.90, docs in both languages. |
