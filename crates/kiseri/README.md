@@ -1,53 +1,53 @@
 # Kiseri
 
-A runtime-agnostic, database-agnostic SQL query builder for Rust. You build queries with method chains, Kiseri turns them into a tree, and a dialect compiles that tree to SQL with bound parameters.
+Build SQL queries in Rust with method chains, and get SQL with bound parameters back. This is the core crate: the query builders, transactions, schema builders, and migrations. It names no database, so you add it together with the driver crate for yours.
 
 > **Status:** v0.2.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, Turso, and libSQL databases, but it has not been proven in production yet.
 
 ## Install
-
-This crate knows no database. Add it with the driver crate of yours:
 
 ```sh
 cargo add kiseri kiseri-sqlite     # SQLite
 cargo add kiseri kiseri-postgres   # PostgreSQL
 ```
 
-| Database | Crate |
-| --- | --- |
-| SQLite | [`kiseri-sqlite`](https://crates.io/crates/kiseri-sqlite) |
-| PostgreSQL | [`kiseri-postgres`](https://crates.io/crates/kiseri-postgres) |
+[`kiseri-turso`](https://crates.io/crates/kiseri-turso) (embedded Turso) and [`kiseri-libsql`](https://crates.io/crates/kiseri-libsql) (remote libSQL) work the same way. Each driver crate's README has its own first query.
 
-Each driver crate's README has a first query.
+## Quick usage
 
-## What it holds
+```rust
+use kiseri::Kiseri;
+use kiseri_sqlite::{SqliteDialect, SqliteDriver};
 
-- The query builders (`select_from`, `insert_into`, `replace_into`, `update_table`, `delete_from`, `merge_into`, and `with` for common table expressions), the expression builder, and the `sql` helpers for raw SQL.
-- The execute methods (`execute`, `execute_take_first`, `execute_as`, `execute_result`, `stream`, `stream_as`), `Row` and `FromRow`, transactions with savepoints, and query cancellation. A raw `sql` expression runs as a statement of its own through `Expression::execute`.
-- The `Dialect` traits and the default query compiler. Each database's dialect, compiler, adapter, and introspector live in its driver crate: `Kiseri::new(SqliteDialect::new(driver))` runs queries, while `SqliteDialect::compile_only()` and `PostgresDialect::compile_only()` only compile them.
-- The traits a database driver implements (`Driver`, `DatabaseConnection`).
-- The schema builders (`create_table`, `alter_table`, `drop_table`, `create_index`, `drop_index`) and schema introspection (`db.introspection().get_tables()`).
-- The `Migrator`, which runs SQL and Rust migrations in batches, with checksums, a transaction per migration, and a lock on Postgres.
-- Plugins (`WithSchema`, `CamelCase`, `ParseJsonResults`, `DeduplicateJoins`) that rewrite a query before it compiles and its rows after it runs.
+let db = Kiseri::new(SqliteDialect::new(SqliteDriver::open("hogwarts.db")?));
+let gryffindor = db
+    .select_from("wizard")
+    .select(["first_name", "last_name"])
+    .and_where("house_id", "=", 1)
+    .execute()
+    .await?;
+```
+
+## What you can rely on
+
+- Queries read like SQL, and every value is bound as a parameter. See the [query builder](https://riipandi.github.io/kiseri/guide/query-builder).
+- Rows come back as values or as your own structs, and large results can be streamed. See [running queries](https://riipandi.github.io/kiseri/guide/running-queries).
+- Transactions and savepoints work on every driver, and dropping a query cancels it. See [transactions](https://riipandi.github.io/kiseri/guide/transactions).
+- Tables and migrations, in SQL or Rust, are built in. See [schema builders](https://riipandi.github.io/kiseri/guide/schema) and [migrations](https://riipandi.github.io/kiseri/guide/migrations).
 
 ## Features
 
 None is on by default.
 
-| Feature | Adds | Crate |
-| --- | --- | --- |
-| `json` | `Value::Json` | `serde_json` |
-| `uuid` | `Value::Uuid` | `uuid` |
-| `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, `Value::Timestamp` | `jiff` |
-| `macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`; the derive's `#[kiseri(json)]` field attribute also needs `json` | `kiseri-macros` |
-| `tracing` | One event per executed query on the `kiseri::query` target (SQL, duration, rows, outcome); parameters only after `Kiseri::log_parameters(true)` | `tracing` |
+- `json`, `uuid`, `jiff`: store JSON, UUID, and date and time values.
+- `macros`: derive macros for rows and tables, and migrations embedded in your binary.
+- `tracing`: one log event for every query that runs.
 
-`json`, `uuid`, and `jiff` each come with `From` and `FromValue` conversions for their `Value` variants.
+## Learn more
 
-## Documentation
-
-- [Guide](https://riipandi.github.io/kiseri/guide/introduction): the query builder, transactions, migrations, and the CLI.
-- [API reference](https://docs.rs/kiseri), built with every feature.
+- The [Kiseri docs](https://riipandi.github.io/kiseri/) start with the [introduction](https://riipandi.github.io/kiseri/guide/introduction).
+- [API reference](https://docs.rs/kiseri) on docs.rs.
+- [Examples](https://riipandi.github.io/kiseri/guide/examples): sixteen small programs you can run from a checkout.
 - [Limitations](https://riipandi.github.io/kiseri/guide/limitations): what Kiseri does not do yet.
 
 ## License

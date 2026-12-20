@@ -57,3 +57,5 @@ Yes. v0.2.0 is the latest release, and it is on crates.io ([installation](/guide
 ## Can I use Kiseri in a commercial or closed-source project?
 
 Yes. Kiseri is licensed `MIT OR Apache-2.0`, so you pick either license, and either one allows commercial and closed-source use when you follow its terms: keep the copyright and license notice when you distribute the code. Every crate on crates.io carries both license files. A contribution you send is licensed the same way, under both licenses and with no added terms, as the [README](https://github.com/riipandi/kiseri#license) says.
+
+Contributions are welcome and encouraged. I dual-license Kiseri under MIT and Apache 2.0 for maximum flexibility and compatibility with the various licenses of the database drivers it binds to.
