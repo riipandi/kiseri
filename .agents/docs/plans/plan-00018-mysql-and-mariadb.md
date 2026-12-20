@@ -148,7 +148,11 @@ Research: `research/mysql.md` (crate comparison; probes against MySQL 8.4.13 and
 | C2 | `sslmode=verify-ca` | Supported: the chain is checked, the host name is not. |
 | C3 | MySQL and MariaDB | The same `sslrootcert` parameter on `mysql://` and `mariadb://` URLs. |
 | C4 | Release | v0.5.0, as Phase 22. |
-| C5 | PEM parsing | A direct dependency on `rustls-pki-types` with its `pem` feature (already in the lockfile), approved. |
+| C5 | PEM parsing | A direct dependency on `rustls-pki-types` (already in the lockfile) with `features = ["std"]`: version 1.16.0 has no `pem` feature, and its PEM reader is part of `std`. Approved. |
+| C6 | `verify-ca` on MySQL and MariaDB | Postgres only, shipped as is (2026-12-21, phase 22 review). `mysql_async` 0.37.1 ignores `verify_identity=false` on `rustls` 0.23, so `sslrootcert` there gives full verification. Documented and logged in issue-00010. |
+| C7 | New public items in `kiseri-mysql` | `MysqlDriverBuilder::root_certificate` and `kiseri_mysql::connect_with` stay public (K157). |
+| C8 | `sslrootcert` with a Postgres mode that does not check the certificate | Refused for `disable`, `prefer`, and `require`. |
+| C9 | The `rustls-pki-types` features | `std` only, as C5 says. |
 
 ## Release picks (2026-12-20)
 
