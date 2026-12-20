@@ -29,6 +29,7 @@ use tokio::time::timeout;
 use crate::bind::bind;
 use crate::builder::MysqlDriverBuilder;
 use crate::decode::decode_row;
+use crate::dialect::Flavor;
 use crate::error::{is_deadlock, map_error};
 use crate::pool::{Client, Manager, Pool};
 
@@ -73,8 +74,12 @@ const CLEANUP_DEADLINE: Duration = Duration::from_millis(500);
 /// An error the server reports for an interrupted query (1317, whoever asked for it) is
 /// [`Error::Cancelled`].
 ///
-/// A [`MariaDB`](https://mariadb.org) server is refused when a connection opens: this release
-/// supports MySQL only, and MariaDB arrives in v0.4.0.
+/// The driver connects to MySQL and to [`MariaDB`](https://mariadb.org) alike: the two speak one
+/// protocol, and a `mariadb://` URL is read as `mysql://`. Which one the server is decides the
+/// dialect to pass it to: [`MysqlDialect`](crate::MysqlDialect) or
+/// [`MariadbDialect`](crate::MariadbDialect), or [`connect`](crate::connect) to have the flavor
+/// read from the server. A dialect that does not match the server makes the driver log a `tracing`
+/// warning, once, and nothing else.
 ///
 /// A row stream reads the result as the server sends it, so a consumer that stalls longer than the
 /// server's `net_write_timeout` (60 seconds by default) between two chunks loses the connection.
@@ -119,12 +124,30 @@ impl MysqlDriver {
     ///
     /// # Errors
     ///
-    /// [`Error::Driver`] when the URL does not parse, the scheme is `mariadb://`, or no tokio
-    /// runtime is running.
+    /// [`Error::Driver`] when the URL does not parse or no tokio runtime is running.
     ///
     /// Since v0.3.0.
     pub fn connect(url: &str) -> Result<Self> {
         Self::builder(url).build()
+    }
+
+    /// Tells the pool which flavor the dialect built on this driver was picked for, so a server of
+    /// the other flavor is logged.
+    pub(crate) fn expect_flavor(&self, flavor: Flavor) {
+        self.backends.pool.manager().expect_flavor(flavor);
+    }
+
+    /// The flavor of the server, read from the first connection (one is opened when none has been).
+    pub(crate) async fn detect_flavor(&self) -> Result<Flavor> {
+        let pool = &self.backends.pool;
+        if let Some(flavor) = pool.manager().server_flavor() {
+            return Ok(flavor);
+        }
+        // The connection goes straight back to the pool, unused.
+        drop(Manager::checkout(pool).await?);
+        pool.manager()
+            .server_flavor()
+            .ok_or_else(|| failure("the server did not report its version"))
     }
 
     pub(crate) fn with_pool(pool: Pool) -> Self {

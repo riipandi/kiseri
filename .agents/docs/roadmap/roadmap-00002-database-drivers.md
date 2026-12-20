@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-20T16:56:00+07:00
+updated: 2026-12-21T01:39:14+07:00
 references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
@@ -18,7 +18,7 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, arch
 | DR-1 | Neon | parked (target v0.9.0; unlock: research done) | this file | 2026-12-20 |
 | DR-2 | DuckDB | parked (target v0.6.0; unlock: research done) | this file | 2026-12-20 |
 | DR-3 | ClickHouse | parked (target v0.8.0; unlock: research done) | this file | 2026-12-20 |
-| DR-4 | MariaDB | taken (plan-00018; target v0.4.0) | this file | 2026-12-20 |
+| DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
 | DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
 | DR-6 | MSSQL | parked (target v0.7.0; unlock: research done) | this file | 2026-12-20 |
 
@@ -97,9 +97,9 @@ A column-oriented analytical server; the owner's reference is <https://clickhous
 
 ### DR-4: MariaDB
 
-- status: taken (plan-00018; target v0.4.0) · updated 2026-12-20
+- status: landed (plan-00018 phases 16 to 20, `7625e34` to the docs commit; ships in v0.4.0) · updated 2026-12-21
 
-The owner's reference is <https://mariadb.com/docs/connectors/other/mariadb-rust-connector-guide>. Researched on 2026-12-20: the guide names `mysql_async`, the base of the MySQL driver, and 15 differences from MySQL reach the compiler or introspector (`research/mysql.md`, `research/kysely-mysql.md`, section 7). It ships as `MariadbDialect` in the `kiseri-mysql` crate, with flavor detection, in v0.4.0 (`architecture.md`, D76, M1, M12, R2); v0.3.0's driver refuses a MariaDB server (R3).
+The owner's reference is <https://mariadb.com/docs/connectors/other/mariadb-rust-connector-guide>. Researched on 2026-12-20: the guide names `mysql_async`, the base of the MySQL driver, and 15 differences from MySQL reach the compiler or introspector (`research/mysql.md`, `research/kysely-mysql.md`, section 7). It ships as `MariadbDialect` in the `kiseri-mysql` crate, with flavor detection, in v0.4.0 (`architecture.md`, D76, M1, M12, R2); v0.3.0's driver refused a MariaDB server (R3). Landed as `MariadbDialect`, `AnyMysqlDialect`, and `kiseri_mysql::connect(url).await` (K144 to K150), the suite on MariaDB 10.11, 11.4, and 11.8 in CI, and `mariadb://` in the CLI (K151).
 
 ### DR-5: MySQL
 

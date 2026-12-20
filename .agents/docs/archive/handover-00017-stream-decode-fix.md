@@ -1,5 +1,5 @@
 ---
-status: partial
+status: done
 created: 2026-12-20T18:17:25+07:00
 plan: plan-00018-mysql-and-mariadb
 ---
@@ -34,3 +34,7 @@ This commit records the ledger: plan-00018 phase 15 `done` (the plan stays `in-p
 - **`just test-mysql` stops with "set MYSQL_URL"** when the variable is not exported. `just` reads `.env` only when it exists, and an agent must not read or source it: export the compose URLs on the command line, with `MARIADB_URL` for the refusal test.
 - **A MySQL migration is not atomic.** A failed one leaves its earlier statements and no migration row; the docsite (`migrations/index.md`, "Databases that cannot roll back DDL") has the recovery steps.
 - **A stream's connection is released only when it ends.** After a decode error the stream drains the rest of the result, so a slow result means the drain takes as long as the query; a dropped stream still cancels the query.
+
+## Where the open threads went
+
+The releases this handover waited for shipped (v0.3.0 and v0.3.1). Phase 16 onward is in handover-00018; the runner test flake stays in issue-00008.

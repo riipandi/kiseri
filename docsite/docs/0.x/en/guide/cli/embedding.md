@@ -44,7 +44,7 @@ async fn main() -> ExitCode {
             AppCommand::Migration(command) => execute(&Command::Migration(command), &context).await,
             AppCommand::Seed(command) => execute(&Command::Seed(command), &context).await,
             AppCommand::Roster => {
-                let db = context.connect()?;
+                let db = context.connect().await?;
                 let wizards = db.select_from("wizard").select_all().execute().await?;
                 println!("{} wizards", wizards.len());
                 Ok(())
@@ -62,7 +62,7 @@ async fn main() -> ExitCode {
 }
 ```
 
-`GlobalArgs` adds `-c`, `-D` (`--dir`), `--env-file`, and `--database-url`. `Context::resolve` finds the config, the `.env`, and the URL exactly as `kiseri` does, and `context.connect()` opens the database for your own commands. `execute` runs a command with the same output and [confirmation](/guide/cli/database#the-confirmation-on-destructive-commands) as `kiseri`. `Command` also has `Database`, `Sql`, `Init`, and `Completions` variants if you want those too.
+`GlobalArgs` adds `-c`, `-D` (`--dir`), `--env-file`, and `--database-url`. `Context::resolve` finds the config, the `.env`, and the URL exactly as `kiseri` does, and `context.connect().await` opens the database for your own commands, and on a `mysql://` or `mariadb://` URL it reads from the server whether it is MySQL or MariaDB. `execute` runs a command with the same output and [confirmation](/guide/cli/database#the-confirmation-on-destructive-commands) as `kiseri`. `Command` also has `Database`, `Sql`, `Init`, and `Completions` variants if you want those too.
 
 `execute` reads the `.sql` files of the migrations and seeds folders, and it fails on an `.rs` file. A project with Rust migrations or [Rust seeds](/guide/cli/seeds#rust-seeds) uses [`kiseri_cli::run`](/guide/cli/migrations#rust-migrations) instead, which embeds them.
 
@@ -72,8 +72,8 @@ async fn main() -> ExitCode {
 
 | Feature | Adds |
 | --- | --- |
-| `mysql` | The MySQL driver, with TLS, and the `mysql://` URLs |
-| `postgres` | The Postgres driver, and the `postgres://` and `postgresql://` URLs |
+| `mysql` | The MySQL and MariaDB driver, with TLS, and the `mysql://` and `mariadb://` URLs |
+| `postgres` | The Postgres driver, with TLS, and the `postgres://` and `postgresql://` URLs |
 | `sqlite` | The SQLite driver, and the `sqlite:` URLs |
 | `turso` | The Turso driver, and the `turso:` URLs |
 | `libsql` | The libSQL driver, and the `http://` URLs of a libSQL server |

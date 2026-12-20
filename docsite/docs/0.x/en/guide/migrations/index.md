@@ -32,13 +32,13 @@ The name without its extension (`00000001_create_house_table`) is what the datab
 
 ## Transactions
 
-Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite and Postgres, which both roll DDL back. MySQL does not: see [Databases that cannot roll back DDL](#databases-that-cannot-roll-back-ddl).
+Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite and Postgres, which both roll DDL back. MySQL and MariaDB do not: see [Databases that cannot roll back DDL](#databases-that-cannot-roll-back-ddl).
 
 A statement that Postgres refuses inside a transaction has its own marker: see [Statements that cannot run in a transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction). A Rust migration does the same with `pub const TRANSACTION: bool = false;`.
 
 ## Databases that cannot roll back DDL {#databases-that-cannot-roll-back-ddl}
 
-MySQL commits each DDL statement (`create table`, `alter table`, `drop table`, and the rest) at once, and no transaction can undo it. So the migrator runs a migration on MySQL with no transaction at all, and writes its row after the migration's statements have run. Three things follow:
+MySQL and MariaDB commit each DDL statement (`create table`, `alter table`, `drop table`, and the rest) at once, and no transaction can undo it. So the migrator runs a migration on either with no transaction at all, and writes its row after the migration's statements have run. Three things follow:
 
 - A migration with several statements is not atomic. If one fails, the statements before it stay applied, and no row is written.
 - The next run starts the migration again from its first statement, and fails at the first one that already ran, with an error such as `Table 'owl' already exists`.

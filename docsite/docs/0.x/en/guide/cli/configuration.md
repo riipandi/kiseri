@@ -86,8 +86,9 @@ The scheme picks the driver:
 
 | URL | Database |
 | --- | --- |
-| `mysql://user:password@host:3306/dbname` | MySQL. Add `?require_ssl=true` to encrypt the link: see [MySQL over TLS](#mysql-over-tls). `mariadb://` URLs are refused until Kiseri v0.4.0 |
-| `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres |
+| `mysql://user:password@host:3306/dbname` | MySQL or MariaDB, whichever the server is: see [MySQL and MariaDB](#mysql-and-mariadb). Add `?require_ssl=true` to encrypt the link: see [MySQL over TLS](#mysql-over-tls) |
+| `mariadb://user:password@host:3306/dbname` | The same as `mysql://`. The scheme changes nothing but the name you write |
+| `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres. Add `?sslmode=require` to encrypt the link: see [Postgres over TLS](#postgres-over-tls) |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | A SQLite file. A relative path is relative to the config directory |
 | `sqlite:///var/lib/hogwarts.db` | A SQLite file at an absolute path |
 | `sqlite::memory:` | An in-memory SQLite database |
@@ -98,18 +99,20 @@ The scheme picks the driver:
 Any other scheme is an error that lists the supported ones:
 
 ```text
-error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
 ```
 
-An error shows a URL with its password replaced by `***`. A `mariadb://` URL is refused at once, with a message that names v0.4.0 and leaves the URL out:
+An error shows a URL with its password replaced by `***`.
 
-```text
-error: `mariadb://` URLs are not supported yet: MariaDB support arrives in Kiseri v0.4.0, and the MySQL driver refuses a MariaDB server; use `mysql://` for a MySQL server
-```
+### MySQL and MariaDB {#mysql-and-mariadb}
+
+The scheme `mysql://` or `mariadb://` tells the driver how to read the URL, and nothing else. Every command asks the server what it is when it connects (`select version()`), and runs the dialect that matches: a `mysql://` URL to a MariaDB server runs MariaDB, and a `mariadb://` URL to a MySQL server runs MySQL. `schema:generate` depends on it, because the two catalogs differ. A wrong host or password fails at that first connection, before the command does any work, with the server's message and not the URL.
+
+`database:create`, `database:drop`, and `database:reset` run `create database` and `drop database` on a maintenance connection, and work the same on both servers.
 
 ### MySQL over TLS {#mysql-over-tls}
 
-The `kiseri` command is built with the `tls` feature of `kiseri-mysql`, so a `mysql://` URL can ask for TLS, and the URL parameters decide how strict the check is:
+The `kiseri` command is built with the `tls` feature of `kiseri-mysql`, so a `mysql://` or `mariadb://` URL can ask for TLS, and the URL parameters decide how strict the check is:
 
 | URL parameter | What happens |
 | --- | --- |
@@ -118,6 +121,22 @@ The `kiseri` command is built with the `tls` feature of `kiseri-mysql`, so a `my
 | `require_ssl=true&verify_ca=false` | The link is encrypted, but any certificate is accepted, so nothing proves who answered |
 
 A server with a certificate of its own, such as the one a fresh MySQL makes for itself, or one from a private authority, fails the first form with `invalid peer certificate: UnknownIssuer`. A URL cannot name a private root certificate, so for such a server the choice is `verify_ca=false` on a network you control. A build of `kiseri-cli` without the `mysql` feature fails on a `mysql://` URL and names the feature.
+
+### Postgres over TLS {#postgres-over-tls}
+
+The `kiseri` command is built with TLS for Postgres, through `rustls` on `ring` with the certificates of `webpki-roots`, so no OpenSSL is needed. The `sslmode` of the URL decides:
+
+| `sslmode` | What happens |
+| --- | --- |
+| `disable` | Plain text, no TLS |
+| `prefer`, or no `sslmode` | TLS when the server offers it, plain text when it does not. The certificate is not checked |
+| `require` | TLS, or an error when the server does not offer it. The certificate is not checked |
+| `verify-full` | TLS, with the certificate chain checked against the bundled `webpki-roots` certificates and the host name checked against the certificate |
+| `allow`, `verify-ca`, or any other value | Refused, with a message that lists the four modes above and leaves the URL out |
+
+These are the meanings libpq gives the modes. `prefer` and `require` encrypt the link and do not prove who answered, so a machine in the middle can still read and change the traffic. Use `verify-full` against a server with a certificate from a public authority.
+
+`verify-full` has the same limit as `require_ssl=true` for MySQL: a server with a certificate of its own, or one from a private authority, fails with a certificate error, and a URL cannot name a private root certificate. For such a server on a network you control, `sslmode=require` encrypts the link without the check.
 
 ### The libSQL auth token
 

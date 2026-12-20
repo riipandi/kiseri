@@ -5,7 +5,7 @@ description: Install the Kiseri command, see which crates make up the library, a
 
 # Installation
 
-Kiseri v0.3.1 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, Turso, and libSQL compilers, and drivers that run queries on all five. [Below](#add-the-library) is how to add it to a project.
+Kiseri v0.3.1 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL compilers, and drivers that run queries on all of them. [Below](#add-the-library) is how to add it to a project.
 
 ## The CLI
 
@@ -46,11 +46,11 @@ The library is split by job. Every crate is on crates.io.
 | `kiseri-postgres` | The PostgreSQL dialect and its driver, on `tokio-postgres`, with the async runtime of your choice |
 | `kiseri-turso` | The Turso dialect and its driver, on the embedded `turso` engine. |
 | `kiseri-libsql` | The libSQL dialect and its driver, on `libsql` over HTTP, for a remote `libsql-server` or Turso Cloud. Needs tokio |
-| `kiseri-mysql` | The MySQL dialect and its driver, on `mysql_async`, for MySQL 8.4 and newer. Needs tokio |
+| `kiseri-mysql` | The MySQL and MariaDB dialects and their driver, on `mysql_async`, for MySQL 8.4 and MariaDB 10.11 and newer. Needs tokio |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, and `seeds!`, re-exported by `kiseri` with the `macros` feature |
 | `kiseri-cli` | The `kiseri` command: migrations, seeds, database commands, and one-off queries. Also a library, so your own CLI can take its commands. See [the `kiseri` command](/guide/cli) |
 
-Their pages say what each driver needs: [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql), and [MySQL](/guide/drivers/official/mysql).
+Their pages say what each driver needs: [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql), [MySQL](/guide/drivers/official/mysql), and [MariaDB](/guide/drivers/official/mariadb).
 
 ## Add the library
 
@@ -92,7 +92,7 @@ kiseri-libsql = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-For MySQL, add `kiseri-mysql` and tokio, because `mysql_async` panics on any other executor.:
+For MySQL or MariaDB, add `kiseri-mysql` and tokio, because `mysql_async` panics on any other executor.:
 
 ```toml title="Cargo.toml"
 [dependencies]
@@ -106,7 +106,7 @@ Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raise
 The pages describe the `main` branch, which can be ahead of the release you use. To try what is on `main`, clone the repository next to your project (`git clone https://github.com/riipandi/kiseri`, Git 2.29 or later) and depend on it by path, for example `kiseri = { path = "../kiseri/crates/kiseri" }`. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories.
 
 :::tip Database versions
-Postgres needs a server 17 or newer, MySQL a server 8.4 or newer, and the SQLite driver bundles SQLite 3.55.0. See [Supported database versions](/guide/limitations#supported-database-versions) for each database.
+Postgres needs a server 17 or newer, MySQL a server 8.4 or newer, MariaDB a server 10.11 or newer, and the SQLite driver bundles SQLite 3.55.0. See [Supported database versions](/guide/limitations#supported-database-versions) for each database.
 :::
 
 ### Features
@@ -124,7 +124,7 @@ Postgres needs a server 17 or newer, MySQL a server 8.4 or newer, and the SQLite
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` and `PostgresDriver::connect(url)`, which runs on tokio |
 | `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, on `async-io` and `async-net`. It can be on beside `runtime-tokio`; the builder picks one. Turn off the default features to run with no tokio runtime: see [Postgres driver](/guide/drivers/official/postgres) |
 | `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, for a connector from `postgres-native-tls` or `tokio-postgres-rustls`: see [Postgres driver](/guide/drivers/official/postgres#tls) |
-| `kiseri-mysql` | `tls` | Encrypted connections, TLS 1.2 and 1.3 on `rustls` and `ring`, asked for with `require_ssl=true` in the URL: see [MySQL driver](/guide/drivers/official/mysql#tls) |
+| `kiseri-mysql` | `tls` | Encrypted connections, TLS 1.2 and 1.3 on `rustls` and `ring`, asked for with `require_ssl=true` in the URL, for MySQL and MariaDB: see [MySQL driver](/guide/drivers/official/mysql#tls) |
 | `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, `kiseri-turso`, `kiseri-libsql` | `json`, `uuid`, `jiff` | Turn on the feature of the same name in `kiseri`, and make the driver bind and decode those values. Postgres maps them to its native types, MySQL binds JSON and UUIDs as text and decodes `json` and the date and time columns, and the others store them as text or blobs |
 | `kiseri-turso` | `sync` | `TursoSync` and `TursoDriverBuilder::sync`, which keep a local file in step with a remote Turso database. Adds `tokio`, `hyper`, and `rustls`: see [Turso driver](/guide/drivers/official/turso#sync-with-turso-cloud) |
 

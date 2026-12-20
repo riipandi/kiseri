@@ -116,6 +116,15 @@ pub struct Profile {
     /// `DatabaseError::table` names the table of a not-null violation. MySQL's error carries the
     /// column only.
     pub not_null_names_table: bool,
+    /// `DatabaseError::table` names the table of a unique violation. MariaDB's message names the
+    /// index only (`for key 'name'`), so there is no table to read.
+    pub unique_names_table: bool,
+    /// An index takes an expression (`create index .. ((lower(name)))`). MariaDB has no functional
+    /// index, and the case asserts that the server rejects it.
+    pub functional_indexes: bool,
+    /// A JSON value comes back as text even where the other value types come back native: MariaDB's
+    /// `json` is an alias of `longtext`, so the column type says nothing about JSON.
+    pub json_as_text: bool,
 }
 
 /// A database made for one case: a `Kiseri` over the seed, and the driver's [`Profile`].

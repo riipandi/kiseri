@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::CliError;
 
-const SCHEMES: &str = "mysql://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
+const SCHEMES: &str = "mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
 turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://";
 
 /// The query parameter that carries a libSQL auth token, as libSQL clients write it.
@@ -90,12 +90,12 @@ impl Target {
             };
         }
         match url.split_once(':').map(|(scheme, _)| scheme) {
-            Some(scheme) if scheme.eq_ignore_ascii_case("mysql") && url.contains("://") => {
+            Some(scheme)
+                if (scheme.eq_ignore_ascii_case("mysql") || scheme.eq_ignore_ascii_case("mariadb"))
+                    && url.contains("://") =>
+            {
                 Ok(Self::Mysql(url.to_owned()))
             }
-            Some(scheme) if scheme.eq_ignore_ascii_case("mariadb") && url.contains("://") => Err(CliError::config(
-                "`mariadb://` URLs are not supported yet: MariaDB support arrives in Kiseri v0.4.0, and the MySQL driver refuses a MariaDB server; use `mysql://` for a MySQL server",
-            )),
             Some("http" | "https" | "libsql") if url.contains("://") => libsql_target(url),
             Some("postgres" | "postgresql") if url.contains("://") => Ok(Self::Postgres(url.to_owned())),
             _ if url.contains("://") => Err(CliError::config(format!(
@@ -422,7 +422,7 @@ fn host_of(entry: &str) -> Option<&str> {
 }
 
 /// Decodes `%XX` escapes; a malformed escape stays as written.
-fn percent_decode(text: &str) -> String {
+pub(crate) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
@@ -567,15 +567,28 @@ mod tests {
     }
 
     #[test]
-    fn a_mariadb_url_is_refused_with_the_release_and_never_echoed() {
+    fn the_mariadb_scheme_opens_the_mysql_driver() {
         for url in [
             "mariadb://snape:potions@db.example.com/hogwarts",
             "MariaDB://snape:potions@h/db",
         ] {
-            let shown = message(url);
-            assert!(shown.contains("v0.4.0") && shown.contains("MariaDB"), "{shown}");
-            assert!(!shown.contains("potions") && !shown.contains("snape"), "{shown}");
+            assert_eq!(Target::parse(url, &base()).unwrap(), Target::Mysql(url.to_owned()));
         }
+    }
+
+    #[test]
+    fn a_mariadb_url_masks_its_password_and_names_its_database() {
+        assert_eq!(
+            mask_url("mariadb://snape:potions@db.example.com:3307/hogwarts?x=1"),
+            "mariadb://snape:***@db.example.com:3307/hogwarts?x=1"
+        );
+        let address = MysqlAddress::parse("mariadb://snape:pa@ss@127.0.0.1:3307/hogwarts");
+        assert_eq!(address.database.as_deref(), Some("hogwarts"));
+        assert!(address.is_local());
+        assert_eq!(
+            mysql_maintenance_url("mariadb://snape:potions@localhost/hogwarts?x=1"),
+            "mariadb://snape:potions@localhost?x=1"
+        );
     }
 
     #[test]

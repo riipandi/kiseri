@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-20T10:46:00+07:00
-updated: 2026-12-20T18:17:25+07:00
+updated: 2026-12-21T01:39:14+07:00
 releases:
     - version: v0.3.0
       scope: MySQL, the write-path builders, RI-12, RI-13
@@ -79,24 +79,24 @@ phases:
       note: "2026-12-20: the stream docs (rustdoc of stream, the transaction doc, streams.md and dropped.md in both languages) and the Unreleased entry landed with phase 14 in 4f68c2b; this commit records RI-11 as landed in roadmap-00003 and handover-00017. Docs gates green. The v0.3.1 release (release/v0.3.1, the tag, the release workflow) follows under the owner's ship request."
     - id: 16
       title: MariadbDialect and flavor detection
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-20: MariadbDialect, AnyMysqlDialect (non_exhaustive, with cancel_strategy), and kiseri_mysql::connect(url).await, the only new public items. The compiler, adapter, and introspector of v0.3.0 already held the flavor, so the dialects share a crate-private Parts. MariaDB accepts returning on insert and delete and `if exists` on an index, and refuses update returning, lateral, and the JSON path (existing Clause variants). The driver no longer refuses MariaDB and reads a mariadb:// URL as mysql://; the pool reads select version() on each new connection, and a dialect picked for the other flavor logs one tracing warning (tracing, already a workspace dependency, joins the driver feature). Error 4025 is a CheckViolation. K144 to K148, with K123, K133, K136, and K139 amended. `for share` and the `->` operator chain are refused through the new Clause::ForShare and Clause::JsonOperatorChain (owner-approved, K149, K150); `for update of` and `delete .. as` stay server errors on MariaDB (K146). Ran: just verify, the 6 MariaDB 11.4 tests of tests/mariadb.rs, and the MySQL suites; the docsite pages stay as released until phase 20, and releases.md has no id twin."
     - id: 17
       title: Conformance and CI on MariaDB
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-21: tests/conformance_mariadb.rs runs all 115 cases on MariaDB 10.11.x, 11.4.14, and 11.8.10, none skipped (`MariadbDialect`, database per case, shared setup in tests/common). Profile gained three fields: unique_names_table (MariaDB's duplicate message names the index only), functional_indexes (MariaDB has none, so the case asserts the server rejects the index), and json_as_text (its json is longtext). The MariaDB profile sets returning on insert and delete, index_if_exists, and inline_references; endless_number reads rows from the sequence engine, because a sleeping statement ended late after KILL QUERY on MariaDB and two parallel cancellation cases failed most runs. `just test-mariadb`, `just test-mysql` skips the module against_mariadb and needs no MARIADB_URL, and CI has a MariaDB matrix of 10.11, 11.4, and 11.8 (the MySQL job lost its MariaDB service)."
     - id: 18
       title: The CLI on MariaDB
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-21: mariadb:// is a Target::Mysql like mysql:// and the refusal is gone. Every command opens through Context::open, which calls kiseri_mysql::connect for a MySQL-family URL, so a mysql:// URL to MariaDB runs MariadbDialect (schema:generate needs it) and the commands that built the database now fail on a wrong host or password at connect. Context::connect (public) is async since v0.4.0 (owner pick, breaking) and goes through the same path. database:create, drop, and reset are unchanged (raw statements on a maintenance connection). tests/mysql.rs is one macro over both servers (against_mysql, against_mariadb) plus a mysql:// URL to MariaDB; test-pg, test-mysql, test-mariadb, and CI skip by module name. K151. Live run on MariaDB 11.4 with both schemes and on MySQL 8.4: migration:run, status, rollback, seed:run, sql, database:create, reset, and drop; no password in any output. No new public item, flag, key, or dependency."
     - id: 19
       title: TLS in the CLI for Postgres (RI-9)
-      status: pending
-      note: —
+      status: done
+      note: "2026-12-21: the CLI reads a Postgres URL's sslmode (kiseri-cli/src/tls.rs): disable builds no connector; prefer (also the default, as in libpq) and require give PostgresDriverBuilder::tls a tokio-postgres-rustls connector that accepts any certificate; verify-full checks the bundled webpki-roots and is written to tokio-postgres as require (it does not know verify-full); allow, verify-ca, and other values are refused without echoing the URL. rustls 0.23 on ring, provider passed in; versions match what mysql_async locks. New direct dependencies on the postgres feature: tokio-postgres-rustls 0.14, rustls, webpki-roots (x509-cert and RustCrypto crates come with the first). K152. Live run against a throwaway postgres:18 with a self-signed certificate and hostssl only (require ok and encrypted, verify-full certificate error, disable refused by pg_hba, prefer encrypted) and against kiseri-pgsql-1 (require fails with server does not support TLS, prefer plain). Not run: verify-full against a CA-signed server. No flag, key, or public item."
     - id: 20
       title: Docs, validation, and release of v0.4.0
-      status: pending
-      note: —
+      status: partially-done
+      note: "2026-12-21: docs and validation are done: the MariaDB page and the CLI, limitations, roadmap, FAQ, comparison, drivers, and dialect pages in both languages (the MariaDB snippets ran on MariaDB 11.4), the READMEs and PRODUCT.md, DR-4 and RI-9 landed, handover-00018. The v0.4.0 matrix rows are green: just verify, cargo hack, MSRV 1.90, the six database suites, deny, a no-verify publish dry-run (the verify build needs the 0.4.0 bump), and the docsite gates. The merge, the 0.4.0 version bump, the release notes move, and the tag wait for the owner (ship)."
     - id: 21
       title: Multi-table update and delete, explain, modify_end
       status: pending

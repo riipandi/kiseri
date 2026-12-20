@@ -141,6 +141,15 @@ pub enum Clause {
     ///
     /// Since v0.3.0.
     OffsetWithoutLimit,
+    /// `for share`, the shared row lock.
+    ///
+    /// Since v0.4.0.
+    ForShare,
+    /// A JSON operator chain, `->` between steps and `->>` before the last, as in
+    /// `"profile"->'auth'->>'roles'`.
+    ///
+    /// Since v0.4.0.
+    JsonOperatorChain,
 }
 
 impl Clause {
@@ -186,6 +195,8 @@ impl Clause {
             Self::WithBeforeInsert => "`with` before an insert",
             Self::KeyRowLock => "`for no key update` and `for key share`",
             Self::OffsetWithoutLimit => "`offset` without `limit`",
+            Self::ForShare => "`for share`",
+            Self::JsonOperatorChain => "a JSON operator chain (`->` or `->>`)",
         }
     }
 
@@ -704,6 +715,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         if matches!(modifier, SelectModifier::ForNoKeyUpdate | SelectModifier::ForKeyShare) {
             self.hooks.check_clause(Clause::KeyRowLock)?;
+        }
+        if matches!(modifier, SelectModifier::ForShare) {
+            self.hooks.check_clause(Clause::ForShare)?;
         }
         self.append(match modifier {
             SelectModifier::Distinct => "distinct",
@@ -1608,6 +1622,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append("'");
             }
             JsonTraversal::OperatorChain(chain) => {
+                self.hooks.check_clause(Clause::JsonOperatorChain)?;
                 for (i, value) in chain.values.iter().enumerate() {
                     if i + 1 == chain.values.len() {
                         self.operator(&chain.operator)?;

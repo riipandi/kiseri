@@ -32,7 +32,9 @@ just test-pg
 
 `just test-libsql` runs the libSQL suite against the `libsql` service of the same file (namespaces are on, so each case gets its own database).
 
-`just test-mysql` runs the MySQL driver suite and the CLI's MySQL tests against the `mysql` service of the same file (MySQL 8.4 on 127.0.0.1:3306, `MYSQL_PORT` changes it). Set `MYSQL_URL` and `MARIADB_URL` from `.env.example` (the second is for the test that the driver refuses a MariaDB server, so the `mariadb` service on 3307 must run too); its user must be allowed to create and drop databases, because each case gets a database of its own (`compose.yaml`'s `kiseri` user is). To run another server version, start it on a free port and point `MYSQL_URL` there; CI runs 8.4 and 9.7.
+`just test-mysql` runs the MySQL driver suite and the CLI's MySQL tests against the `mysql` service of the same file (MySQL 8.4 on 127.0.0.1:3306, `MYSQL_PORT` changes it). Set `MYSQL_URL` from `.env.example`; its user must be allowed to create and drop databases, because each case gets a database of its own (`compose.yaml`'s `kiseri` user is). To run another server version, start it on a free port and point `MYSQL_URL` there; CI runs 8.4 and 9.7.
+
+`just test-mariadb` runs the MariaDB conformance suite, the dialect tests, and the CLI's MariaDB tests against the `mariadb` service (MariaDB 11.4 on 127.0.0.1:3307, `MARIADB_PORT` changes it). Set `MARIADB_URL` from `.env.example`; the same user rule holds. CI runs 10.11, 11.4, and 11.8.
 
 SQLite and Turso are embedded, so `just test`, `just test-sqlite`, and `just test-turso` need nothing else.
 
@@ -102,7 +104,8 @@ just test-turso                                           # Turso, in memory and
 just test-turso-sync                                      # Turso sync, against a pinned local tursodb server
 just test-libsql                                          # libSQL, needs `just compose-up`
 just test-pg                                              # Postgres, needs DATABASE_URL
-just test-mysql                                           # MySQL, needs MYSQL_URL and MARIADB_URL
+just test-mysql                                           # MySQL, needs MYSQL_URL
+just test-mariadb                                         # MariaDB, needs MARIADB_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
 cargo test -p kiseri-turso --all-features --test conformance --test conformance_file
 cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored

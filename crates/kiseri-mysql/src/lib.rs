@@ -1,5 +1,5 @@
-//! The MySQL dialect for `kiseri` and, behind the default `driver` feature, its driver on
-//! `mysql_async` with a pool on `deadpool`, on tokio.
+//! The MySQL and MariaDB dialects for `kiseri` and, behind the default `driver` feature, their
+//! driver on `mysql_async` with a pool on `deadpool`, on tokio.
 //!
 //! [`MysqlDialect`] compiles MySQL SQL: backtick identifiers, `?` placeholders, and `\` and `'`
 //! doubled in a text value that is written into the SQL (a column default). It refuses the
@@ -20,16 +20,35 @@
 //! # }
 //! ```
 //!
+//! [`MariadbDialect`] is the same compiler core, adapter, and introspector for MariaDB, with its
+//! differences: `returning` on an insert and a delete (an update refuses it), `create index if not
+//! exists`, and no lateral join and no JSON path (`->` and `->>`). The two share one driver, and
+//! [`connect`] (feature `driver`) opens it, reads the server's flavor from the first connection, and
+//! returns the matching dialect as an [`AnyMysqlDialect`]:
+//!
+//! ```no_run
+//! use kiseri::Kiseri;
+//!
+//! # #[cfg(feature = "driver")]
+//! # async fn run() -> kiseri::Result<()> {
+//! let db = Kiseri::new(kiseri_mysql::connect("mysql://user:password@host/database").await?);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! To pick the flavor yourself, pass a [`MysqlDriver`] to [`MysqlDialect::new`] or
+//! [`MariadbDialect::new`]; a pick that does not match the server only logs a `tracing` warning.
+//!
 //! MySQL has no DDL inside a transaction: each statement of a migration commits on its own, so a
 //! migration that fails halfway leaves what it had already run. The migrator takes its lock with
 //! `get_lock`, which belongs to the session.
 //!
 //! `MysqlDriver` (feature `driver`) opens the connections, binds the parameters, runs the SQL, and
 //! decodes the rows; `MysqlDialect::new(driver)` joins it to the dialect. Build the driver inside a
-//! tokio runtime with `MysqlDriver::connect("mysql://user:password@host/database")`. It connects to
-//! MySQL only: a MariaDB server is refused until v0.4.0. The features `json`, `uuid`, and `jiff` add
-//! the matching `Value` conversions, and `tls` adds TLS 1.2 and 1.3 (`require_ssl=true` in the
-//! connection string). With `default-features = false` the crate is the dialect alone and builds no client.
+//! tokio runtime with `MysqlDriver::connect("mysql://user:password@host/database")`; a `mariadb://`
+//! URL is read as `mysql://`. The features `json`, `uuid`, and `jiff` add the matching `Value`
+//! conversions, and `tls` adds TLS 1.2 and 1.3 (`require_ssl=true` in the connection string). With
+//! `default-features = false` the crate is the dialects alone and builds no client.
 //!
 //! Since v0.3.0.
 
@@ -54,8 +73,33 @@ mod test_driver;
 
 #[cfg(feature = "driver")]
 pub use builder::MysqlDriverBuilder;
-pub use dialect::{MysqlAdapter, MysqlDialect, MysqlIntrospector, MysqlQueryCompiler};
+pub use dialect::{AnyMysqlDialect, MariadbDialect, MysqlAdapter, MysqlDialect, MysqlIntrospector, MysqlQueryCompiler};
 #[cfg(feature = "driver")]
 pub use driver::MysqlDriver;
 #[cfg(feature = "driver")]
 pub use error::MysqlError;
+
+/// Opens a [`MysqlDriver`] for `url` and returns the dialect that matches the server: it connects
+/// once, reads the flavor from the server's version, and answers [`AnyMysqlDialect::Mysql`] or
+/// [`AnyMysqlDialect::Mariadb`] with the driver inside. The pool keeps the connection it opened.
+/// Pass the result to `Kiseri::new`.
+///
+/// Unlike [`MysqlDriver::connect`], which connects on first use, this waits for the server, so a
+/// wrong host or password fails here. Call it inside a tokio runtime.
+///
+/// # Errors
+///
+/// [`Error::Driver`](kiseri::Error::Driver) when the URL does not parse, no tokio runtime is
+/// running, or the server cannot be reached; a server error (a wrong password, an unknown
+/// database) is [`Error::Database`](kiseri::Error::Database).
+///
+/// Since v0.4.0.
+#[cfg(feature = "driver")]
+#[cfg_attr(docsrs, doc(cfg(feature = "driver")))]
+pub async fn connect(url: &str) -> kiseri::Result<AnyMysqlDialect> {
+    let driver = MysqlDriver::connect(url)?;
+    Ok(match driver.detect_flavor().await? {
+        dialect::Flavor::Mysql => AnyMysqlDialect::Mysql(MysqlDialect::new(driver)),
+        dialect::Flavor::Mariadb => AnyMysqlDialect::Mariadb(MariadbDialect::new(driver)),
+    })
+}

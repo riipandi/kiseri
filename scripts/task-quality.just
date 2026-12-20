@@ -78,15 +78,21 @@ test-libsql *args: kache
 [group('quality')]
 test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
-    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip against_mysql
+    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip against_mysql --skip against_mariadb
 
-[doc('MySQL integration tests against MYSQL_URL and MARIADB_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
+[doc('MySQL integration tests against MYSQL_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
 [group('quality')]
 test-mysql *args: kache
     @[ -n "${MYSQL_URL:-}" ] || { echo 'error: set MYSQL_URL (see .env.example)' >&2; exit 1; }
-    @[ -n "${MARIADB_URL:-}" ] || { echo 'error: set MARIADB_URL (see .env.example); the MariaDB refusal test needs it' >&2; exit 1; }
-    cargo test -p kiseri-mysql --all-features {{ args }} -- --include-ignored
-    cargo test -p kiseri-cli --all-features --test mysql {{ args }} -- --include-ignored
+    cargo test -p kiseri-mysql --all-features {{ args }} -- --include-ignored --skip against_mariadb
+    cargo test -p kiseri-cli --all-features --test mysql {{ args }} -- --include-ignored --skip against_mariadb
+
+[doc('MariaDB integration tests against MARIADB_URL (see .env.example; the user may create and drop databases): the conformance suite, the dialect tests, and the CLI')]
+[group('quality')]
+test-mariadb *args: kache
+    @[ -n "${MARIADB_URL:-}" ] || { echo 'error: set MARIADB_URL (see .env.example)' >&2; exit 1; }
+    cargo test -p kiseri-mysql --all-features --test mariadb --test conformance_mariadb {{ args }} -- --include-ignored
+    cargo test -p kiseri-cli --all-features --test mysql {{ args }} -- --include-ignored --skip against_mysql
 
 [doc('Time the driver hot paths: SQLite parameter sizes, a repeated Postgres statement (needs DATABASE_URL)')]
 [group('quality')]

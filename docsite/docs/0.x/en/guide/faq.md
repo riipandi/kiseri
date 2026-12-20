@@ -69,17 +69,17 @@ SQLite needs none: its connection runs on a thread of its own, and any executor 
 
 </details>
 
-<details id="when-do-mariadb-and-other-databases-arrive">
-<summary>When do MariaDB and other databases arrive?</summary>
+<details id="when-do-duckdb-and-other-databases-arrive">
+<summary>When do DuckDB and other databases arrive?</summary>
 
-Turso and libSQL arrived in v0.2.0, and MySQL in v0.3.0. MariaDB is planned for v0.4.0, then DuckDB, MSSQL, ClickHouse, and Neon. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
+Turso and libSQL arrived in v0.2.0, MySQL in v0.3.0, and MariaDB in v0.4.0. DuckDB, MSSQL, ClickHouse, and Neon are planned next. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
 
 </details>
 
 <details id="is-kiseri-released">
 <summary>Is Kiseri released?</summary>
 
-Yes. v0.3.1 is the latest release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite, Postgres, MySQL, Turso, and libSQL databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
+Yes. v0.3.1 is the latest release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
 
 </details>
 

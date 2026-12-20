@@ -21,6 +21,8 @@ mod schema;
 mod seed;
 mod session;
 mod sql;
+#[cfg(feature = "postgres")]
+mod tls;
 mod url;
 
 use std::ffi::OsString;

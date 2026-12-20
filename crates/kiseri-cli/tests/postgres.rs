@@ -339,3 +339,29 @@ fn run_and_fresh_with_seed_chain_the_seeds() {
     let names = project.kiseri(&["sql", "select first_name from wizard"]).ok();
     assert_eq!(names.lines()[2], "Harry");
 }
+
+#[test]
+#[ignore = "needs DATABASE_URL (just test-pg)"]
+fn sslmode_picks_the_connection_and_a_mode_that_is_not_supported_is_refused() {
+    let (project, database) = project("pg_sslmode");
+    let with = |mode: &str| {
+        let joint = if database.url.contains('?') { '&' } else { '?' };
+        format!("{}{joint}sslmode={mode}", database.url)
+    };
+    let ssl = "select ssl from pg_stat_ssl where pid = pg_backend_pid()";
+
+    // `disable` never encrypts, and `prefer` falls back to plain when the server has no TLS.
+    let plain = project.kiseri(&["--database-url", &with("disable"), "sql", ssl]).ok();
+    assert!(plain.stdout.contains("false"), "{}", plain.stdout);
+    project
+        .kiseri(&["--database-url", &with("prefer"), "sql", "select 1"])
+        .ok();
+
+    for mode in ["allow", "verify-ca", "bogus"] {
+        let refused = project
+            .kiseri(&["--database-url", &with(mode), "sql", "select 1"])
+            .failed();
+        assert!(refused.stderr.contains("not supported"), "{}", refused.stderr);
+        assert!(!refused.stderr.contains(&database.url), "{}", refused.stderr);
+    }
+}

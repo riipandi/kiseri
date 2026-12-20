@@ -44,6 +44,9 @@ fn profile() -> Profile {
         cast_float: "double precision",
         uuid_as_text: false,
         not_null_names_table: true,
+        unique_names_table: true,
+        functional_indexes: true,
+        json_as_text: false,
     }
 }
 

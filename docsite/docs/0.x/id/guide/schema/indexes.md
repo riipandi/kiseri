@@ -59,7 +59,7 @@ create unique index if not exists "wizard_wand_idx" on "wizard" ("wand") where "
 
 ## Index MySQL {#mysql-indexes}
 
-MySQL menulis method index sebelum tabel, jadi `using("hash")` menghasilkan `create index .. using hash on ..`. MySQL tidak punya index parsial, tidak punya `if not exists` pada `create_index`, dan tidak punya `if exists` pada `drop_index`: compiler mengembalikan `UnsupportedClause` untuk masing-masing, dan server menolak `nulls_not_distinct`. MySQL juga menambah index di dalam `alter_table`, dengan `add_index`, yang menerima `unique`, `column`, `columns`, `column_expr`, dan `using`. Snippet ini dikompilasi untuk MySQL dengan dialect `compile_only()` dan tidak menjalankan apa pun:
+MySQL menulis method index sebelum tabel, jadi `using("hash")` menghasilkan `create index .. using hash on ..`. MySQL tidak punya index parsial, tidak punya `if not exists` pada `create_index`, dan tidak punya `if exists` pada `drop_index`: compiler mengembalikan `UnsupportedClause` untuk masing-masing, dan server menolak `nulls_not_distinct`. MariaDB menjalankan `if not exists` dan `if exists` pada index, dan tidak punya functional index. MySQL juga menambah index di dalam `alter_table`, dengan `add_index`, yang menerima `unique`, `column`, `columns`, `column_expr`, dan `using`. Snippet ini dikompilasi untuk MySQL dengan dialect `compile_only()` dan tidak menjalankan apa pun:
 
 ```rust
 use kiseri::Kiseri;

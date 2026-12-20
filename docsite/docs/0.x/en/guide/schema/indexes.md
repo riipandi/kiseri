@@ -59,7 +59,7 @@ create unique index if not exists "wizard_wand_idx" on "wizard" ("wand") where "
 
 ## MySQL indexes {#mysql-indexes}
 
-MySQL writes the index method before the table, so `using("hash")` makes `create index .. using hash on ..`. It has no partial index, no `if not exists` on `create_index`, and no `if exists` on `drop_index`: the compiler returns `UnsupportedClause` for each, and the server rejects `nulls_not_distinct`. MySQL also adds an index inside `alter_table`, with `add_index`, which takes `unique`, `column`, `columns`, `column_expr`, and `using`. This snippet compiles for MySQL with a `compile_only()` dialect and runs nothing:
+MySQL writes the index method before the table, so `using("hash")` makes `create index .. using hash on ..`. It has no partial index, no `if not exists` on `create_index`, and no `if exists` on `drop_index`: the compiler returns `UnsupportedClause` for each, and the server rejects `nulls_not_distinct`. MariaDB runs `if not exists` and `if exists` on indexes, and has no functional index. MySQL also adds an index inside `alter_table`, with `add_index`, which takes `unique`, `column`, `columns`, `column_expr`, and `using`. This snippet compiles for MySQL with a `compile_only()` dialect and runs nothing:
 
 ```rust
 use kiseri::Kiseri;

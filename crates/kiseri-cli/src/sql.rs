@@ -11,7 +11,7 @@ use crate::error::CliError;
 use crate::session::user_sql;
 
 pub(crate) async fn execute(context: &Context, query: &str, json: bool) -> Result<(), CliError> {
-    let session = context.open()?;
+    let session = context.open().await?;
     let result = session.run(&user_sql(query)).await?;
     let mut out = io::stdout().lock();
     match render(&result, json) {

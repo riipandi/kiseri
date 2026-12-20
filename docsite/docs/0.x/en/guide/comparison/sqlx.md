@@ -26,9 +26,9 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 
 | | Kiseri 0.3.0 | SQLx |
 | --- | --- | --- |
-| Databases | SQLite, Postgres, MySQL, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
-| Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL and MySQL drivers run on tokio only | Async. tokio or async-std, chosen by a feature |
-| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, and `kiseri-mysql` on `mysql_async`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, and MySQL crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
+| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
+| Async and runtime | Async. The core needs no runtime. The SQLite and Turso drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, and MariaDB drivers run on tokio only | Async. tokio or async-std, chosen by a feature |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, and `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, and MySQL crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `FromRow` derive, `query_as`, or anonymous records from `query!` |
 
 ## Migrations and tooling
@@ -38,7 +38,7 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | SQL files, embedded with `migrate!`. Reversible ones are `.up.sql` and `.down.sql` pairs |
 | Rollback | The last batch, the last N, or back to a named migration | `sqlx migrate revert`, for reversible migrations |
 | CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | `sqlx-cli`: `database create`, `migrate`, and `prepare` for the offline query cache |
-| Maturity | v0.3.0. The tree, the dialects, the SQLite, Postgres, MySQL, Turso, and libSQL drivers, the schema builders, the migrator, and the CLI are in it | 0.9.1, published 2026-11-18. Not yet 1.0 |
+| Maturity | v0.3.0. The tree, the dialects, the SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL drivers, the schema builders, the migrator, and the CLI are in it | 0.9.1, published 2026-11-18. Not yet 1.0 |
 
 ## When SQLx is the better choice
 

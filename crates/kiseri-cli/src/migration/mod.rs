@@ -53,11 +53,11 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             } else {
                 None
             };
-            let migrator = migrator(context, source, *allow_unordered, *ignore_checksum)?;
+            let migrator = migrator(context, source, *allow_unordered, *ignore_checksum).await?;
             let applied = migrator.migrate_to_latest().await?;
             nothing_ran(&applied, "nothing to migrate");
             match seeds {
-                Some(seeds) => seed::apply(&context.connect()?, &seeds).await,
+                Some(seeds) => seed::apply(&context.connect().await?, &seeds).await,
                 None => Ok(()),
             }
         }
@@ -66,7 +66,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             to,
             ignore_checksum,
         } => {
-            let migrator = migrator(context, source, false, *ignore_checksum)?;
+            let migrator = migrator(context, source, false, *ignore_checksum).await?;
             if let (None, Some(name)) = (step, to) {
                 // `migrate_to` applies a pending target; a rollback never applies anything.
                 let status = migrator.status().await?;
@@ -89,12 +89,12 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
         }
         MigrationCommand::Reset { force, ignore_checksum } => {
             guard::confirm(&context.target()?, "roll back every migration of the database", *force)?;
-            let migrator = migrator(context, source, false, *ignore_checksum)?;
+            let migrator = migrator(context, source, false, *ignore_checksum).await?;
             nothing_ran(&migrator.reset().await?, "nothing to roll back");
             Ok(())
         }
         MigrationCommand::Status => {
-            let migrator = migrator(context, source, false, false)?;
+            let migrator = migrator(context, source, false, false).await?;
             print_status(&migrator.status().await?);
             Ok(())
         }
@@ -107,7 +107,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
                 None
             };
             guard::confirm(&context.target()?, "drop every table and view of the database", *force)?;
-            let session = context.open()?;
+            let session = context.open().await?;
             database::drop_everything(&session, context.migration_table()).await?;
             let migrator = build(context, &session.db, migrations, false, false);
             nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
@@ -121,21 +121,21 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
 
 /// Applies every pending migration, as `migration:run` does.
 pub(crate) async fn migrate(context: &Context, source: &Source) -> Result<(), CliError> {
-    let migrator = migrator(context, source, false, false)?;
+    let migrator = migrator(context, source, false, false).await?;
     nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
     Ok(())
 }
 
 /// A migrator over the migration files, wired to print one line per migration as it finishes.
 /// The files are read before the database opens, so a bad folder fails without connecting.
-fn migrator(
+async fn migrator(
     context: &Context,
     source: &Source,
     allow_unordered: bool,
     ignore_checksum: bool,
 ) -> Result<Migrator, CliError> {
     let migrations = source.load(context)?;
-    let db = context.connect()?;
+    let db = context.connect().await?;
     Ok(build(context, &db, migrations, allow_unordered, ignore_checksum))
 }
 

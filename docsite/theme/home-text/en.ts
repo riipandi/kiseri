@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Database-agnostic',
-        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite, Postgres, MySQL, Turso, and libSQL all run.',
+        text: 'One query tree, compiled per dialect: the same chain gives $1 for Postgres and ? for SQLite. SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL all run.',
         links: [{ text: 'One query, two dialects', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {
@@ -84,13 +84,13 @@ export const copy = {
     title: 'What v0.3.1 has',
     lead: 'Everything marked Works is in v0.3.1, on crates.io.',
     status: [
-      { tag: 'Works', live: true, text: 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite, Postgres, MySQL, Turso, and libSQL compilers', href: '/guide/query-builder' },
+      { tag: 'Works', live: true, text: 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL compilers', href: '/guide/query-builder' },
       { tag: 'Works', live: true, text: 'Plugins: schema, camelCase, JSON parsing, and duplicate joins, or your own', href: '/guide/plugins' },
       { tag: 'Works', live: true, text: 'Drivers: transactions, streams, cancellation, FromRow', href: '/guide/running-queries' },
       { tag: 'Works', live: true, text: 'Schema builders and migrations', href: '/guide/migrations' },
       { tag: 'Works', live: true, text: 'Typed queries: table handles, insert and update structs, and schema:generate', href: '/guide/typed-queries' },
       { tag: 'Works', live: true, text: 'The kiseri command', href: '/guide/cli' },
-      { tag: 'Works', live: true, text: 'Turso, libSQL, and MySQL drivers', href: '/guide/drivers/official' },
+      { tag: 'Works', live: true, text: 'Turso, libSQL, MySQL, and MariaDB drivers', href: '/guide/drivers/official' },
       { tag: 'Limits', live: false, text: 'What Kiseri does not do yet, and the trade-offs it makes on purpose', href: '/guide/limitations' },
     ],
     stepsTitle: 'Run an example in a minute',

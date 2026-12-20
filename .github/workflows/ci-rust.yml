@@ -204,7 +204,7 @@ jobs:
 
       # `--all-features` turns on both runtimes, so the conformance suite runs on tokio and on smol.
       - name: Run the Postgres and CLI suites, ignored tests included
-        run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored --skip against_mysql
+        run: cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored --skip against_mysql --skip against_mariadb
 
   mysql:
     name: MySQL integration (${{ matrix.mysql }})
@@ -230,23 +230,8 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-      # Only for the test that the driver refuses a MariaDB server (v0.3.0 reads the server's version at
-      # connect and refuses it, with an error that names v0.4.0).
-      mariadb:
-        image: mariadb:11.4
-        env:
-          MARIADB_ROOT_PASSWORD: kiseri
-          MARIADB_DATABASE: kiseri_test
-        ports:
-          - 3307:3306
-        options: >-
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     env:
       MYSQL_URL: mysql://root:kiseri@127.0.0.1:3306/kiseri_test
-      MARIADB_URL: mariadb://root:kiseri@127.0.0.1:3307/kiseri_test
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -258,8 +243,48 @@ jobs:
 
       - name: Run the MySQL suites, ignored tests included
         run: |
-          cargo test -p kiseri-mysql --all-features --locked -- --include-ignored
-          cargo test -p kiseri-cli --all-features --locked --test mysql -- --include-ignored
+          cargo test -p kiseri-mysql --all-features --locked -- --include-ignored --skip against_mariadb
+          cargo test -p kiseri-cli --all-features --locked --test mysql -- --include-ignored --skip against_mariadb
+
+  mariadb:
+    name: MariaDB integration (${{ matrix.mariadb }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The supported window: the 10.11 and 11.4 long-term releases and 11.8, the newest one (M8).
+        mariadb: ["10.11", "11.4", "11.8"]
+    services:
+      mariadb:
+        image: mariadb:${{ matrix.mariadb }}
+        # Throwaway credentials for the service container only. The suite creates and drops a
+        # database per case, so it connects as root.
+        env:
+          MARIADB_ROOT_PASSWORD: kiseri
+          MARIADB_DATABASE: kiseri_test
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      MARIADB_URL: mariadb://root:kiseri@127.0.0.1:3307/kiseri_test
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Run the MariaDB suites, ignored tests included
+        run: |
+          cargo test -p kiseri-mysql --all-features --locked --test mariadb --test conformance_mariadb -- --include-ignored
+          cargo test -p kiseri-cli --all-features --locked --test mysql -- --include-ignored --skip against_mysql
 
   # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
   turso:

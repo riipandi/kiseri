@@ -7,7 +7,7 @@ description: Terhubung ke MySQL, atur pool, aktifkan TLS, dan lihat bagaimana se
 
 `kiseri-mysql` menjalankan Kiseri di MySQL. Crate ini punya dialect MySQL dan driver di atas `mysql_async`, dengan connection pool sendiri. Driver-nya berjalan di tokio.
 
-Ia hanya terhubung ke MySQL: `MysqlDriver` menolak server MariaDB saat terhubung, dan URL `mariadb://` gagal saat driver dibangun. MariaDB hadir di v0.4.0 dengan dialect sendiri: lihat [MariaDB](/guide/drivers/official/mariadb).
+Crate dan driver yang sama menjalankan MariaDB, dengan dialect sendiri: lihat [MariaDB](/guide/drivers/official/mariadb). `kiseri_mysql::connect(url).await` membaca flavor servernya dan mengembalikan dialect yang cocok, jadi kode yang harus berjalan di keduanya tidak perlu bercabang. Halaman ini memakai `MysqlDialect`, pilihan untuk server MySQL.
 
 ## Instalasi {#install}
 
@@ -26,7 +26,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 ## Versi yang didukung {#supported-versions}
 
-Kiseri mendukung MySQL 8.4 dan yang lebih baru, dan CI menjalankan suite MySQL di 8.4 dan 9.7. MySQL 8.0 mencapai end of life pada 30 April 2026 dan tidak didukung. Server MariaDB ditolak sampai v0.4.0. Daftar versinya ada di [tabel versi yang didukung](/guide/limitations#supported-database-versions).
+Kiseri mendukung MySQL 8.4 dan yang lebih baru, dan CI menjalankan suite MySQL di 8.4 dan 9.7. MySQL 8.0 mencapai end of life pada 30 April 2026 dan tidak didukung. MariaDB punya [versi](/guide/drivers/official/mariadb#supported-versions) sendiri. Daftar versinya ada di [tabel versi yang didukung](/guide/limitations#supported-database-versions).
 
 ## Terhubung {#connect}
 
@@ -57,7 +57,7 @@ Error dan output `Debug` builder tidak pernah memuat URL, jadi password tidak ma
 | `wait_timeout(duration)` | Berapa lama query menunggu koneksi bebas sebelum gagal dengan `Error::ConnectionBusy` | 5 detik |
 | `statement_cache_size(n)` | Berapa banyak prepared statement yang disimpan setiap koneksi, berdasarkan teks SQL. `0` mematikan cache | 100 |
 
-`build()` mengembalikan `Error::Driver` ketika URL tidak bisa di-parse, skemanya `mariadb://`, tidak ada runtime tokio yang berjalan, atau `max_size` nol. Menunggu selalu punya batas: tidak ada cara menunggu selamanya.
+`build()` mengembalikan `Error::Driver` ketika URL tidak bisa di-parse, tidak ada runtime tokio yang berjalan, atau `max_size` nol. URL `mariadb://` dibaca sebagai `mysql://`. Menunggu selalu punya batas: tidak ada cara menunggu selamanya.
 
 ```rust
 use std::time::Duration;

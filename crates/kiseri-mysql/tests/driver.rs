@@ -14,7 +14,7 @@ use futures_core::Stream;
 use kiseri::driver::{AccessMode, IsolationLevel};
 use kiseri::sql::{self, AssertSqlSafe};
 use kiseri::{CancelStrategy, DatabaseErrorKind, Error, Kiseri, Value};
-use kiseri_mysql::{MysqlDialect, MysqlDriver};
+use kiseri_mysql::{AnyMysqlDialect, MysqlDialect, MysqlDriver};
 use mysql_async::prelude::Queryable;
 
 fn url() -> String {
@@ -776,18 +776,30 @@ async fn a_wrong_password_is_a_database_error_without_the_password() {
     assert!(!format!("{error} {error:?}").contains("crookshanks"), "{error}");
 }
 
-/// The MariaDB service of `compose.yaml`, reached with the `mysql://` scheme the driver takes.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs MARIADB_URL"]
-async fn a_mariadb_server_is_refused_at_connect() {
-    let url = std::env::var("MARIADB_URL")
-        .expect("MARIADB_URL must point at a MariaDB server (see .env.example)")
-        .replacen("mariadb://", "mysql://", 1);
-    let db = Kiseri::new(MysqlDialect::new(MysqlDriver::connect(&url).unwrap()));
-    let error = sql::raw("select 1 as one").execute(&db).await.unwrap_err();
-    let message = error.to_string();
-    assert!(matches!(error, Error::Driver(_)), "{error:?}");
-    assert!(message.contains("MariaDB") && message.contains("v0.4.0"), "{message}");
+#[ignore = "needs MYSQL_URL"]
+async fn connect_reads_a_mysql_server_as_the_mysql_dialect() {
+    let dialect = kiseri_mysql::connect(&url()).await.unwrap();
+    assert!(matches!(dialect, AnyMysqlDialect::Mysql(_)), "{dialect:?}");
+    let db = Kiseri::new(dialect);
+    let rows = sql::raw("select 1 as one").execute(&db).await.unwrap();
+    assert_eq!(rows[0].get::<i64>("one").unwrap(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs MYSQL_URL"]
+async fn connect_fails_on_a_wrong_password_and_never_echoes_it() {
+    let right = mysql_async::Opts::from_url(&url()).unwrap();
+    let wrong = format!(
+        "mysql://{}:crookshanks@{}:{}/{}",
+        right.user().unwrap_or("root"),
+        right.ip_or_hostname(),
+        right.tcp_port(),
+        right.db_name().unwrap_or_default()
+    );
+    let error = kiseri_mysql::connect(&wrong).await.unwrap_err();
+    assert!(matches!(error, Error::Database(_)), "{error:?}");
+    assert!(!format!("{error} {error:?}").contains("crookshanks"), "{error}");
 }
 
 #[cfg(feature = "tls")]

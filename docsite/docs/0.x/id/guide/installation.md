@@ -5,7 +5,7 @@ description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library
 
 # Instalasi
 
-Kiseri v0.3.1 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, Turso, dan libSQL, serta driver yang menjalankan query di kelimanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
+Kiseri v0.3.1 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
@@ -46,11 +46,11 @@ Library dibagi menurut tugasnya. Setiap crate ada di crates.io.
 | `kiseri-postgres` | Dialect PostgreSQL dan drivernya, di atas `tokio-postgres`, dengan runtime async pilihanmu |
 | `kiseri-turso` | Dialect Turso dan drivernya, di atas engine `turso` embedded. |
 | `kiseri-libsql` | Dialect libSQL dan drivernya, di atas `libsql` lewat HTTP, untuk `libsql-server` atau Turso Cloud jarak jauh. Butuh tokio |
-| `kiseri-mysql` | Dialect MySQL dan drivernya, di atas `mysql_async`, untuk MySQL 8.4 dan yang lebih baru. Butuh tokio |
+| `kiseri-mysql` | Dialect MySQL dan MariaDB serta drivernya, di atas `mysql_async`, untuk MySQL 8.4 dan MariaDB 10.11 dan yang lebih baru. Butuh tokio |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, dan `seeds!`, di-re-export oleh `kiseri` lewat feature `macros` |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
-Halamannya menjelaskan apa yang dibutuhkan tiap driver: [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql), dan [MySQL](/guide/drivers/official/mysql).
+Halamannya menjelaskan apa yang dibutuhkan tiap driver: [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql), [MySQL](/guide/drivers/official/mysql), dan [MariaDB](/guide/drivers/official/mariadb).
 
 ## Menambahkan library {#add-the-library}
 
@@ -92,7 +92,7 @@ kiseri-libsql = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Untuk MySQL, tambahkan `kiseri-mysql` dan tokio, karena `mysql_async` panik di executor lain.:
+Untuk MySQL atau MariaDB, tambahkan `kiseri-mysql` dan tokio, karena `mysql_async` panik di executor lain.:
 
 ```toml title="Cargo.toml"
 [dependencies]
@@ -106,7 +106,7 @@ Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API me
 Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 
 :::tip Versi database
-Postgres butuh server versi 17 atau lebih baru, MySQL server 8.4 atau lebih baru, dan driver SQLite membundel SQLite 3.55.0. Lihat [Versi database yang didukung](/guide/limitations#supported-database-versions) untuk setiap database.
+Postgres butuh server versi 17 atau lebih baru, MySQL server 8.4 atau lebih baru, MariaDB server 10.11 atau lebih baru, dan driver SQLite membundel SQLite 3.55.0. Lihat [Versi database yang didukung](/guide/limitations#supported-database-versions) untuk setiap database.
 :::
 
 ### Feature {#features}
@@ -124,7 +124,7 @@ Postgres butuh server versi 17 atau lebih baru, MySQL server 8.4 atau lebih baru
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` dan `PostgresDriver::connect(url)`, yang berjalan di tokio |
 | `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, di atas `async-io` dan `async-net`. Boleh aktif bersama `runtime-tokio`; builder memilih salah satu. Matikan feature default untuk berjalan tanpa runtime tokio: lihat [Driver Postgres](/guide/drivers/official/postgres) |
 | `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, untuk connector dari `postgres-native-tls` atau `tokio-postgres-rustls`: lihat [Driver Postgres](/guide/drivers/official/postgres#tls) |
-| `kiseri-mysql` | `tls` | Koneksi terenkripsi, TLS 1.2 dan 1.3 di atas `rustls` dan `ring`, diminta dengan `require_ssl=true` di URL: lihat [Driver MySQL](/guide/drivers/official/mysql#tls) |
+| `kiseri-mysql` | `tls` | Koneksi terenkripsi, TLS 1.2 dan 1.3 di atas `rustls` dan `ring`, diminta dengan `require_ssl=true` di URL, untuk MySQL dan MariaDB: lihat [Driver MySQL](/guide/drivers/official/mysql#tls) |
 | `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, `kiseri-turso`, `kiseri-libsql` | `json`, `uuid`, `jiff` | Mengaktifkan feature bernama sama di `kiseri`, dan membuat driver meng-bind serta men-decode nilai-nilai itu. Postgres memetakannya ke tipe native-nya, MySQL mem-bind JSON dan UUID sebagai teks serta men-decode kolom `json` dan kolom tanggal dan waktu, dan yang lain menyimpannya sebagai teks atau blob |
 | `kiseri-turso` | `sync` | `TursoSync` dan `TursoDriverBuilder::sync`, yang menjaga file lokal tetap sejalan dengan database Turso jarak jauh. Menambah `tokio`, `hyper`, dan `rustls`: lihat [Driver Turso](/guide/drivers/official/turso#sync-with-turso-cloud) |
 

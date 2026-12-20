@@ -7,7 +7,7 @@ description: Connect to MySQL, set the pool, turn on TLS, and see how the sessio
 
 `kiseri-mysql` runs Kiseri on MySQL. It has the MySQL dialect and a driver on `mysql_async`, with a pool of connections of its own. The driver runs on tokio.
 
-It connects to MySQL only: `MysqlDriver` refuses a MariaDB server when it connects, and a `mariadb://` URL fails when the driver is built. MariaDB arrives in v0.4.0 with a dialect of its own: see [MariaDB](/guide/drivers/official/mariadb).
+The same crate and driver run MariaDB, with a dialect of its own: see [MariaDB](/guide/drivers/official/mariadb). `kiseri_mysql::connect(url).await` reads the server's flavor and returns the dialect that matches, so code that must run on either needs no branch. This page uses `MysqlDialect`, which is the pick for a MySQL server.
 
 ## Install
 
@@ -26,7 +26,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 ## Supported versions {#supported-versions}
 
-Kiseri supports MySQL 8.4 and newer, and CI runs its MySQL suite on 8.4 and 9.7. MySQL 8.0 reached end of life on 30 April 2026 and is not supported. A MariaDB server is refused until v0.4.0. The versions are in the [table of supported versions](/guide/limitations#supported-database-versions).
+Kiseri supports MySQL 8.4 and newer, and CI runs its MySQL suite on 8.4 and 9.7. MySQL 8.0 reached end of life on 30 April 2026 and is not supported. MariaDB has its own [versions](/guide/drivers/official/mariadb#supported-versions). The versions are in the [table of supported versions](/guide/limitations#supported-database-versions).
 
 ## Connect {#connect}
 
@@ -57,7 +57,7 @@ An error and the builder's `Debug` output never contain the URL, so the password
 | `wait_timeout(duration)` | How long a query waits for a free connection before it fails with `Error::ConnectionBusy` | 5 seconds |
 | `statement_cache_size(n)` | How many prepared statements each connection keeps, by SQL text. `0` turns the cache off | 100 |
 
-`build()` returns `Error::Driver` when the URL does not parse, its scheme is `mariadb://`, no tokio runtime is running, or `max_size` is zero. A wait always has a limit: there is no way to wait for ever.
+`build()` returns `Error::Driver` when the URL does not parse, no tokio runtime is running, or `max_size` is zero. A `mariadb://` URL is read as `mysql://`. A wait always has a limit: there is no way to wait for ever.
 
 ```rust
 use std::time::Duration;

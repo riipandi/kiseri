@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.3.1
 ```
 
-Binary sebuah rilis membawa lima driver: MySQL, Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
+Binary sebuah rilis membawa lima driver: MySQL dan MariaDB (satu driver), Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
 
 ## Percobaan pertama
 
@@ -171,9 +171,8 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 
 ## Batasan yang diketahui {#known-limits}
 
-- **MySQL lewat TLS hanya mempercayai sertifikat yang disertakan.** `require_ssl=true` memeriksa sertifikat server terhadap daftar `webpki-roots`, bukan store milik sistem, dan URL tidak bisa menyebut otoritas privat, jadi server dengan sertifikat sendiri butuh `verify_ca=false`, yang mengenkripsi koneksi tetapi tidak membuktikan siapa yang menjawab. Lihat [Konfigurasi](/guide/cli/configuration#mysql-over-tls).
-- **Belum ada MariaDB.** URL `mariadb://` ditolak, begitu juga server MariaDB di balik URL `mysql://`, sampai v0.4.0.
-- **Tidak ada TLS ke Postgres.** CLI terhubung ke Postgres dalam teks biasa. Lalu lintas ke server jarak jauh, termasuk password, tidak dienkripsi, dan URL dengan `sslmode=require` gagal dengan error dari driver. Pakai CLI terhadap server lokal, lewat SSH tunnel, atau di dalam jaringan privat. [Roadmap](/guide/roadmap#not-scheduled-yet) mencantumkan TLS sebagai belum dijadwalkan.
+- **TLS hanya mempercayai sertifikat yang disertakan.** `require_ssl=true` untuk MySQL dan MariaDB, serta `sslmode=verify-full` untuk Postgres, memeriksa sertifikat server terhadap daftar `webpki-roots`, bukan store milik sistem, dan URL tidak bisa menyebut otoritas privat. Server dengan sertifikat sendiri butuh `verify_ca=false` (MySQL) atau `sslmode=require` (Postgres), yang mengenkripsi koneksi tetapi tidak membuktikan siapa yang menjawab. Lihat [Konfigurasi](/guide/cli/configuration#mysql-over-tls).
+- **`prefer` dan `require` di Postgres tidak memeriksa sertifikat.** `prefer` adalah default kalau URL tidak punya `sslmode`, dan ia kembali ke teks biasa kalau server tidak menawarkan TLS. Pakai `sslmode=verify-full` terhadap server dengan sertifikat dari otoritas publik. `allow` dan `verify-ca` ditolak. Lihat [Postgres lewat TLS](/guide/cli/configuration#postgres-over-tls).
 - **`migration:fresh` meninggalkan beberapa objek.** Ia men-drop tabel dan view di schema saat ini. Type, sequence, function, schema lain, dan materialized view yang tidak bergantung pada tabel yang di-drop tetap ada. Pakai `database:reset` kalau kamu ingin semuanya hilang.
 - **`migration:run --seed` di `sqlite::memory:` memakai database kedua.** `migration:run` menjalankan seed di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file, atau `migration:fresh --seed`, yang menjalankan seed di koneksi yang sama dengan migrasinya.
 - **Seed Rust butuh binary-mu sendiri.** Binary `kiseri` menjalankan seed SQL sendiri dan menyerahkan seed Rust ke `[migrations] runner`, seperti pada migration Rust ([Seed](/guide/cli/seeds#rust-seeds)).

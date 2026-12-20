@@ -116,7 +116,7 @@ SQLite has no column types, only the type text of the declaration. A few common 
 | contains `REAL`, `FLOA`, or `DOUB` | `f64` |
 | no type, or anything else (`numeric`, `decimal`) | `kiseri::Value` |
 
-MySQL has no type mapping yet: every MySQL column is written as `kiseri::Value`, with the comment that its database type has no Rust type that reads it. The table and column names and the file are otherwise the same as on the other databases.
+MySQL and MariaDB have no type mapping yet: every MySQL or MariaDB column is written as `kiseri::Value`, with the comment that its database type has no Rust type that reads it. The table and column names and the file are otherwise the same as on the other databases.
 
 ### Names that are not Rust identifiers
 
@@ -137,5 +137,5 @@ A struct name is the table name in Pascal case (`wizard_house` is `WizardHouse`)
 ### Limits
 
 - A table under an alias is not reachable through its struct: see [Typed queries](/guide/typed-queries#strings-still-work).
-- Only SQLite and Postgres types are mapped. A MySQL column is `kiseri::Value`, and a Turso or libSQL database is read as SQLite.
+- Only SQLite and Postgres types are mapped. A MySQL or MariaDB column is `kiseri::Value`, and a Turso or libSQL database is read as SQLite.
 - It writes structs. It does not write migrations or compare the structs with the database.
