@@ -66,6 +66,9 @@ Research: `research/duckdb.md` (the crate: `duckdb` 1.20001.0 bundles DuckDB 2.0
 | U2 | Supported engine | DuckDB 2.0.x only, the version the crate bundles (LTS to 2027-10-22). |
 | U3 | CLI | A `duckdb` feature of `kiseri-cli`, off by default, as `turso` and `libsql`: the release archives and the GHCR image leave it out. |
 | U4 | Connections | One connection on one worker thread per database, as `kiseri-sqlite`. No pool of clones. |
+| U5 | Refusal wording (phase 4 review) | The savepoint and isolation refusals say "this database"; no public name method on `DialectAdapter`. |
+| U6 | Builder methods (phase 4 review) | `DuckdbDriver::builder` keeps `read_only`, `threads`, `max_memory`, and `acquire_timeout`. |
+| U7 | Conformance profile (phase 4 review) | DuckDB's `Profile` sets `json_as_text` and `uuid_as_text` to true, since those columns decode as text. |
 
 ## Open picks (accepted as recommended by the owner, 2026-12-21; recorded in `architecture.md`, D77)
 
