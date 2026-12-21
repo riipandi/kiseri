@@ -5,7 +5,7 @@ use std::io::{self, BufRead, IsTerminal, Write};
 use crate::error::CliError;
 use crate::url::{LibsqlAddress, MysqlAddress, PostgresAddress, Target};
 
-/// Lets `action` run against `target`: at once for a local database (a SQLite or Turso file, memory,
+/// Lets `action` run against `target`: at once for a local database (a SQLite, Turso, or DuckDB file, memory,
 /// a Unix socket, `localhost`, `127.0.0.1`, `::1`; a MySQL URL has no socket form) or with `force`; otherwise the user must type the
 /// database name (for a libSQL server, its host). A stdin that is not a terminal cannot answer, so without `force` it fails
 /// before the command connects.
@@ -98,6 +98,8 @@ mod tests {
             Target::SqliteFile("/tmp/hogwarts.db".into()),
             Target::TursoMemory,
             Target::TursoFile("/tmp/hogwarts.db".into()),
+            Target::DuckdbMemory,
+            Target::DuckdbFile("/tmp/hogwarts.duckdb".into()),
             Target::Postgres("postgres://harry@localhost/hogwarts".to_owned()),
             Target::Postgres("postgres://harry@127.0.0.1/hogwarts".to_owned()),
             Target::Postgres("postgres://harry@[::1]/hogwarts".to_owned()),

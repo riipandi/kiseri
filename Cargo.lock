@@ -2158,6 +2158,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "kiseri",
+ "kiseri-duckdb",
  "kiseri-libsql",
  "kiseri-mysql",
  "kiseri-postgres",

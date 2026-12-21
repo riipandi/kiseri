@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::error::CliError;
 
 const SCHEMES: &str = "mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
-turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://";
+turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://";
 
 /// The query parameter that carries a libSQL auth token, as libSQL clients write it.
 const TOKEN_PARAMETER: &str = "authToken";
@@ -54,6 +54,8 @@ pub(crate) enum Target {
     SqliteFile(PathBuf),
     TursoMemory,
     TursoFile(PathBuf),
+    DuckdbMemory,
+    DuckdbFile(PathBuf),
     /// A remote libSQL server. `url` has the `authToken` parameter taken out, so it is safe to
     /// print; the token, when the URL carried one, is held apart.
     Libsql {
@@ -89,6 +91,17 @@ impl Target {
                 path => Ok(Self::TursoFile(base.join(path))),
             };
         }
+        if let Some(rest) = url.strip_prefix("duckdb:") {
+            let path = rest.strip_prefix("//").unwrap_or(rest);
+            return match path {
+                "" => Err(CliError::config(
+                    "the duckdb URL names no file; write duckdb:<path> or duckdb::memory:",
+                )),
+                ":memory:" => Ok(Self::DuckdbMemory),
+                path if names_token(path) => Err(file_url_with_token()),
+                path => Ok(Self::DuckdbFile(base.join(path))),
+            };
+        }
         match url.split_once(':').map(|(scheme, _)| scheme) {
             Some(scheme)
                 if (scheme.eq_ignore_ascii_case("mysql") || scheme.eq_ignore_ascii_case("mariadb"))
@@ -112,7 +125,7 @@ impl Target {
     }
 }
 
-/// Whether a `sqlite:` or `turso:` path carries a token parameter: it is a file name, so the
+/// Whether a `sqlite:`, `turso:`, or `duckdb:` path carries a token parameter: it is a file name, so the
 /// token would land on disk and in every message that prints the path.
 fn names_token(path: &str) -> bool {
     path.to_ascii_lowercase().contains("authtoken=")
@@ -123,7 +136,7 @@ fn names_token(path: &str) -> bool {
 
 fn file_url_with_token() -> CliError {
     CliError::config(
-        "a `sqlite:` or `turso:` URL names a file, not a server, so it takes no auth token; for a remote database use a `libsql://` or `http://` URL",
+        "a `sqlite:`, `turso:`, or `duckdb:` URL names a file, not a server, so it takes no auth token; for a remote database use a `libsql://` or `http://` URL",
     )
 }
 
@@ -455,7 +468,7 @@ pub(crate) fn mask_url(url: &str) -> String {
     // The token goes first: it may hold an `@`, which would end the userinfo early.
     let url = &mask_token(url);
     let Some((scheme, rest)) = url.split_once("://") else {
-        return if url.starts_with("sqlite:") || url.starts_with("turso:") {
+        return if url.starts_with("sqlite:") || url.starts_with("turso:") || url.starts_with("duckdb:") {
             url.to_owned()
         } else {
             "<hidden>".to_owned()
@@ -715,6 +728,30 @@ mod tests {
     }
 
     #[test]
+    fn duckdb_forms_resolve_against_the_base() {
+        assert_eq!(Target::parse("duckdb::memory:", &base()).unwrap(), Target::DuckdbMemory);
+        assert_eq!(Target::parse("duckdb://:memory:", &base()).unwrap(), Target::DuckdbMemory);
+        assert_eq!(
+            Target::parse("duckdb:wizards.db", &base()).unwrap(),
+            Target::DuckdbFile("/srv/hogwarts/wizards.db".into())
+        );
+        assert_eq!(
+            Target::parse("duckdb://data/wizards.duckdb", &base()).unwrap(),
+            Target::DuckdbFile("/srv/hogwarts/data/wizards.duckdb".into())
+        );
+        assert_eq!(
+            Target::parse("duckdb:///var/db/wizards.db", &base()).unwrap(),
+            Target::DuckdbFile("/var/db/wizards.db".into())
+        );
+        assert_eq!(
+            Target::parse("duckdb:/var/db/wizards.db", &base()).unwrap(),
+            Target::DuckdbFile("/var/db/wizards.db".into())
+        );
+        assert!(message("duckdb:").contains("names no file"));
+        assert!(message("duckdb://").contains("names no file"));
+    }
+
+    #[test]
     fn turso_forms_resolve_against_the_base() {
         assert_eq!(Target::parse("turso::memory:", &base()).unwrap(), Target::TursoMemory);
         assert_eq!(Target::parse("turso://:memory:", &base()).unwrap(), Target::TursoMemory);
@@ -801,6 +838,8 @@ mod tests {
             "sqlite://hogwarts.example.com/db?x=1&authToken=Horcrux",
             "sqlite:wizards.db?jwt=Horcrux",
             "sqlite:wizards.db#auth_token=Horcrux",
+            "duckdb:wizards.db?authToken=Horcrux",
+            "duckdb://hogwarts.example.com/db?x=1&jwt=Horcrux",
         ] {
             let shown = message(url);
             assert!(
@@ -896,6 +935,8 @@ mod tests {
             assert!(!shown.contains("SECRETPW") && !shown.contains("tail"), "{shown}");
         }
         assert_eq!(mask_url("turso:wizards.db"), "turso:wizards.db");
+        assert_eq!(mask_url("duckdb:wizards.db"), "duckdb:wizards.db");
+        assert_eq!(mask_url("duckdb::memory:"), "duckdb::memory:");
     }
 
     #[test]

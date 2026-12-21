@@ -8,7 +8,7 @@ use std::path::Path;
 use kiseri::introspection::{DatabaseMetadataOptions, TableMetadata};
 
 use crate::cli::DatabaseCommand;
-use crate::context::{Context, open_mysql, open_postgres};
+use crate::context::{Context, open_duckdb, open_mysql, open_postgres};
 use crate::error::CliError;
 use crate::guard;
 use crate::migration::{self, Source};
@@ -27,6 +27,10 @@ const SQLITE_SIDE_FILES: [&str; 3] = ["-wal", "-shm", "-journal"];
 
 /// Turso keeps the same, and a database in MVCC mode adds a `-log` file.
 const TURSO_SIDE_FILES: [&str; 4] = ["-wal", "-shm", "-journal", "-log"];
+
+/// DuckDB writes its write-ahead log to `<file>.wal`, and a process that ends before the engine
+/// closes the file leaves it for the next open to replay.
+const DUCKDB_SIDE_FILES: [&str; 1] = [".wal"];
 
 pub(crate) async fn execute(command: &DatabaseCommand, context: &Context, source: &Source) -> Result<(), CliError> {
     match command {
@@ -59,6 +63,9 @@ fn manageable(target: &Target, verb: &str) -> Result<(), CliError> {
         Target::Libsql { .. } => Err(CliError::Invalid(format!(
             "cannot {verb} a libSQL database: a server makes and removes its databases itself (`turso db create` and `turso db destroy` on Turso Cloud, the namespace calls of the admin API on `sqld`)"
         ))),
+        // A DuckDB file is made and read by the engine, so a build without it can do neither.
+        #[cfg(not(feature = "duckdb"))]
+        Target::DuckdbMemory | Target::DuckdbFile(_) => Err(crate::context::missing_driver("DuckDB", "duckdb")),
         _ => Ok(()),
     }
 }
@@ -67,7 +74,9 @@ async fn create(target: &Target, base: &Path) -> Result<(), CliError> {
     match target {
         Target::SqliteMemory => Err(in_memory("sqlite", "create")),
         Target::TursoMemory => Err(in_memory("turso", "create")),
+        Target::DuckdbMemory => Err(in_memory("duckdb", "create")),
         Target::SqliteFile(path) | Target::TursoFile(path) => create_file(path),
+        Target::DuckdbFile(path) => create_duckdb_file(path),
         Target::Libsql { .. } => manageable(target, "create"),
         Target::Postgres(url) => {
             let name = database_name(url)?;
@@ -94,8 +103,10 @@ async fn drop_database(target: &Target, base: &Path) -> Result<(), CliError> {
     match target {
         Target::SqliteMemory => Err(in_memory("sqlite", "drop")),
         Target::TursoMemory => Err(in_memory("turso", "drop")),
-        Target::SqliteFile(path) => drop_file(path, &SQLITE_SIDE_FILES),
-        Target::TursoFile(path) => drop_file(path, &TURSO_SIDE_FILES),
+        Target::DuckdbMemory => Err(in_memory("duckdb", "drop")),
+        Target::SqliteFile(path) => drop_file(path, &SQLITE_SIDE_FILES, FileKind::Sqlite),
+        Target::TursoFile(path) => drop_file(path, &TURSO_SIDE_FILES, FileKind::Sqlite),
+        Target::DuckdbFile(path) => drop_file(path, &DUCKDB_SIDE_FILES, FileKind::Duckdb),
         Target::Libsql { .. } => manageable(target, "drop"),
         Target::Postgres(url) => {
             let name = database_name(url)?;
@@ -187,36 +198,74 @@ fn create_file(path: &Path) -> Result<(), CliError> {
     }
 }
 
-/// The first 16 bytes of every SQLite database file.
-const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
+/// Creates a DuckDB file by opening it: the engine writes its own header, and an empty file is
+/// no DuckDB database. Fails when the file exists, as `create_file` does.
+fn create_duckdb_file(path: &Path) -> Result<(), CliError> {
+    if path.exists() {
+        return Err(CliError::Exists(path.to_owned()));
+    }
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)
+            .map_err(|error| CliError::io(format!("cannot create {}", parent.display()), error))?;
+    }
+    drop(open_duckdb(Some(path))?);
+    say(&format!("created database {}", path.display()));
+    Ok(())
+}
 
-/// Fails unless `path` is a SQLite database, so a wrong `sqlite:` path never deletes someone's
-/// file. A file that is not there is fine, as with `drop database if exists`, and so is an empty
-/// one: `database:create` writes an empty file, and SQLite reads it as an empty database.
-fn require_sqlite_file(path: &Path) -> Result<(), CliError> {
-    let mut header = Vec::with_capacity(SQLITE_HEADER.len());
+/// What a database file starts with, so a wrong path never deletes someone's file.
+#[derive(Clone, Copy)]
+enum FileKind {
+    /// The first 16 bytes of every SQLite file (a Turso file has the same header).
+    Sqlite,
+    /// DuckDB's 8-byte checksum, then the 4-byte magic `DUCK` and the storage version.
+    Duckdb,
+}
+
+impl FileKind {
+    fn matches(self, header: &[u8]) -> bool {
+        match self {
+            Self::Sqlite => header == b"SQLite format 3\0",
+            Self::Duckdb => header.get(8..12) == Some(b"DUCK"),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Sqlite => "SQLite",
+            Self::Duckdb => "DuckDB",
+        }
+    }
+}
+
+/// Fails unless `path` is a database of `kind`. A file that is not there is fine, as with `drop
+/// database if exists`, and so is an empty one: `database:create` writes an empty SQLite file, and
+/// SQLite reads it as an empty database.
+fn require_database_file(path: &Path, kind: FileKind) -> Result<(), CliError> {
+    let mut header = Vec::with_capacity(16);
     match fs::File::open(path) {
         Ok(file) => file
-            .take(SQLITE_HEADER.len() as u64)
+            .take(16)
             .read_to_end(&mut header)
             .map_err(|error| CliError::io(format!("cannot read {}", path.display()), error))?,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(CliError::io(format!("cannot read {}", path.display()), error)),
     };
-    if header.is_empty() || header == SQLITE_HEADER {
+    if header.is_empty() || kind.matches(&header) {
         Ok(())
     } else {
         Err(CliError::Invalid(format!(
-            "refusing to remove {}: it is not a SQLite database file",
-            path.display()
+            "refusing to remove {}: it is not a {} database file",
+            path.display(),
+            kind.name()
         )))
     }
 }
 
 /// Removes the database file and the files kept beside it (`side_files` are suffixes), after
-/// checking the file is a SQLite database. A Turso file has the same header.
-fn drop_file(path: &Path, side_files: &[&str]) -> Result<(), CliError> {
-    require_sqlite_file(path)?;
+/// checking the file is a database of `kind`.
+fn drop_file(path: &Path, side_files: &[&str], kind: FileKind) -> Result<(), CliError> {
+    require_database_file(path, kind)?;
     let mut removed = false;
     let beside = side_files.iter().map(|suffix| {
         let mut name = OsString::from(path.as_os_str());
@@ -240,7 +289,7 @@ fn drop_file(path: &Path, side_files: &[&str]) -> Result<(), CliError> {
 
 /// Drops every table and view of the current schema, the migration table included, and prints one
 /// line for each. SQLite runs with `foreign_keys` off so the order does not matter, and puts the
-/// setting back; Postgres drops with `cascade`. Types, sequences, functions, and objects in other
+/// setting back; Postgres drops with `cascade`, and DuckDB drops in passes and takes the sequences with the tables, since a key's default names one (below). Types, sequences (except on DuckDB), functions, and objects in other
 /// schemas stay, except what depends on a table.
 pub(crate) async fn drop_everything(session: &Session, migration_table: &str) -> Result<(), CliError> {
     let found = session
@@ -254,6 +303,10 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
     let objects = in_current_schema(session, found).await?;
     let result = match session.engine {
         Engine::Postgres => drop_objects(session, &objects, true).await,
+        Engine::Duckdb => match drop_duckdb_objects(session, &objects).await {
+            Ok(()) => drop_duckdb_sequences(session).await,
+            error => error,
+        },
         Engine::Mysql => drop_mysql_objects(session, &objects).await,
         Engine::Sqlite => {
             let enabled = foreign_keys_enabled(session).await?;
@@ -285,7 +338,7 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
 fn cascade(engine: Engine) -> &'static str {
     match engine {
         Engine::Postgres => " cascade",
-        Engine::Sqlite | Engine::Mysql => "",
+        Engine::Sqlite | Engine::Mysql | Engine::Duckdb => "",
     }
 }
 
@@ -295,6 +348,7 @@ async fn in_current_schema(session: &Session, found: Vec<TableMetadata>) -> Resu
     let current_schema = match session.engine {
         Engine::Sqlite => return Ok(found),
         Engine::Postgres => "select current_schema()::text",
+        Engine::Duckdb => "select current_schema()",
         Engine::Mysql => "select database()",
     };
     let rows = session.run(&statement(current_schema, Vec::new())).await?.rows;
@@ -330,6 +384,61 @@ async fn drop_objects(session: &Session, objects: &[TableMetadata], cascade_each
         }
         session.run(&statement(sql, parts)).await?;
         say(&format!("dropped  {}", object.name));
+    }
+    Ok(())
+}
+
+/// DuckDB drops one object per statement and refuses a table that another table's foreign key
+/// names, `cascade` or not. A pass drops what it can, and the next drops what that freed; a pass
+/// that frees nothing fails with the database's own error.
+async fn drop_duckdb_objects(session: &Session, objects: &[TableMetadata]) -> Result<(), CliError> {
+    let (views, tables): (Vec<_>, Vec<_>) = objects.iter().partition(|object| object.is_view);
+    let mut pending: Vec<_> = views.into_iter().chain(tables).collect();
+    while !pending.is_empty() {
+        let mut stuck = Vec::new();
+        let mut first_error = None;
+        for object in &pending {
+            let sql = if object.is_view {
+                "drop view if exists "
+            } else {
+                "drop table if exists "
+            };
+            match session
+                .run(&statement(sql, vec![table(object.schema.as_deref(), &object.name)]))
+                .await
+            {
+                Ok(_) => say(&format!("dropped  {}", object.name)),
+                Err(error) => {
+                    first_error.get_or_insert(error);
+                    stuck.push(*object);
+                }
+            }
+        }
+        if let Some(error) = first_error.filter(|_| stuck.len() == pending.len()) {
+            return Err(error);
+        }
+        pending = stuck;
+    }
+    Ok(())
+}
+
+/// Drops the sequences of the current schema, after their tables: DuckDB has no auto-increment, a key
+/// defaults from a sequence a migration made, and a migration that runs again would find it there.
+async fn drop_duckdb_sequences(session: &Session) -> Result<(), CliError> {
+    let rows = session
+        .run(&statement(
+            "select sequence_name from duckdb_sequences() where database_name = current_database() \
+             and schema_name = current_schema() and not temporary order by sequence_name",
+            Vec::new(),
+        ))
+        .await?
+        .rows;
+    for row in rows {
+        let name: String = row.get(0)?;
+        session
+            .run(&statement("drop sequence if exists ", vec![identifier(&name)]))
+            .await?;
+        say(&format!("dropped  {name}"));
     }
     Ok(())
 }
@@ -382,9 +491,9 @@ mod tests {
         for suffix in ["-wal", "-shm"] {
             fs::write(dir.join(format!("data/hogwarts.db{suffix}")), "").unwrap();
         }
-        drop_file(&path, &SQLITE_SIDE_FILES).unwrap();
+        drop_file(&path, &SQLITE_SIDE_FILES, FileKind::Sqlite).unwrap();
         assert!(fs::read_dir(dir.join("data")).unwrap().next().is_none());
-        drop_file(&path, &SQLITE_SIDE_FILES).unwrap();
+        drop_file(&path, &SQLITE_SIDE_FILES, FileKind::Sqlite).unwrap();
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -393,19 +502,21 @@ mod tests {
         let dir = scratch("foreign");
         let notes = dir.join("notes.txt");
         fs::write(&notes, "the Marauder's Map").unwrap();
-        let error = drop_file(&notes, &SQLITE_SIDE_FILES).unwrap_err().to_string();
+        let error = drop_file(&notes, &SQLITE_SIDE_FILES, FileKind::Sqlite)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("not a SQLite database"), "{error}");
         assert_eq!(fs::read_to_string(&notes).unwrap(), "the Marauder's Map");
 
         let short = dir.join("short.db");
         fs::write(&short, "SQLite").unwrap();
-        assert!(drop_file(&short, &SQLITE_SIDE_FILES).is_err() && short.is_file());
+        assert!(drop_file(&short, &SQLITE_SIDE_FILES, FileKind::Sqlite).is_err() && short.is_file());
 
         let real = dir.join("hogwarts.db");
-        let mut bytes = SQLITE_HEADER.to_vec();
+        let mut bytes = b"SQLite format 3\0".to_vec();
         bytes.extend_from_slice(&[0; 100]);
         fs::write(&real, bytes).unwrap();
-        drop_file(&real, &SQLITE_SIDE_FILES).unwrap();
+        drop_file(&real, &SQLITE_SIDE_FILES, FileKind::Sqlite).unwrap();
         assert!(!real.exists());
         fs::remove_dir_all(dir).unwrap();
     }
@@ -417,12 +528,39 @@ mod tests {
         create_file(&path).unwrap();
         fs::write(dir.join("hogwarts.db-log"), "").unwrap();
         fs::write(dir.join("hogwarts.db-notes"), "").unwrap();
-        drop_file(&path, &TURSO_SIDE_FILES).unwrap();
+        drop_file(&path, &TURSO_SIDE_FILES, FileKind::Sqlite).unwrap();
         let left: Vec<_> = fs::read_dir(&dir)
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
             .collect();
         assert_eq!(left, ["hogwarts.db-notes"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_duckdb_file_goes_with_its_log_and_a_foreign_file_stays() {
+        let dir = scratch("duckdb");
+        let notes = dir.join("notes.txt");
+        fs::write(&notes, "the Marauder's Map").unwrap();
+        let error = drop_file(&notes, &DUCKDB_SIDE_FILES, FileKind::Duckdb)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("not a DuckDB database"), "{error}");
+        // A SQLite file is no DuckDB file either.
+        let lite = dir.join("lite.db");
+        fs::write(&lite, b"SQLite format 3\0 and more bytes").unwrap();
+        assert!(drop_file(&lite, &DUCKDB_SIDE_FILES, FileKind::Duckdb).is_err() && lite.is_file());
+
+        let real = dir.join("hogwarts.db");
+        let mut bytes = vec![0xAB; 8];
+        bytes.extend_from_slice(b"DUCK");
+        bytes.extend_from_slice(&[0; 100]);
+        fs::write(&real, bytes).unwrap();
+        fs::write(dir.join("hogwarts.db.wal"), "").unwrap();
+        fs::write(dir.join("hogwarts.db.notes"), "").unwrap();
+        drop_file(&real, &DUCKDB_SIDE_FILES, FileKind::Duckdb).unwrap();
+        assert!(!real.exists() && !dir.join("hogwarts.db.wal").exists());
+        assert!(dir.join("hogwarts.db.notes").exists());
         fs::remove_dir_all(dir).unwrap();
     }
 

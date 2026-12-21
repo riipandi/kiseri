@@ -24,7 +24,7 @@ phases:
       status: done
     - id: 6
       title: The CLI on DuckDB
-      status: pending
+      status: done
     - id: 7
       title: Packaging kiseri-duckdb
       status: pending

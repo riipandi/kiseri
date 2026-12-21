@@ -28,7 +28,7 @@ Commands are grouped as `<group>:<verb>`.
 
 ## What to know
 
-- The database address comes from a flag, the config file, or the environment, in that order. It works on SQLite, Postgres, MySQL, and MariaDB, and with features on Turso files and libSQL servers over plain HTTP.
+- The database address comes from a flag, the config file, or the environment, in that order. It works on SQLite, Postgres, MySQL, and MariaDB, and with features on Turso files, libSQL servers over plain HTTP, and DuckDB files (the `duckdb` feature, left out of the release builds).
 - Commands that destroy data ask you to confirm before they touch a remote Postgres server.
 - The command speaks TLS to Postgres, MySQL, and MariaDB. For Postgres the URL's `sslmode` decides: `prefer` is the default, and only `verify-ca` and `verify-full` check the certificate. `sslrootcert=<path>` adds the root certificate of a private authority.
 - Rust migrations run through your own small binary, which can also take these commands as a library.
