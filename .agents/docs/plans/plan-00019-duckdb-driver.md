@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-21T09:30:00+07:00
-updated: 2026-12-21T10:00:00+07:00
+updated: 2026-12-22T01:10:00+07:00
 releases:
     - version: v0.6.0
       scope: kiseri-duckdb (DuckdbDialect and its driver), DuckDB in the conformance suite and CI, the CLI behind an opt-in feature
@@ -33,7 +33,7 @@ phases:
       status: done
     - id: 9
       title: Agent docs sync and handover
-      status: pending
+      status: done
     - id: 10
       title: Final validation and release of v0.6.0
       status: pending
@@ -89,7 +89,7 @@ Research: `research/duckdb.md` (the crate: `duckdb` 1.20001.0 bundles DuckDB 2.0
 | P10 | CLI URLs | `duckdb:<path>`, `duckdb://<path>`, `duckdb::memory:`, as `turso`; a relative path resolves against the config directory. |
 | P11 | Values | `json`, `uuid`, and `jiff` features on `kiseri-duckdb`, as the other drivers; dates convert in the driver (the crate has no `jiff` feature). HUGEINT decodes within i64 range and fails outside it. Arrow stays internal. |
 | P12 | Streaming | `stream` reads DuckDB's chunks lazily (`stream_arrow` under the hood), so a large result does not materialize (`research/duckdb.md`: 1.5 GB against 42 MB for 60M rows). |
-| P13 | Extensions | `autoinstall_known_extensions` and `autoload_known_extensions` are off; only the bundled `core_functions`, `icu`, and `json` load. No network at run time. |
+| P13 | Extensions | `autoinstall_known_extensions` and `autoload_known_extensions` are off; only the bundled `core_functions` and `json` load (`icu` stays behind `bundled-icu`, off). No network at run time. |
 | P14 | Third-party notices | DuckDB's bundled C++ third-party licenses ship as `crates/kiseri-duckdb/THIRD-PARTY-NOTICES` and in the crate's package, and `deny.toml`'s `chrono` advisory comment names `arrow` too. |
 
 ## Decisions
@@ -146,7 +146,7 @@ Research: `research/duckdb.md` (the crate: `duckdb` 1.20001.0 bundles DuckDB 2.0
    - **Validation.** `just docsite-build`, `check-locales.mjs`, `rumdl check .`.
    - _Commit: `docs: document DuckDB`._
 9. **Agent docs sync and handover.**
-   - **Lands.** K-rows and D77 current; `shape.md`, `rust.md`, `crates/AGENTS.md`, `index.md`; roadmap-00002 DR-2 landed; a handover; this plan's phases marked done and the plan moved to `archive/`.
+   - **Lands.** K-rows and D77 current; `shape.md`, `rust.md`, `crates/AGENTS.md`, `index.md`; roadmap-00002 DR-2 landed; a handover; this plan's phases marked done. The plan moves to `archive/` after the release, as plan-00018 did.
    - _Commit: `docs: record the DuckDB release in the ledger`._
 10. **Final validation and release of v0.6.0.** The test matrix over the tree, then `ship` on the owner's word. _Commit: the release commit._
 
