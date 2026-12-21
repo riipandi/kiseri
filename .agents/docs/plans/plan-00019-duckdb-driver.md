@@ -15,7 +15,7 @@ phases:
       status: done
     - id: 3
       title: The kiseri-duckdb crate and DuckdbDialect
-      status: pending
+      status: done
     - id: 4
       title: The DuckDB driver
       status: pending

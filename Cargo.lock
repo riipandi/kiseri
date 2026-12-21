@@ -1870,6 +1870,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kiseri-duckdb"
+version = "0.5.0"
+dependencies = [
+ "kiseri",
+]
+
+[[package]]
 name = "kiseri-libsql"
 version = "0.5.0"
 dependencies = [
