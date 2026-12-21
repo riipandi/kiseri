@@ -23,6 +23,25 @@ pub trait DialectAdapter: Send + Sync {
         false
     }
 
+    /// Whether a transaction can take savepoints. When it cannot, `savepoint`,
+    /// `rollback_to_savepoint`, and `release_savepoint` fail with
+    /// [`Error::UnsupportedClause`](crate::Error::UnsupportedClause) before any SQL is sent: on
+    /// some databases even the parse error aborts the open transaction. The default is `true`.
+    ///
+    /// Since v0.6.0.
+    fn supports_savepoints(&self) -> bool {
+        true
+    }
+
+    /// Whether a transaction can set an isolation level. When it cannot, a transaction that sets
+    /// one fails with [`Error::UnsupportedClause`](crate::Error::UnsupportedClause) before it
+    /// begins; an access mode is not affected. The default is `true`.
+    ///
+    /// Since v0.6.0.
+    fn supports_isolation_levels(&self) -> bool {
+        true
+    }
+
     /// The statement that returns the schema an unqualified table is created in, as one row with
     /// one column named `schema`. The migrator runs it to find its own table. The default is
     /// Postgres's `select current_schema() as schema`; MySQL says `database()` instead.

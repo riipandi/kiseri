@@ -12,7 +12,7 @@ phases:
       status: done
     - id: 2
       title: Core refusals and hooks for DuckDB
-      status: pending
+      status: done
     - id: 3
       title: The kiseri-duckdb crate and DuckdbDialect
       status: pending

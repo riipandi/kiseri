@@ -162,6 +162,40 @@ pub enum Clause {
     ///
     /// Since v0.5.0.
     ExplainFormat,
+    /// `insert or abort`, `insert or fail`, and `insert or rollback`; `insert or replace` and
+    /// `insert or ignore` are [`Clause::InsertOrAction`] only.
+    ///
+    /// Since v0.6.0.
+    InsertOrAbortFailRollback,
+    /// An auto-incrementing column, as in `.auto_increment()`.
+    ///
+    /// Since v0.6.0.
+    AutoIncrement,
+    /// `generated .. as identity` on a column.
+    ///
+    /// Since v0.6.0.
+    Identity,
+    /// `stored` after a generated column's expression.
+    ///
+    /// Since v0.6.0.
+    StoredGeneratedColumn,
+    /// `on delete` or `on update` with `cascade`, `set null`, or `set default` on a foreign key;
+    /// `restrict` and `no action` are not this clause.
+    ///
+    /// Since v0.6.0.
+    ForeignKeyAction,
+    /// A savepoint: `savepoint`, `rollback_to_savepoint`, and `release_savepoint` on a
+    /// transaction. A transaction checks it through the adapter's
+    /// [`supports_savepoints`](crate::dialect::DialectAdapter::supports_savepoints), before any SQL.
+    ///
+    /// Since v0.6.0.
+    Savepoint,
+    /// An isolation level on a transaction. A transaction checks it through the adapter's
+    /// [`supports_isolation_levels`](crate::dialect::DialectAdapter::supports_isolation_levels),
+    /// before any SQL.
+    ///
+    /// Since v0.6.0.
+    IsolationLevel,
 }
 
 impl Clause {
@@ -212,6 +246,13 @@ impl Clause {
             Self::MultiTableUpdate => "more than one table in an update",
             Self::MultiTableDelete => "more than one table in a delete",
             Self::ExplainFormat => "a `format` on `explain`",
+            Self::InsertOrAbortFailRollback => "`insert or abort`, `insert or fail`, and `insert or rollback`",
+            Self::AutoIncrement => "an auto-incrementing column",
+            Self::Identity => "`generated .. as identity`",
+            Self::StoredGeneratedColumn => "a `stored` generated column",
+            Self::ForeignKeyAction => "`cascade`, `set null`, and `set default` on a foreign key",
+            Self::Savepoint => "a savepoint",
+            Self::IsolationLevel => "an isolation level",
         }
     }
 
@@ -338,6 +379,15 @@ pub trait DefaultQueryCompiler {
     /// (`Clause` can grow, so keep a `_` arm).
     fn check_clause(&self, _clause: Clause) -> Result<()> {
         Ok(())
+    }
+
+    /// Whether a JSON reference (`"doc"->'k'`, `"doc"->>'$."k"'`) is written inside parentheses. A
+    /// database whose `->` binds looser than a comparison needs them, or `"doc"->'k' = $1` reads
+    /// as `"doc"->('k' = $1)`. The default writes none.
+    ///
+    /// Since v0.6.0.
+    fn parenthesize_json_reference(&self) -> bool {
+        false
     }
 
     /// The data type that `cast(.. as <type>)` names for a `data_type` of the cast node, for a
@@ -899,6 +949,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         if let Some(or_action) = &node.or_action {
             self.hooks.check_clause(Clause::InsertOrAction)?;
+            if matches!(or_action.action, OrAction::Abort | OrAction::Fail | OrAction::Rollback) {
+                self.hooks.check_clause(Clause::InsertOrAbortFailRollback)?;
+            }
             self.append(" or ");
             self.append(or_action.action.as_str());
         }
@@ -1227,12 +1280,13 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" primary key");
         }
         if node.auto_increment {
+            self.hooks.check_clause(Clause::AutoIncrement)?;
             self.append(" ");
             self.append(self.hooks.get_auto_increment());
         }
         if let Some(references) = &node.references {
             self.append(" ");
-            self.references(references);
+            self.references(references)?;
         }
         if let Some(check) = &node.check {
             self.append(" ");
@@ -1246,6 +1300,12 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn generated(&mut self, node: &GeneratedNode) -> Result<()> {
+        if node.identity {
+            self.hooks.check_clause(Clause::Identity)?;
+        }
+        if node.stored {
+            self.hooks.check_clause(Clause::StoredGeneratedColumn)?;
+        }
         self.append("generated ");
         if node.always {
             self.append("always ");
@@ -1268,7 +1328,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         Ok(())
     }
 
-    fn references(&mut self, node: &ReferencesNode) {
+    fn references(&mut self, node: &ReferencesNode) -> Result<()> {
         self.append("references ");
         self.table(&node.table);
         self.append(" (");
@@ -1279,14 +1339,26 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.identifier(&column.column);
         }
         self.append(")");
-        if let Some(action) = node.on_delete {
-            self.append(" on delete ");
+        self.foreign_key_actions(node.on_delete, node.on_update)
+    }
+
+    fn foreign_key_actions(
+        &mut self,
+        on_delete: Option<OnModifyForeignAction>,
+        on_update: Option<OnModifyForeignAction>,
+    ) -> Result<()> {
+        for (keyword, action) in [(" on delete ", on_delete), (" on update ", on_update)] {
+            let Some(action) = action else { continue };
+            if matches!(
+                action,
+                OnModifyForeignAction::Cascade | OnModifyForeignAction::SetNull | OnModifyForeignAction::SetDefault
+            ) {
+                self.hooks.check_clause(Clause::ForeignKeyAction)?;
+            }
+            self.append(keyword);
             self.append(action.as_str());
         }
-        if let Some(action) = node.on_update {
-            self.append(" on update ");
-            self.append(action.as_str());
-        }
+        Ok(())
     }
 
     fn constraint(&mut self, node: &ConstraintNode) -> Result<()> {
@@ -1317,15 +1389,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.append("foreign key (");
                 self.column_names(&n.columns);
                 self.append(") ");
-                self.references(&n.references);
-                if let Some(action) = n.on_delete {
-                    self.append(" on delete ");
-                    self.append(action.as_str());
-                }
-                if let Some(action) = n.on_update {
-                    self.append(" on update ");
-                    self.append(action.as_str());
-                }
+                self.references(&n.references)?;
+                self.foreign_key_actions(n.on_delete, n.on_update)?;
                 self.deferrable(n.deferrable, n.initially_deferred)?;
                 Ok(())
             }
@@ -1698,6 +1763,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn json_reference(&mut self, node: &JsonReferenceNode) -> Result<()> {
+        let parenthesize = self.hooks.parenthesize_json_reference();
+        if parenthesize {
+            self.append("(");
+        }
         self.reference(&node.reference)?;
         match &node.traversal {
             JsonTraversal::Path(path) => {
@@ -1735,6 +1804,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                     self.value(value)?;
                 }
             }
+        }
+        if parenthesize {
+            self.append(")");
         }
         Ok(())
     }
