@@ -18,7 +18,7 @@ phases:
       status: done
     - id: 4
       title: The DuckDB driver
-      status: pending
+      status: done
     - id: 5
       title: Conformance and CI on DuckDB
       status: pending
@@ -77,7 +77,7 @@ Research: `research/duckdb.md` (the crate: `duckdb` 1.20001.0 bundles DuckDB 2.0
 | P4 | Foreign-key actions | `on_delete` and `on_update` with `cascade`, `set null`, or `set default` refuse at `compile()` (new `Clause::ForeignKeyAction`); `restrict` and `no action` pass. |
 | P5 | `insert or ..` | `Clause::InsertOrAction` keeps meaning "any `or` action"; a new `Clause::InsertOrAbortFailRollback` covers the three DuckDB rejects, so SQLite stays unchanged and DuckDB refuses only those. The exact variant names are settled in Phase 2 against the K81 naming. |
 | P6 | JSON references | A compiler hook `parenthesize_json_reference` (default false) that DuckDB turns on, writing `("doc" -> 'k')`. Other dialects' SQL does not change. |
-| P7 | Multi-statement strings | The driver rejects a query string with more than one statement before running it (`duckdb-rs` runs them all), by preparing and checking that nothing is left; a `security-review` closes Phase 4. |
+| P7 | Multi-statement strings | The driver rejects a query string with more than one statement before running it (`duckdb-rs` runs them all), by scanning the text for a second statement (preparing runs every statement but the last, so a check after it is too late); a `security-review` closes Phase 4. |
 | P8 | Error kinds | Unique, primary key, foreign key, not null, and check violations are read from DuckDB 2.0.1's message text; `code()` returns `None`. The mapping is pinned by tests on the exact strings. |
 | P9 | The 2.0.1 abort | The driver tracks a failed statement inside a transaction and makes `commit` return `TransactionAborted`, since DuckDB's `commit` reports success while rolling back. |
 | P10 | CLI URLs | `duckdb:<path>`, `duckdb://<path>`, `duckdb::memory:`, as `turso`; a relative path resolves against the config directory. |

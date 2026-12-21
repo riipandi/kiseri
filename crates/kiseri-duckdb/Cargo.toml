@@ -19,13 +19,27 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
+duckdb = { workspace = true, optional = true }
+futures-core = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
 kiseri.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+kiseri = { workspace = true, features = ["macros"] }
+serde_json.workspace = true
+uuid.workspace = true
 
 [features]
 default = ["driver"]
-# The driver and the engine it wraps. Without it the crate is the dialect alone (compiler, adapter,
-# introspector), which compiles DuckDB SQL and builds no C++ code.
-driver = []
+# `DuckdbDriver` and the engine it wraps (`duckdb`, which builds DuckDB from C++ source). Without it
+# the crate is the dialect alone (compiler, adapter, introspector), which compiles DuckDB SQL and
+# builds no C++ code.
+driver = ["dep:duckdb", "dep:futures-core"]
+# Each forwards to the feature of `kiseri` that adds the `Value` variants.
+json = ["kiseri/json"]
+uuid = ["kiseri/uuid"]
+jiff = ["kiseri/jiff", "dep:jiff"]
 
 [lints]
 workspace = true
