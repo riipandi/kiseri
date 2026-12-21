@@ -26,9 +26,9 @@ Dicek terhadap SQLx 0.9.1 pada 2026-12-12. Setiap sel berasal dari README proyek
 
 | | Kiseri 0.5.0 | SQLx |
 | --- | --- | --- |
-| Database | SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite dan Turso berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, dan MariaDB hanya berjalan di tokio | Async. tokio atau async-std, dipilih lewat feature |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, dan `kiseri-mysql` di atas `mysql_async` (MySQL dan MariaDB), lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite, Postgres, dan MySQL menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Driver Postgres dan MySQL sendiri dalam Rust, SQLite lewat `libsqlite3`. Pool ikut disertakan |
+| Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, dan MariaDB hanya berjalan di tokio | Async. tokio atau async-std, dipilih lewat feature |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, `kiseri-mysql` di atas `mysql_async` (MySQL dan MariaDB), dan `kiseri-duckdb` di atas `duckdb`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite, Postgres, MySQL, dan DuckDB menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Driver Postgres dan MySQL sendiri dalam Rust, SQLite lewat `libsqlite3`. Pool ikut disertakan |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Derive `FromRow`, `query_as`, atau record anonim dari `query!` |
 
 ## Migration dan tooling
@@ -38,11 +38,11 @@ Dicek terhadap SQLx 0.9.1 pada 2026-12-12. Setiap sel berasal dari README proyek
 | Migration | File SQL dan kode Rust. Satu file memuat kedua arah. Setiap migration berjalan di transaksinya sendiri, dengan checksum | File SQL, ditanamkan dengan `migrate!`. Yang bisa dibalik berupa pasangan `.up.sql` dan `.down.sql` |
 | Rollback | Batch terakhir, N terakhir, atau sampai migration tertentu | `sqlx migrate revert`, untuk migration yang bisa dibalik |
 | CLI | `kiseri`: migration, seed, perintah database, dan query sekali jalan. Lihat [perintah `kiseri`](/guide/cli) | `sqlx-cli`: `database create`, `migrate`, dan `prepare` untuk cache query offline |
-| Kematangan | v0.5.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL, schema builder, migrator, dan CLI ada di dalamnya | 0.9.1, terbit 2026-11-18. Belum 1.0 |
+| Kematangan | v0.5.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB, schema builder, migrator, dan CLI ada di dalamnya | 0.9.1, terbit 2026-11-18. Belum 1.0 |
 
 ## Kapan SQLx lebih baik
 
-Pilih SQLx kalau kamu ingin menulis SQL sendiri dan membiarkan compiler memeriksanya. `query!` meminta database development memvalidasi setiap statement, jadi kamu mendapat SQL yang diperiksa dan hasil bertipe tanpa mempelajari bahasa query, dan sintaks apa pun yang diterima databasemu bisa dipakai. SQLx menyertakan driver dan pool sendiri, dan mencakup MySQL dan MariaDB, yang belum dicakup Kiseri. Kiseri ditujukan untuk query yang dirakit saat runtime, seperti filter opsional atau satu bentuk query yang dikompilasi untuk dua database, tempat literal SQL tidak cocok. Kiseri tidak memeriksa string SQL saat kompilasi, dan menyerahkan tugas itu ke SQLx.
+Pilih SQLx kalau kamu ingin menulis SQL sendiri dan membiarkan compiler memeriksanya. `query!` meminta database development memvalidasi setiap statement, jadi kamu mendapat SQL yang diperiksa dan hasil bertipe tanpa mempelajari bahasa query, dan sintaks apa pun yang diterima databasemu bisa dipakai. SQLx menyertakan driver dan pool sendiri. Kiseri ditujukan untuk query yang dirakit saat runtime, seperti filter opsional atau satu bentuk query yang dikompilasi untuk dua database, tempat literal SQL tidak cocok. Kiseri tidak memeriksa string SQL saat kompilasi, dan menyerahkan tugas itu ke SQLx.
 
 ## Sumber {#sources}
 

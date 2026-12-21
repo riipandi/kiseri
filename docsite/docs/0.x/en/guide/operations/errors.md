@@ -82,7 +82,7 @@ the transaction was aborted
 | Method | Returns |
 | --- | --- |
 | `message()` | The message the database gave |
-| `code()` | The database's code: a SQLSTATE on Postgres, the error number on MySQL, the extended result code on SQLite |
+| `code()` | The database's code: a SQLSTATE on Postgres, the error number on MySQL, the extended result code on SQLite, and nothing on DuckDB |
 | `constraint()` | The name of the constraint that failed, when the database reports it |
 | `table()` | The table the error concerns, when the database reports it |
 | `kind()` | A `DatabaseErrorKind` to match on |
@@ -140,6 +140,7 @@ database error: no such table: owl (code 1)
 What each driver fills in differs:
 
 - **SQLite** reads the table of a unique or `not null` failure, and the constraint name of a `check` failure, from the message, because SQLite reports no more than that. A unique failure has no constraint name. The code is the extended result code, as text (`2067` above). SQLite's own error type is not public, so there is nothing to downcast to.
+- **DuckDB** reports no code, constraint, or table of its own: the driver reads the kind from the text of the message, and the table of a `not null` or `check` failure. The key a duplicate key or foreign key message quotes is replaced with `(key hidden)`. See [DuckDB errors](/guide/drivers/official/duckdb#errors).
 - **MySQL** reports the error number as the code (`"1062"` for a duplicate entry, the number MySQL's tools show), because the SQLSTATE is shared between many errors. `as_any()` downcasts to `kiseri_mysql::MysqlError`, whose `sql_state()` gives it. The server sends no field for the constraint and the table, so they are read from the message. The message of a duplicate entry names the colliding value, so `MysqlError` leaves the value out of what it prints and returns. MariaDB reports the same way, except that a failed check is error 4025 and a duplicate key names no table. See [MySQL driver](/guide/drivers/official/mysql#errors) and [MariaDB driver](/guide/drivers/official/mariadb#errors).
 - **Postgres** takes the code, constraint, and table from the server's error response. `as_any()` downcasts to `kiseri_postgres::PostgresError`, and its `db_error()` gives the rest of the server's fields: the detail, the hint, the column, and the schema. The error's own text (`Display` and `Debug`) leaves out the detail and the hint, because for a unique or foreign key violation the detail names the row's values (`Key (name)=(Gryffindor) already exists`). The message itself can still quote a value the server failed to parse, so treat database error text as sensitive when you log it or return it to a client.
 

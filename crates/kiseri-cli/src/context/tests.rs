@@ -475,6 +475,31 @@ fn a_compiled_out_turso_driver_names_its_feature() {
     assert!(shown.contains("`turso` feature"), "{shown}");
 }
 
+#[cfg(feature = "duckdb")]
+#[test]
+fn connect_opens_duckdb_in_memory_and_creates_a_relative_file_beside_the_config() {
+    let root = Scratch::new("connect-duckdb");
+    root.write("kiseri.toml", "database_url = \"duckdb:wizards.db\"\n");
+    let deep = root.dir("src");
+    ok(&deep, &[]).connect_blocking().unwrap();
+    assert!(root.0.join("wizards.db").is_file());
+    libsql_context(&root, "duckdb::memory:", &[])
+        .connect_blocking()
+        .unwrap();
+}
+
+#[cfg(not(feature = "duckdb"))]
+#[test]
+fn a_compiled_out_duckdb_driver_names_its_feature() {
+    let root = Scratch::new("no-duckdb");
+    let shown = libsql_context(&root, "duckdb::memory:", &[])
+        .connect_blocking()
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(shown.contains("`duckdb` feature"), "{shown}");
+}
+
 #[cfg(feature = "libsql")]
 #[test]
 fn connect_builds_a_libsql_pool_without_reaching_the_server_and_refuses_tls_urls() {

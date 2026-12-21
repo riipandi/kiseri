@@ -1,13 +1,13 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-21T01:39:14+07:00
+updated: 2026-12-22T01:05:00+07:00
 references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
 # Roadmap: more database drivers
 
-> Databases the owner wants Kiseri to support after the ones it shipped in v0.1.0 (SQLite, Postgres); Turso and libSQL (DR-7 and DR-8) have landed for v0.2.0, and MySQL (DR-5) for v0.3.0. Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
+> Databases the owner wants Kiseri to support after the ones it shipped in v0.1.0 (SQLite, Postgres); Turso and libSQL (DR-7 and DR-8) have landed for v0.2.0, MySQL (DR-5) for v0.3.0, and DuckDB (DR-2) for v0.6.0. Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
 
 ## Status
 
@@ -16,7 +16,7 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, arch
 | DR-7 | Turso | landed (plan-00017; `kiseri-turso`, 5020331 to b525c37; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-8 | libSQL | landed (plan-00017; `kiseri-libsql`, 2bc3dd5 and cec0815; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-1 | Neon | parked (target v0.9.0; unlock: research done) | this file | 2026-12-20 |
-| DR-2 | DuckDB | parked (target v0.6.0; unlock: research done) | this file | 2026-12-20 |
+| DR-2 | DuckDB | landed (plan-00019; `kiseri-duckdb`, cd69f7b to bbff31a; ships in v0.6.0) | plan-00019 | 2026-12-22 |
 | DR-3 | ClickHouse | parked (target v0.8.0; unlock: research done) | this file | 2026-12-20 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
 | DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
@@ -77,12 +77,11 @@ Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guide
 
 ### DR-2: DuckDB
 
-- status: parked (target v0.6.0; unlock: research done) · updated 2026-12-20
+- status: landed (plan-00019; `kiseri-duckdb`, cd69f7b to bbff31a; ships in v0.6.0) · updated 2026-12-22
 
 An embedded analytical database; the owner's reference is <https://duckdb.org/docs/2.0/clients/rust/overview>.
 
-**Unlock:** research done and the owner picks it.
-**First move:** research the `duckdb` crate (version, license, sync or async, how close it is to rusqlite, build cost), its SQL dialect against the SQLite and Postgres compilers, and whether a Kysely DuckDB dialect exists to follow.
+Researched on 2026-12-21 (`research/duckdb.md`, `research/duckdb-dialect.md`) and picked: `kiseri-duckdb` on the sync `duckdb` crate pinned at `=1.20001.0` (DuckDB 2.0.1, bundled), one connection on a worker thread per database, in v0.6.0 (`architecture.md`, D77, U1 to U10, P1 to P14, K158 to K171; plan-00019, phases 1 to 9). Landed as `DuckdbDialect` and `DuckdbDriver` with sequence keys, refusals for what DuckDB cannot run (savepoints, isolation levels, auto-increment, row locks, some foreign-key actions), the 2.0.1 transaction abort, and `duckdb:` URLs in the CLI behind an opt-in `duckdb` feature.
 
 ### DR-3: ClickHouse
 

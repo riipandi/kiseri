@@ -5,7 +5,7 @@ description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library
 
 # Instalasi
 
-Kiseri v0.5.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
+Kiseri v0.5.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
@@ -23,7 +23,7 @@ Cek hasil instalasi:
 kiseri --version
 ```
 
-[Perintah `kiseri`](/guide/cli) memuat semua perintah, key `kiseri.toml`, dan cara binary menemukan database.
+[Perintah `kiseri`](/guide/cli) memuat semua perintah, key `kiseri.toml`, dan cara binary menemukan database. Binary ini tidak menjangkau DuckDB, karena engine menambah menit pada build dan puluhan megabyte pada binary: bangun sendiri dengan `cargo install kiseri-cli --features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)).
 
 ### Docker {#docker}
 
@@ -47,10 +47,11 @@ Library dibagi menurut tugasnya. Setiap crate ada di crates.io.
 | `kiseri-turso` | Dialect Turso dan drivernya, di atas engine `turso` embedded. |
 | `kiseri-libsql` | Dialect libSQL dan drivernya, di atas `libsql` lewat HTTP, untuk `libsql-server` atau Turso Cloud jarak jauh. Butuh tokio |
 | `kiseri-mysql` | Dialect MySQL dan MariaDB serta drivernya, di atas `mysql_async`, untuk MySQL 8.4 dan MariaDB 10.11 dan yang lebih baru. Butuh tokio |
+| `kiseri-duckdb` | Dialect DuckDB dan drivernya, di atas `duckdb` dengan DuckDB 2.0 bawaan. Tidak butuh async runtime. Membangun DuckDB dari source C++, yang memakan beberapa menit |
 | `kiseri-macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, dan `seeds!`, di-re-export oleh `kiseri` lewat feature `macros` |
 | `kiseri-cli` | Perintah `kiseri`: migration, seed, perintah database, dan query sekali jalan. Juga berupa library, sehingga CLI buatanmu sendiri bisa memakai perintahnya. Lihat [perintah `kiseri`](/guide/cli) |
 
-Halamannya menjelaskan apa yang dibutuhkan tiap driver: [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql), [MySQL](/guide/drivers/official/mysql), dan [MariaDB](/guide/drivers/official/mariadb).
+Halamannya menjelaskan apa yang dibutuhkan tiap driver: [Turso](/guide/drivers/official/turso), [libSQL](/guide/drivers/official/libsql), [MySQL](/guide/drivers/official/mysql), [MariaDB](/guide/drivers/official/mariadb), dan [DuckDB](/guide/drivers/official/duckdb).
 
 ## Menambahkan library {#add-the-library}
 
@@ -101,17 +102,25 @@ kiseri-mysql = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
+Untuk DuckDB, tambahkan `kiseri-duckdb`. Ia tidak butuh async runtime, tetapi mengompilasi DuckDB dari source: sekitar tiga menit dengan cache dingin, dan binary puluhan megabyte. Pakai `default-features = false` kalau kamu hanya butuh SQL-nya:
+
+```toml title="Cargo.toml"
+[dependencies]
+kiseri = "0.6"
+kiseri-duckdb = "0.6"
+```
+
 Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.5"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
 
 Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 
 :::tip Versi database
-Postgres butuh server versi 17 atau lebih baru, MySQL server 8.4 atau lebih baru, MariaDB server 10.11 atau lebih baru, dan driver SQLite membundel SQLite 3.55.0. Lihat [Versi database yang didukung](/guide/limitations#supported-database-versions) untuk setiap database.
+Postgres butuh server versi 17 atau lebih baru, MySQL server 8.4 atau lebih baru, MariaDB server 10.11 atau lebih baru, dan driver SQLite dan DuckDB membundel SQLite 3.55.0 dan DuckDB 2.0.1. Lihat [Versi database yang didukung](/guide/limitations#supported-database-versions) untuk setiap database.
 :::
 
 ### Feature {#features}
 
-`kiseri-sqlite`, `kiseri-postgres`, dan `kiseri-mysql` punya satu feature default, `driver`, yang membangun driver beserta library yang dibungkusnya. Semua feature lain mati secara default dan menambahkan konversi, derive, atau logging:
+`kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, dan `kiseri-duckdb` punya satu feature default, `driver`, yang membangun driver beserta library yang dibungkusnya. Semua feature lain mati secara default dan menambahkan konversi, derive, atau logging:
 
 | Crate | Feature | Menambahkan |
 | --- | --- | --- |
@@ -120,12 +129,12 @@ Postgres butuh server versi 17 atau lebih baru, MySQL server 8.4 atau lebih baru
 | `kiseri` | `jiff` | `Value::Date`, `Value::Time`, `Value::DateTime`, dan `Value::Timestamp`, di atas `jiff` |
 | `kiseri` | `macros` | `#[derive(FromRow)]`, `#[derive(Table)]`, `migrations!`, yang menanamkan sebuah folder [migration](/guide/migrations/rust#embed-a-folder-with-migrations), dan `seeds!`, yang melakukan hal sama untuk seed. Atribut field `#[kiseri(json)]` milik derive juga butuh `json` |
 | `kiseri` | `tracing` | Satu event `tracing` untuk setiap query yang berjalan: lihat [Logging query](/guide/operations/logging) |
-| `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql` | `driver` (default) | `SqliteDriver` dan `rusqlite`, `PostgresDriver` dengan `tokio-postgres`, `deadpool`, dan trait I/O milik tokio, atau `MysqlDriver` dengan `mysql_async`, `deadpool`, dan tokio. Matikan dengan `default-features = false` untuk menyisakan dialect saja: lihat [Driver](/guide/drivers#compile-only-use-without-the-driver) |
+| `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, `kiseri-duckdb` | `driver` (default) | `SqliteDriver` dan `rusqlite`, `PostgresDriver` dengan `tokio-postgres`, `deadpool`, dan trait I/O milik tokio, `MysqlDriver` dengan `mysql_async`, `deadpool`, dan tokio, atau `DuckdbDriver` dengan `duckdb` dan DuckDB bawaan. Matikan dengan `default-features = false` untuk menyisakan dialect saja: lihat [Driver](/guide/drivers#compile-only-use-without-the-driver) |
 | `kiseri-postgres` | `runtime-tokio` (default) | `TokioRuntime` dan `PostgresDriver::connect(url)`, yang berjalan di tokio |
 | `kiseri-postgres` | `runtime-smol` | `SmolRuntime`, di atas `async-io` dan `async-net`. Boleh aktif bersama `runtime-tokio`; builder memilih salah satu. Matikan feature default untuk berjalan tanpa runtime tokio: lihat [Driver Postgres](/guide/drivers/official/postgres) |
 | `kiseri-postgres` | `tls` | `PostgresDriverBuilder::tls(connector)`, untuk connector dari `postgres-native-tls` atau `tokio-postgres-rustls`: lihat [Driver Postgres](/guide/drivers/official/postgres#tls) |
 | `kiseri-mysql` | `tls` | Koneksi terenkripsi, TLS 1.2 dan 1.3 di atas `rustls` dan `ring`, diminta dengan `require_ssl=true` di URL, untuk MySQL dan MariaDB: lihat [Driver MySQL](/guide/drivers/official/mysql#tls) |
-| `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, `kiseri-turso`, `kiseri-libsql` | `json`, `uuid`, `jiff` | Mengaktifkan feature bernama sama di `kiseri`, dan membuat driver meng-bind serta men-decode nilai-nilai itu. Postgres memetakannya ke tipe native-nya, MySQL mem-bind JSON dan UUID sebagai teks serta men-decode kolom `json` dan kolom tanggal dan waktu, dan yang lain menyimpannya sebagai teks atau blob |
+| `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, `kiseri-duckdb`, `kiseri-turso`, `kiseri-libsql` | `json`, `uuid`, `jiff` | Mengaktifkan feature bernama sama di `kiseri`, dan membuat driver meng-bind serta men-decode nilai-nilai itu. Postgres memetakannya ke tipe native-nya, MySQL mem-bind JSON dan UUID sebagai teks serta men-decode kolom `json` dan kolom tanggal dan waktu, DuckDB mem-bind JSON dan UUID sebagai teks dan membacanya kembali sebagai teks, dan yang lain menyimpannya sebagai teks atau blob |
 | `kiseri-turso` | `sync` | `TursoSync` dan `TursoDriverBuilder::sync`, yang menjaga file lokal tetap sejalan dengan database Turso jarak jauh. Menambah `tokio`, `hyper`, dan `rustls`: lihat [Driver Turso](/guide/drivers/official/turso#sync-with-turso-cloud) |
 
 Aktifkan feature nilai yang sama di `kiseri` dan di crate driver yang kamu pakai. Tanpa itu, varian `Value`-nya tidak ada.

@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.5.0
 ```
 
-The binary of a release carries five drivers: MySQL and MariaDB (one driver), Postgres, SQLite, Turso, and libSQL over `http://`. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
+The binary of a release carries five drivers: MySQL and MariaDB (one driver), Postgres, SQLite, Turso, and libSQL over `http://`. DuckDB is a sixth, behind the `duckdb` feature that a release leaves out: build your own with `--features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)). To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
 
 ## A first run
 
@@ -173,7 +173,7 @@ Four flags work on every command, before or after its name.
 
 - **TLS trusts the bundled certificates, and a private authority only through `sslrootcert`.** `require_ssl=true` for MySQL and MariaDB, and `sslmode=verify-ca` or `verify-full` for Postgres, check a server's certificate against the `webpki-roots` list and not your system's store. For a server signed by a private authority, name its root certificate with `sslrootcert=<path>` in the URL. MySQL and MariaDB have no `verify-ca`: the host name must match the certificate. See [Configuration](/guide/cli/configuration#mysql-over-tls).
 - **Postgres `prefer` and `require` do not check the certificate.** `prefer` is the default when the URL has no `sslmode`, and it falls back to plain text when the server does not offer TLS. Use `sslmode=verify-ca` or `verify-full` to check it. `allow` is refused. See [Postgres over TLS](/guide/cli/configuration#postgres-over-tls).
-- **`migration:fresh` leaves some objects behind.** It drops the tables and views of the current schema. Types, sequences, functions, other schemas, and a materialized view that depends on none of the dropped tables stay. Use `database:reset` when you need all of them gone.
+- **`migration:fresh` leaves some objects behind.** It drops the tables and views of the current schema. Types, sequences (except on DuckDB, which drops the sequences of the current schema), functions, other schemas, and a materialized view that depends on none of the dropped tables stay. Use `database:reset` when you need all of them gone.
 - **`migration:run --seed` on `sqlite::memory:` uses a second database.** `migration:run` seeds on its own connection, and an in-memory database exists only inside one connection, so the seeds find no tables. Use a file, or `migration:fresh --seed`, which seeds on the connection it migrated on.
 - **A Rust seed needs your own binary.** The `kiseri` binary runs SQL seeds itself and hands Rust seeds to `[migrations] runner`, as it does Rust migrations ([Seeds](/guide/cli/seeds#rust-seeds)).
 - **The runner is untested on Windows.** Handing Rust migrations and seeds to `[migrations] runner` has been run only on macOS and Linux.

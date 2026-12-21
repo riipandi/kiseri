@@ -2,7 +2,7 @@
 
 Run [Kiseri](https://crates.io/crates/kiseri) on PostgreSQL. It brings the Postgres dialect and a driver built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres) with a connection pool of its own. The driver runs on the async runtime you pick: tokio (the default), smol, or your own.
 
-> **Status:** v0.5.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL databases, but it has not been proven in production yet.
+> **Status:** v0.5.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, and DuckDB databases, but it has not been proven in production yet.
 
 ## Install
 

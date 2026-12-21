@@ -11,8 +11,8 @@ Di Rust, men-drop sebuah future adalah cara membatalkannya: `tokio::time::timeou
 
 | Strategi | Yang dilakukan |
 | --- | --- |
-| `CancelQuery` (default) | Meminta database menghentikan query: `pg_cancel_backend` di Postgres, `KILL QUERY` di MySQL, `sqlite3_interrupt` di SQLite. Koneksi dipertahankan. Pembatalan bersifat upaya terbaik, jadi sebuah write masih bisa ter-commit |
-| `KillSession` | Mengakhiri sesi database tempat query berjalan, beserta transaksi dan lock-nya: `pg_terminate_backend` di Postgres, `KILL` di MySQL. Koneksi tidak kembali ke pool. SQLite tidak punya sesi yang bisa dimatikan, jadi perilakunya sama dengan `CancelQuery` |
+| `CancelQuery` (default) | Meminta database menghentikan query: `pg_cancel_backend` di Postgres, `KILL QUERY` di MySQL, `sqlite3_interrupt` di SQLite dan `interrupt` di DuckDB. Koneksi dipertahankan. Pembatalan bersifat upaya terbaik, jadi sebuah write masih bisa ter-commit |
+| `KillSession` | Mengakhiri sesi database tempat query berjalan, beserta transaksi dan lock-nya: `pg_terminate_backend` di Postgres, `KILL` di MySQL. Koneksi tidak kembali ke pool. SQLite dan DuckDB tidak punya sesi yang bisa dimatikan, jadi perilakunya sama dengan `CancelQuery` |
 | `IgnoreQuery` | Berhenti menunggu dan membiarkan query selesai di server. Koneksi tidak dipakai ulang sampai query itu selesai |
 
 ## Memilih strategi
@@ -33,7 +33,7 @@ let query = db
     .cancel_strategy(CancelStrategy::IgnoreQuery);
 ```
 
-`kiseri_sqlite::SqliteDialect`, `kiseri_mysql::MysqlDialect`, `kiseri_mysql::MariadbDialect`, dan `kiseri_mysql::AnyMysqlDialect` punya method `cancel_strategy` yang sama.
+`kiseri_sqlite::SqliteDialect`, `kiseri_duckdb::DuckdbDialect`, `kiseri_mysql::MysqlDialect`, `kiseri_mysql::MariadbDialect`, dan `kiseri_mysql::AnyMysqlDialect` punya method `cancel_strategy` yang sama.
 
 ## Postgres {#postgres}
 
@@ -92,6 +92,10 @@ Bagian ini berlaku juga untuk MariaDB: keduanya memakai satu driver.
 ## SQLite
 
 SQLite punya satu koneksi, jadi query yang dibatalkan membuat semua yang lain menunggu sampai ia selesai ditangani. `CancelQuery` dan `KillSession` memanggil `InterruptHandle::interrupt` sampai worker thread selesai dengan statement itu, dan menjaga koneksi tetap sibuk selama itu. `IgnoreQuery` membiarkan statement selesai. SQLite me-rollback write yang terinterupsi, dan seluruh transaksi kalau write itu berjalan di dalam salah satunya.
+
+## DuckDB
+
+DuckDB bekerja seperti SQLite: satu koneksi, jadi query yang dibatalkan membuat semua yang lain menunggu sampai ia selesai ditangani. `CancelQuery` dan `KillSession` memanggil `interrupt` milik DuckDB sampai worker thread selesai dengan statement itu, dan menjaga koneksi tetap sibuk selama itu. `IgnoreQuery` membiarkan statement selesai. Interrupt di dalam transaksi membatalkan transaksinya, seperti error apa pun di DuckDB: lihat [transaksi DuckDB](/guide/drivers/official/duckdb#transactions).
 
 ## Membatalkan di dalam transaksi
 

@@ -16,6 +16,12 @@ async fn count(db: &QueryCreator, table: &str) -> usize {
     db.select_from(table).select("id").execute().await.unwrap().len()
 }
 
+/// A savepoint command or an isolation level the database lacks fails with a refused clause, before
+/// any SQL reaches the database.
+fn is_refused<T>(result: &kiseri::Result<T>) -> bool {
+    matches!(result, Err(Error::UnsupportedClause { .. }))
+}
+
 fn spell(name: &str) -> Vec<(&'static str, Value)> {
     vec![("name", name.into())]
 }
@@ -85,6 +91,16 @@ pub async fn a_user_error_rolls_back_too(f: &Fixture) {
 
 pub async fn nested_savepoints_roll_back_to_the_right_point(f: &Fixture) {
     let trx = f.db.start_transaction().execute().await.unwrap();
+    if !f.profile.savepoints {
+        // The refusal comes before the database, so the transaction goes on.
+        assert!(is_refused(&trx.savepoint("one").await));
+        assert!(is_refused(&trx.rollback_to_savepoint("one").await));
+        assert!(is_refused(&trx.release_savepoint("one").await));
+        trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
+        trx.commit().await.unwrap();
+        assert_eq!(count(&f.db, "spell").await, 4);
+        return;
+    }
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
     trx.savepoint("one").await.unwrap();
     trx.insert_into("spell").values(spell("Nox")).execute().await.unwrap();
@@ -115,6 +131,15 @@ pub async fn nested_savepoints_roll_back_to_the_right_point(f: &Fixture) {
 pub async fn a_failed_statement_can_be_undone_with_a_savepoint(f: &Fixture) {
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
+    if !f.profile.savepoints {
+        assert!(is_refused(&trx.savepoint("before_the_mistake").await));
+        // No savepoint to go back to: the failure leaves a rollback of the whole transaction.
+        let failed = trx.insert_into("spell").values(spell("Patronus Charm")).execute().await;
+        assert!(matches!(failed, Err(Error::Database(_))));
+        trx.rollback().await.unwrap();
+        assert_eq!(count(&f.db, "spell").await, 3);
+        return;
+    }
     trx.savepoint("before_the_mistake").await.unwrap();
     let failed = trx.insert_into("spell").values(spell("Patronus Charm")).execute().await;
     assert!(matches!(failed, Err(Error::Database(_))));
@@ -127,20 +152,28 @@ pub async fn a_failed_statement_can_be_undone_with_a_savepoint(f: &Fixture) {
 pub async fn a_savepoint_name_cannot_carry_sql(f: &Fixture) {
     let trx = f.db.start_transaction().execute().await.unwrap();
     let hostile = r#"x"; drop table spell; --"#;
-    trx.savepoint(hostile).await.unwrap();
-    trx.release_savepoint(hostile).await.unwrap();
+    if f.profile.savepoints {
+        trx.savepoint(hostile).await.unwrap();
+        trx.release_savepoint(hostile).await.unwrap();
+    } else {
+        assert!(is_refused(&trx.savepoint(hostile).await));
+        assert!(is_refused(&trx.release_savepoint(hostile).await));
+    }
     trx.commit().await.unwrap();
     assert_eq!(count(&f.db, "spell").await, 3);
 }
 
 pub async fn transaction_settings_follow_the_profile(f: &Fixture) {
-    let trx =
-        f.db.start_transaction()
-            .set_isolation_level(IsolationLevel::Serializable)
-            .set_access_mode(AccessMode::ReadOnly)
-            .execute()
-            .await
-            .unwrap();
+    // The level goes in only where the driver takes one; the access mode goes in everywhere.
+    let begin = |level: IsolationLevel, mode: AccessMode| {
+        let builder = f.db.start_transaction().set_access_mode(mode);
+        if f.profile.isolation_levels {
+            builder.set_isolation_level(level).execute()
+        } else {
+            builder.execute()
+        }
+    };
+    let trx = begin(IsolationLevel::Serializable, AccessMode::ReadOnly).await.unwrap();
     let write = trx.insert_into("spell").values(spell("Lumos")).execute().await;
     if f.profile.transaction_settings {
         // A read-only transaction refuses the write, and a level the database lacks fails the begin.
@@ -151,16 +184,16 @@ pub async fn transaction_settings_follow_the_profile(f: &Fixture) {
                 .set_isolation_level(IsolationLevel::Snapshot)
                 .execute()
                 .await;
-        // The database refuses the level, or the driver does before it sends the begin.
-        assert!(matches!(snapshot, Err(Error::Database(_) | Error::Driver(_))));
+        if f.profile.isolation_levels {
+            // The database refuses the level, or the driver does before it sends the begin.
+            assert!(matches!(snapshot, Err(Error::Database(_) | Error::Driver(_))));
+        } else {
+            assert!(is_refused(&snapshot));
+        }
 
-        let trx =
-            f.db.start_transaction()
-                .set_isolation_level(IsolationLevel::RepeatableRead)
-                .set_access_mode(AccessMode::ReadWrite)
-                .execute()
-                .await
-                .unwrap();
+        let trx = begin(IsolationLevel::RepeatableRead, AccessMode::ReadWrite)
+            .await
+            .unwrap();
         trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
         trx.commit().await.unwrap();
     } else {
@@ -178,12 +211,17 @@ pub async fn transaction_settings_follow_the_profile(f: &Fixture) {
 }
 
 pub async fn a_closure_transaction_follows_the_settings_profile(f: &Fixture) {
-    let read_only =
-        f.db.transaction()
-            .set_isolation_level(IsolationLevel::Serializable)
-            .set_access_mode(AccessMode::ReadOnly)
+    let read_only = {
+        let builder = f.db.transaction().set_access_mode(AccessMode::ReadOnly);
+        let builder = if f.profile.isolation_levels {
+            builder.set_isolation_level(IsolationLevel::Serializable)
+        } else {
+            builder
+        };
+        builder
             .execute(async |trx| trx.insert_into("spell").values(spell("Lumos")).execute().await)
-            .await;
+            .await
+    };
     let snapshot =
         f.db.transaction()
             .set_isolation_level(IsolationLevel::Snapshot)
@@ -192,11 +230,19 @@ pub async fn a_closure_transaction_follows_the_settings_profile(f: &Fixture) {
     if f.profile.transaction_settings {
         // A read-only transaction refuses the write, and a level the database lacks fails the begin.
         assert!(matches!(read_only, Err(Error::Database(_))));
-        assert!(matches!(snapshot, Err(Error::Database(_) | Error::Driver(_))));
+        if f.profile.isolation_levels {
+            assert!(matches!(snapshot, Err(Error::Database(_) | Error::Driver(_))));
+        } else {
+            assert!(is_refused(&snapshot));
+        }
         assert_eq!(count(&f.db, "spell").await, 3);
-        f.db.transaction()
-            .set_isolation_level(IsolationLevel::RepeatableRead)
-            .set_access_mode(AccessMode::ReadWrite)
+        let builder = f.db.transaction().set_access_mode(AccessMode::ReadWrite);
+        let builder = if f.profile.isolation_levels {
+            builder.set_isolation_level(IsolationLevel::RepeatableRead)
+        } else {
+            builder
+        };
+        builder
             .execute(async |trx| trx.insert_into("spell").values(spell("Lumos")).execute().await)
             .await
             .unwrap();
@@ -268,7 +314,13 @@ pub async fn a_rolled_back_transaction_refuses_more_use(f: &Fixture) {
         trx.select_from("spell").select_all().execute().await,
         Err(Error::TransactionAborted)
     ));
-    assert!(matches!(trx.savepoint("s").await, Err(Error::TransactionAborted)));
+    // Where savepoints are refused, the refusal comes before the transaction's state is read.
+    let savepoint = trx.savepoint("s").await;
+    if f.profile.savepoints {
+        assert!(matches!(savepoint, Err(Error::TransactionAborted)));
+    } else {
+        assert!(is_refused(&savepoint));
+    }
     assert_eq!(count(&f.db, "spell").await, 3);
 }
 

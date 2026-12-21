@@ -27,6 +27,8 @@ pub(crate) enum Engine {
         allow(dead_code)
     )]
     Sqlite,
+    #[cfg_attr(not(feature = "duckdb"), allow(dead_code))]
+    Duckdb,
 }
 
 /// An open database: the `Kiseri` the migrator uses, and a way to run one-off DDL on the same driver.
@@ -44,7 +46,8 @@ impl Session {
             feature = "postgres",
             feature = "sqlite",
             feature = "turso",
-            feature = "libsql"
+            feature = "libsql",
+            feature = "duckdb"
         )),
         allow(dead_code)
     )]

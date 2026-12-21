@@ -94,12 +94,14 @@ The scheme picks the driver:
 | `sqlite::memory:` | An in-memory SQLite database |
 | `turso:hogwarts.db`, `turso://hogwarts.db`, `turso:///var/lib/hogwarts.db` | An embedded Turso file, with the path rules of `sqlite:`. Needs the `turso` feature |
 | `turso::memory:` | An in-memory Turso database |
+| `duckdb:hogwarts.duckdb`, `duckdb://hogwarts.duckdb`, `duckdb:///var/lib/hogwarts.duckdb` | A DuckDB file, with the path rules of `sqlite:`. Needs the `duckdb` feature, which is off by default and which the release binary leaves out: see [DuckDB](/guide/drivers/official/duckdb#cli) |
+| `duckdb::memory:` | An in-memory DuckDB database |
 | `http://127.0.0.1:8080` | A libSQL server such as `sqld`. Needs the `libsql` feature. `libsql://` and `https://` URLs are refused for now, because the CLI carries no TLS connector |
 
 Any other scheme is an error that lists the supported ones:
 
 ```text
-error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
 ```
 
 An error shows a URL with its password replaced by `***`.

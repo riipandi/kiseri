@@ -3,8 +3,8 @@
 # The Rust gate: format, clippy, tests, docs, and the supply-chain check (the cargo half of
 # `just verify`), a check of every feature of every crate on its own, a check on the oldest supported
 # Rust, then the Postgres suite (on tokio and on smol) and the MySQL suite (8.4 and 9.7) against service containers, the Turso suites
-# (embedded, and a sync server downloaded and checksum-verified), and the libSQL suite against the
-# `libsql` service of `compose.yaml`. SQLite and Turso's embedded tests also run in the gate job. The toolchain and both caches (downloaded crates
+# (embedded, and a sync server downloaded and checksum-verified), the DuckDB suite (embedded), and the libSQL suite against the
+# `libsql` service of `compose.yaml`. SQLite, Turso's, and DuckDB's embedded tests also run in the gate job. The toolchain and both caches (downloaded crates
 # and kache's compiler cache) come from `.github/actions/setup-sdk-rust`.
 # `cargo check` is not a separate step: clippy compiles every target and fails on a build error.
 name: CI - Rust
@@ -74,7 +74,7 @@ jobs:
       - name: Lint every target with clippy, warnings as errors
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-      - name: Run the workspace tests (unit, SQL snapshots, SQLite, Turso)
+      - name: Run the workspace tests (unit, SQL snapshots, SQLite, Turso, DuckDB)
         run: cargo nextest run --workspace --all-features --locked --no-tests=pass
 
       # nextest does not run doctests.
@@ -136,6 +136,10 @@ jobs:
         run: |
           cargo +1.90.0 check -p kiseri-mysql --locked
           cargo +1.90.0 check -p kiseri-mysql --no-default-features --locked
+
+      # The dialect alone builds no C++ code, so it checks quickly; `--all-features` above builds DuckDB itself.
+      - name: Check kiseri-duckdb as the dialect alone
+        run: cargo +1.90.0 check -p kiseri-duckdb --no-default-features --locked
 
   # Compares each crate's public API with its last release on crates.io. It reports and never blocks:
   # below 1.0 a breaking change raises the minor number, so a finding is a note for the release notes,
@@ -305,6 +309,23 @@ jobs:
 
       - name: Run the Turso suites
         run: cargo test -p kiseri-turso --all-features --locked
+
+  # The embedded engine needs no service; the first build compiles DuckDB from its C++ source.
+  duckdb:
+    name: DuckDB integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Run the DuckDB suites
+        run: cargo test -p kiseri-duckdb --all-features --locked
 
   # `just test-turso-sync` downloads the pinned `tursodb` release, checks its sha256, and starts it as the
   # sync server.

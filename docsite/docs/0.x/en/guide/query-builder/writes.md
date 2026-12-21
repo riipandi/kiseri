@@ -106,7 +106,7 @@ insert into "house" ("name", "founder") values ($1, $2) on conflict ("name") do 
 
 A shape the database cannot run is an `InvalidOnConflict` error from `compile()`: two kinds of target, no action, both actions, or `do_update_set` with no assignment. `constraint("house_name_key")` writes `on conflict on constraint "house_name_key"`, which Postgres runs and SQLite refuses with `UnsupportedClause`. On SQLite, an `insert .. select .. from ..` followed by `on conflict` needs `where true` after the query, as SQLite reads the `on` as part of a join.
 
-SQLite also has its own insert actions. `or_abort`, `or_fail`, `or_ignore`, `or_replace`, and `or_rollback` on an insert write `insert or ignore into ...`, and `replace_into` on `db` writes `replace into`. Postgres refuses them with `UnsupportedClause`:
+SQLite also has its own insert actions. `or_abort`, `or_fail`, `or_ignore`, `or_replace`, and `or_rollback` on an insert write `insert or ignore into ...`, and `replace_into` on `db` writes `replace into`. Postgres refuses them with `UnsupportedClause`. DuckDB runs `or_ignore` and `or_replace` and refuses `or_abort`, `or_fail`, and `or_rollback`, and it refuses `replace_into` too:
 
 ```rust
 use kiseri::Kiseri;
@@ -182,7 +182,7 @@ delete from `owl` order by `id` limit ?
 [I64(1)]
 ```
 
-SQLite and Postgres refuse `ignore`, `on_duplicate_key_update`, and `order_by` and `limit` on an update or a delete with `UnsupportedClause`: SQLite's bundled library rejects them too, and Postgres uses `on_conflict` instead. `returning` is refused on MySQL for the same reason, so read `insert_id` of the result, which is the first id of a multi-row insert. MariaDB runs `returning` on an insert and a delete, and refuses it on an update. See the [MySQL driver](/guide/drivers/official/mysql#limits) for the full list of what MySQL refuses, and the [MariaDB driver](/guide/drivers/official/mariadb#runs) for what MariaDB runs instead.
+SQLite, Postgres, and DuckDB refuse `ignore`, `on_duplicate_key_update`, and `order_by` and `limit` on an update or a delete with `UnsupportedClause`: SQLite's bundled library rejects them too, and Postgres uses `on_conflict` instead. `returning` is refused on MySQL for the same reason, so read `insert_id` of the result, which is the first id of a multi-row insert. MariaDB runs `returning` on an insert and a delete, and refuses it on an update. See the [MySQL driver](/guide/drivers/official/mysql#limits) for the full list of what MySQL refuses, and the [MariaDB driver](/guide/drivers/official/mariadb#runs) for what MariaDB runs instead.
 
 ### Several tables in one statement {#multi-table}
 
@@ -222,7 +222,7 @@ delete from `wizard`, `house` using `wizard` inner join `house` on `house`.`id` 
 [Text("Slytherin")]
 ```
 
-Postgres and SQLite refuse both with `UnsupportedClause`. MySQL itself rejects `order_by`, `limit`, and `returning` on these forms, and the error comes from the server.
+Postgres, SQLite, and DuckDB refuse both with `UnsupportedClause`. MySQL itself rejects `order_by`, `limit`, and `returning` on these forms, and the error comes from the server.
 
 ## Merge into
 

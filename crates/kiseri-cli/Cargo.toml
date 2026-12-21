@@ -26,6 +26,9 @@ path = "src/lib.rs"
 # compiled out fails and names the feature.
 [features]
 default = ["mysql", "postgres", "sqlite"]
+# Off by default, as `turso` and `libsql`: the bundled DuckDB engine adds minutes to the build and tens of
+# megabytes to the binary, so the release archives and the container image leave it out.
+duckdb = ["dep:kiseri-duckdb", "kiseri-duckdb/driver"]
 libsql = ["dep:kiseri-libsql"]
 mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver", "kiseri-mysql/tls", "dep:rustls-pki-types"]
 # `sslmode` in a Postgres URL picks the connector (`tls.rs`), on the `rustls` stack the `mysql` feature also brings.
@@ -47,6 +50,7 @@ clap_complete.workspace = true
 # The `json`, `uuid`, and `jiff` value types are always on: `kiseri sql` prints them, and a Postgres
 # `timestamptz`, `uuid`, or `jsonb` column fails to decode without them.
 kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
+kiseri-duckdb = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-libsql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-mysql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-postgres = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }

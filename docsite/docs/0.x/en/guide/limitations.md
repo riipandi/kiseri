@@ -23,13 +23,14 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | libSQL | None set | `libsql` 0.10.0, an exact pin, tested against `libsql-server` | See [libSQL](/guide/drivers/official/libsql#supported-versions) |
 | MySQL | 8.4 | 8.4 and 9.7 | MySQL 8.0 reached end of life on 30 April 2026. See [MySQL](/guide/drivers/official/mysql#supported-versions) |
 | MariaDB | 10.11 | 10.11, 11.4, and 11.8 | MariaDB 10.6 reached end of life on 6 July 2026. See [MariaDB](/guide/drivers/official/mariadb#supported-versions) |
+| DuckDB | 2.0 | `duckdb` 1.20001.0, an exact pin that bundles DuckDB 2.0.1 | The crate's version encodes the engine's, so the pin is the engine. DuckDB 2.0 is a long-term support release. See [DuckDB](/guide/drivers/official/duckdb#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, libSQL, MySQL, and MariaDB only.** DuckDB, MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
-- **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
+- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, and DuckDB only.** MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). The DuckDB driver works the same way, and also opens a file once per process: see [DuckDB driver](/guide/drivers/official/duckdb#connection).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).
 - **Turso and libSQL report no result codes.** `DatabaseError::code()` is `None`, and the kind of a constraint failure is read from the message.
@@ -80,12 +81,26 @@ A version below the minimum is unsupported and untested. The builder still write
 - **`explain` formats and options reach the server.** The compiler refuses only what SQLite lacks, a `format`. MariaDB rejects `ExplainFormat::Tree` and the `analyze` option on `explain`; it runs `analyze` as a statement of its own (`analyze select ..`), and `explain extended` works. Postgres rejects `Tree` and `Traditional`, and MySQL rejects `Text`, `Xml`, and `Yaml`. See [Explain a query](/guide/query-builder/raw-sql#explain-and-modify-end).
 - **A duplicate key names no table.** `DatabaseError::table()` is `None` for error 1062 on MariaDB. A failed check is error 4025, and it is a `CheckViolation` as on MySQL.
 
+## DuckDB driver {#duckdb-driver}
+
+- **The build is slow and the binary is large.** DuckDB compiles from C++ source: about three minutes on a cold cache, and about 47 MB stripped for a small program. The dialect alone (`default-features = false`) builds none of it. See [DuckDB driver](/guide/drivers/official/duckdb#install).
+- **DuckDB cannot run some clauses, and the compiler says so.** Auto-increment and identity columns, `stored` generated columns, `cascade`, `set null`, and `set default` foreign-key actions, `insert or abort`, `or fail`, and `or rollback`, row locks, and the MySQL write forms return `Error::UnsupportedClause` from `compile()`. A key comes from a sequence. See [DuckDB driver](/guide/drivers/official/duckdb#limits).
+- **No savepoints and no isolation levels.** A transaction that asks for either fails with `Error::UnsupportedClause` before any SQL is sent.
+- **A failed statement aborts the transaction.** Every later statement fails until `rollback`, and `commit` returns `Error::TransactionAborted`. See [Transactions](/guide/drivers/official/duckdb#transactions).
+- **One writer.** A file opens once per process, and another process cannot write it. A second `open` of the same file fails.
+- **There is no `insert_id`,** so read a key with `returning`.
+- **The error kind comes from the message text.** `DatabaseError::code()` is `None`, and a DuckDB upgrade that rewords a message reads as `Other`.
+- **A text with a `$tag$` opener refuses any `;`.** The one-statement guard does not understand dollar-quoted strings, so `select $$a;b$$` is refused. A raw statement that selects a single column named `Count` reads as a row count.
+- **A `HUGEINT` outside `i64`, an `INTERVAL`, a list, a struct, and a map do not decode.** Cast the column to `varchar` in the query.
+- **Extensions are off.** Only the core functions and `json` are built in.
+
 ## Migrations and the CLI
 
 - **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
+- **The `kiseri` binary of a release has no DuckDB.** The `duckdb` feature of `kiseri-cli` is off by default and the release archives and the Docker image leave it out. Build your own with `--features duckdb`. See [DuckDB driver](/guide/drivers/official/duckdb#cli).
 - **Rust migrations and Rust seeds need your own binary.** The `kiseri` binary cannot load Rust code, so a folder with an `.rs` file hands the command to `[migrations] runner`, a binary of yours that calls `kiseri_cli::run`. See [Seeds](/guide/cli/seeds#rust-seeds).
 - **The CLI trusts the bundled roots, and a private authority only through `sslrootcert`.** `require_ssl=true` for MySQL and MariaDB, and `sslmode=verify-ca` or `verify-full` for Postgres, trust the certificates of `webpki-roots`, not your system's store. A server signed by a private authority needs `sslrootcert=<path>`, the PEM file of its root certificate. MySQL and MariaDB have no `verify-ca`: the host name must match, because `verify_identity=false` does not skip it with the locked `mysql_async`. See [MySQL driver](/guide/drivers/official/mysql#tls) and [Postgres over TLS](/guide/cli/configuration#postgres-over-tls).
 - **The CLI's Postgres default does not check the certificate.** With no `sslmode`, the CLI uses `prefer`: TLS when the server offers it, plain text when it does not, and no certificate check either way. `sslmode=require` also skips the check, and `verify-ca` and `verify-full` are the strict modes. `allow` is refused. See [Postgres over TLS](/guide/cli/configuration#postgres-over-tls).
 - **The runner is untested on Windows.** It has run on macOS and Linux only.
 - **libSQL over TLS is not accepted.** The CLI reaches a libSQL server over `http://` and refuses `libsql://` and `https://` URLs, because it carries no TLS connector yet. Turso files and `http://` servers work. See [Known limits](/guide/cli#known-limits).
-- **`schema:generate` maps SQLite and Postgres only.** Every MySQL column becomes `kiseri::Value`. It writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).
+- **`schema:generate` maps SQLite and Postgres only.** Every MySQL, MariaDB, and DuckDB column becomes `kiseri::Value`. It writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).

@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.5.0
 ```
 
-Binary sebuah rilis membawa lima driver: MySQL dan MariaDB (satu driver), Postgres, SQLite, Turso, dan libSQL lewat `http://`. Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
+Binary sebuah rilis membawa lima driver: MySQL dan MariaDB (satu driver), Postgres, SQLite, Turso, dan libSQL lewat `http://`. DuckDB adalah yang keenam, di balik feature `duckdb` yang dilewatkan rilis: bangun sendiri dengan `--features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)). Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).
 
 ## Percobaan pertama
 
@@ -173,7 +173,7 @@ Empat flag berlaku di setiap perintah, sebelum atau sesudah namanya.
 
 - **TLS mempercayai sertifikat yang disertakan, dan otoritas privat hanya lewat `sslrootcert`.** `require_ssl=true` untuk MySQL dan MariaDB, serta `sslmode=verify-ca` atau `verify-full` untuk Postgres, memeriksa sertifikat server terhadap daftar `webpki-roots`, bukan store milik sistem. Untuk server yang ditandatangani otoritas privat, sebut sertifikat root-nya dengan `sslrootcert=<path>` di URL. MySQL dan MariaDB tidak punya `verify-ca`: nama host harus cocok dengan sertifikat. Lihat [Konfigurasi](/guide/cli/configuration#mysql-over-tls).
 - **`prefer` dan `require` di Postgres tidak memeriksa sertifikat.** `prefer` adalah default kalau URL tidak punya `sslmode`, dan ia kembali ke teks biasa kalau server tidak menawarkan TLS. Pakai `sslmode=verify-ca` atau `verify-full` untuk memeriksanya. `allow` ditolak. Lihat [Postgres lewat TLS](/guide/cli/configuration#postgres-over-tls).
-- **`migration:fresh` meninggalkan beberapa objek.** Ia men-drop tabel dan view di schema saat ini. Type, sequence, function, schema lain, dan materialized view yang tidak bergantung pada tabel yang di-drop tetap ada. Pakai `database:reset` kalau kamu ingin semuanya hilang.
+- **`migration:fresh` meninggalkan beberapa objek.** Ia men-drop tabel dan view di schema saat ini. Type, sequence (kecuali di DuckDB, yang men-drop sequence di schema saat ini), function, schema lain, dan materialized view yang tidak bergantung pada tabel yang di-drop tetap ada. Pakai `database:reset` kalau kamu ingin semuanya hilang.
 - **`migration:run --seed` di `sqlite::memory:` memakai database kedua.** `migration:run` menjalankan seed di koneksinya sendiri, dan database in-memory hanya ada di dalam satu koneksi, jadi seed tidak menemukan tabel. Pakai file, atau `migration:fresh --seed`, yang menjalankan seed di koneksi yang sama dengan migrasinya.
 - **Seed Rust butuh binary-mu sendiri.** Binary `kiseri` menjalankan seed SQL sendiri dan menyerahkan seed Rust ke `[migrations] runner`, seperti pada migration Rust ([Seed](/guide/cli/seeds#rust-seeds)).
 - **Runner belum diuji di Windows.** Penyerahan migration dan seed Rust ke `[migrations] runner` baru dijalankan di macOS dan Linux.

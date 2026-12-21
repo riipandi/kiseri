@@ -82,7 +82,7 @@ the transaction was aborted
 | Method | Mengembalikan |
 | --- | --- |
 | `message()` | Pesan yang diberikan database |
-| `code()` | Kode database: SQLSTATE di Postgres, nomor error di MySQL, extended result code di SQLite |
+| `code()` | Kode database: SQLSTATE di Postgres, nomor error di MySQL, extended result code di SQLite, dan tidak ada di DuckDB |
 | `constraint()` | Nama constraint yang gagal, ketika database melaporkannya |
 | `table()` | Tabel yang terkait dengan error, ketika database melaporkannya |
 | `kind()` | `DatabaseErrorKind` untuk dicocokkan |
@@ -140,6 +140,7 @@ database error: no such table: owl (code 1)
 Apa yang diisi setiap driver berbeda:
 
 - **SQLite** membaca tabel dari kegagalan unique atau `not null`, dan nama constraint dari kegagalan `check`, lewat pesan, karena SQLite tidak melaporkan lebih dari itu. Kegagalan unique tidak punya nama constraint. Kodenya adalah extended result code, sebagai teks (`2067` di atas). Tipe error milik SQLite sendiri tidak publik, jadi tidak ada yang bisa di-downcast.
+- **DuckDB** tidak melaporkan code, constraint, atau tabel sendiri: driver membaca jenis error dari teks pesan, dan tabel dari kegagalan `not null` atau `check`. Key yang dikutip pesan key duplikat atau foreign key diganti dengan `(key hidden)`. Lihat [error DuckDB](/guide/drivers/official/duckdb#errors).
 - **MySQL** melaporkan nomor error sebagai kode (`"1062"` untuk duplicate entry, nomor yang ditampilkan tool MySQL), karena SQLSTATE dipakai bersama oleh banyak error. `as_any()` di-downcast ke `kiseri_mysql::MysqlError`, yang `sql_state()`-nya memberikannya. Server tidak mengirim field untuk constraint dan tabel, jadi keduanya dibaca dari pesan. Pesan duplicate entry menyebut nilai yang bertabrakan, sehingga `MysqlError` membuang nilai itu dari apa yang dicetak dan dikembalikannya. MariaDB melaporkan dengan cara yang sama, kecuali check yang gagal adalah error 4025 dan duplicate key tidak menyebut tabel. Lihat [Driver MySQL](/guide/drivers/official/mysql#errors) dan [Driver MariaDB](/guide/drivers/official/mariadb#errors).
 - **Postgres** mengambil kode, constraint, dan tabel dari error response server. `as_any()` di-downcast ke `kiseri_postgres::PostgresError`, dan `db_error()`-nya memberi field server lainnya: detail, hint, kolom, dan schema. Teks error itu sendiri (`Display` dan `Debug`) tidak menyertakan detail dan hint, karena untuk pelanggaran unique atau foreign key, detail menyebut nilai row (`Key (name)=(Gryffindor) already exists`). Pesannya sendiri masih bisa mengutip nilai yang gagal di-parse server, jadi perlakukan teks error database sebagai data sensitif ketika kamu mencatatnya atau mengembalikannya ke klien.
 

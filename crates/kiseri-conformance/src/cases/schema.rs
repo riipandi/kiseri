@@ -45,10 +45,10 @@ pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture
             col.not_null().default_to("Cup 'of' Hufflepuff")
         })
         .add_column_with("owner_id", "integer", |col| {
-            if f.profile.inline_references {
-                col.references("wizard.id").on_delete(OnModifyForeignAction::Cascade)
-            } else {
-                col
+            match (f.profile.inline_references, f.profile.foreign_key_actions) {
+                (true, true) => col.references("wizard.id").on_delete(OnModifyForeignAction::Cascade),
+                (true, false) => col.references("wizard.id"),
+                (false, _) => col,
             }
         })
         .add_column_with("weight", "integer", |col| col.default_to(2))
@@ -57,7 +57,11 @@ pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture
     if !f.profile.inline_references {
         // The database ignores a column's `references`, so the key is a table constraint.
         relic = relic.add_foreign_key_constraint_with("relic_owner_id_fk", ["owner_id"], "wizard", ["id"], |key| {
-            key.on_delete(OnModifyForeignAction::Cascade)
+            if f.profile.foreign_key_actions {
+                key.on_delete(OnModifyForeignAction::Cascade)
+            } else {
+                key
+            }
         });
     }
     relic.execute().await.unwrap();
@@ -96,13 +100,33 @@ pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture
         DatabaseErrorKind::ForeignKeyViolation
     );
 
-    // The owner's row goes, and `on delete cascade` takes the relics with it.
-    db.delete_from("wizard")
-        .and_where("id", "=", 1)
-        .execute()
-        .await
-        .unwrap();
-    assert!(db.select_from("relic").select("id").execute().await.unwrap().is_empty());
+    if f.profile.foreign_key_actions {
+        // The owner's row goes, and `on delete cascade` takes the relics with it.
+        db.delete_from("wizard")
+            .and_where("id", "=", 1)
+            .execute()
+            .await
+            .unwrap();
+        assert!(db.select_from("relic").select("id").execute().await.unwrap().is_empty());
+    } else {
+        // The key restricts, and the database refuses the actions the compiler refused before it.
+        let delete = db.delete_from("wizard").and_where("id", "=", 1).execute().await;
+        assert_eq!(kind(delete), DatabaseErrorKind::ForeignKeyViolation);
+        assert_eq!(db.select_from("relic").select("id").execute().await.unwrap().len(), 2);
+        for action in [
+            OnModifyForeignAction::Cascade,
+            OnModifyForeignAction::SetNull,
+            OnModifyForeignAction::SetDefault,
+        ] {
+            assert_refused(
+                db.schema()
+                    .create_table("amulet")
+                    .add_column_with("owner_id", "integer", |col| col.references("wizard.id").on_delete(action))
+                    .execute()
+                    .await,
+            );
+        }
+    }
 }
 
 pub async fn create_table_as_and_drop_table_run(f: &Fixture) {

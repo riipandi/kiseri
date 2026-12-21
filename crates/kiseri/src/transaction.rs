@@ -8,13 +8,27 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
+use crate::dialect::DialectAdapter;
 use crate::driver::{AccessMode, IsolationLevel, TransactionSettings};
 use crate::executor::{Pinned, PinnedGuard, Status};
 use crate::operation_node::{ExpressionNode, IdentifierNode, RawNode, RootNode};
 use crate::query_builder::QueryContext;
+use crate::query_compiler::Clause;
 use crate::query_creator::QueryCreator;
 use crate::query_id::QueryId;
 use crate::{Error, Result};
+
+/// What the error names when an adapter refuses a transaction feature: the adapter has no name of
+/// its own, and the query compiler that does is not reachable from a transaction.
+const REFUSING_DATABASE: &str = "this database";
+
+/// Fails before any SQL when `settings` set an isolation level the database cannot run.
+fn check_settings(adapter: &dyn DialectAdapter, settings: &TransactionSettings) -> Result<()> {
+    if settings.isolation_level.is_some() && !adapter.supports_isolation_levels() {
+        return Err(Clause::IsolationLevel.unsupported_by(REFUSING_DATABASE));
+    }
+    Ok(())
+}
 
 impl QueryContext {
     pub(crate) fn pinned_to(&self, pinned: &Arc<Pinned>) -> QueryContext {
@@ -166,7 +180,8 @@ pub struct TransactionBuilder {
 }
 
 impl TransactionBuilder {
-    /// Sets the isolation level. SQLite ignores it.
+    /// Sets the isolation level. SQLite ignores it; a database whose adapter has no isolation
+    /// levels (DuckDB) fails `execute` with [`Error::UnsupportedClause`] before it begins.
     ///
     /// Since v0.1.0.
     pub fn set_isolation_level(mut self, level: IsolationLevel) -> Self {
@@ -214,6 +229,7 @@ impl TransactionBuilder {
         F: AsyncFnOnce(&mut Transaction) -> std::result::Result<T, E>,
         E: From<Error>,
     {
+        check_settings(&*self.context.adapter, &self.settings)?;
         let pinned = Pinned::open(&self.context.driver, Some(self.settings)).await?;
         let _guard = PinnedGuard(Arc::clone(&pinned));
         let mut transaction = Transaction {
@@ -248,7 +264,8 @@ pub struct ControlledTransactionBuilder {
 }
 
 impl ControlledTransactionBuilder {
-    /// Sets the isolation level. SQLite ignores it.
+    /// Sets the isolation level. SQLite ignores it; a database whose adapter has no isolation
+    /// levels (DuckDB) fails `execute` with [`Error::UnsupportedClause`] before it begins.
     ///
     /// Since v0.1.0.
     pub fn set_isolation_level(mut self, level: IsolationLevel) -> Self {
@@ -268,6 +285,7 @@ impl ControlledTransactionBuilder {
     ///
     /// Since v0.1.0.
     pub async fn execute(self) -> Result<ControlledTransaction> {
+        check_settings(&*self.context.adapter, &self.settings)?;
         let pinned = Pinned::open(&self.context.driver, Some(self.settings)).await?;
         let context = self.context.pinned_to(&pinned);
         Ok(ControlledTransaction {
@@ -344,7 +362,8 @@ impl ControlledTransaction {
         self.pinned().rollback(self.context.cancel_strategy).await
     }
 
-    /// Creates a savepoint. The name is quoted as an identifier.
+    /// Creates a savepoint. The name is quoted as an identifier. A database whose adapter has no
+    /// savepoints (DuckDB) fails with [`Error::UnsupportedClause`] before any SQL.
     ///
     /// Since v0.1.0.
     pub async fn savepoint(&self, name: &str) -> Result<()> {
@@ -368,6 +387,9 @@ impl ControlledTransaction {
     /// Compiles `command` plus the quoted name, as Kysely's `parseSavepointCommand` does, so the
     /// name cannot carry SQL.
     async fn savepoint_command(&self, command: &str, name: &str) -> Result<()> {
+        if !self.context.adapter.supports_savepoints() {
+            return Err(Clause::Savepoint.unsupported_by(REFUSING_DATABASE));
+        }
         let node = RawNode::from_fragments(
             vec![command.to_owned(), String::new()],
             vec![ExpressionNode::Identifier(IdentifierNode { name: name.to_owned() })],

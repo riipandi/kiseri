@@ -94,12 +94,14 @@ Skema memilih driver:
 | `sqlite::memory:` | Database SQLite in-memory |
 | `turso:hogwarts.db`, `turso://hogwarts.db`, `turso:///var/lib/hogwarts.db` | File Turso tertanam, dengan aturan path yang sama seperti `sqlite:`. Butuh feature `turso` |
 | `turso::memory:` | Database Turso in-memory |
+| `duckdb:hogwarts.duckdb`, `duckdb://hogwarts.duckdb`, `duckdb:///var/lib/hogwarts.duckdb` | File DuckDB, dengan aturan path yang sama seperti `sqlite:`. Butuh feature `duckdb`, yang mati secara default dan tidak disertakan binary rilis: lihat [DuckDB](/guide/drivers/official/duckdb#cli) |
+| `duckdb::memory:` | Database DuckDB in-memory |
 | `http://127.0.0.1:8080` | Server libSQL seperti `sqld`. Butuh feature `libsql`. URL `libsql://` dan `https://` ditolak untuk saat ini, karena CLI belum membawa connector TLS |
 
 Skema lain adalah error yang mendaftar yang didukung:
 
 ```text
-error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
 ```
 
 Error menampilkan URL dengan password diganti `***`.

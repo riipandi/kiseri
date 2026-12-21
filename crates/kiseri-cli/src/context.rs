@@ -295,8 +295,8 @@ impl Context {
     /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
     /// the environment. The scheme picks the driver (`mysql://`, `mariadb://`, `postgres://`, `postgresql://`,
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
-    /// `turso::memory:`, `http://`, `https://`, `libsql://`); a relative SQLite or Turso path
-    /// resolves against the config directory. A Postgres URL's `sslmode` picks the TLS: `disable`
+    /// `turso::memory:`, `duckdb:<path>`, `duckdb://<path>`, `duckdb::memory:`, `http://`, `https://`,
+    /// `libsql://`); a relative SQLite, Turso, or DuckDB path resolves against the config directory. A Postgres URL's `sslmode` picks the TLS: `disable`
     /// stays in the clear, `prefer` (the default) and `require` encrypt without checking the
     /// certificate, as libpq does, and `verify-ca` and `verify-full` check it against the bundled
     /// Mozilla roots and the certificates of the PEM file `sslrootcert` names (a relative path resolves
@@ -326,6 +326,8 @@ impl Context {
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
             Target::TursoMemory => open_turso(None),
             Target::TursoFile(path) => open_turso(Some(&path)),
+            Target::DuckdbMemory => open_duckdb(None),
+            Target::DuckdbFile(path) => open_duckdb(Some(&path)),
             Target::Libsql { url, token } => {
                 let token = self.libsql_token(&url, token.as_ref())?;
                 open_libsql(&url, token)
@@ -535,6 +537,42 @@ fn open_turso(_: Option<&Path>) -> Result<Session, CliError> {
     Err(missing_driver("Turso", "turso"))
 }
 
+/// How long to wait for a DuckDB file this process closed a moment ago: a driver releases its file
+/// when its worker thread ends, a little after the driver is dropped.
+#[cfg(feature = "duckdb")]
+const DUCKDB_REOPEN_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[cfg(feature = "duckdb")]
+pub(crate) fn open_duckdb(path: Option<&Path>) -> Result<Session, CliError> {
+    use kiseri_duckdb::{DuckdbDialect, DuckdbDriver};
+    let start = std::time::Instant::now();
+    let driver = loop {
+        let opened = match path {
+            Some(path) => DuckdbDriver::open(path),
+            None => DuckdbDriver::open_in_memory(),
+        };
+        match opened {
+            // `database:reset` drops, creates, and migrates one file in one process, and each step
+            // opens it while the step before is still closing it.
+            Err(kiseri::Error::Driver(error))
+                if start.elapsed() < DUCKDB_REOPEN_WAIT
+                    && error
+                        .downcast_ref::<io::Error>()
+                        .is_some_and(|error| error.kind() == io::ErrorKind::AlreadyExists) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            other => break other?,
+        }
+    };
+    Ok(Session::new(DuckdbDialect::new(driver), crate::session::Engine::Duckdb))
+}
+
+#[cfg(not(feature = "duckdb"))]
+pub(crate) fn open_duckdb(_: Option<&Path>) -> Result<Session, CliError> {
+    Err(missing_driver("DuckDB", "duckdb"))
+}
+
 /// Opens a libSQL server. Only `http://` works: `libsql://` and `https://` need a TLS connector,
 /// which this build does not carry, so they are refused before anything connects.
 #[cfg(feature = "libsql")]
@@ -571,9 +609,10 @@ fn open_libsql(_: &str, _: Option<&str>) -> Result<Session, CliError> {
     not(feature = "postgres"),
     not(feature = "sqlite"),
     not(feature = "turso"),
-    not(feature = "libsql")
+    not(feature = "libsql"),
+    not(feature = "duckdb")
 ))]
-fn missing_driver(name: &str, feature: &str) -> CliError {
+pub(crate) fn missing_driver(name: &str, feature: &str) -> CliError {
     CliError::config(format!(
         "this URL needs the {name} driver, which this build leaves out; enable the `{feature}` feature of kiseri-cli"
     ))
