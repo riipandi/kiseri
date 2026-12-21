@@ -11,7 +11,6 @@ homepage.workspace = true
 authors.workspace = true
 keywords = ["sql", "query-builder", "duckdb", "database"]
 categories.workspace = true
-publish = false
 
 # docs.rs builds every feature, so the optional items are documented, each labelled with its feature.
 [package.metadata.docs.rs]

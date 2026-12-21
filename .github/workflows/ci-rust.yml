@@ -137,6 +137,10 @@ jobs:
           cargo +1.90.0 check -p kiseri-mysql --locked
           cargo +1.90.0 check -p kiseri-mysql --no-default-features --locked
 
+      # The dialect alone builds no C++ code, so it checks quickly; `--all-features` above builds DuckDB itself.
+      - name: Check kiseri-duckdb as the dialect alone
+        run: cargo +1.90.0 check -p kiseri-duckdb --no-default-features --locked
+
   # Compares each crate's public API with its last release on crates.io. It reports and never blocks:
   # below 1.0 a breaking change raises the minor number, so a finding is a note for the release notes,
   # not a failure. `continue-on-error` keeps the run green; the report is in the job summary.

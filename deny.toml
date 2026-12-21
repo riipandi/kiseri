@@ -12,9 +12,10 @@ all-features = true
 # Each ignored advisory names its reason here.
 [advisories]
 ignore = [
-    # `chrono` is unmaintained and `turso_core` depends on it; no upgrade exists and no known vulnerability
-    # affects it. `kiseri-turso` is the only crate that reaches it. Drop this when `turso` moves off it.
-    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; a dependency of turso_core with no fix" },
+    # `chrono` is unmaintained; `turso_core` and `arrow` (a mandatory dependency of `duckdb`) depend on it, and no
+    # upgrade exists. No known vulnerability affects it. `kiseri-turso` and `kiseri-duckdb` are the crates that
+    # reach it. Drop this when `turso` and `arrow` move off it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; a dependency of turso_core and arrow with no fix" },
     # `h2` 0.3.27 comes in through `libsql` 0.10.0 and its `hyper` 0.14, which only `kiseri-libsql` reaches. The advisory is
     # low severity (a server can make a client queue empty DATA frames) and is patched only in `h2` 0.4.16, which
     # `hyper` 0.14 cannot use. Drop this when `libsql` moves to `hyper` 1.

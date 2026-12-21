@@ -27,7 +27,7 @@ phases:
       status: done
     - id: 7
       title: Packaging kiseri-duckdb
-      status: pending
+      status: done
     - id: 8
       title: Docsite and READMEs for DuckDB
       status: pending
