@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-12-21T09:30:00+07:00
-updated: 2026-12-21T09:30:00+07:00
+updated: 2026-12-21T10:00:00+07:00
 releases:
     - version: v0.6.0
       scope: kiseri-duckdb (DuckdbDialect and its driver), DuckDB in the conformance suite and CI, the CLI behind an opt-in feature
@@ -9,7 +9,7 @@ releases:
 phases:
     - id: 1
       title: Research and decision records
-      status: pending
+      status: done
     - id: 2
       title: Core refusals and hooks for DuckDB
       status: pending
@@ -67,7 +67,7 @@ Research: `research/duckdb.md` (the crate: `duckdb` 1.20001.0 bundles DuckDB 2.0
 | U3 | CLI | A `duckdb` feature of `kiseri-cli`, off by default, as `turso` and `libsql`: the release archives and the GHCR image leave it out. |
 | U4 | Connections | One connection on one worker thread per database, as `kiseri-sqlite`. No pool of clones. |
 
-## Open picks (recommendations; the owner's approval of this plan accepts them unless changed)
+## Open picks (accepted as recommended by the owner, 2026-12-21; recorded in `architecture.md`, D77)
 
 | ID | Question | Recommendation |
 | --- | --- | --- |

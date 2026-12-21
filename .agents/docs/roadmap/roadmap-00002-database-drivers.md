@@ -16,7 +16,7 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, arch
 | DR-7 | Turso | landed (plan-00017; `kiseri-turso`, 5020331 to b525c37; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-8 | libSQL | landed (plan-00017; `kiseri-libsql`, 2bc3dd5 and cec0815; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-1 | Neon | parked (target v0.9.0; unlock: research done) | this file | 2026-12-20 |
-| DR-2 | DuckDB | planned (target v0.6.0; plan-00019) | plan-00019 | 2026-12-21 |
+| DR-2 | DuckDB | in progress (target v0.6.0; plan-00019) | plan-00019 | 2026-12-21 |
 | DR-3 | ClickHouse | parked (target v0.8.0; unlock: research done) | this file | 2026-12-20 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
 | DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
@@ -77,7 +77,7 @@ Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guide
 
 ### DR-2: DuckDB
 
-- status: planned (target v0.6.0; plan-00019, draft) · updated 2026-12-21
+- status: in progress (target v0.6.0; plan-00019, approved; picks in `architecture.md`, D77) · updated 2026-12-21
 
 An embedded analytical database; the owner's reference is <https://duckdb.org/docs/2.0/clients/rust/overview>.
 

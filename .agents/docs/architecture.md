@@ -1,6 +1,6 @@
 # Architecture
 
-updated: 2026-12-20T13:00:00+07:00
+updated: 2026-12-21T10:00:00+07:00
 
 Decisions with their reasons and rejected alternatives. Kysely's design is the default; a record here explains each place kiseri differs. Research behind them: `research/`.
 
@@ -1091,3 +1091,39 @@ MySQL and MariaDB ship over four releases: v0.3.0 (MySQL), v0.3.1 (a fix), v0.4.
 **Landed (plan-00018 phase 19, for v0.4.0).** P3 stands as written: the CLI maps `sslmode` as K152 says, with `prefer` as the default when the URL has none, and `allow` and `verify-ca` refused. *Amended (plan-00018 phase 22, for v0.5.0): `verify-ca` and `sslrootcert` are supported (K156), and the `kiseri-mysql` builder takes a root certificate (K157).*
 
 Left open on purpose: `client_ed25519` and `client_parsec` (RUSTSEC-2026-0620 on `curve25519-dalek` 4.1.3 needs an ignore; `research/mysql.md`, section 6) and `offset` without `limit` (an existing gap on SQLite as well; `research/kysely-mysql.md`, section 9, D14). Neither blocks the plan.
+
+### D77. What DuckDB is: four owner picks and fourteen open picks (owner, 2026-12-21; plan-00019 U1 to U4, P1 to P14)
+
+DuckDB ships in v0.6.0 as a new crate, `kiseri-duckdb`, with `DuckdbDialect` and `DuckdbDriver`. The evidence is `research/duckdb.md` (the `duckdb` crate 1.20001.0 read and built: API, concurrency, errors, build cost) and `research/duckdb-dialect.md` (probes on DuckDB 2.0.1 and 1.4.4 of every form the default compiler writes, the migrator, the introspector, and prior art). The U picks were made on 2026-12-21; the P picks were open in the plan and the owner accepted each as recommended the same day, by starting Phase 1. The Kysely differences these picks cause get their K-rows, numbered from K158, in the phase that lands the behavior; this record adds none.
+
+**Owner picks**
+
+- **U1, `duckdb` pinned at `=1.20001.0`.** `default-features = false` with `bundled` and `json`: MIT, MSRV 1.88, and it bundles DuckDB 2.0.1, so no system library is needed. The cost is a three-minute cold build of the C++ engine, a 47 MB stripped binary, and `arrow` 60 as a mandatory dependency (`research/duckdb.md`). The exact pin is there because the crate's version encodes the engine's (`1.20001.0` is 2.0.1), and a minor bump changes the engine. Rejected: `duckdb-neo` (beta, on DuckDB's unstable C API).
+- **U2, DuckDB 2.0.x only.** The version the crate bundles, an LTS release supported to 2027-10-22. 1.4.4 differs from it in the abort (only runtime errors abort there, against every error on 2.0.1; P9), in backtick identifiers, and in `alter table` forms it refuses (`research/duckdb-dialect.md`, sections 1 and 2), so it is not tested or claimed.
+- **U3, the CLI's `duckdb` feature is off by default,** as `turso` and `libsql` (K56): the release archives and the GHCR image leave it out, because the bundled engine adds minutes to the build and tens of megabytes to the binary.
+- **U4, one connection on one worker thread per database,** as `kiseri-sqlite`. `Connection` is `Send` but not `Sync`, there is no async API, and opening one file twice in a process loses writes (`research/duckdb.md`). Rejected: a pool of `try_clone` connections, which buys read parallelism the single writer does not need yet.
+
+**Open picks, accepted as recommended**
+
+- **P1, savepoints are refused before any SQL.** A new adapter flag `supports_savepoints` (default true) and `Clause::Savepoint`; `Transaction::savepoint`, `rollback_to`, and `release` fail with `Error::UnsupportedClause` on DuckDB. DuckDB has no savepoints, and on 2.0.1 even the parse error aborts the open transaction.
+- **P2, isolation levels are refused the same way.** Adapter flag `supports_isolation_levels` and `Clause::IsolationLevel`; `read only` still works.
+- **P3, auto-increment, identity, and stored generated columns refuse at `compile()`** (`Clause::AutoIncrement`, `Clause::Identity`, `Clause::StoredGeneratedColumn`). The docs show a key from `create sequence` and `default_to(sql::raw("nextval('..')"))`; no new builder method.
+- **P4, foreign-key actions `cascade`, `set null`, and `set default` refuse at `compile()`** (`Clause::ForeignKeyAction`); `restrict` and `no action` pass. DuckDB rejects the others.
+- **P5, `insert or abort`, `or fail`, and `or rollback` get a clause of their own,** so DuckDB refuses those three and still runs `or replace` and `or ignore`, and SQLite's refusals do not change. The variant's name is settled in Phase 2 against the K81 naming.
+- **P6, a compiler hook `parenthesize_json_reference`** (default false) that DuckDB turns on, writing `("doc" -> 'k')`, because DuckDB binds `->` looser than `=`. The other dialects' SQL does not change.
+- **P7, the driver rejects a query string with more than one statement** before it runs, because `duckdb-rs` runs every statement in the string. A `security-review` closes the driver phase.
+- **P8, error kinds are read from the message text.** Unique, primary key, foreign key, not null, and check violations, pinned by tests on DuckDB 2.0.1's exact strings; `code()` is `None`, since the C API gives no constraint code.
+- **P9, the driver tracks a failed statement inside a transaction** and makes `commit` return `TransactionAborted`. On 2.0.1 every error aborts the transaction, and a later `commit` reports success while it rolls back.
+- **P10, CLI URLs `duckdb:<path>`, `duckdb://<path>`, and `duckdb::memory:`,** as the `turso:` forms (K120), a relative path against the config directory.
+- **P11, values.** `json`, `uuid`, and `jiff` features on `kiseri-duckdb`, as the other drivers; dates convert in the driver, because the crate has no `jiff` feature. HUGEINT decodes within the i64 range and fails outside it. Arrow stays out of Kiseri's public surface.
+- **P12, `stream` reads DuckDB's chunks lazily** through `stream_arrow`, so a large result does not materialize (`research/duckdb.md`: 1.5 GB against 42 MB for 60M rows).
+- **P13, extension autoinstall and autoload are off.** Only the bundled `core_functions`, `icu`, and `json` load, so the driver never reaches the network at run time.
+- **P14, DuckDB's bundled third-party licenses ship** as `crates/kiseri-duckdb/THIRD-PARTY-NOTICES` in the crate's package, and `deny.toml`'s `chrono` advisory comment names `arrow` too.
+
+**Also decided in the plan**
+
+- **The compiler is the default one.** The Postgres forms (`"` identifiers, `$n` placeholders) run unchanged on DuckDB; `DuckdbQueryCompiler` overrides only P3 to P6 and turns on the existing refusals DuckDB needs (`RowLock`, `ForShare`, `BetweenSymmetric`, `OnConstraint`, the MySQL-only forms, `PartialIndex`, `Deferrable`, and the multi-table writes).
+- **The adapter.** `supports_returning` and `supports_transactional_ddl` true (DDL rolled back on 2.0.1 and 1.4.4), `supports_savepoints` and `supports_isolation_levels` false, and `MigrationLock::none()`: the one writer connection serializes migrations in a process, and DuckDB's file lock refuses a second process.
+- **The introspector** reads `duckdb_columns()` with `duckdb_tables()` and `duckdb_views()`, compares names case-insensitively, and reads a `nextval(..)` default as auto-incrementing with no default value.
+- **`insert_id` is `None`.** DuckDB has no last-insert id; `returning` reads keys.
+- **Emitted SQL.** SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL output does not change; Phase 2 proves it with the existing snapshots.

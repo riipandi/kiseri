@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K157), decision records (D1 to D76) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K157), decision records (D1 to D77) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
@@ -50,7 +50,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00019-duckdb-driver.md` | draft (2026-12-21, awaiting the owner's review): DuckDB in v0.6.0 on `feat/duckdb-driver`: `kiseri-duckdb` with `DuckdbDialect` and a worker-thread driver on `duckdb` 1.20001.0, the suite and CI on DuckDB, the CLI behind an opt-in feature; owner picks U1 to U4, open picks P1 to P14 (savepoints and isolation refused before SQL, sequence keys, foreign-key actions, the JSON parentheses, the statement guard, message-based error kinds, the 2.0.1 abort). |
+| `plans/plan-00019-duckdb-driver.md` | approved (2026-12-21; picks in D77; phase 1 done): DuckDB in v0.6.0 on `feat/duckdb-driver`: `kiseri-duckdb` with `DuckdbDialect` and a worker-thread driver on `duckdb` 1.20001.0, the suite and CI on DuckDB, the CLI behind an opt-in feature; owner picks U1 to U4, open picks P1 to P14 (savepoints and isolation refused before SQL, sequence keys, foreign-key actions, the JSON parentheses, the statement guard, message-based error kinds, the 2.0.1 abort). |
 | `roadmap/roadmap-00003-after-first-release.md` | Improvements parked after v0.1.0: RI-7 (Windows runner testing), RI-8 (views, schemas, and types), RI-9 (CLI TLS), RI-10 (Postgres value types), moved from roadmap-00001 with their IDs, and RI-11 (`stream_as` decode error holds its connection), RI-12 (release workflow hardening), RI-13 (`cargo-semver-checks`) found while releasing; RI-11 landed in plan-00018 phase 14 (`4f68c2b`, v0.3.1), RI-12 and RI-13 in phase 2 (`6c00624`), RI-9 landed for Postgres in plan-00018 phase 19 (`2a4cbb2`, v0.4.0; a private CA is issue-00010), the rest parked. |
 | `archive/roadmap-00001-port-phases.md` | closed 2026-12-18: the port's phases 0 (AST and compiler) to 5 (typed layer) and RI-1 to RI-6, all landed and shipped in v0.1.0; RI-7 to RI-10 moved to roadmap-00003, Turso and libSQL to roadmap-00002 (DR-7, DR-8). |
 | `roadmap/roadmap-00002-database-drivers.md` | Databases to support later, recorded before research (2026-12-16; targets moved 2026-12-20): DR-7 Turso and DR-8 libSQL (landed in plan-00017, shipping in v0.2.0), DR-5 MySQL landed in plan-00018 (shipping in v0.3.0) and DR-4 MariaDB landed in it (shipping in v0.4.0), after the research of 2026-12-20, then DR-2 DuckDB (v0.6.0), DR-6 MSSQL (v0.7.0), DR-3 ClickHouse (v0.8.0), and DR-1 Neon (v0.9.0), which stay parked until researched and picked. |
