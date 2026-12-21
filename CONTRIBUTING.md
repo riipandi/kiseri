@@ -36,7 +36,7 @@ just test-pg
 
 `just test-mariadb` runs the MariaDB conformance suite, the dialect tests, and the CLI's MariaDB tests against the `mariadb` service (MariaDB 11.4 on 127.0.0.1:3307, `MARIADB_PORT` changes it). Set `MARIADB_URL` from `.env.example`; the same user rule holds. CI runs 10.11, 11.4, and 11.8.
 
-SQLite and Turso are embedded, so `just test`, `just test-sqlite`, and `just test-turso` need nothing else.
+SQLite, Turso, and DuckDB are embedded, so `just test`, `just test-sqlite`, `just test-turso`, and `just test-duckdb` need nothing else.
 
 ### The website
 
@@ -101,6 +101,7 @@ Run the suite for one driver, or all of them:
 ```sh
 just test-sqlite                                          # SQLite
 just test-turso                                           # Turso, in memory and on a file
+just test-duckdb                                          # DuckDB, in memory
 just test-turso-sync                                      # Turso sync, against a pinned local tursodb server
 just test-libsql                                          # libSQL, needs `just compose-up`
 just test-pg                                              # Postgres, needs DATABASE_URL

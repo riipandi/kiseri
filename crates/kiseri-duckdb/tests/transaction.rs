@@ -71,13 +71,23 @@ fn an_error_aborts_the_transaction_and_a_commit_reports_it() {
 
     let failed = block_on(trx.insert_into("spell").values(spell(1, "Duplicate")).execute());
     assert!(matches!(failed, Err(Error::Database(_))));
-    assert!(trx.is_rolled_back());
-    assert!(matches!(
-        block_on(trx.select_from("spell").select_all().execute()),
-        Err(Error::TransactionAborted)
-    ));
+    // DuckDB refuses every later statement until the rollback.
+    let refused = block_on(trx.select_from("spell").select_all().execute());
+    assert!(refused.unwrap_err().to_string().contains("aborted"));
     assert!(matches!(block_on(trx.commit()), Err(Error::TransactionAborted)));
+    assert!(trx.is_rolled_back());
     assert_eq!(count(&db, "spell"), 3, "the first insert went with the transaction");
+}
+
+#[test]
+fn a_rollback_after_an_error_ends_the_aborted_transaction() {
+    let (_driver, db) = seeded();
+    let trx = block_on(db.start_transaction().execute()).unwrap();
+    block_on(trx.insert_into("spell").values(spell(10, "Lumos")).execute()).unwrap();
+    assert!(block_on(trx.insert_into("spell").values(spell(1, "Duplicate")).execute()).is_err());
+    block_on(trx.rollback()).unwrap();
+    assert_eq!(count(&db, "spell"), 3);
+    block_on(db.insert_into("spell").values(spell(10, "Lumos")).execute()).unwrap();
 }
 
 #[test]

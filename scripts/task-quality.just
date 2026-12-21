@@ -36,6 +36,11 @@ test-sqlite *args: kache
 test-turso *args: kache
     cargo test -p kiseri-turso --all-features {{ args }}
 
+[doc('DuckDB integration tests, in memory and on a file (the engine is embedded)')]
+[group('quality')]
+test-duckdb *args: kache
+    cargo test -p kiseri-duckdb --all-features {{ args }}
+
 [doc('Turso sync tests against a local sync server (a pinned, checksum-verified `tursodb` release)')]
 [group('quality')]
 test-turso-sync *args: kache

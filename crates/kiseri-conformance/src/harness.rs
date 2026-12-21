@@ -34,6 +34,18 @@ pub struct Profile {
     /// transaction refuses writes, and the begin statement fails for a level it lacks). Without it
     /// the driver ignores both, as Kysely's SQLite dialect does.
     pub transaction_settings: bool,
+    /// `Transaction::savepoint`, `rollback_to_savepoint`, and `release_savepoint` run. Without it
+    /// they fail with `Error::UnsupportedClause` before any SQL reaches the database (DuckDB, where
+    /// the statement is a parse error that would abort the transaction).
+    pub savepoints: bool,
+    /// A transaction takes an isolation level: the database runs it or the driver ignores it
+    /// (`transaction_settings` says which). Without it starting a transaction that sets a level
+    /// fails with `Error::UnsupportedClause` before any SQL reaches the database (DuckDB); an
+    /// access mode is not refused.
+    pub isolation_levels: bool,
+    /// `on_delete` and `on_update` take `cascade`, `set null`, and `set default`. Without it the
+    /// compiler refuses them and the foreign key keeps its default, restrict (DuckDB).
+    pub foreign_key_actions: bool,
     /// A failed statement leaves the transaction unusable until a rollback or a savepoint rollback,
     /// and a commit returns `TransactionAborted` (Postgres, where a bare `COMMIT` would pass for a
     /// rollback). Without it the transaction goes on after an ordinary failure (SQLite).

@@ -27,6 +27,7 @@ kiseri.workspace = true
 [dev-dependencies]
 jiff.workspace = true
 kiseri = { workspace = true, features = ["macros"] }
+kiseri-conformance.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 

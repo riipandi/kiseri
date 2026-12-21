@@ -21,6 +21,9 @@ impl Harness for Libsql {
             missing_table_code: None,
             single_connection: false,
             transaction_settings: false,
+            savepoints: true,
+            isolation_levels: true,
+            foreign_key_actions: true,
             aborts_after_error: false,
             // The client refuses `create temp table`: a connection holds no state of its own.
             temp_tables: false,

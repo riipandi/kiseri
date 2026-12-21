@@ -160,3 +160,61 @@ pub const MYSQL: &[&str] = &[
         (2, 'Disarming Charm', 'Expelliarmus'),
         (3, 'Killing Curse', null)",
 ];
+
+/// DuckDB: the same tables in the connection's database. DuckDB has no auto-increment, so each key
+/// takes its default from a sequence that starts past the seed ids, and the next insert gets the id
+/// it would get on SQLite.
+pub const DUCKDB: &[&str] = &[
+    "create sequence house_id_seq start 5",
+    "create sequence wizard_id_seq start 7",
+    "create sequence spell_id_seq start 4",
+    "create sequence artifact_id_seq start 1",
+    "create table house (
+        id integer primary key default nextval('house_id_seq'),
+        name text not null unique,
+        founder text
+    )",
+    "create table wizard (
+        id integer primary key default nextval('wizard_id_seq'),
+        first_name text not null,
+        last_name text not null,
+        house_id integer references house (id),
+        year integer check (year > 0),
+        unique (first_name, last_name)
+    )",
+    "create table spell (
+        id integer primary key default nextval('spell_id_seq'),
+        name text not null unique,
+        incantation text
+    )",
+    "create table artifact (
+        id integer primary key default nextval('artifact_id_seq'),
+        label text,
+        count bigint,
+        weight double,
+        flag boolean,
+        payload blob,
+        doc json,
+        uid uuid,
+        day date,
+        at_time time,
+        moment timestamp,
+        instant timestamptz
+    )",
+    "insert into house (id, name, founder) values
+        (1, 'Gryffindor', 'Godric Gryffindor'),
+        (2, 'Slytherin', 'Salazar Slytherin'),
+        (3, 'Hufflepuff', 'Helga Hufflepuff'),
+        (4, 'Ravenclaw', 'Rowena Ravenclaw')",
+    "insert into wizard (id, first_name, last_name, house_id, year) values
+        (1, 'Harry', 'Potter', 1, 5),
+        (2, 'Hermione', 'Granger', 1, 5),
+        (3, 'Draco', 'Malfoy', 2, 5),
+        (4, 'Luna', 'Lovegood', 4, 4),
+        (5, 'Cedric', 'Diggory', 3, 6),
+        (6, 'Albus', 'Dumbledore', 1, null)",
+    "insert into spell (id, name, incantation) values
+        (1, 'Patronus Charm', 'Expecto Patronum'),
+        (2, 'Disarming Charm', 'Expelliarmus'),
+        (3, 'Killing Curse', null)",
+];

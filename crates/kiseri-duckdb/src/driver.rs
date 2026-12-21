@@ -664,10 +664,6 @@ impl DatabaseConnection for DuckdbConnection {
                 drop(self);
             });
     }
-
-    fn transaction_ended(&self) -> bool {
-        self.in_transaction && self.inner.transaction.is_aborted()
-    }
 }
 
 /// The rows of one statement, in chunks. The statement starts on the first poll; dropping the

@@ -21,7 +21,7 @@ phases:
       status: done
     - id: 5
       title: Conformance and CI on DuckDB
-      status: pending
+      status: done
     - id: 6
       title: The CLI on DuckDB
       status: pending
