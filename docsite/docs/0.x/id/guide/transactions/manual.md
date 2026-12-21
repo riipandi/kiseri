@@ -35,7 +35,7 @@ the transaction is already committed
 | --- | --- |
 | `commit()` | Melakukan commit dan mengembalikan koneksi |
 | `rollback()` | Melakukan rollback dan mengembalikan koneksi, bahkan ketika rollback-nya sendiri gagal |
-| `savepoint(name)` | Membuat savepoint. Namanya di-quote sebagai identifier, jadi tidak bisa membawa SQL |
+| `savepoint(name)` | Membuat savepoint. Namanya di-quote sebagai identifier, jadi tidak bisa membawa SQL. DuckDB tidak punya savepoint, jadi di sana ini dan dua method di bawahnya gagal dengan `Error::UnsupportedClause` sebelum ada SQL |
 | `rollback_to_savepoint(name)` | Membatalkan apa yang terjadi setelah savepoint dan mempertahankan savepoint-nya |
 | `release_savepoint(name)` | Membuang savepoint dan mempertahankan perubahan sejak saat itu |
 | `is_committed()`, `is_rolled_back()` | Posisi transaksi. `is_rolled_back` juga bernilai true setelah database menggugurkannya |

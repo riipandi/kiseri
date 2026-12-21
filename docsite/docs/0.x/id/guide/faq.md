@@ -36,6 +36,7 @@ Type ini ada di balik feature `jiff`, yang mati secara default. `chrono` dan `ti
 | PostgreSQL | 17 | 17, 18, dan 19 |
 | MySQL | 8.4 | 8.4 dan 9.7 |
 | SQLite | Tidak ada: driver membawa SQLite 3.55.0 | 3.55.0 |
+| DuckDB | 2.0: driver membawa DuckDB 2.0.1 | 2.0.1 |
 
 `rusqlite` membangun SQLite ke dalam binary-mu, jadi SQLite di sistem tidak berpengaruh. [Batasan](/guide/limitations#supported-database-versions) memuat detail untuk tiap database.
 
@@ -65,21 +66,21 @@ Tidak untuk SQL yang ditulis tangan. [Lapisan bertype](/guide/typed-queries) yan
 <details id="which-async-runtime-do-i-need">
 <summary>Async runtime apa yang saya butuhkan?</summary>
 
-SQLite tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor apa pun bisa dipakai. Postgres berjalan di tokio secara default, atau smol, atau runtime apa pun yang mengimplementasikan trait `Runtime`. Lihat [driver resmi](/guide/drivers/official).
+SQLite dan DuckDB tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor apa pun bisa dipakai. Postgres berjalan di tokio secara default, atau smol, atau runtime apa pun yang mengimplementasikan trait `Runtime`. Lihat [driver resmi](/guide/drivers/official).
 
 </details>
 
-<details id="when-do-duckdb-and-other-databases-arrive">
-<summary>Kapan DuckDB dan database lain tersedia?</summary>
+<details id="when-do-mssql-and-other-databases-arrive">
+<summary>Kapan MSSQL dan database lain tersedia?</summary>
 
-Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, dan MariaDB di v0.4.0. DuckDB, MSSQL, ClickHouse, dan Neon direncanakan berikutnya. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, MariaDB di v0.4.0, dan DuckDB di v0.6.0. MSSQL, ClickHouse, dan Neon direncanakan berikutnya. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 
 </details>
 
 <details id="is-kiseri-released">
 <summary>Apakah Kiseri sudah dirilis?</summary>
 
-Sudah. v0.5.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
+Sudah. v0.5.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
 
 </details>
 

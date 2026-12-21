@@ -59,7 +59,7 @@ export const copy = {
       },
       {
         title: 'Netral soal database',
-        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL semuanya sudah jalan.',
+        text: 'Satu query tree, dikompilasi per dialect: rantai yang sama menghasilkan $1 di Postgres dan ? di SQLite. SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB semuanya sudah jalan.',
         links: [{ text: 'Satu query, dua dialect', href: '/guide/query-builder#one-query-two-dialects' }],
       },
       {
@@ -84,13 +84,13 @@ export const copy = {
     title: 'Isi v0.5.0',
     lead: 'Semua yang berlabel Jalan ada di v0.5.0, di crates.io.',
     status: [
-      { tag: 'Jalan', live: true, text: 'Query builder (join, CTE, window function, upsert, JSON, merge), dengan compiler SQLite, Postgres, MySQL, MariaDB, Turso, dan libSQL', href: '/guide/query-builder' },
+      { tag: 'Jalan', live: true, text: 'Query builder (join, CTE, window function, upsert, JSON, merge), dengan compiler SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB', href: '/guide/query-builder' },
       { tag: 'Jalan', live: true, text: 'Plugin: schema, camelCase, parsing JSON, dan join ganda, atau buat sendiri', href: '/guide/plugins' },
       { tag: 'Jalan', live: true, text: 'Driver: transaksi, stream, pembatalan, FromRow', href: '/guide/running-queries' },
       { tag: 'Jalan', live: true, text: 'Schema builder dan migration', href: '/guide/migrations' },
       { tag: 'Jalan', live: true, text: 'Typed query: table handle, struct insert dan update, serta schema:generate', href: '/guide/typed-queries' },
       { tag: 'Jalan', live: true, text: 'Perintah kiseri', href: '/guide/cli' },
-      { tag: 'Jalan', live: true, text: 'Driver Turso, libSQL, MySQL, dan MariaDB', href: '/guide/drivers/official' },
+      { tag: 'Jalan', live: true, text: 'Driver Turso, libSQL, MySQL, MariaDB, dan DuckDB', href: '/guide/drivers/official' },
       { tag: 'Batasan', live: false, text: 'Apa yang belum bisa dilakukan Kiseri, dan kompromi yang sengaja diambil', href: '/guide/limitations' },
     ],
     stepsTitle: 'Jalankan contoh dalam semenit',

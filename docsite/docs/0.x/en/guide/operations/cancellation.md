@@ -11,8 +11,8 @@ A `CancelStrategy` says what Kiseri does about it. It applies when the future of
 
 | Strategy | What it does |
 | --- | --- |
-| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `KILL QUERY` on MySQL, `sqlite3_interrupt` on SQLite. The connection is kept. Cancellation is best effort, so a write may still commit |
-| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres, `KILL` on MySQL. The connection does not return to the pool. SQLite has no session to kill, so it behaves like `CancelQuery` |
+| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `KILL QUERY` on MySQL, `sqlite3_interrupt` on SQLite and `interrupt` on DuckDB. The connection is kept. Cancellation is best effort, so a write may still commit |
+| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres, `KILL` on MySQL. The connection does not return to the pool. SQLite and DuckDB have no session to kill, so they behave like `CancelQuery` |
 | `IgnoreQuery` | Stops waiting and lets the query finish on the server. The connection is not reused until it has finished |
 
 ## Choosing a strategy
@@ -33,7 +33,7 @@ let query = db
     .cancel_strategy(CancelStrategy::IgnoreQuery);
 ```
 
-`kiseri_sqlite::SqliteDialect`, `kiseri_mysql::MysqlDialect`, `kiseri_mysql::MariadbDialect`, and `kiseri_mysql::AnyMysqlDialect` have the same `cancel_strategy` method.
+`kiseri_sqlite::SqliteDialect`, `kiseri_duckdb::DuckdbDialect`, `kiseri_mysql::MysqlDialect`, `kiseri_mysql::MariadbDialect`, and `kiseri_mysql::AnyMysqlDialect` have the same `cancel_strategy` method.
 
 ## Postgres
 
@@ -92,6 +92,10 @@ This section covers MariaDB too: the two share one driver.
 ## SQLite
 
 SQLite has one connection, so a cancelled query keeps everyone else waiting until it is dealt with. `CancelQuery` and `KillSession` call `InterruptHandle::interrupt` until the worker thread is done with the statement, and keep the connection busy meanwhile. `IgnoreQuery` lets the statement finish. SQLite rolls back an interrupted write, and the whole transaction when the write ran inside one.
+
+## DuckDB
+
+DuckDB works as SQLite does: one connection, so a cancelled query keeps everyone else waiting until it is dealt with. `CancelQuery` and `KillSession` call DuckDB's `interrupt` until the worker thread is done with the statement, and keep the connection busy meanwhile. `IgnoreQuery` lets the statement finish. An interrupt inside a transaction aborts the transaction, as any error does on DuckDB: see [DuckDB transactions](/guide/drivers/official/duckdb#transactions).
 
 ## Cancelling inside a transaction
 

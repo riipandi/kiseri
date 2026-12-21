@@ -11,17 +11,17 @@
   <a href="https://github.com/riipandi/kiseri/graphs/contributors"><img src="https://img.shields.io/badge/Contributions-welcome-gray.svg" alt="Contributions welcome"></a>
 </p>
 
-A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite, Postgres, Turso, libSQL, MySQL, or MariaDB. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
+A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite, Postgres, Turso, libSQL, MySQL, MariaDB, or DuckDB. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
 > [!WARNING]
-> Kiseri is in early, active development. v0.5.0 is usable, and its test suite runs against real SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number, so read the [release notes][releases] before you update. The [installation guide][installation] shows how to add it, and [Limitations][limitations] lists what it does not do yet.
+> Kiseri is in early, active development. v0.5.0 is usable, and its test suite runs against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, and DuckDB databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number, so read the [release notes][releases] before you update. The [installation guide][installation] shows how to add it, and [Limitations][limitations] lists what it does not do yet.
 
 ## Why Kiseri
 
 - **See the SQL.** Every query compiles to the exact SQL and parameters it will send, before anything runs.
-- **One API, many databases.** The same chain compiles for SQLite, Postgres, Turso, libSQL, MySQL, and MariaDB.
+- **One API, many databases.** The same chain compiles for SQLite, Postgres, Turso, libSQL, MySQL, MariaDB, and DuckDB.
 - **Safe by default.** Values are always bound, identifiers are always quoted, and raw SQL has to say so.
-- **Your runtime.** The core and the SQLite and Turso drivers need no async runtime; the Postgres driver runs on tokio, smol, or your own, and the libSQL and MySQL drivers (MySQL and MariaDB) on tokio.
+- **Your runtime.** The core and the SQLite, Turso, and DuckDB drivers need no async runtime; the Postgres driver runs on tokio, smol, or your own, and the libSQL and MySQL drivers (MySQL and MariaDB) on tokio.
 - **Batteries for the schema.** Schema builders, migrations from SQL or Rust, and a `kiseri` command for the terminal.
 
 ## Get started

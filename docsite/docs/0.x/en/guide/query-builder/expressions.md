@@ -219,7 +219,7 @@ select "profile"->'auth'->>'roles' as "roles", "profile"->>'$."tags"[0]' as "mai
 [Text("Gryffindor")]
 ```
 
-On Postgres a text step is an `E'..'` string, as every text written into Postgres SQL is: `"profile"->E'auth'->>E'roles'`. A traversal cannot go straight into `order_by`; give it an alias in `select_expr` and order by the alias.
+On Postgres a text step is an `E'..'` string, as every text written into Postgres SQL is: `"profile"->E'auth'->>E'roles'`. DuckDB writes the whole reference in parentheses, `("profile"->'auth'->'roles') = $1`, because its `->` binds more loosely than `=`: see [DuckDB](/guide/drivers/official/duckdb#limits). A traversal cannot go straight into `order_by`; give it an alias in `select_expr` and order by the alias.
 
 ### Nested rows
 

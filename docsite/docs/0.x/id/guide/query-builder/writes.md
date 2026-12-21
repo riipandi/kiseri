@@ -106,7 +106,7 @@ insert into "house" ("name", "founder") values ($1, $2) on conflict ("name") do 
 
 Bentuk yang tidak bisa dijalankan database adalah error `InvalidOnConflict` dari `compile()`: dua jenis target, tanpa aksi, kedua aksi sekaligus, atau `do_update_set` tanpa assignment. `constraint("house_name_key")` menulis `on conflict on constraint "house_name_key"`, yang dijalankan Postgres dan ditolak SQLite dengan `UnsupportedClause`. Di SQLite, `insert .. select .. from ..` yang diikuti `on conflict` butuh `where true` setelah query-nya, karena SQLite membaca `on` sebagai bagian dari sebuah join.
 
-SQLite juga punya aksi insert sendiri. `or_abort`, `or_fail`, `or_ignore`, `or_replace`, dan `or_rollback` pada sebuah insert menulis `insert or ignore into ...`, dan `replace_into` pada `db` menulis `replace into`. Postgres menolaknya dengan `UnsupportedClause`:
+SQLite juga punya aksi insert sendiri. `or_abort`, `or_fail`, `or_ignore`, `or_replace`, dan `or_rollback` pada sebuah insert menulis `insert or ignore into ...`, dan `replace_into` pada `db` menulis `replace into`. Postgres menolaknya dengan `UnsupportedClause`. DuckDB menjalankan `or_ignore` dan `or_replace` dan menolak `or_abort`, `or_fail`, dan `or_rollback`, dan ia menolak `replace_into` juga:
 
 ```rust
 use kiseri::Kiseri;
@@ -182,7 +182,7 @@ delete from `owl` order by `id` limit ?
 [I64(1)]
 ```
 
-SQLite dan Postgres menolak `ignore`, `on_duplicate_key_update`, serta `order_by` dan `limit` pada update atau delete dengan `UnsupportedClause`: library SQLite yang disertakan juga menolaknya, dan Postgres memakai `on_conflict`. `returning` ditolak di MySQL karena alasan yang sama, jadi baca `insert_id` dari hasilnya, yaitu id pertama dari insert multi-row. MariaDB menjalankan `returning` pada insert dan delete, dan menolaknya pada update. Lihat [driver MySQL](/guide/drivers/official/mysql#limits) untuk daftar lengkap yang ditolak MySQL, dan [driver MariaDB](/guide/drivers/official/mariadb#runs) untuk yang dijalankan MariaDB.
+SQLite, Postgres, dan DuckDB menolak `ignore`, `on_duplicate_key_update`, serta `order_by` dan `limit` pada update atau delete dengan `UnsupportedClause`: library SQLite yang disertakan juga menolaknya, dan Postgres memakai `on_conflict`. `returning` ditolak di MySQL karena alasan yang sama, jadi baca `insert_id` dari hasilnya, yaitu id pertama dari insert multi-row. MariaDB menjalankan `returning` pada insert dan delete, dan menolaknya pada update. Lihat [driver MySQL](/guide/drivers/official/mysql#limits) untuk daftar lengkap yang ditolak MySQL, dan [driver MariaDB](/guide/drivers/official/mariadb#runs) untuk yang dijalankan MariaDB.
 
 ### Beberapa tabel dalam satu statement {#multi-table}
 
@@ -222,7 +222,7 @@ delete from `wizard`, `house` using `wizard` inner join `house` on `house`.`id` 
 [Text("Slytherin")]
 ```
 
-Postgres dan SQLite menolak keduanya dengan `UnsupportedClause`. MySQL sendiri menolak `order_by`, `limit`, dan `returning` pada bentuk ini, dan errornya datang dari server.
+Postgres, SQLite, dan DuckDB menolak keduanya dengan `UnsupportedClause`. MySQL sendiri menolak `order_by`, `limit`, dan `returning` pada bentuk ini, dan errornya datang dari server.
 
 ## Merge into {#merge-into}
 

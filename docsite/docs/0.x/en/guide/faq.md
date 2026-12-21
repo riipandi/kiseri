@@ -36,6 +36,7 @@ The types sit behind the `jiff` feature, which is off by default. `chrono` and `
 | PostgreSQL | 17 | 17, 18, and 19 |
 | MySQL | 8.4 | 8.4 and 9.7 |
 | SQLite | None: the driver bundles SQLite 3.55.0 | 3.55.0 |
+| DuckDB | 2.0: the driver bundles DuckDB 2.0.1 | 2.0.1 |
 
 `rusqlite` builds SQLite into your binary, so the system's SQLite does not matter. [Limitations](/guide/limitations#supported-database-versions) has the details for each database.
 
@@ -65,21 +66,21 @@ Not handwritten SQL. The optional [typed layer](/guide/typed-queries) checks a f
 <details id="which-async-runtime-do-i-need">
 <summary>Which async runtime do I need?</summary>
 
-SQLite needs none: its connection runs on a thread of its own, and any executor works. Postgres runs on tokio by default, or smol, or any runtime that implements the `Runtime` trait. The libSQL and MySQL drivers run on tokio only. See [official drivers](/guide/drivers/official).
+SQLite and DuckDB need none: each connection runs on a thread of its own, and any executor works. Postgres runs on tokio by default, or smol, or any runtime that implements the `Runtime` trait. The libSQL and MySQL drivers run on tokio only. See [official drivers](/guide/drivers/official).
 
 </details>
 
-<details id="when-do-duckdb-and-other-databases-arrive">
-<summary>When do DuckDB and other databases arrive?</summary>
+<details id="when-do-mssql-and-other-databases-arrive">
+<summary>When do MSSQL and other databases arrive?</summary>
 
-Turso and libSQL arrived in v0.2.0, MySQL in v0.3.0, and MariaDB in v0.4.0. DuckDB, MSSQL, ClickHouse, and Neon are planned next. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
+Turso and libSQL arrived in v0.2.0, MySQL in v0.3.0, MariaDB in v0.4.0, and DuckDB in v0.6.0. MSSQL, ClickHouse, and Neon are planned next. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
 
 </details>
 
 <details id="is-kiseri-released">
 <summary>Is Kiseri released?</summary>
 
-Yes. v0.5.0 is the latest release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, and libSQL databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
+Yes. v0.5.0 is the latest release, and it is on crates.io ([installation](/guide/installation)). Kiseri is in early, active development: it is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, and DuckDB databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number.
 
 </details>
 

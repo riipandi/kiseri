@@ -35,7 +35,7 @@ db.schema()
     .await?;
 ```
 
-`references` takes `table.column`. `on_delete` and `on_update` take an `OnModifyForeignAction` (`Cascade`, `NoAction`, `Restrict`, `SetDefault`, `SetNull`) and only make sense after `references`. Without it, `compile()` returns `Error::InvalidColumnDefinition`.
+`references` takes `table.column`. `on_delete` and `on_update` take an `OnModifyForeignAction` (`Cascade`, `NoAction`, `Restrict`, `SetDefault`, `SetNull`) and only make sense after `references`. Without it, `compile()` returns `Error::InvalidColumnDefinition`. DuckDB runs `Restrict` and `NoAction` only: the other three return `Error::UnsupportedClause`.
 
 Table-level constraints are `add_primary_key_constraint`, `add_unique_constraint`, `add_check_constraint`, and `add_foreign_key_constraint`. Each takes a constraint name first. The primary key, unique, and foreign key constraints have a `_with` variant that takes a closure for options such as `deferrable`; `add_check_constraint` takes the name and an expression, such as `sql::raw("year > 0")`. A column builder also has `generated_always_as`, `generated_always_as_identity`, `generated_by_default_as_identity`, `stored`, `check`, and `auto_increment`. `create_table` itself takes `temporary`, `on_commit`, and `as_`, which creates the table from a `select`.
 
@@ -193,6 +193,10 @@ alter table `wizard` modify column `last_name` varchar(255) not null
 ```
 
 SQLite and Postgres refuse `modify_column` and `unsigned` with `UnsupportedClause`. `add_index` on `alter_table` is on the [Indexes](/guide/schema/indexes#mysql-indexes) page.
+
+## DuckDB columns {#duckdb-columns}
+
+DuckDB has no auto-increment column. `auto_increment()`, `generated_always_as_identity()`, `generated_by_default_as_identity()`, and `stored()` on a generated column return `Error::UnsupportedClause` from `compile()` on DuckDB, and the other dialects write them as before. A generated column is virtual there: `generated_always_as(expr)` runs. A key comes from a sequence you create with raw SQL and a column that defaults to `nextval`: see [Keys from a sequence](/guide/drivers/official/duckdb#sequence-key).
 
 ## Drop a table
 

@@ -68,7 +68,7 @@ async fn main() -> ExitCode {
 
 ## Cargo feature {#cargo-features}
 
-`kiseri-cli` punya lima feature. `mysql`, `postgres`, dan `sqlite` aktif secara default; `turso` dan `libsql` tidak:
+`kiseri-cli` punya enam feature. `mysql`, `postgres`, dan `sqlite` aktif secara default; `turso`, `libsql`, dan `duckdb` tidak:
 
 | Feature | Menambahkan |
 | --- | --- |
@@ -77,6 +77,7 @@ async fn main() -> ExitCode {
 | `sqlite` | Driver SQLite, dan URL `sqlite:` |
 | `turso` | Driver Turso, dan URL `turso:` |
 | `libsql` | Driver libSQL, dan URL `http://` ke server libSQL |
+| `duckdb` | Driver DuckDB, dengan DuckDB bawaan, dan URL `duckdb:`. Engine menambah menit pada build dan puluhan megabyte pada binary |
 
 Build tanpa salah satu feature tidak mengompilasi driver itu, dan URL untuknya gagal dengan menyebut feature-nya:
 
@@ -84,4 +85,4 @@ Build tanpa salah satu feature tidak mengompilasi driver itu, dan URL untuknya g
 error: this URL needs the SQLite driver, which this build leaves out; enable the `sqlite` feature of kiseri-cli
 ```
 
-Untuk menyimpan satu driver di binary-mu sendiri, bergantung pada `kiseri-cli` dengan `default-features = false, features = ["sqlite"]`. Binary `kiseri` dari sebuah rilis membawa kelimanya.
+Untuk menyimpan satu driver di binary-mu sendiri, bergantung pada `kiseri-cli` dengan `default-features = false, features = ["sqlite"]`. Binary `kiseri` dari sebuah rilis membawa lima di antaranya: `duckdb` tidak disertakan.

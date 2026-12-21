@@ -35,7 +35,7 @@ db.schema()
     .await?;
 ```
 
-`references` menerima `table.column`. `on_delete` dan `on_update` menerima `OnModifyForeignAction` (`Cascade`, `NoAction`, `Restrict`, `SetDefault`, `SetNull`) dan hanya masuk akal setelah `references`. Tanpa itu, `compile()` mengembalikan `Error::InvalidColumnDefinition`.
+`references` menerima `table.column`. `on_delete` dan `on_update` menerima `OnModifyForeignAction` (`Cascade`, `NoAction`, `Restrict`, `SetDefault`, `SetNull`) dan hanya masuk akal setelah `references`. Tanpa itu, `compile()` mengembalikan `Error::InvalidColumnDefinition`. DuckDB hanya menjalankan `Restrict` dan `NoAction`: tiga lainnya mengembalikan `Error::UnsupportedClause`.
 
 Constraint tingkat tabel adalah `add_primary_key_constraint`, `add_unique_constraint`, `add_check_constraint`, dan `add_foreign_key_constraint`. Masing-masing menerima nama constraint lebih dulu. Constraint primary key, unique, dan foreign key punya varian `_with` yang menerima closure untuk opsi seperti `deferrable`; `add_check_constraint` menerima nama dan sebuah ekspresi, seperti `sql::raw("year > 0")`. Column builder juga punya `generated_always_as`, `generated_always_as_identity`, `generated_by_default_as_identity`, `stored`, `check`, dan `auto_increment`. `create_table` sendiri menerima `temporary`, `on_commit`, dan `as_`, yang membuat tabel dari sebuah `select`.
 
@@ -193,6 +193,10 @@ alter table `wizard` modify column `last_name` varchar(255) not null
 ```
 
 SQLite dan Postgres menolak `modify_column` dan `unsigned` dengan `UnsupportedClause`. `add_index` pada `alter_table` ada di halaman [Index](/guide/schema/indexes#mysql-indexes).
+
+## Kolom DuckDB {#duckdb-columns}
+
+DuckDB tidak punya kolom auto-increment. `auto_increment()`, `generated_always_as_identity()`, `generated_by_default_as_identity()`, dan `stored()` pada generated column mengembalikan `Error::UnsupportedClause` dari `compile()` di DuckDB, dan dialect lain menulisnya seperti sebelumnya. Generated column di sana bersifat virtual: `generated_always_as(expr)` berjalan. Key datang dari sequence yang dibuat dengan SQL mentah dan kolom yang default-nya `nextval`: lihat [Key dari sequence](/guide/drivers/official/duckdb#sequence-key).
 
 ## Menghapus tabel
 

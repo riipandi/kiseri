@@ -30,7 +30,7 @@ phases:
       status: done
     - id: 8
       title: Docsite and READMEs for DuckDB
-      status: pending
+      status: done
     - id: 9
       title: Agent docs sync and handover
       status: pending

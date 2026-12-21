@@ -23,13 +23,14 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | libSQL | Tidak ditetapkan | `libsql` 0.10.0, pin persis, diuji terhadap `libsql-server` | Lihat [libSQL](/guide/drivers/official/libsql#supported-versions) |
 | MySQL | 8.4 | 8.4 dan 9.7 | MySQL 8.0 mencapai end of life pada 30 April 2026. Lihat [MySQL](/guide/drivers/official/mysql#supported-versions) |
 | MariaDB | 10.11 | 10.11, 11.4, dan 11.8 | MariaDB 10.6 mencapai end of life pada 6 Juli 2026. Lihat [MariaDB](/guide/drivers/official/mariadb#supported-versions) |
+| DuckDB | 2.0 | `duckdb` 1.20001.0, pin persis yang membawa DuckDB 2.0.1 | Nomor versi crate menyandikan versi engine, jadi pin itu adalah engine-nya. DuckDB 2.0 adalah rilis long-term support. Lihat [DuckDB](/guide/drivers/official/duckdb#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, dan MariaDB.** DuckDB, MSSQL, ClickHouse, dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
-- **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread).
+- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, dan DuckDB.** MSSQL, ClickHouse, dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). Driver DuckDB bekerja sama, dan juga membuka file sekali per proses: lihat [driver DuckDB](/guide/drivers/official/duckdb#connection).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).
 - **Turso dan libSQL tidak melaporkan result code.** `DatabaseError::code()` bernilai `None`, dan kind kegagalan constraint dibaca dari pesan.
@@ -80,12 +81,26 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **Format dan option `explain` sampai ke server.** Compiler hanya menolak yang tidak dimiliki SQLite, yaitu `format`. MariaDB menolak `ExplainFormat::Tree` dan option `analyze` pada `explain`; `analyze` dijalankan sebagai statement sendiri (`analyze select ..`), dan `explain extended` bisa dipakai. Postgres menolak `Tree` dan `Traditional`, dan MySQL menolak `Text`, `Xml`, dan `Yaml`. Lihat [Explain query](/guide/query-builder/raw-sql#explain-and-modify-end).
 - **Duplicate key tidak menyebut tabel.** `DatabaseError::table()` adalah `None` untuk error 1062 di MariaDB. Check yang gagal adalah error 4025, dan ia `CheckViolation` seperti di MySQL.
 
+## Driver DuckDB {#duckdb-driver}
+
+- **Build-nya lambat dan binary-nya besar.** DuckDB dikompilasi dari source C++: sekitar tiga menit dengan cache dingin, dan sekitar 47 MB setelah di-strip untuk program kecil. Dialect saja (`default-features = false`) tidak membangun semua itu. Lihat [driver DuckDB](/guide/drivers/official/duckdb#install).
+- **DuckDB tidak bisa menjalankan sebagian clause, dan compiler mengatakannya.** Kolom auto-increment dan identity, generated column `stored`, foreign-key action `cascade`, `set null`, dan `set default`, `insert or abort`, `or fail`, dan `or rollback`, row lock, dan bentuk tulis MySQL mengembalikan `Error::UnsupportedClause` dari `compile()`. Key datang dari sequence. Lihat [driver DuckDB](/guide/drivers/official/duckdb#limits).
+- **Tanpa savepoint dan tanpa isolation level.** Transaksi yang meminta salah satunya gagal dengan `Error::UnsupportedClause` sebelum ada SQL yang dikirim.
+- **Statement yang gagal membatalkan transaksi.** Semua statement berikutnya gagal sampai `rollback`, dan `commit` mengembalikan `Error::TransactionAborted`. Lihat [Transaksi](/guide/drivers/official/duckdb#transactions).
+- **Satu penulis.** File dibuka sekali per proses, dan proses lain tidak bisa menulisnya. `open` kedua pada file yang sama gagal.
+- **Tidak ada `insert_id`,** jadi baca key dengan `returning`.
+- **Jenis error datang dari teks pesan.** `DatabaseError::code()` adalah `None`, dan upgrade DuckDB yang mengubah kata-kata pesan terbaca sebagai `Other`.
+- **Teks dengan pembuka `$tag$` menolak `;` apa pun.** Pengaman satu-statement tidak memahami string dengan dollar-quote, jadi `select $$a;b$$` ditolak. Statement mentah yang memilih satu kolom bernama `Count` dibaca sebagai jumlah baris.
+- **`HUGEINT` di luar `i64`, `INTERVAL`, list, struct, dan map tidak bisa di-decode.** Cast kolomnya ke `varchar` di query.
+- **Extension mati.** Hanya fungsi inti dan `json` yang built in.
+
 ## Migration dan CLI
 
 - **CLI berjalan di tokio.** Library tidak membutuhkannya, binary `kiseri` membutuhkannya.
+- **Binary `kiseri` dari rilis tidak punya DuckDB.** Feature `duckdb` milik `kiseri-cli` mati secara default, dan arsip rilis serta image Docker tidak menyertakannya. Bangun sendiri dengan `--features duckdb`. Lihat [driver DuckDB](/guide/drivers/official/duckdb#cli).
 - **Migration Rust dan seed Rust butuh binary-mu sendiri.** Binary `kiseri` tidak bisa memuat kode Rust, jadi folder dengan file `.rs` menyerahkan perintah ke `[migrations] runner`, binary milikmu yang memanggil `kiseri_cli::run`. Lihat [Seed](/guide/cli/seeds#rust-seeds).
 - **CLI mempercayai root bawaan, dan otoritas privat hanya lewat `sslrootcert`.** `require_ssl=true` untuk MySQL dan MariaDB, serta `sslmode=verify-ca` atau `verify-full` untuk Postgres, mempercayai sertifikat `webpki-roots`, bukan store milik sistem. Server yang ditandatangani otoritas privat butuh `sslrootcert=<path>`, file PEM sertifikat root-nya. MySQL dan MariaDB tidak punya `verify-ca`: nama host harus cocok, karena `verify_identity=false` tidak melewatinya dengan `mysql_async` yang terkunci. Lihat [Driver MySQL](/guide/drivers/official/mysql#tls) dan [Postgres lewat TLS](/guide/cli/configuration#postgres-over-tls).
 - **Default Postgres di CLI tidak memeriksa sertifikat.** Tanpa `sslmode`, CLI memakai `prefer`: TLS kalau server menawarkannya, teks biasa kalau tidak, dan sertifikat tidak diperiksa dalam kedua kasus. `sslmode=require` juga melewati pemeriksaan, dan `verify-ca` serta `verify-full` adalah mode yang ketat. `allow` ditolak. Lihat [Postgres lewat TLS](/guide/cli/configuration#postgres-over-tls).
 - **Runner belum diuji di Windows.** Ia baru dijalankan di macOS dan Linux.
 - **libSQL lewat TLS tidak diterima.** CLI menjangkau server libSQL lewat `http://` dan menolak URL `libsql://` dan `https://`, karena belum membawa konektor TLS. File Turso dan server `http://` berfungsi. Lihat [Batasan yang diketahui](/guide/cli#known-limits).
-- **`schema:generate` hanya memetakan SQLite dan Postgres.** Setiap kolom MySQL menjadi `kiseri::Value`. Perintah ini menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).
+- **`schema:generate` hanya memetakan SQLite dan Postgres.** Setiap kolom MySQL, MariaDB, dan DuckDB menjadi `kiseri::Value`. Perintah ini menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).

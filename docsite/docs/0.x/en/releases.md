@@ -12,6 +12,26 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+**General**
+
+- Add `Clause` variants for what a database can refuse (`InsertOrAbortFailRollback`, `AutoIncrement`, `Identity`, `StoredGeneratedColumn`, `ForeignKeyAction`, `Savepoint`, `IsolationLevel`), so an unsupported clause is an `Error::UnsupportedClause` at `compile()` or `execute`.
+- Add `DialectAdapter::supports_savepoints` and `supports_isolation_levels` (both `true` by default). A database that returns `false` makes `savepoint`, `rollback_to_savepoint`, `release_savepoint`, and an isolation level fail with `Error::UnsupportedClause` before any SQL is sent: [Transactions](/guide/transactions/manual).
+- Add the `DefaultQueryCompiler` hook `parenthesize_json_reference`, for a dialect that needs parentheses around a JSON reference such as `(data->>'house')`; it is `false` by default.
+
+**DuckDB**
+
+- Add `kiseri-duckdb`, which runs Kiseri on DuckDB 2.0 with `DuckdbDriver::open`, `open_in_memory`, and `builder` (`read_only`, `threads`, `max_memory`, `acquire_timeout`), on the bundled `duckdb` crate: [DuckDB driver](/guide/drivers/official/duckdb). ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Run each database on one connection held by a worker thread, so a file opens once per process: a second open of the same file fails with `Error::Driver`, and `:memory:` is private to its driver. Reads run as a stream, and a dropped query is interrupted. ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Support `returning` on an insert, an update, and a delete, `on conflict`, transactional DDL, and the schema introspector. `insert_id` is always `None`, so read a key from `returning`. ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Refuse what DuckDB cannot run before any SQL: `insert or abort`, `or fail`, and `or rollback`, row locks, savepoints, isolation levels, auto-increment and `generated .. as identity` columns, `stored` generated columns, and `cascade`, `set null`, and `set default` on a foreign key. Take a key from `create sequence` and `nextval`: [What DuckDB cannot run](/guide/drivers/official/duckdb#limits). ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Tell the failures apart by kind (`UniqueViolation`, `ForeignKeyViolation`, `NotNullViolation`, and the rest), read from the message because DuckDB has no codes, with the key value of a duplicate or foreign key left out of the text. A failed statement aborts the open transaction, so `commit` returns `Error::TransactionAborted` and only `rollback` works: [Errors](/guide/drivers/official/duckdb#errors). ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Turn off extension autoinstall and autoload, build without ICU, and refuse more than one statement in a raw text, with one limit: a text holding a `$tag$` quote lets a `;` through: [Guards](/guide/drivers/official/duckdb#guards). ([#86](https://github.com/riipandi/kiseri/pull/86))
+
+**CLI**
+
+- Add the `duckdb` feature of `kiseri-cli`, off by default, and `duckdb:<path>`, `duckdb://<path>`, and `duckdb::memory:` URLs. The release archives and the Docker image leave it out because DuckDB adds about 47 MB and minutes to the build: install it with `cargo install kiseri-cli --features duckdb`: [The `kiseri` command](/guide/cli/configuration#the-database-url). ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Run `database:create`, `database:drop`, `database:reset`, `migration:fresh`, and `schema:generate` on DuckDB. `database:drop` removes the file and its `.wal` after it reads the `DUCK` magic, and leaves the `<file>.tmp` spill folder. `migration:fresh` drops views, tables, and sequences, and `schema:generate` writes every DuckDB column as `kiseri::Value`: [Databases](/guide/cli/database). ([#86](https://github.com/riipandi/kiseri/pull/86))
+
 ## v0.5.0
 
 _Dec 21, 2026_

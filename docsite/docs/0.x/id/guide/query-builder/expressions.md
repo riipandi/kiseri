@@ -219,7 +219,7 @@ select "profile"->'auth'->>'roles' as "roles", "profile"->>'$."tags"[0]' as "mai
 [Text("Gryffindor")]
 ```
 
-Di Postgres, langkah teks berupa string `E'..'`, seperti setiap teks yang ditulis ke SQL Postgres: `"profile"->E'auth'->>E'roles'`. Penelusuran tidak bisa langsung masuk ke `order_by`; beri alias di `select_expr` lalu urutkan berdasarkan alias itu.
+Di Postgres, langkah teks berupa string `E'..'`, seperti setiap teks yang ditulis ke SQL Postgres: `"profile"->E'auth'->>E'roles'`. DuckDB menulis seluruh referensi dalam tanda kurung, `("profile"->'auth'->'roles') = $1`, karena `->`-nya mengikat lebih longgar dari `=`: lihat [DuckDB](/guide/drivers/official/duckdb#limits). Penelusuran tidak bisa langsung masuk ke `order_by`; beri alias di `select_expr` lalu urutkan berdasarkan alias itu.
 
 ### Row bersarang
 
