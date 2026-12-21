@@ -69,6 +69,9 @@ Research: `research/duckdb.md` (the crate: `duckdb` 1.20001.0 bundles DuckDB 2.0
 | U5 | Refusal wording (phase 4 review) | The savepoint and isolation refusals say "this database"; no public name method on `DialectAdapter`. |
 | U6 | Builder methods (phase 4 review) | `DuckdbDriver::builder` keeps `read_only`, `threads`, `max_memory`, and `acquire_timeout`. |
 | U7 | Conformance profile (phase 4 review) | DuckDB's `Profile` sets `json_as_text` and `uuid_as_text` to true, since those columns decode as text. |
+| U8 | Abort and rollback (phase 6 review) | The driver no longer ends the transaction on a failed statement: `rollback()` works, `commit` returns `TransactionAborted`, later statements fail with DuckDB's own error (as Postgres). |
+| U9 | `migration:fresh` (phase 6 review) | On DuckDB it drops tables in passes, then the sequences, so it can run repeatedly (K171). |
+| U10 | `database:drop` (phase 6 review) | Removes the file and its `.wal` only; a `<file>.tmp` spill directory stays, and the docs say so (phase 8). |
 
 ## Open picks (accepted as recommended by the owner, 2026-12-21; recorded in `architecture.md`, D77)
 
