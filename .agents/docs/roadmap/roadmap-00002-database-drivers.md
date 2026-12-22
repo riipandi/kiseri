@@ -1,13 +1,13 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-22T01:05:00+07:00
+updated: 2026-12-22T21:47:17+07:00
 references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
 # Roadmap: more database drivers
 
-> Databases the owner wants Kiseri to support after the ones it shipped in v0.1.0 (SQLite, Postgres); Turso and libSQL (DR-7 and DR-8) have landed for v0.2.0, MySQL (DR-5) for v0.3.0, and DuckDB (DR-2) for v0.6.0. Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
+> Databases the owner wants Kiseri to support after the ones it shipped in v0.1.0 (SQLite, Postgres); Turso and libSQL (DR-7 and DR-8) have landed for v0.2.0, MySQL (DR-5) for v0.3.0, DuckDB (DR-2) for v0.6.0, and SQL Server (DR-6) for v0.7.0. Recorded on the owner's request on 2026-12-16, before any research. Each entry gets researched before it becomes a plan; nothing below is verified about the target itself, only the links the owner gave and the state of this tree.
 
 ## Status
 
@@ -20,7 +20,7 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, arch
 | DR-3 | ClickHouse | parked (target v0.8.0; unlock: research done) | this file | 2026-12-20 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
 | DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
-| DR-6 | MSSQL | in progress (target v0.7.0; plan-00020, approved for phases 1 to 3) | plan-00020 | 2026-12-22 |
+| DR-6 | MSSQL | landed (plan-00020; `kiseri-mssql`, cd3a619 to 56ae909; ships in v0.7.0) | plan-00020 | 2026-12-22 |
 
 ## Release targets
 
@@ -112,11 +112,11 @@ Researched on 2026-12-20 (`research/mysql.md`, `research/kysely-mysql.md`) and p
 
 ### DR-6: MSSQL
 
-- status: in progress (target v0.7.0; plan-00020, approved for phases 1 to 3) · updated 2026-12-22
+- status: landed (plan-00020; `kiseri-mssql`, cd3a619 to 56ae909; ships in v0.7.0) · updated 2026-12-22
 
 The owner's references are the SQLx discussion <https://github.com/transact-rs/sqlx/discussions/1616>, <https://github.com/tiberius-rs/tiberius>, and <https://github.com/microsoft/mssql-rs>. The organisation names in the first two links are as the owner gave them; the research confirms where they resolve. Kysely ships an MSSQL dialect to follow for the compiler.
 
 **Unlock:** research done and the owner picks it.
 **First move:** research the maintenance, license, runtime coupling, and TLS of the candidate crates, and read Kysely's MSSQL dialect.
 
-Researched on 2026-12-22 (`research/mssql.md`, `research/mssql-dialect.md`): the owner picked `tiberius` 0.13 with `rustls`, SQL Server 2022 and 2025, `limit`/`offset` as offset/fetch, and `returning` as `output` (plan-00020, U1 to U4; `architecture.md`, D78). The compose `mssql` service landed with the plan. The owner approved phases 1 to 3 on 2026-12-22 and accepted the open picks P1 to P15 as recommended.
+Researched on 2026-12-22 (`research/mssql.md`, `research/mssql-dialect.md`): the owner picked `tiberius` 0.13 with `rustls`, SQL Server 2022 and 2025, `limit`/`offset` as offset/fetch, and `returning` as `output` (plan-00020, U1 to U4; `architecture.md`, D78). The compose `mssql` service landed with the plan. The owner approved phases 1 to 3 on 2026-12-22 and accepted the open picks P1 to P15 as recommended. Landed as `MssqlDialect` and `MssqlDriver` on `tiberius =0.13.0` with a task per statement, cancellation by `KILL`, a session application lock for migrations, offset/fetch pagination and `output` for `returning`, refusals for what T-SQL cannot run (upserts, row locks, `lateral`, and the rest of K183), the suite and CI on 2022 and 2025, and `mssql://` URLs in the CLI, which is a default feature (`architecture.md`, D78, U1 to U4, P1 to P15, K172 to K194; plan-00020, phases 1 to 9).

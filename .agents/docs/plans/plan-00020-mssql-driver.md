@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-23T00:30:00+07:00
+updated: 2026-12-22T21:47:17+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -33,7 +33,7 @@ phases:
       status: done
     - id: 9
       title: Agent docs sync and handover
-      status: pending
+      status: done
     - id: 10
       title: Final validation and release of v0.7.0
       status: pending
@@ -90,7 +90,7 @@ Research:
 
 ## Approval
 
-The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accepts the open picks P1 to P15 as recommended and records U1 to U4. The owner approved phases 4 to 6 on 2026-12-22. The owner approved phases 7 and 8 on 2026-12-22, on condition that CI is green on the branch (it was, on `f18c007`, after the rustls fix below). Phases 9 and 10 wait for their own go-ahead. D78 holds the picks (`architecture.md`).
+The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accepts the open picks P1 to P15 as recommended and records U1 to U4. The owner approved phases 4 to 6 on 2026-12-22. The owner approved phases 7 and 8 on 2026-12-22, on condition that CI is green on the branch (it was, on `f18c007`, after the rustls fix below). The owner approved phases 9 and 10 on 2026-12-22. Phase 10 is the release, run on the owner's word through `ship`. D78 holds the picks (`architecture.md`).
 
 ## Owner picks (2026-12-22)
 
@@ -332,6 +332,11 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
   - **Pages.** `drivers/official/mssql.md` is written in `en/` and `id/` (install, versions and the 2019 gap, URL and ADO connect, the pool, TLS and the self-signed certificate, pagination and `order by`, `returning` as `output` and triggers, column types, what T-SQL cannot run, transactions and savepoints, values, errors, cancellation by `KILL`, migrations, the `kiseri` command, known limits). Every Rust snippet and its output was run against the compose `mssql` service (2022) before it went in. The other pages touched, in both languages: the drivers and official-drivers indexes, installation, limitations (versions row and a SQL Server section), roadmap, FAQ, introduction, the three comparison pages and their index, the CLI pages (configuration with `#sql-server-over-tls`, database, embedding, index, migrations, schema), cancellation, errors, transactions (closure, dropped, manual), migrations, schema (tables, introspection), the writes page, and the custom dialect page (the new hooks). The homepage copy (`home-text/{en,id}.ts`), the root and crate READMEs, and `PRODUCT.md` name SQL Server. `releases.md` (English only) has an `Unreleased` section.
   - **Anchors.** The FAQ entry `when-do-mssql-and-other-databases-arrive` is now `when-do-clickhouse-and-other-databases-arrive`, and the isolation heading of the manual transactions page has the anchor `isolation-level-and-access-mode-postgres-mysql-and-sql-server`; the links to both were updated.
   - **Left as written.** The comparison pages' "Maturity" rows describe v0.6.0, the release on crates.io, so they do not list SQL Server until the release.
+
+- **Phase 9 (agent docs sync and handover).**
+  - **K-rows and D78 checked against the tree.** Each of K172 to K194 was read against the code it names. One row was wrong: K187 said a `money` value loses no digit, but `tiberius` hands `money` over as a float, so past 2^53 hundredths (about 90 billion) the last digits go (`decode.rs:28-31`). D78 held five picks as first written that the build changed, and each now says what was built and names its row: P5 (no client check of the 32-character name, K179), P7 (`IgnoreQuery` waits and keeps the connection, K188), P8 (the migrator's table guard asks the introspector, K180), P10 (the lock resource is the database alone, K191), and P14 (the introspector reads `sys.objects`, not `sys.tables`, K184); its adapter line gives `select schema_name() as [schema]` (K185), and P11 names the `money` limit.
+  - **Other files.** `shape.md` (the compose service's grant and who uses it, the docs.rs list, the CI job and its floating `-latest` images), `rust.md` (the SQL Server traps and the process-wide TLS provider), `crates/AGENTS.md` (tokio-only, the driver list, the migration locks, the raw second statement), `rules.md` (the `rustls` provider install, owner-approved), roadmap-00002 DR-6, `index.md`, and handover-00021, which replaces handover-00020.
+  - **Not changed.** The doc comments of `paginate_with_offset_fetch` and `MssqlQueryCompiler` say `order by (select null)` and leave out the `order by 1` case (K172); that is a Rust edit, so it waits for the release step.
 
 ## Test matrix
 
