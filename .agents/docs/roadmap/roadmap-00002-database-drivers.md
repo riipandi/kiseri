@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-22T21:47:17+07:00
+updated: 2026-12-23T00:01:27+07:00
 references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
@@ -20,7 +20,7 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, arch
 | DR-3 | ClickHouse | parked (target v0.8.0; unlock: research done) | this file | 2026-12-20 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
 | DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
-| DR-6 | MSSQL | landed (plan-00020; `kiseri-mssql`, cd3a619 to 56ae909; ships in v0.7.0) | plan-00020 | 2026-12-22 |
+| DR-6 | MSSQL | landed (plan-00020; `kiseri-mssql`, cd3a619 to 56ae909; released in v0.7.0) | plan-00020 | 2026-12-23 |
 
 ## Release targets
 
