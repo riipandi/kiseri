@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-23T02:52:23+07:00
+updated: 2026-12-23T04:17:13+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -9,12 +9,13 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | Read it for |
 | --- | --- |
 | `/AGENTS.md` | Always-on rules: ambiguity protocol, workflow, subagents, skills, git. |
+| `/REVIEW.md` | What a code review of this repository checks and skips; `/code-review` reads it. |
 | `/crates/AGENTS.md` | Must-knows of every crate: dependency direction, SQL safety, lints, publish order. |
 | `.agents/docs/index.md` | This map. |
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K185), decision records (D1 to D78) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K rows), decision records (D sections) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 

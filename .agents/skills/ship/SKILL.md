@@ -17,11 +17,11 @@ GitHub only (`gh`). The origin is `github.com/riipandi/kiseri`; if `git remote g
 
 ## House rules that shape every step
 
-- Never `git stash`, `git reset --hard`, `git checkout .`, `git clean`, `git commit --no-verify`, `git push --force`, or `git push --force-with-lease` (the last is denied in `.claude/settings.json` too). Never `git branch -D`.
+- Never `git stash`, `git reset --hard`, `git checkout .`, `git clean`, `git commit --no-verify`, `git push --force`, or `git push --force-with-lease` (`.claude/settings.json` denies them). Never `git branch -D`.
 - No interactive flags: `git add -p` and `git rebase -i` are unavailable. Split hunks with a patch file and `git apply --cached` (`references/commits.md`).
 - Stage explicit paths; never `git add -A` or `git add .`. Run `git status --short` before each commit.
-- Every commit message ends with the attribution trailer the session's system reminder gives (for example `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`), and every PR body ends with its PR line. Comments in code never cite a plan, roadmap entry, decision ID, or doc file (`AGENTS.md`).
-- `git rebase`, `gh pr merge`, `gh release *`, `gh workflow run`, and `gh api` ask for permission by design; expect the prompt, do not route around it.
+- Every commit message ends with the attribution trailer the session's system reminder gives (`Co-Authored-By: …`), and every PR body ends with its PR line. Comments in code never cite a plan, roadmap entry, decision ID, or doc file (`AGENTS.md`).
+- `gh pr merge`, a version tag push, and `cargo publish` ask for permission by design (`.claude/settings.json`); expect the prompt, do not route around it.
 
 ## 1. Branch
 
@@ -48,7 +48,7 @@ Conflicts: resolve the mechanical ones (both sides added lines under `## Unrelea
 
 ## 4. Test
 
-Run the gates of the areas the branch changed, once, after a successful sync (`.agents/docs/shape.md`, "Commands"):
+Run the gates of the areas the branch changed, once, after a successful sync (`.agents/docs/shape.md`, "Commands"). Skip a gate that already passed in this session when no file has changed since, the sync included:
 
 - Rust (`crates/`, `Cargo.*`): `just verify` (format, check, clippy, tests, docs, licenses).
 - A driver, executor, or migrator change: also the `just test-*` suite of each database it touches (`shape.md`, "Commands", names the service and URL each needs).
@@ -80,7 +80,7 @@ A GitHub issue tied to the work (in the branch name, a commit message, or this t
 4. Cleanup, only after the merge:
    - In a worktree: leave it (`cd` to the main checkout) and `git worktree remove <path>`; never `--force`; if it refuses, say why.
    - `git switch <default> && git pull --ff-only`. Delete the local branch only with `git branch -d` (it refuses unmerged work). `git fetch --prune`.
-   - If the local default branch had commits ahead of origin that are now in the PR, ask before `git reset --keep origin/<default>`; never reset on your own.
+   - If the local default branch had commits ahead of origin that are now in the PR, leave it and give the owner `! git reset --keep origin/<default>` under Owner check; never reset on your own.
 
 ## 9. Decide whether to release
 
@@ -91,7 +91,7 @@ Run this after the merge, on the updated default branch. Unless the owner said `
 
 If only CI or agent files (`.agents/`, `.claude/`, `AGENTS.md`) changed, there is no release: say "no release: <reason>" and stop. If code changed but `## Unreleased` is empty, stop and ask: the release notes are missing an entry, or the change is internal and needs none.
 
-The bump (`references/release.md`, "Version"): before 1.0, any `### Added`, `### Changed`, or `### Removed` entry is a minor bump; only `### Fixed` is a patch. The owner's `patch|minor|major` argument wins.
+The bump (`references/release.md`, "Version"): before 1.0, any entry that starts with Add, Change, Remove, or Deprecate is a minor bump; only Fix entries make a patch. The owner's `patch|minor|major` argument wins.
 
 ## 10. Release
 

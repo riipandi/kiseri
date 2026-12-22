@@ -26,13 +26,28 @@
       "Bash(target/*)"
     ],
     "ask": [
+      "Bash(cargo publish *)",
       "Bash(dropdb *)",
+      "Bash(gh pr merge *)",
+      "Bash(git push * v*)",
+      "Bash(git push *--tags*)",
       "Bash(psql *DROP *)",
       "Bash(psql *drop *)",
       "Edit(/.cargo/config.toml)",
       "Edit(/rust-toolchain.toml)"
     ],
     "deny": [
+      "Bash(git checkout -- .)",
+      "Bash(git checkout .)",
+      "Bash(git clean *)",
+      "Bash(git commit *--no-verify*)",
+      "Bash(git push * +*)",
+      "Bash(git push * -f*)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset *--hard*)",
+      "Bash(git restore .)",
+      "Bash(git stash *)",
       "Bash(rm *..*)",
       "Bash(rm -rf .)",
       "Bash(rm -rf ./)",
