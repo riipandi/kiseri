@@ -170,7 +170,7 @@ Lalu `PostgresDriver::builder(url).runtime(Owlery).build()?`. Driver menyimpan r
 Aktifkan feature `tls` pada `kiseri-postgres` dan berikan connector ke builder dari crate yang mengimplementasikan `tokio_postgres::tls::MakeTlsConnect` untuk `Socket` milik driver: `postgres-native-tls` dan `tokio-postgres-rustls` keduanya bisa. Feature ini mati secara default karena trait connector berada di balik feature `runtime` milik `tokio-postgres` sendiri, yang mengompilasi modul `net` dan `time` tokio. Ia tidak memulai runtime tokio, tetapi build tanpa TLS menjaga tokio hanya pada trait I/O dan `sync`.
 
 ```toml
-kiseri-postgres = { version = "0.6", features = ["tls"] }
+kiseri-postgres = { version = "0.7", features = ["tls"] }
 postgres-native-tls = "0.6"
 native-tls = "0.2"
 ```

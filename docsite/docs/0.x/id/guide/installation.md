@@ -5,7 +5,7 @@ description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library
 
 # Instalasi
 
-Kiseri v0.6.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
+Kiseri v0.7.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
@@ -66,16 +66,16 @@ Atau tulis dependency-nya di `Cargo.toml` dan pilih feature yang kamu butuhkan:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.6", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.6", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.7", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.7", features = ["json", "uuid", "jiff"] }
 ```
 
 Untuk Postgres, ganti drivernya. Driver ini berjalan di tokio secara default (`runtime-tokio`), jadi tambahkan tokio untuk `main`-mu. Driver SQLite berjalan di thread-nya sendiri dan tidak butuh runtime async:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.6", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.6", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.7", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.7", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -83,14 +83,14 @@ Untuk Turso, tambahkan `kiseri-turso`; ia tidak butuh runtime async. Untuk libSQ
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.6"
-kiseri-turso = "0.6"
+kiseri = "0.7"
+kiseri-turso = "0.7"
 ```
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.6"
-kiseri-libsql = "0.6"
+kiseri = "0.7"
+kiseri-libsql = "0.7"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -98,8 +98,8 @@ Untuk MySQL atau MariaDB, tambahkan `kiseri-mysql` dan tokio, karena `mysql_asyn
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.6"
-kiseri-mysql = "0.6"
+kiseri = "0.7"
+kiseri-mysql = "0.7"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -107,8 +107,8 @@ Untuk DuckDB, tambahkan `kiseri-duckdb`. Ia tidak butuh async runtime, tetapi me
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.6"
-kiseri-duckdb = "0.6"
+kiseri = "0.7"
+kiseri-duckdb = "0.7"
 ```
 
 Untuk SQL Server, tambahkan `kiseri-mssql` dan tokio, karena `tiberius` berjalan di tokio. TLS-nya mengompilasi library C (`aws-lc-sys`), jadi build butuh compiler C:
@@ -120,7 +120,7 @@ kiseri-mssql = "0.7"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.6"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
+Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.7"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
 
 Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 

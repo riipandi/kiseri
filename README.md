@@ -14,7 +14,7 @@
 A runtime-agnostic, database-agnostic SQL query builder for Rust. You chain methods, Kiseri compiles them to SQL with bound parameters, and runs it on SQLite, Postgres, Turso, libSQL, MySQL, MariaDB, DuckDB, or SQL Server. No ORM, no hidden queries: the SQL you get is the SQL you asked for.
 
 > [!WARNING]
-> Kiseri is in early, active development. v0.6.0 is usable, and its test suite runs against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number, so read the [release notes][releases] before you update. The [installation guide][installation] shows how to add it, and [Limitations][limitations] lists what it does not do yet.
+> Kiseri is in early, active development. v0.7.0 is usable, and its test suite runs against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server databases, but it has not been proven in production yet. Below 1.0, a release that changes the API raises the minor number, so read the [release notes][releases] before you update. The [installation guide][installation] shows how to add it, and [Limitations][limitations] lists what it does not do yet.
 
 ## Why Kiseri
 

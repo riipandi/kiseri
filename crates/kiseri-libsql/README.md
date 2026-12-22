@@ -10,8 +10,8 @@ Queries compile with the SQLite compiler, which this crate builds without `rusql
 
 ```toml
 [dependencies]
-kiseri = "0.6"
-kiseri-libsql = "0.6"
+kiseri = "0.7"
+kiseri-libsql = "0.7"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 

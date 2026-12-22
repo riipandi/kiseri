@@ -12,6 +12,10 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.7.0
+
+_Dec 22, 2026_
+
 Kiseri runs on SQL Server 2022 and 2025 through a new crate, `kiseri-mssql`, and the `kiseri` command reaches SQL Server by default. Nothing breaks: `Clause` and `SavepointCommand` are non-exhaustive, and the new compiler hooks and adapter methods have defaults that keep today's SQL.
 
 **Highlights**
