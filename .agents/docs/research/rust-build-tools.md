@@ -1,15 +1,26 @@
 # Rust build tools: kache, forge, and blaze on this workspace
 
-updated: 2026-12-23T02:52:23+07:00
+updated: 2026-12-23T03:24:29+07:00
 
-Which tool should build this workspace, alone or combined: `kache` (used today), `forge`, or `blaze`. The owner decides; nothing here is implemented. Measured 2026-12-23 on this repository at `b5ac2a3`. Sources read: kache `bb80db9`, forge `e2971e3`, blaze `9e5d312`, kache-action `main` (all 2026-12-22 or 23). Installed versions tested: kache 2.4.0 (latest 2.5.1), forge 0.2.3 (latest), blaze 0.20261202.1.
+Which tool should build this workspace, alone or combined: `kache` (used today), `forge`, or `blaze`. Decided 2026-12-23: kache stays, with its default settings, and the changes under "What was changed" are in the tree. Measured 2026-12-23 on this repository at `b5ac2a3`. Sources read: kache `bb80db9`, forge `e2971e3`, blaze `9e5d312`, kache-action `main` (all 2026-12-22 or 23). Installed versions tested: kache 2.4.0, then 2.5.1 (latest) for the second round, forge 0.2.3 (latest), blaze 0.20261202.1.
 
 ## Answer
 
-1. **Keep kache as the only local tool, with two settings changed**: leave linked executables and the DuckDB build output out of its store. That cut the cold build from 321 s to 202 s and kept memory use near cargo's. The price: a second checkout takes 63 s instead of 16 s (cargo: 173 s) and 7.9 GB of disk instead of 1.5 GB.
+1. **Keep kache as the only local tool, with its defaults, and build DuckDB's C++ without debug info.** That one Cargo profile line took kache's cold build from 321 s to 181 s, its second checkout from 16 s to 9 s, and its store from 19.2 GB to 10.2 GB. Plain cargo is still faster cold (151 s) and slower in a second checkout (149 s).
 2. **Do not adopt blaze now.** The installed version cannot check this workspace, so kache + blaze has nothing to add either.
 3. **Do not adopt forge now.** It beats cargo only when a target directory is empty and its store is full, and kache wins that case by more. Rebuilds after an edit are slower than cargo.
-4. **CI has a larger problem than the choice of tool**: every job shares one cache key and the first to finish saves it, so most jobs restore a store that lacks their crates. Fix that first.
+4. **CI had a larger problem than the choice of tool**: every job shared one cache key and the first to finish saved it, so most jobs restored a store that lacked their crates. Each job now has its own entry.
+
+## What was changed
+
+| Change | Where |
+| --- | --- |
+| `debug = false` for `libduckdb-sys` in the `dev` profile | `Cargo.toml` |
+| A kache cache entry per job (`cache-key-prefix`), kache pinned to 2.5.1 | `.github/actions/setup-sdk-rust/action.yml` |
+| The Rust 1.90 job compiles through kache | `.github/workflows/ci-rust.yml` |
+| GitHub Actions cache limit raised from 10 GB to 40 GB (by the owner) | repository settings |
+
+No kache setting changed. See "Second round" for why.
 
 ## What each tool is
 
@@ -33,7 +44,7 @@ This repository pins 1.100.0 (`rust-toolchain.toml`). `forge doctor` warns that 
 | kache + blaze | Supported by kache behind `cache.blaze` (off by default), only for plain `cargo check` and `cargo run`; build, test, clippy, any option, and CI stay on Cargo. Routing to the standalone `blaze` came with kache 2.5.0; the installed 2.4.0 prints that `blaze-engine` is missing and uses Cargo (tested). From 2.5.0 a blaze failure is returned, not retried with Cargo (kache docs, not tested). |
 | forge + blaze | None: two different compilers, no shared artifact. |
 
-## Measurements
+## First round: the tools as they were
 
 **Method.** Apple M2 Pro, 10 cores, 16 GB, APFS, AC power. Rust 1.100.1 for all three Cargo-based runs. Every tool started from an empty store and ran alone, one after another, with `CARGO_BUILD_JOBS=6`. "Build" is `test --workspace --all-features --no-run --locked` (632 units, DuckDB's C++ included). "Second checkout" is a fresh clone at another path with the store filled by the first. An edit appends one public function. Cold and second-checkout times are single runs; edits are the median of three.
 
@@ -63,11 +74,12 @@ Why 6 jobs: with the default 10, the machine ran out of memory and the kache run
 
 New disk use is the drop in free space, so blocks shared through APFS clones count once. Store sizes are not like for like: the "kache, defaults" and "forge" stores also hold the edits and the `check` run, the others only the two builds. The two kache setups use about the same disk for two checkouts together (22.0 GB and 22.4 GB, cargo 26.2 GB); each further checkout favors the defaults.
 
-### Why kache's cold build is slow here
+### Why kache's cold build was slow here
 
-- It stores what is expensive to store: `build_script_run` for DuckDB is 3.2 GiB and was stored for more than one feature set, and each test binary that links DuckDB is several hundred MB.
+- It stored what is expensive to store: `build_script_run` for DuckDB was 3.2 GiB and was stored for more than one feature set, and each test binary that links DuckDB is several hundred MB.
+- The 3.2 GiB was debug info. `debug = "line-tables-only"` in the `dev` profile makes Cargo set `DEBUG=true` for build scripts, and `cc` then compiles DuckDB's C++ with `-g`.
 - At critical memory pressure its scheduler drops to one compile at a time (`docs/how-it-works/limits.mdx`). The waits recorded in the 10-job battery run name "pressure critical".
-- The two lean settings keep those outputs out of the store, and swap stayed near its starting level. They were tested together, so their separate shares are unknown.
+- The two lean settings kept those outputs out of the store, and swap stayed near its starting level. They were tested together, so their separate shares are unknown.
 
 ### Memory
 
@@ -76,6 +88,28 @@ Two runs used Cargo's default of 10 jobs. On battery, kache took 654 s cold agai
 ### Default budget
 
 kache's default limit is 5% of the disk, 23 GiB here. Two builds, a few edits, and a `check` of this workspace fill 19.2 GB, so one more feature set or a second project evicts entries. Before this test, `kache stats` showed 438.8 GiB pruned automatically since 2026-11-27 and a 53.7% hit rate over 24 hours.
+
+### Second round: DuckDB's C++ without debug info
+
+Same machine and method, kache 2.5.1, with `[profile.dev.package.libduckdb-sys] debug = false`. "No executables" adds `KACHE_CACHE_EXECUTABLES=0`.
+
+| | cargo | kache, defaults | kache, no executables | kache, defaults, 10 jobs |
+| --- | --- | --- | --- | --- |
+| Cold build | **151 s** | 181 s | 173 s | 162 s |
+| Second checkout | 149 s | 8.9 s | 24.8 s | **8.1 s** |
+| Build after a core edit | | 23.3 s | 20.8 s | |
+| First core edit alone | | 35.9 s | 29.2 s | |
+| `check` after a core edit | | 3.9 s | 4.1 s | |
+| New disk use, cold build | 8.8 GB | 10.6 GB | 8.8 GB | 10.7 GB |
+| New disk use, second checkout | 8.8 GB | **0.2 GB** | 4.2 GB | 0.2 GB |
+| Store size at the end | none | 10.2 GB | 3.9 GB | 9.5 GB (no edits) |
+| Largest single process | 2.3 GB | 2.3 GB | 2.3 GB | 2.3 GB |
+| Peak swap in use | 1.8 GB | 1.9 GB | 1.8 GB | 1.8 GB |
+
+- The debug info was the cause of the memory trouble too: the 10-job build that ran out of memory in the first round finished in 162 s with no growth in swap.
+- kache's defaults cost 30 s on a cold build against cargo (6 jobs) and save 140 s on each later checkout, so they pay off at the first one.
+- Leaving executables out saves 8 s cold and about 2.5 s per core edit, and costs 16 s and 4 GB per later checkout. Set `KACHE_CACHE_EXECUTABLES=0` in your own environment if you rarely open a second checkout.
+- A project `.kache.toml` would not work for such settings: crates from the registry compile outside the repository and never read it, and it replaces the user's config file instead of merging with it.
 
 ### blaze
 
@@ -110,16 +144,16 @@ blaze still exited non-zero: it could not finish some borrow checks, and one uni
 
 | Setup | For | Against |
 | --- | --- | --- |
-| kache, defaults (today) | Fastest second checkout and smallest extra disk; the project's compiler and pin; already in CI | Slowest cold build, heavy memory use, a store that fills its own budget |
-| **kache, lean** | Close to cargo when cold and in memory use, a store that fits the default budget, second checkout still 2.7 times faster than cargo | Second checkout four times slower than with defaults, and it takes 7.9 GB |
-| Plain cargo (`KACHE=false`) | Fastest cold and incremental; nothing to maintain | Every new checkout costs the full build and 13 GB |
+| **kache, defaults, no DuckDB debug info** (chosen) | Fastest second checkout and smallest extra disk; the project's compiler and pin; already in CI; memory use like cargo's | Cold build 20% slower than cargo; a 10 GB store; no line numbers inside DuckDB's C++ in a debugger |
+| kache, no executables | Smallest kache store, slightly faster edits | Second checkout 2.8 times slower than with defaults, and it takes 4.2 GB |
+| Plain cargo (`KACHE=false`) | Fastest cold and incremental; nothing to maintain | Every new checkout costs the full build and 9 GB |
 | forge | Small store; first `check` after a build is fastest | Slower edits, pin moved to forge's schedule, a compiler backend six weeks old, own `target/` |
 | forge + kache for C++ | Best second checkout of the forge setups | Still slower than kache alone, with two tools and two stores |
 | blaze, kache + blaze | Item-level reuse, promising on other projects | Does not work on this workspace |
 
 ## GitHub Actions
 
-Read from CI runs 51094689823, 51102628223 (`main`), and 51097359409 (pull request), all 2026-12-22, on kache 2.5.1.
+The state before the change, read from CI runs 51094689823, 51102628223 (`main`), and 51097359409 (pull request), all 2026-12-22, on kache 2.5.1.
 
 | Finding | Evidence |
 | --- | --- |
@@ -135,21 +169,21 @@ Successful runs take a median of 15 minutes (28 runs, 4 to 25).
 
 | Option for CI | For | Against |
 | --- | --- | --- |
-| **S3 or R2 store for kache** | Already wired in `setup-sdk-rust`; stored per entry, so jobs add to each other; no 10 GB limit | A bucket, two secrets, some cost; pull requests from forks get no secrets |
-| A `cache-key-prefix` per group of jobs | One input, no new service | 1.3 to 1.7 GB per group: at most four or five groups fit |
+| **A `cache-key-prefix` per job** (chosen) | One input, no new service; keeps C/C++ objects | 1.3 to 1.7 GB per entry when measured, so about 20 GB for the 12 or so entries: needs the 40 GB limit |
+| S3 or R2 store for kache | Already wired in `setup-sdk-rust`; stored per entry, so jobs add to each other; no quota | kache does not upload C/C++ objects (kache-action README), so every job would compile DuckDB again; a bucket, two secrets, some cost; pull requests from forks get no secrets |
 | One job that saves for all | Fits the quota | That job must build everything, and only the next run benefits |
 | forge in CI | Its docs have a recipe | Same key and quota problem; Linux x86-64 not measured here; the gate uses `cargo nextest`, which forge 0.2.2 was reported to bypass (forge #1481) |
 | blaze in CI | It has an action | The releases checked carry no x86-64 Linux archive (blaze #3407), which is what `ubuntu-latest` needs |
 
-## Recommended order
+## Next
 
-1. Local: set `cache_executables = false` and `build_script_out_dir_max_size = "1GiB"` for kache, and move to 2.5.1. The defaults win back their slower cold build after about three fresh checkouts (47 s saved each), if the store is not evicted in between: someone who opens many worktrees should keep them, raise `local_max_size`, and lower the job count on a 16 GB machine. A project `.kache.toml` replaces the user's config file, it does not merge.
-2. CI: turn on the S3 or R2 store. Without a bucket, split the key into at most four groups.
+1. After two runs on `main`, read the hit rates in the job summaries and the size of the cache (`gh cache list`). A job whose restore costs more than it saves (libSQL is the candidate) can drop kache.
+2. Raise the pinned kache version by hand in the setup action; each raise starts every job from an empty store once.
 3. Look again at forge when it is measured on the `dist` profile or its edits beat cargo's, and at blaze when a macOS release passes `blaze check` on this workspace.
 
 ## Not checked
 
-- kache 2.5.1 locally, and the lean settings one at a time or after an edit.
-- Any of the three on Linux; the CI options are reasoned from logs, not tried.
+- cargo's edit times in the second round; the first round has them.
+- Any of the three on Linux by hand; the effect of the per-job entries shows only once `main` has saved them.
 - Release and `dist` builds, and run-time speed of code forge compiles.
 - `FORGE_TURBO`, whose features forge calls previews.
