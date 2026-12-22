@@ -346,6 +346,6 @@ println!("{}", letter.get::<jiff::Timestamp>("delivered_at")?);
 
 ## Transactions and cancellation on Postgres
 
-Transactions take an isolation level and an access mode: see [Transactions](/guide/transactions/manual#isolation-level-and-access-mode-postgres-and-mysql). A transaction dropped before it ends goes to a task that rolls it back before the pool hands its connection out again. Cancellation runs a `pg_cancel_backend` or `pg_terminate_backend` call on a second pooled connection: see [Cancellation](/guide/operations/cancellation).
+Transactions take an isolation level and an access mode: see [Transactions](/guide/transactions/manual#isolation-level-and-access-mode-postgres-mysql-and-sql-server). A transaction dropped before it ends goes to a task that rolls it back before the pool hands its connection out again. Cancellation runs a `pg_cancel_backend` or `pg_terminate_backend` call on a second pooled connection: see [Cancellation](/guide/operations/cancellation).
 
 Server errors come back as `Error::Database` with a [kind](/guide/operations/errors#databaseerror) matched by SQLSTATE, plus the constraint and table the server names. `kiseri_postgres::PostgresError` gives the rest of the server's fields.

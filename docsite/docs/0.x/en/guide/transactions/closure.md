@@ -119,4 +119,4 @@ println!("{}", result.unwrap_err());
 database error: ERROR: cannot execute INSERT in a read-only transaction
 ```
 
-SQLite ignores both settings, so a read-only transaction on SQLite still takes the write. MySQL applies both, as Postgres does. DuckDB applies the access mode and refuses an isolation level: see [DuckDB transactions](/guide/drivers/official/duckdb#transactions).
+SQLite ignores both settings, so a read-only transaction on SQLite still takes the write. MySQL applies both, as Postgres does. DuckDB applies the access mode and refuses an isolation level: see [DuckDB transactions](/guide/drivers/official/duckdb#transactions). SQL Server applies the isolation level and ignores the access mode, because it has no read only transaction: see [SQL Server transactions](/guide/drivers/official/mssql#transactions).

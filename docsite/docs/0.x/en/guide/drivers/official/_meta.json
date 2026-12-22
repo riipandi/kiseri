@@ -37,7 +37,7 @@
   {
     "type": "file",
     "name": "mssql",
-    "label": "MSSQL"
+    "label": "SQL Server"
   },
   {
     "type": "file",

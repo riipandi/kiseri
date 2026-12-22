@@ -7,7 +7,7 @@ description: Apa yang dilakukan driver Kiseri, database mana yang punya driver, 
 
 Driver menjalankan SQL yang dikompilasi sebuah dialect. Ia membuka koneksi ke database, mengirim setiap query beserta parameter yang di-bind, dan mengubah balasannya menjadi row dan jumlah. Crate core, `kiseri`, mendefinisikan dua trait yang diimplementasikan driver dan tidak mengenal database mana pun secara nama; setiap database punya satu crate yang memuat dialect sekaligus drivernya.
 
-Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, `MysqlDialect::new(driver)`, `DuckdbDialect::new(driver)`, atau `LibsqlDialect::new(driver)`), dan memberikan dialect itu ke `Kiseri::new`. Untuk SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` adalah semua import yang kamu butuhkan.
+Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `PostgresDialect::new(driver)`, `MysqlDialect::new(driver)`, `MssqlDialect::new(driver)`, `DuckdbDialect::new(driver)`, atau `LibsqlDialect::new(driver)`), dan memberikan dialect itu ke `Kiseri::new`. Untuk SQLite, `use kiseri_sqlite::{SqliteDialect, SqliteDriver};` adalah semua import yang kamu butuhkan.
 
 | Database | Crate | Dibangun di atas | Status |
 | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | MySQL | `kiseri-mysql` | `mysql_async`, di tokio | Jalan |
 | MariaDB | `kiseri-mysql` | `mysql_async`, di tokio, dipakai bersama MySQL | Jalan |
 | DuckDB | `kiseri-duckdb` | `duckdb`, dengan DuckDB bawaan, di thread sendiri | Jalan |
+| SQL Server | `kiseri-mssql` | `tiberius`, di tokio | Jalan |
 
 ## Di bagian ini
 
@@ -31,11 +32,12 @@ Kamu membangun driver, memberikannya ke dialect (`SqliteDialect::new(driver)`, `
 | [MySQL](/guide/drivers/official/mysql) | Kamu terhubung ke server MySQL, dan ingin tahu soal pool, TLS, pengaturan session, dan apa yang tidak bisa dijalankan MySQL |
 | [MariaDB](/guide/drivers/official/mariadb) | Kamu terhubung ke server MariaDB, dan ingin tahu soal `returning`-nya, apa yang ditolaknya, dan perbedaan error-nya |
 | [DuckDB](/guide/drivers/official/duckdb) | Kamu membuka file DuckDB atau database in-memory, dan ingin tahu soal key dari sequence, satu koneksi, dan apa yang tidak bisa dijalankan DuckDB |
+| [SQL Server](/guide/drivers/official/mssql) | Kamu terhubung ke SQL Server, dan ingin tahu soal pool, TLS, `output`, paginasi, dan apa yang tidak bisa dijalankan T-SQL |
 | [Membuat driver sendiri](/guide/drivers/building) | Kamu menulis driver dan dialect untuk database yang belum punya |
 
 ## Pemakaian compile-only tanpa driver {#compile-only-use-without-the-driver}
 
-Driver adalah feature Cargo default `driver` pada `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, dan `kiseri-duckdb`. Dengan `default-features = false`, crate hanya berisi dialect: ia mengompilasi SQL lewat `SqliteDialect::compile_only()`, `PostgresDialect::compile_only()`, `MysqlDialect::compile_only()`, atau `DuckdbDialect::compile_only()`, dan tidak membangun `rusqlite` (library C), `tokio-postgres` beserta pool-nya, `mysql_async`, maupun DuckDB (engine C++). Pakai ini ketika kamu hanya butuh teks SQL, atau ketika kamu menulis driver sendiri untuk database yang sama.
+Driver adalah feature Cargo default `driver` pada `kiseri-sqlite`, `kiseri-postgres`, `kiseri-mysql`, `kiseri-mssql`, dan `kiseri-duckdb`. Dengan `default-features = false`, crate hanya berisi dialect: ia mengompilasi SQL lewat `SqliteDialect::compile_only()`, `PostgresDialect::compile_only()`, `MysqlDialect::compile_only()`, `MssqlDialect::compile_only()`, atau `DuckdbDialect::compile_only()`, dan tidak membangun `rusqlite` (library C), `tokio-postgres` beserta pool-nya, `mysql_async`, `tiberius` beserta TLS-nya (library C), maupun DuckDB (engine C++). Pakai ini ketika kamu hanya butuh teks SQL, atau ketika kamu menulis driver sendiri untuk database yang sama.
 
 ```toml
 [dependencies]

@@ -5,7 +5,7 @@ description: Tulis row dengan insert, update, dan delete, selesaikan konflik den
 
 # Insert, update, delete, dan merge
 
-Statement write pada [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, dan `merge_into`, serta method tulis yang hanya dijalankan MySQL. Setiap snippet memakai `compile_only()`, jadi menampilkan SQL tanpa database.
+Statement write pada [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, dan `merge_into`, serta method tulis yang hanya dijalankan MySQL. SQL Server juga tidak punya `returning` dan `on conflict`: ia menulis `returning` sebagai `output` dan menolak bentuk upsert (lihat [SQL Server](/guide/drivers/official/mssql#output)). Setiap snippet memakai `compile_only()`, jadi menampilkan SQL tanpa database.
 
 ## Insert, update, dan delete
 
@@ -230,7 +230,7 @@ Postgres, SQLite, dan DuckDB menolak keduanya dengan `UnsupportedClause`. MySQL 
 
 `then_delete` dan `then_do_nothing` tidak menerima argumen. `then_update_set` dan `then_insert_values` menerima closure yang menambahkan `set(column, value)` atau `set_expr(column, |eb| ..)`. Kolom di sini adalah nama polos, karena Postgres menolak `"owl"."name"` di sisi kiri `set`. Setiap method `when_*` punya bentuk `_and`, `_and_ref`, dan `_and_expr` yang menambahkan kondisi, seperti `and_where`. `returning` dan `returning_expr` membaca row yang diubah merge, dan `execute_result` mengembalikan `MergeResult` dengan `num_changed_rows`.
 
-Hanya Postgres yang punya `merge`, jadi compiler SQLite mengembalikan `UnsupportedClause`. Kiseri mendukung Postgres 17 dan yang lebih baru, dan setiap fitur `merge_into` berjalan di semuanya. Server di bawah 17 tidak didukung: builder menulis SQL yang sama, dan server lama menolak apa yang tidak dikenalnya (`when_not_matched_by_source`, `returning`, `merge_action()`) saat query dijalankan:
+Postgres dan SQL Server punya `merge`, jadi compiler SQLite mengembalikan `UnsupportedClause`. SQL Server mengakhiri statement dengan `;` yang dibutuhkan T-SQL dan menulis `returning` sebagai `output inserted.<column>`, jadi row yang dihapus merge terbaca sebagai NULL. Kiseri mendukung Postgres 17 dan yang lebih baru, dan setiap fitur `merge_into` berjalan di semuanya. Server di bawah 17 tidak didukung: builder menulis SQL yang sama, dan server lama menolak apa yang tidak dikenalnya (`when_not_matched_by_source`, `returning`, `merge_action()`) saat query dijalankan:
 
 ```rust
 use kiseri::Kiseri;
@@ -283,4 +283,4 @@ println!("{}", query.sql);
 merge into "owl" using "wizard" on "owl"."wizard_id" = "wizard"."id" when not matched by source then delete returning merge_action() as "action", "owl"."name"
 ```
 
-Builder ini tidak punya `then_update` atau `then_insert` yang menerima builder update atau insert, tidak punya `modifyEnd`, dan tidak punya klausa SQL Server (`top`, `output`).
+Builder ini tidak punya `then_update` atau `then_insert` yang menerima builder update atau insert, tidak punya `modifyEnd`, dan tidak punya klausa SQL Server (`top`, `output .. into`): `returning` menulis `output` untukmu.

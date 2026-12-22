@@ -68,10 +68,11 @@ async fn main() -> ExitCode {
 
 ## Cargo features
 
-`kiseri-cli` has six features. `mysql`, `postgres`, and `sqlite` are on by default; `turso`, `libsql`, and `duckdb` are off:
+`kiseri-cli` has seven features. `mssql`, `mysql`, `postgres`, and `sqlite` are on by default; `turso`, `libsql`, and `duckdb` are off:
 
 | Feature | Adds |
 | --- | --- |
+| `mssql` | The SQL Server driver, with TLS, and the `mssql://` URLs. Its TLS builds a C library, so the build needs a C compiler |
 | `mysql` | The MySQL and MariaDB driver, with TLS, and the `mysql://` and `mariadb://` URLs |
 | `postgres` | The Postgres driver, with TLS, and the `postgres://` and `postgresql://` URLs |
 | `sqlite` | The SQLite driver, and the `sqlite:` URLs |
@@ -85,4 +86,4 @@ A build with one feature left out does not compile that driver, and a URL for it
 error: this URL needs the SQLite driver, which this build leaves out; enable the `sqlite` feature of kiseri-cli
 ```
 
-To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has five of them: it leaves out `duckdb`.
+To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has six of them: it leaves out `duckdb`.

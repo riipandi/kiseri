@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T23:59:00+07:00
+updated: 2026-12-23T00:30:00+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -30,7 +30,7 @@ phases:
       status: done
     - id: 8
       title: Docsite and READMEs for SQL Server
-      status: pending
+      status: done
     - id: 9
       title: Agent docs sync and handover
       status: pending
@@ -327,6 +327,11 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
   - **Landed:** the README (install, quick usage, the C compiler `aws-lc-sys` needs, the license note), the MSRV job's checks of `kiseri-mssql` with and without its driver, and `mssql` in `kiseri-cli`'s default features.
   - **No `THIRD-PARTY-NOTICES`.** The C code `kiseri-mssql` brings (`aws-lc-sys`) is a registry crate that carries its own `LICENSE` and a full SPDX expression (`ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND ..`), which `cargo deny` reads, so nothing hides as DuckDB's vendored code did. `deny.toml` needed no change (`cargo deny check` passed).
   - **Release builds (P13).** zig 0.17.1, the version `release.yml` uses, and the workflow's toolchain, with the features `turso,libsql,mssql` (the release set plus SQL Server), `--locked`, the `dev` profile (the link, the C build, and the glibc check do not depend on the profile): `x86_64-unknown-linux-gnu.2.17` and `aarch64-unknown-linux-gnu.2.17` under `cargo zigbuild`; `x86_64-apple-darwin` and the host `aarch64-apple-darwin` under `cargo build`, as the workflow builds macOS. All four built. The aarch64 Linux binary ran in a container and read `select @@version` from SQL Server 2022 over TLS, so `aws-lc-rs` works under zig's glibc 2.17 link. Decision: `mssql` is a default feature, and the release workflow and the Dockerfile, which build the default features, carry it with no other change. `cargo publish --workspace --dry-run --locked` packages ten crates with `--no-verify`; with verification it fails at `kiseri-mssql`, because the verify build takes `kiseri` 0.6.0 from crates.io, which has none of the new hooks. The verify passes once the workspace is at 0.7.0 (checked in a scratch worktree for `kiseri-macros`, `kiseri`, and `kiseri-mssql`), so Phase 10's version bump decides it. Not run: the `dist` profile build (thin LTO), the `release.yml` branch run, and a Docker build (disk).
+
+- **Phase 8 (docsite and READMEs).**
+  - **Pages.** `drivers/official/mssql.md` is written in `en/` and `id/` (install, versions and the 2019 gap, URL and ADO connect, the pool, TLS and the self-signed certificate, pagination and `order by`, `returning` as `output` and triggers, column types, what T-SQL cannot run, transactions and savepoints, values, errors, cancellation by `KILL`, migrations, the `kiseri` command, known limits). Every Rust snippet and its output was run against the compose `mssql` service (2022) before it went in. The other pages touched, in both languages: the drivers and official-drivers indexes, installation, limitations (versions row and a SQL Server section), roadmap, FAQ, introduction, the three comparison pages and their index, the CLI pages (configuration with `#sql-server-over-tls`, database, embedding, index, migrations, schema), cancellation, errors, transactions (closure, dropped, manual), migrations, schema (tables, introspection), the writes page, and the custom dialect page (the new hooks). The homepage copy (`home-text/{en,id}.ts`), the root and crate READMEs, and `PRODUCT.md` name SQL Server. `releases.md` (English only) has an `Unreleased` section.
+  - **Anchors.** The FAQ entry `when-do-mssql-and-other-databases-arrive` is now `when-do-clickhouse-and-other-databases-arrive`, and the isolation heading of the manual transactions page has the anchor `isolation-level-and-access-mode-postgres-mysql-and-sql-server`; the links to both were updated.
+  - **Left as written.** The comparison pages' "Maturity" rows describe v0.6.0, the release on crates.io, so they do not list SQL Server until the release.
 
 ## Test matrix
 

@@ -35,16 +35,16 @@ the transaction is already committed
 | --- | --- |
 | `commit()` | Commits and gives the connection back |
 | `rollback()` | Rolls back and gives the connection back, even when the rollback itself fails |
-| `savepoint(name)` | Creates a savepoint. The name is quoted as an identifier, so it cannot carry SQL. DuckDB has no savepoints, so on it this and the two methods below fail with `Error::UnsupportedClause` before any SQL |
+| `savepoint(name)` | Creates a savepoint. The name is quoted as an identifier, so it cannot carry SQL. DuckDB has no savepoints, so on it this and the two methods below fail with `Error::UnsupportedClause` before any SQL. SQL Server writes `save transaction`: see [Savepoints](/guide/drivers/official/mssql#savepoints) |
 | `rollback_to_savepoint(name)` | Undoes what happened after the savepoint and keeps the savepoint |
 | `release_savepoint(name)` | Drops the savepoint and keeps the changes made since |
 | `is_committed()`, `is_rolled_back()` | Where the transaction is. `is_rolled_back` is also true after the database aborted it |
 
 After `commit`, the transaction accepts no queries: they return `Error::TransactionCommitted`. After `rollback`, or after the database ended the transaction itself, they return `Error::TransactionAborted`. If the database rolled back when you asked it to commit, `commit` returns `Error::TransactionAborted` too. Any other commit failure leaves the transaction active, so you can still roll it back.
 
-## Isolation level and access mode (Postgres and MySQL)
+## Isolation level and access mode (Postgres, MySQL, and SQL Server) {#isolation-level-and-access-mode-postgres-mysql-and-sql-server}
 
-`set_isolation_level` takes an `IsolationLevel` (`ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, `Serializable`, or `Snapshot`), and `set_access_mode` takes an `AccessMode` (`ReadOnly` or `ReadWrite`). On Postgres they start the transaction with `start transaction isolation level .. read only`. On MySQL the driver sends `set transaction isolation level .., read only` and then `begin`. Neither has a `Snapshot` level: Postgres answers with a syntax error, and the MySQL driver refuses it before it sends anything. SQLite ignores both settings and begins a plain transaction. DuckDB has no isolation levels, so a transaction that sets one fails with `Error::UnsupportedClause` before it begins; it applies the access mode, with `begin transaction read only`.
+`set_isolation_level` takes an `IsolationLevel` (`ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, `Serializable`, or `Snapshot`), and `set_access_mode` takes an `AccessMode` (`ReadOnly` or `ReadWrite`). On Postgres they start the transaction with `start transaction isolation level .. read only`. On MySQL the driver sends `set transaction isolation level .., read only` and then `begin`. Neither has a `Snapshot` level: Postgres answers with a syntax error, and the MySQL driver refuses it before it sends anything. On SQL Server the driver sends the isolation level on every `begin` (read committed when you set none) and puts it back afterwards, and ignores the access mode. SQLite ignores both settings and begins a plain transaction. DuckDB has no isolation levels, so a transaction that sets one fails with `Error::UnsupportedClause` before it begins; it applies the access mode, with `begin transaction read only`.
 
 This snippet runs on Postgres. It creates a `house` table first, with the same `run_statement` helper:
 

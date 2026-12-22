@@ -35,16 +35,16 @@ the transaction is already committed
 | --- | --- |
 | `commit()` | Melakukan commit dan mengembalikan koneksi |
 | `rollback()` | Melakukan rollback dan mengembalikan koneksi, bahkan ketika rollback-nya sendiri gagal |
-| `savepoint(name)` | Membuat savepoint. Namanya di-quote sebagai identifier, jadi tidak bisa membawa SQL. DuckDB tidak punya savepoint, jadi di sana ini dan dua method di bawahnya gagal dengan `Error::UnsupportedClause` sebelum ada SQL |
+| `savepoint(name)` | Membuat savepoint. Namanya di-quote sebagai identifier, jadi tidak bisa membawa SQL. DuckDB tidak punya savepoint, jadi di sana ini dan dua method di bawahnya gagal dengan `Error::UnsupportedClause` sebelum ada SQL. SQL Server menulis `save transaction`: lihat [Savepoint](/guide/drivers/official/mssql#savepoints) |
 | `rollback_to_savepoint(name)` | Membatalkan apa yang terjadi setelah savepoint dan mempertahankan savepoint-nya |
 | `release_savepoint(name)` | Membuang savepoint dan mempertahankan perubahan sejak saat itu |
 | `is_committed()`, `is_rolled_back()` | Posisi transaksi. `is_rolled_back` juga bernilai true setelah database menggugurkannya |
 
 Setelah `commit`, transaksi tidak menerima query lagi: query mengembalikan `Error::TransactionCommitted`. Setelah `rollback`, atau setelah database mengakhiri transaksi sendiri, query mengembalikan `Error::TransactionAborted`. Kalau database melakukan rollback ketika kamu memintanya commit, `commit` juga mengembalikan `Error::TransactionAborted`. Kegagalan commit lainnya membiarkan transaksi tetap aktif, sehingga kamu masih bisa me-rollback-nya.
 
-## Isolation level dan access mode (Postgres dan MySQL) {#isolation-level-and-access-mode-postgres-and-mysql}
+## Isolation level dan access mode (Postgres, MySQL, dan SQL Server) {#isolation-level-and-access-mode-postgres-mysql-and-sql-server}
 
-`set_isolation_level` menerima `IsolationLevel` (`ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, `Serializable`, atau `Snapshot`), dan `set_access_mode` menerima `AccessMode` (`ReadOnly` atau `ReadWrite`). Di Postgres, keduanya memulai transaksi dengan `start transaction isolation level .. read only`. Di MySQL, driver mengirim `set transaction isolation level .., read only`, lalu `begin`. Keduanya tidak punya level `Snapshot`: Postgres menjawab dengan syntax error, dan driver MySQL menolaknya sebelum mengirim apa pun. SQLite mengabaikan kedua pengaturan dan memulai transaksi biasa.
+`set_isolation_level` menerima `IsolationLevel` (`ReadUncommitted`, `ReadCommitted`, `RepeatableRead`, `Serializable`, atau `Snapshot`), dan `set_access_mode` menerima `AccessMode` (`ReadOnly` atau `ReadWrite`). Di Postgres, keduanya memulai transaksi dengan `start transaction isolation level .. read only`. Di MySQL, driver mengirim `set transaction isolation level .., read only`, lalu `begin`. Keduanya tidak punya level `Snapshot`: Postgres menjawab dengan syntax error, dan driver MySQL menolaknya sebelum mengirim apa pun. Di SQL Server driver mengirim isolation level di setiap `begin` (read committed kalau kamu tidak mengaturnya) dan mengembalikannya sesudahnya, dan mengabaikan access mode. SQLite mengabaikan kedua pengaturan dan memulai transaksi biasa.
 
 Snippet ini berjalan di Postgres. Ia membuat tabel `house` lebih dulu, dengan helper `run_statement` yang sama:
 

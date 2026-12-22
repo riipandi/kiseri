@@ -88,6 +88,7 @@ The scheme picks the driver:
 | --- | --- |
 | `mysql://user:password@host:3306/dbname` | MySQL or MariaDB, whichever the server is: see [MySQL and MariaDB](#mysql-and-mariadb). Add `?require_ssl=true` to encrypt the link: see [MySQL over TLS](#mysql-over-tls) |
 | `mariadb://user:password@host:3306/dbname` | The same as `mysql://`. The scheme changes nothing but the name you write |
+| `mssql://user:password@host:1433/dbname` | SQL Server. Encrypted by default; add `?trust_server_certificate=true` for a server with a self-signed certificate: see [SQL Server over TLS](#sql-server-over-tls) |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres. Add `?sslmode=require` to encrypt the link: see [Postgres over TLS](#postgres-over-tls) |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | A SQLite file. A relative path is relative to the config directory |
 | `sqlite:///var/lib/hogwarts.db` | A SQLite file at an absolute path |
@@ -101,7 +102,7 @@ The scheme picks the driver:
 Any other scheme is an error that lists the supported ones:
 
 ```text
-error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mssql://, mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
 ```
 
 An error shows a URL with its password replaced by `***`.
@@ -123,6 +124,14 @@ The `kiseri` command is built with the `tls` feature of `kiseri-mysql`, so a `my
 | `require_ssl=true&verify_ca=false` | The link is encrypted, but any certificate is accepted, so nothing proves who answered |
 
 A server with a certificate of its own, such as the one a fresh MySQL makes for itself, or one from a private authority, fails the first form with `invalid peer certificate: UnknownIssuer`. Name the root certificate of that authority with `sslrootcert`: the path of a PEM file, absolute or relative to the directory of `kiseri.toml`. The command reads the file once and takes the parameter out of the URL before the driver sees it. A file that cannot be read, is not PEM, or holds no certificate fails with an error that names the path and leaves the URL out. `sslrootcert` needs `require_ssl=true`, and it adds trust: the host name must still match the certificate. `verify_identity=false` does not skip that check yet, because `mysql_async` 0.37.1 misses the name error `rustls` 0.23 returns, so there is no MySQL form of `verify-ca`. On a network you control, `verify_ca=false` accepts any certificate. A build of `kiseri-cli` without the `mysql` feature fails on a `mysql://` URL and names the feature.
+
+### SQL Server over TLS {#sql-server-over-tls}
+
+A `mssql://` URL is encrypted unless it says `encrypt=false`, and the server's certificate must check out against your system's trusted roots. SQL Server makes a self-signed certificate for itself, so a local or test server needs `trust_server_certificate=true`, which accepts any certificate and proves nothing about who answered. The `kiseri` command takes the URL form only, with no certificate file and no ADO string. See [SQL Server](/guide/drivers/official/mssql#tls).
+
+```sh
+kiseri --database-url 'mssql://harry:Expecto-Patronum1@localhost:1433/hogwarts?trust_server_certificate=true' migration:status
+```
 
 ### Postgres over TLS {#postgres-over-tls}
 

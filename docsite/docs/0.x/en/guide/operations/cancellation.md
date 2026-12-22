@@ -11,8 +11,8 @@ A `CancelStrategy` says what Kiseri does about it. It applies when the future of
 
 | Strategy | What it does |
 | --- | --- |
-| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `KILL QUERY` on MySQL, `sqlite3_interrupt` on SQLite and `interrupt` on DuckDB. The connection is kept. Cancellation is best effort, so a write may still commit |
-| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres, `KILL` on MySQL. The connection does not return to the pool. SQLite and DuckDB have no session to kill, so they behave like `CancelQuery` |
+| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `KILL QUERY` on MySQL, `KILL` on SQL Server (it has no `KILL QUERY`), `sqlite3_interrupt` on SQLite and `interrupt` on DuckDB. The connection is kept. Cancellation is best effort, so a write may still commit |
+| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres, `KILL` on MySQL and SQL Server. The connection does not return to the pool. SQLite and DuckDB have no session to kill, so they behave like `CancelQuery` |
 | `IgnoreQuery` | Stops waiting and lets the query finish on the server. The connection is not reused until it has finished |
 
 ## Choosing a strategy
@@ -33,7 +33,7 @@ let query = db
     .cancel_strategy(CancelStrategy::IgnoreQuery);
 ```
 
-`kiseri_sqlite::SqliteDialect`, `kiseri_duckdb::DuckdbDialect`, `kiseri_mysql::MysqlDialect`, `kiseri_mysql::MariadbDialect`, and `kiseri_mysql::AnyMysqlDialect` have the same `cancel_strategy` method.
+`kiseri_sqlite::SqliteDialect`, `kiseri_duckdb::DuckdbDialect`, `kiseri_mysql::MysqlDialect`, `kiseri_mysql::MariadbDialect`, `kiseri_mysql::AnyMysqlDialect`, and `kiseri_mssql::MssqlDialect` have the same `cancel_strategy` method.
 
 ## Postgres
 
@@ -88,6 +88,15 @@ This section covers MariaDB too: the two share one driver.
 - `IgnoreQuery` waits for the statement to finish, then resets the connection.
 - A reset ends a transaction, and frees `get_lock` locks and temporary tables. When the `KILL` cannot be sent, or the cleanup takes more than 30 seconds, the connection is closed instead.
 - A statement that the server interrupts is `Error::Cancelled` to a caller that is still waiting, whoever asked.
+
+## SQL Server {#sql-server}
+
+`tiberius` is not cancel-safe, and it cannot cancel a statement once its future is dropped. So the SQL Server driver runs each statement on a task of the tokio runtime that owns the connection, as the MySQL driver does, and a dropped future leaves the task while a cleanup follows the strategy:
+
+- `CancelQuery` and `KillSession` both send `KILL <session id>` from a second connection and close the cancelled connection. SQL Server has no `KILL QUERY`, and it cannot stop one statement and keep the session, so `CancelQuery` does not keep the connection as it does elsewhere. The server rolls back the session's open transaction.
+- `IgnoreQuery` waits for the statement to end, rolls back an open transaction, puts the isolation level back to read committed, and returns the connection to the pool.
+- `KILL` needs the `ALTER ANY CONNECTION` permission, which `sysadmin` and `processadmin` members have. Without it the `KILL` fails, the connection is closed anyway, and the server stops the statement when it next writes to the closed socket.
+- A statement that the server kills (error 596) is `Error::Cancelled` to a caller that is still waiting, whoever asked.
 
 ## SQLite
 
