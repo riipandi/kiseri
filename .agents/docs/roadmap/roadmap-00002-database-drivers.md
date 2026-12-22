@@ -20,7 +20,7 @@ references: research/rust-drivers.md, research/sqlx.md, research/kysely.md, arch
 | DR-3 | ClickHouse | parked (target v0.8.0; unlock: research done) | this file | 2026-12-20 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
 | DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
-| DR-6 | MSSQL | parked (target v0.7.0; unlock: research done) | this file | 2026-12-20 |
+| DR-6 | MSSQL | planned (target v0.7.0; plan-00020, draft) | plan-00020 | 2026-12-22 |
 
 ## Release targets
 
@@ -112,9 +112,11 @@ Researched on 2026-12-20 (`research/mysql.md`, `research/kysely-mysql.md`) and p
 
 ### DR-6: MSSQL
 
-- status: parked (target v0.7.0; unlock: research done) · updated 2026-12-20
+- status: planned (target v0.7.0; plan-00020, draft) · updated 2026-12-22
 
 The owner's references are the SQLx discussion <https://github.com/transact-rs/sqlx/discussions/1616>, <https://github.com/tiberius-rs/tiberius>, and <https://github.com/microsoft/mssql-rs>. The organisation names in the first two links are as the owner gave them; the research confirms where they resolve. Kysely ships an MSSQL dialect to follow for the compiler.
 
 **Unlock:** research done and the owner picks it.
 **First move:** research the maintenance, license, runtime coupling, and TLS of the candidate crates, and read Kysely's MSSQL dialect.
+
+Researched on 2026-12-22 (`research/mssql.md`, `research/mssql-dialect.md`): the owner picked `tiberius` 0.13 with `rustls`, SQL Server 2022 and 2025, `limit`/`offset` as offset/fetch, and `returning` as `output` (plan-00020, U1 to U4). The compose `mssql` service landed with the plan.

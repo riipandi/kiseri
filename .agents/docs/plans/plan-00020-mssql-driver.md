@@ -1,0 +1,291 @@
+---
+status: draft
+created: 2026-12-22T15:00:00+07:00
+updated: 2026-12-22T15:00:00+07:00
+releases:
+    - version: v0.7.0
+      scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
+      phases: 1-10
+phases:
+    - id: 1
+      title: Research, decision records, and the compose service
+      status: pending
+    - id: 2
+      title: Core hooks and refusals for T-SQL
+      status: pending
+    - id: 3
+      title: The kiseri-mssql crate and MssqlDialect
+      status: pending
+    - id: 4
+      title: The SQL Server driver
+      status: pending
+    - id: 5
+      title: Conformance and CI on SQL Server
+      status: pending
+    - id: 6
+      title: The CLI on SQL Server
+      status: pending
+    - id: 7
+      title: Packaging and the release builds
+      status: pending
+    - id: 8
+      title: Docsite and READMEs for SQL Server
+      status: pending
+    - id: 9
+      title: Agent docs sync and handover
+      status: pending
+    - id: 10
+      title: Final validation and release of v0.7.0
+      status: pending
+---
+
+# Ship SQL Server in v0.7.0
+
+## Objective
+
+Kiseri runs on SQL Server (roadmap-00002 DR-6). This plan adds:
+
+- a new crate `kiseri-mssql` with `MssqlDialect` (compiler, adapter, introspector) and `MssqlDriver` on `tiberius`;
+- the core hooks T-SQL needs, so that `limit`, `offset` and `returning` keep one API across dialects;
+- the conformance suite on SQL Server 2022 and 2025 in CI;
+- `mssql://` in the `kiseri` command.
+
+It ships as one release, v0.7.0, on `feat/mssql-driver`.
+
+The boundary:
+
+- no SQL Server 2019 and no Azure SQL Edge;
+- no Windows, Kerberos or Entra authentication in this release;
+- no new public builder that only T-SQL has (`top`, `output`, `fetch`);
+- no change to the migration table's columns;
+- no change to the SQL any other dialect emits.
+
+## Current state (verified in the tree, 2026-12-22, `main` at `3023f14`, v0.6.0)
+
+- **No SQL Server code.**
+  - `crates/` holds `kiseri`, `kiseri-cli`, `kiseri-conformance`, `kiseri-duckdb`, `kiseri-libsql`, `kiseri-macros`, `kiseri-mysql`, `kiseri-postgres`, `kiseri-sqlite` and `kiseri-turso`.
+  - The docsite has planned pages for MSSQL.
+  - `compose.yaml` gains its `mssql` service in Phase 1 (see below).
+- **The printer hard-codes six shapes that T-SQL rejects** (`research/mssql-dialect.md`, section 2):
+  - `limit`/`offset`;
+  - `returning`, which T-SQL writes as `output inserted.x` in the middle of the statement;
+  - `with recursive`, where the keyword is a syntax error;
+  - `delete .. using`, which T-SQL writes with `from`;
+  - the savepoint SQL, `save transaction` with no release;
+  - the migrator's `create table if not exists` and its `timestamp` column, which on SQL Server is a `rowversion` that rejects inserts.
+- **Existing hooks cover the rest:** quoting, booleans and string immediates, cast type names, identity, and `current_schema_query`.
+- **Refusals already exist** for most forms T-SQL lacks. These include `OnConflict`, `InsertOrAction`, `OnDuplicateKeyUpdate`, `ReplaceInto`, `RowLock`, `ForShare`, `KeyRowLock`, `MaterializedCte`, `LateralJoin`, `FilterWhere`, `BetweenSymmetric`, `IntersectAll`, `ExceptAll`, `DistinctOn`, `Deferrable`, `Unsigned`, `ExplainFormat`, `JsonPath` and `JsonOperatorChain` (`crates/kiseri/src/query_compiler/default_query_compiler.rs`).
+- **The adapter** has `supports_returning`, `supports_transactional_ddl`, `supports_savepoints`, `supports_isolation_levels`, `current_schema_query`, and the acquire, renew and release migration lock (`crates/kiseri/src/dialect/dialect_adapter.rs:15-90`).
+- **The closest driver is `kiseri-mysql`.** It is async and tokio only, with a deadpool core and Kiseri's own manager. A task owns each statement because the client is not cancel-safe, and cancellation goes through a second connection (`crates/AGENTS.md`, `kiseri-mysql` driver).
+- **`crates/AGENTS.md` rules out `aws-lc-rs` and `native-tls`.** The rule is written for `kiseri-mysql`, and U1 needs an exception for `kiseri-mssql`.
+- **Ledgers.**
+  - K-rows end at K171 and D-rows at D77 (`architecture.md`).
+  - The workspace is at 0.6.0 and the MSRV is 1.90.
+  - Issue-00012 (DuckDB linker warnings) is open.
+
+Research:
+
+- `research/mssql.md` covers the crate: tiberius against `mssql-tds`, `mssql-rs`, `sqlx-oldapi` and `odbc-api`. It includes probes on SQL Server 2022 for placeholders, `OUTPUT`, transactions, cancellation, TLS, `sp_getapplock`, error numbers and types, plus how Kysely, SQLx, sqlx-oldapi, Quaint, SeaORM X and Diesel handle MSSQL, the compose service, and the CI window.
+- `research/mssql-dialect.md` covers the dialect: Kysely's MSSQL dialect at `5c32a230` file by file, every form the default compiler writes against T-SQL (probed on 2022, with the version-sensitive forms on 2019 and 2025), transactions and errors, the migrator, the introspector, a draft `Profile`, the failing cases, and prior art.
+
+## Owner picks (2026-12-22)
+
+| ID | Question | Pick |
+| --- | --- | --- |
+| U1 | Engine and TLS | `tiberius` pinned at `=0.13.0`, `default-features = false`, features `rustls` and `tds80`. This approves the dependency and grants `kiseri-mssql` an exception to the `aws-lc-rs` rule, since tiberius's `rustls` always pulls `aws-lc-sys`. Rejected: tiberius with `native-tls` (OpenSSL on Linux), `mssql-tds` (tokio `full`, OpenSSL, no MSRV, fast churn), and `mssql-rs` (MSRV 1.95). |
+| U2 | Supported servers | SQL Server 2022 and 2025, both in CI. 2019 users get a documented gap: no `is distinct from`, `greatest`/`least` or `json_object`, and its mainstream support ended 2025-03-01. |
+| U3 | `limit` and `offset` | Always `offset .. rows fetch next .. rows only`. A limit with no offset gets `offset 0 rows`, and a query without `order by` gets `order by (select null)`. One rule, correct in subqueries and set operations; `limit 0` is a server error (10744). |
+| U4 | `returning` | It compiles to `output inserted.x` (insert, update) or `output deleted.x` (delete) in T-SQL's position, and `returning *` becomes `inserted.*`/`deleted.*`. A table with an enabled trigger rejects it (error 334), and the docs say so. |
+
+## Open picks (recommendations; the owner's approval of this plan accepts them unless changed)
+
+| ID | Question | Recommendation |
+| --- | --- | --- |
+| P1 | Upsert | Refuse `on conflict`, `insert ignore`, `on duplicate key update` and `replace into` at `compile()` through the existing clauses. `merge_into` stays, ended with the `;` T-SQL needs, as Kysely's compiler does (`mssql-query-compiler.ts:105-108`). Phase 2 proves Kiseri's merge output runs. |
+| P2 | How the core admits the T-SQL shapes | Targeted, default-keeping hooks on `DefaultQueryCompiler` and `DialectAdapter`, one per shape, as `index_using_before_on` and `parenthesize_json_reference` are. Phase 2 lists each new public hook in its commit and its K-row. Rejected: an overridable `Printer`, and a copied compiler. |
+| P3 | A second statement in raw SQL | T-SQL separates statements by keyword as well as `;`, so no scan can be exact. A `Profile` field says the driver does not reject a second statement, and the docs say `sql::raw` takes trusted text only, as everywhere. `security-review` closes Phases 4 and 6. Rejected: a T-SQL tokenizer. |
+| P4 | Column types | Add `nvarchar(n)`, `nvarchar(max)`, `varchar(max)`, `bit`, `uniqueidentifier`, `datetime2` and `datetimeoffset` to the validated allow-list (`operation_node/data_type_node.rs`). A dialect hook maps the portable names: `boolean` to `bit`, `uuid` to `uniqueidentifier`, `text` to `nvarchar(max)`, `timestamp` to `datetime2`, `timestamptz` to `datetimeoffset`, `json` to `nvarchar(max)`. |
+| P5 | Savepoints | `save transaction <name>`. `rollback_to_savepoint` runs `rollback transaction <name>` and then `save transaction <name>` again, because T-SQL consumes the savepoint. `release_savepoint` sends nothing. Names are checked against T-SQL's 32-character limit. Phase 4 verifies the re-save in one script. |
+| P6 | Session settings | Leave `XACT_ABORT` off, the server default, so a failed statement leaves the transaction open, as Kysely's driver does. Send an explicit isolation level on every `begin`, since a level persists on a pooled session (`research/mssql.md`, section 3.2). `READ_COMMITTED_SNAPSHOT` is on in the test database only (compose and CI). |
+| P7 | Cancellation | Each statement runs on a task that owns its connection, as `kiseri-mysql` does. `CancelQuery` and `KillSession` both send `KILL <spid>` from a control connection (SQL Server has no `KILL QUERY`) and discard the session. `IgnoreQuery` drops the held task. Tiberius's own `cancel_query` breaks the connection after a dropped future (tiberius-rs/tiberius#459). |
+| P8 | Placeholders and the migrator | Placeholders are `@P1`, `@P2`, ..., because tiberius hard-codes them and Kysely's `@1` fails with error 137. The migration table's `executed_at` is `datetime2` through the column-type hook. The migrator's casts use `nvarchar(max)`. The table is guarded by `if object_id(..) is null`, because T-SQL has no `create table if not exists`. |
+| P9 | Errors | Unique 2627 and 2601, not null 515, missing table 208. 547 covers both a foreign-key and a check violation, so the kind is read from the message's `FOREIGN KEY` or `CHECK` constraint word. `code()` is the number as text. The duplicate-key message carries the value (`The duplicate key value is (..)`), so the driver rewrites it, as `kiseri-duckdb` does. |
+| P10 | Migration lock | `sp_getapplock` with `@LockOwner = 'Session'` and `@LockTimeout = 0`, polled like the MySQL `get_lock` lock (D76 M9), on a resource named from the database and migration table. `sp_releaseapplock` releases it, and it dies with its session. |
+| P11 | Values | `bit` to `bool`. `datetime2`, `datetimeoffset`, `date` and `time` are decoded from tiberius's raw column data into `jiff` behind the `jiff` feature; tiberius's `chrono` and `time` features stay off. `uniqueidentifier` to `uuid`. `decimal` and `money` as exact text. JSON as `nvarchar(max)` text. `insert_id` is `None`, and `returning` reads keys. |
+| P12 | Connection strings | The driver's builder takes a URL `mssql://user:pass@host:port/db?encrypt=..&trust_server_certificate=..` and an ADO string (tiberius parses it). The CLI takes `mssql://` only. A password, token and ADO `Password=` are masked everywhere the URL prints. |
+| P13 | CLI feature | `mssql` is a default feature of `kiseri-cli` (like `mysql`) if Phase 7 builds the four release targets with `aws-lc-sys` under `cargo zigbuild`. Otherwise it is opt-in (like `duckdb`) until that works. |
+| P14 | Introspector | It reads `sys.tables`, `sys.views`, `sys.columns`, `sys.types`, `sys.default_constraints` and `sys.identity_columns`, filtering out system schemas. An identity column is auto-incrementing with no default value. |
+| P15 | `alter table` and DDL | `add` without the `column` keyword, and one `add` per statement where T-SQL needs it. `alter column` writes no `type` keyword. `drop column` on a column with a default constraint fails on the server, and the docs say so. `create table .. if not exists` and `create index if not exists` refuse at `compile()` (`Clause::CreateIndexIfNotExists` and a new table clause). |
+
+## Decisions
+
+- **The compiler is the default one, plus Phase 2's hooks.**
+  - `MssqlQueryCompiler` turns on `[ ]` quoting with `]]` escaping, `1`/`0` booleans, `N'..'` string immediates, and the type mapping.
+  - It uses `@P` placeholders, offset/fetch, `output`, and `with` without `recursive`.
+  - `delete .. from` replaces `using`, and `merge` ends with `;`.
+  - It also uses the existing refusals listed under Current state.
+- **The adapter.**
+  - `supports_returning` and `supports_transactional_ddl` are true; DDL rolls back on 2022 (`research/mssql.md`, section 3.2).
+  - `supports_savepoints` and `supports_isolation_levels` are true, with snapshot isolation on a database that allows it.
+  - `current_schema_query` is `select schema_name()`, and the migration lock is P10's.
+- **The driver** follows P5 to P9 and P11 and P12. It uses its own deadpool-core manager and recycles a connection with `select 1`. TLS is required by default, and `trust_server_certificate` is opt-in, because SQL Server's auto-generated certificate is self-signed and rustls refuses it.
+- **Kysely differences** get K-rows from K172 in the phase that lands them. `research/mssql-dialect.md`, section 8, lists the candidates: pagination, `returning`, quoting, booleans and `N''`, `recursive`, `delete from`, savepoints, the lock, the migration table, the introspector, the refusals, `alter table`, types, `@P` placeholders, and cancellation by `KILL`.
+- **Emitted SQL.** The output of SQLite, Postgres, MySQL, MariaDB, Turso, libSQL and DuckDB does not change, and Phase 2 proves it with the existing snapshots.
+- **The compose service (landed with this plan, on the owner's request).**
+  - `mssql` runs `mcr.microsoft.com/mssql/server:${MSSQL_VERSION:-2022-latest}` (`linux/amd64`, under Rosetta on Apple silicon) on `127.0.0.1:1433`, with 2 CPUs and 2 GB.
+  - Its healthcheck runs an idempotent setup as SA:
+    - the throwaway `kiseri`/`kiseri` login with `dbcreator`;
+    - `kiseri_test` and `kiseri_dev` owned by it, in `Latin1_General_100_BIN2_UTF8`, so comparisons are case-sensitive as on the MySQL services;
+    - `READ_COMMITTED_SNAPSHOT` and `ALLOW_SNAPSHOT_ISOLATION` on `kiseri_test`.
+  - `.env.example` gains `MSSQL_URL`. It ran healthy here, and the `kiseri` login created and dropped a database.
+
+## Execution rules
+
+- One branch, `feat/mssql-driver`, and one draft pull request.
+  - Each phase is one commit with the message below, pushed without asking once the owner approves the plan.
+  - Merging and tagging wait for the owner's word, through `ship`.
+- New public items end their doc comment with `Since v0.7.0.`. A Kysely difference gets its K-row in the same commit.
+- Docs land with the behavior, in both languages, through the `clarity` skill. `check-locales.mjs` must pass after every docsite change.
+- Gates per phase:
+  - `just verify` for every phase.
+  - Phase 2 (core): all seven database suites (`just test-sqlite`, `test-turso`, `test-libsql`, `test-pg`, `test-mysql`, `test-mariadb`, `test-duckdb`).
+  - From Phase 5: `just test-mssql`.
+  - Phase 6: a live CLI run.
+  - Phases 4 and 6: `security-review`.
+  - Docs: `just docsite-build` and `rumdl check .`.
+- Ask before:
+  - adding a public item beyond this plan;
+  - adding a dependency beyond U1;
+  - any change to another dialect's SQL.
+- Phases 2 and 4 carry the most risk: the printer hooks, and the cancellation and savepoints. Phase 4's undo is to drop the driver module and keep Phase 3's compile-only dialect.
+
+## Phases
+
+1. **Research, decision records, and the compose service.**
+   - **Lands.**
+     - `research/mssql.md` and `research/mssql-dialect.md`.
+     - `rust-drivers.md` points at them.
+     - D78 records U1 to U4 and P1 to P15.
+     - The `crates/AGENTS.md` and `rules.md` exception for `aws-lc-sys` in `kiseri-mssql`.
+     - roadmap-00002 DR-6 marked in progress for v0.7.0.
+     - The compose service and `MSSQL_URL`, which land with this plan.
+   - **Validation.** `rumdl check .`; `docker compose up --wait mssql` reports healthy.
+   - _Commit: `docs: record the SQL Server research and picks`._
+2. **Core hooks and refusals for T-SQL** (U3, U4, P1, P2, P4, P5, P8, P15).
+   - **Lands.**
+     - The compiler hooks:
+       - pagination;
+       - the `output` position and its `inserted.`/`deleted.` prefix;
+       - the `recursive` keyword;
+       - `delete .. from`;
+       - the `merge` terminator;
+       - the type-name mapping;
+       - `N''` immediates.
+     - The allow-list types.
+     - A savepoint SQL hook on the adapter, plus the re-save and release behavior.
+     - The migrator's table guard and its `executed_at` type.
+     - A table `if not exists` clause.
+     - Each item documented, with its K-row.
+   - **Validation.**
+     - Snapshot tests for each hook and refusal on a compile-only test dialect.
+     - Every existing snapshot unchanged.
+     - All seven database suites pass.
+   - _Commit: `feat(core): add hooks and refusals for SQL Server`._
+3. **The `kiseri-mssql` crate and `MssqlDialect`.**
+   - **Lands.** `crates/kiseri-mssql` with `MssqlDialect`, `MssqlQueryCompiler`, `MssqlAdapter` and `MssqlIntrospector`, and a `driver` feature on by default, as the other driver crates have.
+   - **Validation.**
+     - `cargo hack check -p kiseri-mssql --each-feature`.
+     - Snapshot tests (SQL text and parameters) for every builder form SQL Server runs or refuses.
+     - The forms are spot-checked with `sqlcmd` against the compose service.
+   - _Commit: `feat(mssql): add the SQL Server dialect`._
+4. **The SQL Server driver.**
+   - **Lands.**
+     - `MssqlDriver`: `connect(url)` and `builder` (a URL or an ADO string, pool size, wait timeout, TLS options).
+     - The deadpool-core manager and the task per statement.
+     - Cancellation through `KILL <spid>`.
+     - Streaming.
+     - Transactions with an explicit isolation level.
+     - Savepoints (P5).
+     - Errors (P9) and values (P11).
+     - The migration lock (P10).
+   - **Validation.**
+     - Unit tests, including the exact 2022 error texts.
+     - Integration tests against the compose service: the redacted duplicate value, a dropped future, a cancelled `waitfor`, a savepoint rolled back twice, and the isolation level reset on a reused connection.
+     - `security-review`.
+   - **Undo.** Drop the driver module and keep Phase 3.
+   - _Commit: `feat(mssql): add the SQL Server driver on tiberius`._
+5. **Conformance and CI on SQL Server.**
+   - **Lands.**
+     - The `Profile` fields: the second statement (P3) and anything else Phase 5 finds, each named in the commit. The other profiles keep today's behavior.
+     - An SQL Server seed, using `set identity_insert`.
+     - The harness and `just test-mssql`.
+     - A CI job with service containers for 2022 and 2025, running the compose setup's SQL as a step.
+   - **Validation.** The whole suite passes on 2022 and 2025, with no case skipped. The other seven suites still pass.
+   - _Commit: `test(conformance): run the suite on SQL Server`._
+6. **The CLI on SQL Server.**
+   - **Lands.**
+     - The `mssql` feature (P13).
+     - `mssql://` URLs (P12) with masking.
+     - `Engine::Mssql`.
+     - `database:create`, `drop` and `reset` through `create database` and `drop database` (with `alter database .. set single_user with rollback immediate`).
+     - The remote-confirmation rule for a non-loopback host.
+   - **Validation.**
+     - A live run of `migration:run`, `migration:status`, `migration:rollback`, `migration:fresh`, `seed:run`, `sql` and `database:*` against the compose service, in a scratch database.
+     - A build with the feature off.
+     - `security-review`.
+   - _Commit: `feat(cli): connect to SQL Server`._
+7. **Packaging and the release builds.**
+   - **Lands.**
+     - The crate is published, with licenses, docs.rs metadata and a README.
+     - `deny.toml`.
+     - The MSRV job covers the crate.
+     - A `cargo zigbuild` check of `kiseri-cli` with the `mssql` feature for the four release targets. This decides P13's default.
+     - The Docker image, if the feature is default.
+   - **Validation.**
+     - `cargo publish --workspace --dry-run --locked` packages ten crates.
+     - `cargo deny check`.
+     - `cargo +1.90.0 check -p kiseri-mssql --all-features`.
+     - The release workflow builds on a branch run (`workflow_dispatch`, without publishing).
+   - _Commit: `chore(mssql): package kiseri-mssql for publishing`._
+8. **Docsite and READMEs for SQL Server.**
+   - **Lands.**
+     - The SQL Server page shipped in both languages. It covers install, connecting with a URL or ADO, TLS and the self-signed certificate, pagination and `order by`, `returning` and triggers, what is refused and why, savepoints, isolation, cancellation by `KILL`, errors, versions, and the 2019 gap.
+     - Updates to installation, the drivers index, limitations, roadmap, comparison, FAQ, the homepage copy, the CLI pages, the custom dialect page (the new hooks), and `## Unreleased`.
+     - Every Rust snippet runs.
+   - **Validation.** `just docsite-build`, `check-locales.mjs` and `rumdl check .`.
+   - _Commit: `docs: document SQL Server`._
+9. **Agent docs sync and handover.**
+   - **Lands.**
+     - The K-rows and D78 current.
+     - `shape.md`, `rust.md`, `crates/AGENTS.md` and `index.md`.
+     - roadmap-00002 DR-6 landed.
+     - A handover.
+     - This plan's phases marked done.
+   - _Commit: `docs: record the SQL Server release in the ledger`._
+10. **Final validation and release of v0.7.0.** The test matrix over the tree, then `ship` on the owner's word. Then the plan moves to `archive/` in a docs PR. _Commit: the release commit._
+
+## Test matrix
+
+| What | How | Green |
+| --- | --- | --- |
+| Gates | `just verify` | 0 warnings, all green |
+| Features | `cargo hack check --workspace --each-feature` | Every feature set builds |
+| MSRV | `cargo +1.90.0 check --workspace --all-features` | Builds |
+| SQL snapshots | Snapshot tests per dialect | Other dialects byte-identical; SQL Server covers every form it runs or refuses |
+| Databases | `just test-sqlite`, `test-turso`, `test-libsql`, `test-pg`, `test-mysql`, `test-mariadb`, `test-duckdb`, `test-mssql` | Every case passes, none skipped; SQL Server on 2022 and 2025 |
+| CLI | Live runs on SQL Server against a scratch database | Migrations, seeds, `sql`, `database:*` behave |
+| Release builds | `cargo zigbuild` for the four targets with `mssql` | Builds, or P13 falls back to opt-in |
+| Supply chain | `cargo deny check`, `cargo audit` | Clean, or each ignore approved |
+| Publish | `cargo publish --workspace --dry-run --locked` | Ten crates package |
+| Semver | `cargo semver-checks` | Report read; breaking items in the release notes |
+| Docsite | `just docsite-build`, `check-locales.mjs`, `rumdl check .` | Green |
+| Security | `security-review` over the driver, the error rewrite, and the CLI URLs | No critical or high finding open |
+
+## Explicitly out of scope
+
+- **SQL Server 2019 and Azure SQL Edge** (U2), and **Azure SQL Database** as a tested target. It may work, but it is not in CI.
+- **Windows, Kerberos, NTLM and Entra authentication**, and **TDS 8 strict** against a server that forces it. `tds80` is compiled in, but only `encrypt=true` and `false` are tested.
+- **Builders that only T-SQL has:** `top`, `output` with `into`, `fetch`, table hints, and `cross apply` as its own builder (`lateral` stays refused).
+- **Upsert through `merge` from `on conflict`** (P1), and **`output .. into`** for tables with triggers.
+- **Native attention cancellation.** It waits for tiberius-rs/tiberius#459.
+- **Windows** as a platform, as for the other drivers (RI-7).
