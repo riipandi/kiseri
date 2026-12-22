@@ -187,6 +187,9 @@ jobs:
   # Compares each crate's public API with its last release on crates.io. It reports and never blocks:
   # below 1.0 a breaking change raises the minor number, so a finding is a note for the release notes,
   # not a failure. `continue-on-error` keeps the run green; the report is in the job summary.
+  #
+  # `kiseri-cli` is compared without its `duckdb` feature, which gates no public item, so this job
+  # builds no DuckDB; `semver-duckdb` compares `kiseri-duckdb`, which needs the engine.
   semver:
     name: Public API changes
     needs: changes
@@ -194,7 +197,7 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 30
-    steps:
+    steps: &semver_steps
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -210,14 +213,29 @@ jobs:
 
       - name: Compare with the last release on crates.io
         run: |
+          set -o pipefail
+          report="$RUNNER_TEMP/semver.txt"
           status=0
-          cargo semver-checks --workspace --color never > "$RUNNER_TEMP/semver.txt" 2>&1 || status=$?
-          cat "$RUNNER_TEMP/semver.txt"
-          { echo '### Public API changes since the last release'; echo; echo '```text'; cat "$RUNNER_TEMP/semver.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$GITHUB_JOB" = semver-duckdb ]; then
+            cargo semver-checks -p kiseri-duckdb --color never 2>&1 | tee "$report" || status=$?
+          else
+            cargo semver-checks --workspace --exclude kiseri-cli --exclude kiseri-duckdb --color never 2>&1 | tee "$report" || status=$?
+            cargo semver-checks -p kiseri-cli --default-features --features turso,libsql --color never 2>&1 | tee -a "$report" || status=$?
+          fi
+          { echo '### Public API changes since the last release'; echo; echo '```text'; cat "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # A finding is a note for the release notes, so it surfaces as a warning and the job stays green.
           if [ "$status" -ne 0 ]; then
             echo "::warning title=Public API changes::cargo-semver-checks found breaking changes; list each as Breaking in the release notes (see the job summary)"
           fi
+
+  semver-duckdb:
+    name: Public API changes (DuckDB)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps: *semver_steps
 
   postgres:
     name: Postgres integration (${{ matrix.postgres }})
@@ -488,7 +506,7 @@ jobs:
         run: docker compose logs libsql
 
   # The one check to require on `main`: it reports on every pull request, also when no Rust changed and
-  # the jobs above are skipped. `semver` is left out because it only reports.
+  # the jobs above are skipped. The `semver` jobs are left out because they only report.
   result:
     name: Rust result
     if: always()
