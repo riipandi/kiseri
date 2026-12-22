@@ -74,7 +74,7 @@ A GitHub issue tied to the work (in the branch name, a commit message, or this t
 
 ## 8. CI, merge, cleanup
 
-1. Wait for the checks: `gh pr checks <n> --watch --interval 30` in the background (not a foreground sleep loop). The workflows are `CI - Rust` (`.github/workflows/ci-rust.yml`: the gates, the feature and MSRV checks, the public API report, and the suites of every database) and `CI - Markdown` (`ci-markdown.yml`: rumdl); each runs only when its path filter matches, and a skipped one counts as passing.
+1. Wait for the checks: `gh pr checks <n> --watch --interval 30` in the background (not a foreground sleep loop). The workflows are `CI - Rust` (`.github/workflows/ci-rust.yml`: the gates, the feature and MSRV checks, the public API report, and the suites of every database) and `CI - Markdown` (`ci-markdown.yml`: rumdl); both report on every pull request, and the Rust jobs are skipped, which counts as passing, when no Rust path changed (`Rust result` sums them up).
 2. Red CI: read the failing job's log (`gh run view <run> --log-failed`), fix, commit, push, wait again. Do not merge red.
 3. Unless the owner said `no-merge`: `gh pr merge <n> --merge --delete-branch` (the repository merges with merge commits). For a stack shipped as separate PRs, merge bottom-up and re-sync each next branch (step 3) before its merge.
 4. Cleanup, only after the merge:

@@ -13,7 +13,8 @@ on:
   # A branch push is covered by its pull request run; only `main` runs on push.
   push:
     branches: [main]
-    paths: &paths
+    # Keep this list the same as the one in the `changes` job.
+    paths:
       - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -25,8 +26,9 @@ on:
       - 'scripts/*.just'
       - '.github/workflows/ci-rust.yml'
       - '.github/actions/setup-sdk-rust/**'
+  # No path filter: a required check that never starts blocks the merge, so the `changes` job decides
+  # what runs and the `result` job always reports.
   pull_request:
-    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -50,8 +52,36 @@ env:
   KACHE_S3_SECRET_KEY: ${{ secrets.KACHE_S3_SECRET_KEY }}
 
 jobs:
+  changes:
+    name: Find Rust changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - name: Check out the merge commit and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # On a pull request the checkout is the merge commit, so its first parent is the base branch.
+      - name: Compare with the base branch
+        id: diff
+        run: |
+          rust=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files="$(git diff --name-only HEAD^1 HEAD -- \
+              crates Cargo.toml Cargo.lock rust-toolchain.toml deny.toml .cargo compose.yaml justfile \
+              'scripts/*.just' .github/workflows/ci-rust.yml .github/actions/setup-sdk-rust)"
+            [ -n "$files" ] || rust=false
+          fi
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+
   gate:
     name: Lint and test
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -93,6 +123,8 @@ jobs:
   # run, because `just hack` already runs the tests and the gate job runs them with every feature on.
   features:
     name: Check each feature
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -117,6 +149,8 @@ jobs:
   # the wording of std's errors, which differs between releases (`crates/kiseri/tests/from_row.rs`).
   msrv:
     name: Check on Rust 1.90
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -155,6 +189,8 @@ jobs:
   # not a failure. `continue-on-error` keeps the run green; the report is in the job summary.
   semver:
     name: Public API changes
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 30
@@ -185,6 +221,8 @@ jobs:
 
   postgres:
     name: Postgres integration (${{ matrix.postgres }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -224,6 +262,8 @@ jobs:
 
   mysql:
     name: MySQL integration (${{ matrix.mysql }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -264,6 +304,8 @@ jobs:
 
   mariadb:
     name: MariaDB integration (${{ matrix.mariadb }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -304,6 +346,8 @@ jobs:
 
   mssql:
     name: SQL Server integration (${{ matrix.mssql }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -356,6 +400,8 @@ jobs:
   # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
   turso:
     name: Turso integration
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -373,6 +419,8 @@ jobs:
   # The embedded engine needs no service; the first build compiles DuckDB from its C++ source.
   duckdb:
     name: DuckDB integration
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -391,6 +439,8 @@ jobs:
   # sync server.
   turso-sync:
     name: Turso sync integration
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -414,6 +464,8 @@ jobs:
   # command. `--wait` returns when its health check passes.
   libsql:
     name: libSQL integration
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -434,3 +486,16 @@ jobs:
       - name: Show the server log when a test failed
         if: failure()
         run: docker compose logs libsql
+
+  # The one check to require on `main`: it reports on every pull request, also when no Rust changed and
+  # the jobs above are skipped. `semver` is left out because it only reports.
+  result:
+    name: Rust result
+    if: always()
+    needs: [changes, gate, features, msrv, postgres, mysql, mariadb, mssql, turso, duckdb, turso-sync, libsql]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
