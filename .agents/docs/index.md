@@ -14,7 +14,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `.agents/docs/shape.md` | Layout, toolchain, commands and gates, CI. |
 | `.agents/docs/rules.md` | Cross-area rules: where a fact lives, dependencies, comments and names, licenses, sample data, test credentials. |
 | `.agents/docs/rust.md` | Rust contracts and traps: dependency direction, code rules, SQL safety, tests. |
-| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K180), decision records (D1 to D78) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
+| `.agents/docs/architecture.md` | Target shape, the "Differences with Kysely" table (K1 to K185), decision records (D1 to D78) with rejected alternatives, and the owner's decisions on the open items of plan-00002, plan-00003, and plan-00004. |
 
 ## Research
 
@@ -52,7 +52,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00020-mssql-driver.md` | approved (2026-12-22, phases 1 to 3; picks U1 to U4 and P1 to P15 recorded as D78): SQL Server in v0.7.0 on `feat/mssql-driver`: `kiseri-mssql` on `tiberius` 0.13 (`rustls`, `tds80`), core hooks so `limit`/`offset` become offset/fetch and `returning` becomes `output`, the suite and CI on 2022 and 2025, the CLI; owner picks U1 to U4, open picks P1 to P15; the compose `mssql` service landed with it. |
+| `plans/plan-00020-mssql-driver.md` | approved (2026-12-22, phases 1 to 3 done; picks U1 to U4 and P1 to P15 recorded as D78): SQL Server in v0.7.0 on `feat/mssql-driver`: `kiseri-mssql` on `tiberius` 0.13 (`rustls`, `tds80`), core hooks so `limit`/`offset` become offset/fetch and `returning` becomes `output`, the suite and CI on 2022 and 2025, the CLI; owner picks U1 to U4, open picks P1 to P15; the compose `mssql` service landed with it. |
 | `archive/plan-00019-duckdb-driver.md` | done (2026-12-22; v0.6.0 released, PR #86 and #87; picks U1 to U10 and P1 to P14 recorded as D77): DuckDB in v0.6.0 on `feat/duckdb-driver`: `kiseri-duckdb` with `DuckdbDialect` and a worker-thread driver on `duckdb` 1.20001.0, the suite and CI on DuckDB, the CLI behind an opt-in feature; owner picks U1 to U10, open picks P1 to P14 (savepoints and isolation refused before SQL, sequence keys, foreign-key actions, the JSON parentheses, the statement guard, message-based error kinds, the 2.0.1 abort). |
 | `roadmap/roadmap-00003-after-first-release.md` | Improvements parked after v0.1.0: RI-7 (Windows runner testing), RI-8 (views, schemas, and types), RI-9 (CLI TLS), RI-10 (Postgres value types), moved from roadmap-00001 with their IDs, and RI-11 (`stream_as` decode error holds its connection), RI-12 (release workflow hardening), RI-13 (`cargo-semver-checks`) found while releasing; RI-11 landed in plan-00018 phase 14 (`4f68c2b`, v0.3.1), RI-12 and RI-13 in phase 2 (`6c00624`), RI-9 landed for Postgres in plan-00018 phase 19 (`2a4cbb2`, v0.4.0; a private CA is issue-00010), the rest parked. |
 | `archive/roadmap-00001-port-phases.md` | closed 2026-12-18: the port's phases 0 (AST and compiler) to 5 (typed layer) and RI-1 to RI-6, all landed and shipped in v0.1.0; RI-7 to RI-10 moved to roadmap-00003, Turso and libSQL to roadmap-00002 (DR-7, DR-8). |

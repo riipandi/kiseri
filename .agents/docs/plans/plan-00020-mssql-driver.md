@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T17:00:00+07:00
+updated: 2026-12-22T19:00:00+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -15,7 +15,7 @@ phases:
       status: done
     - id: 3
       title: The kiseri-mssql crate and MssqlDialect
-      status: pending
+      status: done
     - id: 4
       title: The SQL Server driver
       status: pending
@@ -277,6 +277,13 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
     - **The savepoint name length** (P5, 32 characters) has no client check. The server rejects a longer name with error 103 before it changes anything, and a check would need a new public error or a second adapter method. K179 records it.
     - **`set` and `drop` of `not null` and `default`, `rename column`, and `rename to`** are not refused: they have no `Clause`, and the plan names only the table clause as new. The server answers with a syntax error. K178 records it.
   - **A probe found one claim false.** `order by (select null)` is not accepted in a set operation or after `select distinct`: SQL Server 2022 answers errors 104 and 145 when the query has a limit and no `order by` of its own. With an `order by` the same queries run. U3 stands as picked and K172 records the gap; the owner decides whether the printer writes `order by 1` there (open question in the Phase 2 report).
+
+- **Phase 3 (the crate and its dialect), K181 to K185.**
+  - `MssqlDialect`, `MssqlQueryCompiler`, `MssqlAdapter`, and `MssqlIntrospector` landed with the refusals of K183. Differences from the text of the phase:
+    - **No `driver` feature and no `tiberius` dependency yet.** The feature would carry nothing until Phase 4, and so would `json`, `uuid`, and `jiff`; the crate has no feature and depends on `kiseri` only. Phase 4 adds them with the driver. The root `Cargo.toml` has no `kiseri-mssql` line either: the workspace dependency is added in Phase 6, when `kiseri-cli` uses it.
+    - **No migration lock yet** (P10); the adapter's lock arrives with the driver.
+  - **Spot-checks.** Every emitted form ran against the compose `mssql` service (SQL Server 2022) with `sqlcmd`, and so did the introspector's two queries (with the hidden table bound by name, and by name and schema). `sqlcmd` needs `-I` (`QUOTED_IDENTIFIER ON`) for a filtered index; Phase 4 must check the setting `tiberius` sends, because a filtered index and an indexed view need it on. The only failures were the two known ones of Phase 2 (a union, and `select distinct`, with a limit and no `order by`).
+  - **Known gaps the server answers with an error:** `then do nothing` in a merge, a generated column without `stored`, `explain` with no format, `set` and `drop` of `not null` and `default`, and the rename forms. Each can get a `Clause` if the owner wants it refused earlier.
 
 ## Test matrix
 

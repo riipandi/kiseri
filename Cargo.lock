@@ -2225,6 +2225,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kiseri-mssql"
+version = "0.6.0"
+dependencies = [
+ "kiseri",
+]
+
+[[package]]
 name = "kiseri-mysql"
 version = "0.6.0"
 dependencies = [
