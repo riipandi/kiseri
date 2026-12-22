@@ -5,7 +5,7 @@ export const copy = {
     lines: ['Build SQL in Rust.', 'Run exactly what you built.'],
     tagline: 'A query builder for Rust that compiles one query for each database it supports. No ORM, no hidden queries.',
     getStarted: 'Get started',
-    release: 'v0.5.0',
+    release: 'v0.6.0',
     releaseTitle: 'The latest release, on crates.io.',
     factsLabel: 'Facts',
   },
@@ -81,8 +81,8 @@ export const copy = {
     ],
   },
   try: {
-    title: 'What v0.5.0 has',
-    lead: 'Everything marked Works is in v0.5.0, on crates.io.',
+    title: 'What v0.6.0 has',
+    lead: 'Everything marked Works is in v0.6.0, on crates.io.',
     status: [
       { tag: 'Works', live: true, text: 'Query builder (joins, CTEs, window functions, upserts, JSON, merge), with SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, and DuckDB compilers', href: '/guide/query-builder' },
       { tag: 'Works', live: true, text: 'Plugins: schema, camelCase, JSON parsing, and duplicate joins, or your own', href: '/guide/plugins' },
@@ -119,7 +119,7 @@ export const copy = {
   },
   // The plain-text version of the page, for llms.txt.
   markdown: {
-    release: 'Kiseri v0.5.0 is on crates.io.',
+    release: 'Kiseri v0.6.0 is on crates.io.',
     installLink: { text: 'How to install it', href: '/guide/installation#add-the-library' },
     builtAround: 'Built around',
     worksToday: 'What works today',

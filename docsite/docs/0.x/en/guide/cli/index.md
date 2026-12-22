@@ -31,7 +31,7 @@ kiseri --version
 ```
 
 ```text
-kiseri 0.5.0
+kiseri 0.6.0
 ```
 
 The binary of a release carries five drivers: MySQL and MariaDB (one driver), Postgres, SQLite, Turso, and libSQL over `http://`. DuckDB is a sixth, behind the `duckdb` feature that a release leaves out: build your own with `--features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)). To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).

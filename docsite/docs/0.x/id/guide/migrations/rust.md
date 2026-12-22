@@ -69,7 +69,7 @@ pub async fn down(db: &QueryCreator) -> Result<()> {
 
 ```toml
 [dependencies]
-kiseri = { version = "0.5", features = ["macros"] }
+kiseri = { version = "0.6", features = ["macros"] }
 ```
 
 Path-nya relatif terhadap manifest crate yang memanggil macro. Nama file yang tidak bisa di-parse, dua file dengan satu version, dan file Rust tanpa `up` adalah error kompilasi yang menyebut file-nya.
