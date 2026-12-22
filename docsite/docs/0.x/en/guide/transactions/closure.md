@@ -87,7 +87,7 @@ An error from beginning or committing the transaction converts into the closure'
 
 ## Isolation level and access mode
 
-Set them on the builder before `execute`. `set_isolation_level` takes an `IsolationLevel` and `set_access_mode` an `AccessMode`; [Isolation level and access mode](/guide/transactions/manual#isolation-level-and-access-mode-postgres-and-mysql) lists the values and what each database does with them. This snippet runs on Postgres with a `house` table of four rows:
+Set them on the builder before `execute`. `set_isolation_level` takes an `IsolationLevel` and `set_access_mode` an `AccessMode`; [Isolation level and access mode](/guide/transactions/manual#isolation-level-and-access-mode-postgres-mysql-and-sql-server) lists the values and what each database does with them. This snippet runs on Postgres with a `house` table of four rows:
 
 ```rust
 use kiseri::{AccessMode, IsolationLevel};
