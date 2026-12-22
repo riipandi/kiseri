@@ -1,7 +1,7 @@
 ---
-status: approved
+status: done
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T21:47:17+07:00
+updated: 2026-12-23T00:01:27+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -36,7 +36,7 @@ phases:
       status: done
     - id: 10
       title: Final validation and release of v0.7.0
-      status: pending
+      status: done
 ---
 
 # Ship SQL Server in v0.7.0
