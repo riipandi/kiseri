@@ -13,8 +13,8 @@ DuckDB reads the SQL that Kiseri writes by default, with `"` around identifiers 
 
 ```toml
 [dependencies]
-kiseri = "0.6"
-kiseri-duckdb = "0.6"
+kiseri = "0.7"
+kiseri-duckdb = "0.7"
 ```
 
 The crate has these features:

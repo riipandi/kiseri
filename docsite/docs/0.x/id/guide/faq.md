@@ -81,7 +81,7 @@ Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, MariaDB di v0.4.0, Duck
 <details id="is-kiseri-released">
 <summary>Apakah Kiseri sudah dirilis?</summary>
 
-Sudah. v0.6.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
+Sudah. v0.7.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
 
 </details>
 

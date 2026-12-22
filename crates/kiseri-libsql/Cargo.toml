@@ -23,7 +23,7 @@ futures-core.workspace = true
 hyper.workspace = true
 kiseri.workspace = true
 # The SQLite compiler and introspector, without `rusqlite`; `kiseri-libsql` has its own adapter.
-kiseri-sqlite = { version = "0.6.0", path = "../kiseri-sqlite", default-features = false }
+kiseri-sqlite = { version = "0.7.0", path = "../kiseri-sqlite", default-features = false }
 libsql.workspace = true
 # `rt` and `time` for the timeouts, `sync` for the pool's wait; `libsql` and `hyper` need a tokio runtime anyway.
 tokio = { workspace = true, features = ["rt", "sync", "time"] }

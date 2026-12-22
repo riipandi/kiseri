@@ -13,8 +13,8 @@ Sebagian besar isi halaman [driver MySQL](/guide/drivers/official/mysql) berlaku
 
 ```toml
 [dependencies]
-kiseri = "0.6"
-kiseri-mysql = "0.6"
+kiseri = "0.7"
+kiseri-mysql = "0.7"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 

@@ -7,13 +7,13 @@ description: Perbandingan Kiseri dengan Diesel, ORM dan query builder yang berti
 
 Diesel adalah ORM dan query builder yang sudah dirilis, dengan DSL bertipe di atas schema yang dihasilkan, dan menyertakan driver, migration, serta CLI sendiri. Halaman ini menyandingkannya dengan Kiseri, baris demi baris, dan menyebut di mana masing-masing menjadi pilihan yang lebih baik. [Ikhtisar](/guide/comparison/) membahas pilihan lainnya.
 
-Kolom Kiseri menggambarkan v0.6.0, dicek terhadap repositori pada 2026-12-18. Sel bertanda "Direncanakan" belum ada; setiap sel Kiseri lainnya sudah ada di v0.6.0.
+Kolom Kiseri menggambarkan v0.7.0, dicek terhadap repositori pada 2026-12-18. Sel bertanda "Direncanakan" belum ada; setiap sel Kiseri lainnya sudah ada di v0.7.0.
 
 Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proyek, rustdoc-nya di docs.rs, atau source-nya pada rilis itu (lihat [Sumber](#sources)). Apa pun yang tidak bisa dipastikan di sana dibuang, bukan ditebak. Versi terus bergerak, jadi cek dokumentasi proyeknya sendiri sebelum memutuskan.
 
 ## Menulis query
 
-| | Kiseri 0.6.0 | Diesel |
+| | Kiseri 0.7.0 | Diesel |
 | --- | --- | --- |
 | Pendekatan | Query builder yang membuat tree, dikompilasi per dialect dan dijalankan oleh driver. Terasa familiar kalau kamu mengenal Kysely | ORM dan query builder dengan DSL bertipe |
 | Cara query ditulis | Method chain dengan nama tabel dan kolom berupa string | `users::table.filter(...)` di atas modul schema yang dihasilkan |
@@ -24,7 +24,7 @@ Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proy
 
 ## Menjalankan query
 
-| | Kiseri 0.6.0 | Diesel |
+| | Kiseri 0.7.0 | Diesel |
 | --- | --- | --- |
 | Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
 | Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, MariaDB, dan SQL Server hanya berjalan di tokio | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
@@ -33,12 +33,12 @@ Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proy
 
 ## Migration dan tooling
 
-| | Kiseri 0.6.0 | Diesel |
+| | Kiseri 0.7.0 | Diesel |
 | --- | --- | --- |
 | Migration | File SQL dan kode Rust. Satu file memuat kedua arah. Setiap migration berjalan di transaksinya sendiri, dengan checksum | `diesel_migrations`: satu folder per migration dengan `up.sql` dan `down.sql`, atau kode Rust. Masing-masing berjalan di transaksinya sendiri secara default |
 | Rollback | Batch terakhir, N terakhir, atau sampai migration tertentu | `diesel migration revert` menjalankan `down.sql` terbaru. `redo` membalik lalu menerapkannya lagi |
 | CLI | `kiseri`: migration, seed, perintah database, dan query sekali jalan. Lihat [perintah `kiseri`](/guide/cli) | `diesel_cli`: `setup`, `migration`, `database`, dan `print-schema` |
-| Kematangan | v0.6.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB, schema builder, migrator, dan CLI ada di dalamnya | 2.4.1, terbit 2026-12-04 |
+| Kematangan | v0.7.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server, schema builder, migrator, dan CLI ada di dalamnya | 2.4.1, terbit 2026-12-04 |
 
 ## Kapan Diesel lebih baik
 

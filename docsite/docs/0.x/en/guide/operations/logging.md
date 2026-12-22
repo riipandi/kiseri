@@ -13,7 +13,7 @@ Enable the `tracing` feature on `kiseri` (see [Installation](/guide/installation
 
 ```toml
 [dependencies]
-kiseri = { version = "0.6", features = ["tracing"] }
+kiseri = { version = "0.7", features = ["tracing"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ```
 
