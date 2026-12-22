@@ -909,7 +909,17 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             return Ok(());
         }
         if node.order_by.is_none() {
-            self.append(" order by (select null)");
+            // `(select null)` is an error (104, 145) where the order must name a selected column.
+            let selected = !node.set_operations.is_empty()
+                || node
+                    .front_modifiers
+                    .iter()
+                    .any(|m| m.modifier == SelectModifier::Distinct);
+            self.append(if selected {
+                " order by 1"
+            } else {
+                " order by (select null)"
+            });
         }
         self.append(" offset ");
         match &node.offset {

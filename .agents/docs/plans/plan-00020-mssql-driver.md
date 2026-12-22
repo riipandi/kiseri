@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T19:00:00+07:00
+updated: 2026-12-22T20:00:00+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -98,7 +98,7 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
 | --- | --- | --- |
 | U1 | Engine and TLS | `tiberius` pinned at `=0.13.0`, `default-features = false`, features `rustls` and `tds80`. This approves the dependency and grants `kiseri-mssql` an exception to the `aws-lc-rs` rule, since tiberius's `rustls` always pulls `aws-lc-sys`. Rejected: tiberius with `native-tls` (OpenSSL on Linux), `mssql-tds` (tokio `full`, OpenSSL, no MSRV, fast churn), and `mssql-rs` (MSRV 1.95). |
 | U2 | Supported servers | SQL Server 2022 and 2025, both in CI. 2019 users get a documented gap: no `is distinct from`, `greatest`/`least` or `json_object`, and its mainstream support ended 2025-03-01. |
-| U3 | `limit` and `offset` | Always `offset .. rows fetch next .. rows only`. A limit with no offset gets `offset 0 rows`, and a query without `order by` gets `order by (select null)`. One rule, correct in subqueries and set operations; `limit 0` is a server error (10744). |
+| U3 | `limit` and `offset` | Always `offset .. rows fetch next .. rows only`. A limit with no offset gets `offset 0 rows`, and a query without `order by` gets `order by (select null)`, or `order by 1` when it is a set operation or a `select distinct` (amended 2026-12-22: the server rejects `(select null)` there, errors 104 and 145). Correct in subqueries too; `limit 0` is a server error (10744). |
 | U4 | `returning` | It compiles to `output inserted.x` (insert, update) or `output deleted.x` (delete) in T-SQL's position, and `returning *` becomes `inserted.*`/`deleted.*`. A table with an enabled trigger rejects it (error 334), and the docs say so. |
 
 ## Open picks (recommendations; the owner's approval of this plan accepts them unless changed)
@@ -276,7 +276,7 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
     - **The migrator's table guard** asks the introspector for its table (the lookup `status` already uses) and creates it without `if not exists`, behind `DialectAdapter::supports_create_if_not_exists`, as Kysely's migrator does. P8 named `if object_id(..) is null`; that needs a raw-text hook with its own literal escaping and adds nothing. K180 records it.
     - **The savepoint name length** (P5, 32 characters) has no client check. The server rejects a longer name with error 103 before it changes anything, and a check would need a new public error or a second adapter method. K179 records it.
     - **`set` and `drop` of `not null` and `default`, `rename column`, and `rename to`** are not refused: they have no `Clause`, and the plan names only the table clause as new. The server answers with a syntax error. K178 records it.
-  - **A probe found one claim false.** `order by (select null)` is not accepted in a set operation or after `select distinct`: SQL Server 2022 answers errors 104 and 145 when the query has a limit and no `order by` of its own. With an `order by` the same queries run. U3 stands as picked and K172 records the gap; the owner decides whether the printer writes `order by 1` there (open question in the Phase 2 report).
+  - **A probe found one claim false, and the owner settled it (2026-12-22).** `order by (select null)` is not accepted in a set operation or after `select distinct`: SQL Server 2022 answers errors 104 and 145 when the query has a limit and no `order by` of its own. With an `order by` the same queries run. The owner picked `order by 1` for a limited set operation or `select distinct` with no `order by` of its own, and `order by (select null)` everywhere else (`fix(mssql): order a limited set operation or distinct select by its first column`; checked live on 2022, both errors gone). The same pick: the forms without a `Clause` (K178, K183) wait for a real report, and a release savepoint stays a silent no-op (K179).
 
 - **Phase 3 (the crate and its dialect), K181 to K185.**
   - `MssqlDialect`, `MssqlQueryCompiler`, `MssqlAdapter`, and `MssqlIntrospector` landed with the refusals of K183. Differences from the text of the phase:

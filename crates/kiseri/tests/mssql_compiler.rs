@@ -95,7 +95,7 @@ fn a_limit_in_a_subquery_and_after_a_union_pages_the_right_query() {
                 .limit(5)
                 .compile()
         },
-        "select [first_name] from [wizard] union select [first_name] from [witch] order by (select null) offset 0 rows fetch next @P1 rows only",
+        "select [first_name] from [wizard] union select [first_name] from [witch] order by 1 offset 0 rows fetch next @P1 rows only",
         params![5],
     );
     check(
@@ -424,4 +424,65 @@ fn the_adapters_default_savepoint_statements_are_the_standard_ones() {
     assert_eq!(adapter.savepoint_statements(SavepointCommand::Create), ["savepoint "]);
     assert_eq!(adapter.savepoint_statements(SavepointCommand::RollbackTo), ["rollback to "]);
     assert_eq!(adapter.savepoint_statements(SavepointCommand::Release), ["release "]);
+}
+
+#[test]
+fn a_limited_set_operation_or_distinct_select_without_an_order_by_orders_by_its_first_column() {
+    check(
+        |db| {
+            db.select_from("wizard")
+                .select("first_name")
+                .intersect(db.select_from("witch").select("first_name"))
+                .limit(5)
+                .compile()
+        },
+        "select [first_name] from [wizard] intersect select [first_name] from [witch] order by 1 offset 0 rows fetch next @P1 rows only",
+        params![5],
+    );
+    check(
+        |db| {
+            db.select_from("wizard")
+                .select("first_name")
+                .except(db.select_from("witch").select("first_name"))
+                .offset(2)
+                .compile()
+        },
+        "select [first_name] from [wizard] except select [first_name] from [witch] order by 1 offset @P1 rows",
+        params![2],
+    );
+    check(
+        |db| {
+            db.select_from("wizard")
+                .select("house_id")
+                .distinct()
+                .limit(3)
+                .compile()
+        },
+        "select distinct [house_id] from [wizard] order by 1 offset 0 rows fetch next @P1 rows only",
+        params![3],
+    );
+    check(
+        |db| {
+            db.select_from("wizard")
+                .select("house_id")
+                .distinct()
+                .order_by("house_id")
+                .limit(3)
+                .compile()
+        },
+        "select distinct [house_id] from [wizard] order by [house_id] offset 0 rows fetch next @P1 rows only",
+        params![3],
+    );
+    check(
+        |db| {
+            db.select_from("wizard")
+                .select("first_name")
+                .union(db.select_from("witch").select("first_name"))
+                .order_by("first_name")
+                .limit(3)
+                .compile()
+        },
+        "select [first_name] from [wizard] union select [first_name] from [witch] order by [first_name] offset 0 rows fetch next @P1 rows only",
+        params![3],
+    );
 }

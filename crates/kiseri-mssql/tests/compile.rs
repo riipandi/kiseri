@@ -113,6 +113,36 @@ fn limit_and_offset_are_offset_and_fetch() {
 }
 
 #[test]
+fn a_limited_set_operation_or_distinct_select_orders_by_its_first_column() {
+    let db = db();
+    let (sql, _) = sql_of(
+        db.select_from("wizard")
+            .select("first_name")
+            .union(db.select_from("witch").select("first_name"))
+            .limit(3)
+            .compile(),
+    );
+    assert_eq!(
+        sql,
+        concat!(
+            "select [first_name] from [wizard] union select [first_name] from [witch] ",
+            "order by 1 offset 0 rows fetch next @P1 rows only"
+        )
+    );
+    let (sql, _) = sql_of(
+        db.select_from("wizard")
+            .select("house_id")
+            .distinct()
+            .limit(3)
+            .compile(),
+    );
+    assert_eq!(
+        sql,
+        "select distinct [house_id] from [wizard] order by 1 offset 0 rows fetch next @P1 rows only"
+    );
+}
+
+#[test]
 fn a_limit_pages_a_set_operation_and_a_subquery() {
     let db = db();
     let (sql, _) = sql_of(
