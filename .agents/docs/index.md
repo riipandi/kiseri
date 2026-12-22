@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-22T21:47:17+07:00
+updated: 2026-12-23T02:52:23+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -44,6 +44,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `research/duckdb-dialect.md` | DuckDB's SQL against Kiseri's compilers (2026-12-21, probed on 2.0.1 and 1.4.4): the Postgres base and its differences, `alter table`, transactions (transactional DDL, no savepoints, the abort), the migrator, the introspector query, the draft `Profile` and failing cases, Kysely community dialects and other builders. |
 | `research/turso.md` | The `turso` crate as a Kiseri driver (2026-12-18): 0.8.4 versus 0.9.0-pre.10, API mapping onto `Driver`, transactions, cancellation, errors, a 113-case conformance run, build and MSRV, features and their stated stability (MVCC, encryption, sync), and `COMPAT.md` on `main` walked against Kiseri's SQL. |
 | `research/libsql.md` | The `libsql` crate as a remote Kiseri driver (2026-12-18): 0.10.0 `remote`, the C-build clash with rusqlite, Hrana streams and their timeouts, error mapping without extended codes, a 113-case run against a local `sqld` (106 passed, causes of the rest), CI with namespaces, and `turso_serverless` as the alternative. |
+| `research/rust-build-tools.md` | kache, forge, and blaze measured on this workspace (2026-12-23), alone and combined: cold build, second checkout, edits, disk, memory; why kache's defaults are slow here; the shared cache key that empties CI's cache; options and a recommendation, decision open. |
 | `research/sqlx.md` | SQLx's abstractions, SQLite worker, migrations, and CLI, with a verdict per idea. |
 | `research/laravel-migrations.md` | Laravel (PHP) migrator: batches, rollback modes, transactions, locking, squash, seeds; compared with Kysely, SQLx, and Laravel for Rust. |
 | `research/laravel-rust-migrations.md` | Laravel for Rust's compile-time migration discovery, batches, and CLI, with a verdict per idea. |
