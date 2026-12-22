@@ -59,7 +59,7 @@ phases:
 - **Execution waits for the owner's go-ahead.** The closing ledger commit rides the last phase; merging the pull request waits for the owner's review.
 - <Project policies restated as the owner grants them — migration policy, reset consent, compatibility windows. Absent a grant: additive migrations, no destructive operation, compatibility kept.>
 - **The owner's parallel work is untouchable:** <the files and directories the owner named for this working session>.
-- **Per-phase validation runs before each phase's commit.**
+- **Per-phase validation runs before each phase's commit:** the tests of what the phase changed. The full gate runs once, in the final validation.
 - **E2E only when relevant** — recorded n/a otherwise, never skipped silently.
 
 ## Phases

@@ -40,7 +40,7 @@ Every ledger file is `<kind>-<nnnnn>-<topic>.md` (`plan-00001-workspace-cleanup.
 | Issue | `status` (rollup), `created`, `updated`, `summary`, `count` | rollup of its items | `open` · `considering` (named trigger) · `resolved` (evidence) · `wontfix` (owner declined; reopen trigger) |
 | Roadmap | `status`, `created`, `updated`, `references` | `living` | `parked (unlock: …)` · `taken (plan-<nnnnn>)` · `opened (issue-<nnnnn>)` · `landed (commit)` |
 | Handover | `status`, `created`, `plan`, `wave` (omit a key the body cannot name) | `done` · `partial` (open threads named) | — |
-| Audit | owned by `deep-audit` (`.agents/skills/deep-audit/references/report-template.md`); `ui-audit` writes the same shape | as defined there | as defined there |
+| Audit | owned by `deep-audit` (`.agents/skills/deep-audit/references/report-template.md`) | as defined there | as defined there |
 
 An archived file keeps its last status; its note says where live content went.
 
@@ -50,7 +50,8 @@ A contract, written only on request (`references/plan-example.md`): Objective, C
 
 - No placeholder or `TBD` in `awaiting-approval`: every decision is made and dated, or asked.
 - A decision that departs from Kysely says so; when its phase lands, the difference becomes a row of "Differences with Kysely" in `architecture.md`.
-- Validation is a command, probe, or count, never "works correctly".
+- Validation is a command, probe, or count, never "works correctly". A phase names the tests of what it changes; the full gate runs once, in the final validation phase (`AGENTS.md`, "Validation", with its exception for risky work).
+- A phase names its agent (`executor`, or `engineer` for the work `AGENTS.md` lists under it) and the `architecture.md` records it needs, by ID, so the agent does not read the whole file.
 - Code plans run in the safe order (`references/refactor-sequence-example.md`): contracts, implementations, callers, tests, cleanup; the riskiest phase names its undo.
 - Writing a plan includes shipping it for review, without asking: commit it on the work branch (`feat/…`), push, open a draft pull request, then ask only the open picks.
 - A phase runs only on the owner's go-ahead, which names the phases it covers and authorizes each one's commit with the plan's message and its push to the plan's pull request. The closing ledger commit rides the last phase. Merging waits for the owner.
