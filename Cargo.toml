@@ -85,6 +85,11 @@ zeroize = { version = "1.9.2", default-features = false, features = ["alloc"] }
 [profile.dev]
 debug = "line-tables-only"
 
+# Any debug level here makes the build script compile DuckDB's C++ with `-g`: gigabytes of build output
+# that no debugging session of this workspace reads, and that fill the compiler cache.
+[profile.dev.package.libduckdb-sys]
+debug = false
+
 # Release archives for the CLI (Homebrew, cargo-binstall).
 [profile.dist]
 inherits = "release"

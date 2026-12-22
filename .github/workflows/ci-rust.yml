@@ -112,7 +112,7 @@ jobs:
       - name: Check every feature on its own
         run: cargo hack check --workspace --each-feature --locked
 
-  # The oldest Rust that compiles every crate (`rust-version`). It installs that toolchain itself, because
+  # The oldest Rust that compiles every crate (`rust-version`). It installs that toolchain on top, because
   # the setup action installs the newer one pinned in `rust-toolchain.toml`. Check only: the tests assert
   # the wording of std's errors, which differs between releases (`crates/kiseri/tests/from_row.rs`).
   msrv:
@@ -124,6 +124,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
 
       - name: Install Rust 1.90.0
         run: rustup toolchain install 1.90.0 --profile minimal
