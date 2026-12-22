@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T15:00:00+07:00
+updated: 2026-12-22T16:00:00+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -9,7 +9,7 @@ releases:
 phases:
     - id: 1
       title: Research, decision records, and the compose service
-      status: pending
+      status: done
     - id: 2
       title: Core hooks and refusals for T-SQL
       status: pending
@@ -87,6 +87,10 @@ Research:
 
 - `research/mssql.md` covers the crate: tiberius against `mssql-tds`, `mssql-rs`, `sqlx-oldapi` and `odbc-api`. It includes probes on SQL Server 2022 for placeholders, `OUTPUT`, transactions, cancellation, TLS, `sp_getapplock`, error numbers and types, plus how Kysely, SQLx, sqlx-oldapi, Quaint, SeaORM X and Diesel handle MSSQL, the compose service, and the CI window.
 - `research/mssql-dialect.md` covers the dialect: Kysely's MSSQL dialect at `5c32a230` file by file, every form the default compiler writes against T-SQL (probed on 2022, with the version-sensitive forms on 2019 and 2025), transactions and errors, the migrator, the introspector, a draft `Profile`, the failing cases, and prior art.
+
+## Approval
+
+The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accepts the open picks P1 to P15 as recommended and records U1 to U4. Phases 4 to 10 wait for their own go-ahead. D78 holds the picks (`architecture.md`).
 
 ## Owner picks (2026-12-22)
 
