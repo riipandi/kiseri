@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use kiseri::dialect::{Dialect, DialectAdapter};
+use kiseri::dialect::{Dialect, DialectAdapter, SavepointCommand};
 use kiseri::driver::{Driver, NoDriver};
 use kiseri::introspection::DatabaseIntrospector;
 use kiseri::query_compiler::{Clause, DefaultQueryCompiler, QueryCompiler};
@@ -131,6 +131,145 @@ impl Dialect for MysqlTestDialect {
 
 pub(crate) fn mysql_db() -> Kiseri {
     Kiseri::new(MysqlTestDialect)
+}
+
+/// The T-SQL rules the core hooks admit, for tests that compile without a database: `[ ]`
+/// quoting, `@P` placeholders, offset and fetch, `output`, no `recursive`, `delete .. from`, the
+/// `;` after a merge, the portable type names, and the clauses T-SQL cannot run.
+pub(crate) struct MssqlTestCompiler;
+
+impl DefaultQueryCompiler for MssqlTestCompiler {
+    fn get_left_identifier_wrapper(&self) -> &'static str {
+        "["
+    }
+
+    fn get_right_identifier_wrapper(&self) -> &'static str {
+        "]"
+    }
+
+    fn get_current_parameter_placeholder(&self, parameter_number: usize) -> String {
+        format!("@P{parameter_number}")
+    }
+
+    fn sanitize_identifier(&self, identifier: &str) -> String {
+        identifier.replace(']', "]]")
+    }
+
+    fn get_cast_data_type(&self, data_type: &str) -> String {
+        if data_type == "text" {
+            "nvarchar(max)".to_owned()
+        } else {
+            data_type.to_owned()
+        }
+    }
+
+    fn get_column_data_type(&self, data_type: &str) -> String {
+        match data_type {
+            "boolean" => "bit".to_owned(),
+            "uuid" => "uniqueidentifier".to_owned(),
+            "text" | "json" => "nvarchar(max)".to_owned(),
+            "timestamp" => "datetime2".to_owned(),
+            "timestamptz" => "datetimeoffset".to_owned(),
+            other => other.to_owned(),
+        }
+    }
+
+    fn get_auto_increment(&self) -> &'static str {
+        "identity"
+    }
+
+    fn paginate_with_offset_fetch(&self) -> bool {
+        true
+    }
+
+    fn returning_as_output(&self) -> bool {
+        true
+    }
+
+    fn recursive_keyword(&self) -> bool {
+        false
+    }
+
+    fn get_delete_using_keyword(&self) -> &'static str {
+        "from"
+    }
+
+    fn get_merge_terminator(&self) -> &'static str {
+        ";"
+    }
+
+    fn get_add_column_keyword(&self) -> &'static str {
+        "add "
+    }
+
+    fn add_columns_share_keyword(&self) -> bool {
+        true
+    }
+
+    fn get_alter_column_type_keyword(&self) -> &'static str {
+        ""
+    }
+
+    fn check_clause(&self, clause: Clause) -> Result<()> {
+        match clause {
+            Clause::OnConflict
+            | Clause::InsertIgnore
+            | Clause::OnDuplicateKeyUpdate
+            | Clause::ReplaceInto
+            | Clause::CreateTableIfNotExists
+            | Clause::CreateIndexIfNotExists
+            | Clause::UpdateOrderByLimit
+            | Clause::DeleteOrderByLimit
+            | Clause::RowLock
+            | Clause::MaterializedCte
+            | Clause::LateralJoin
+            | Clause::DistinctOn => Err(clause.unsupported_by("SQL Server")),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// An adapter that runs no `create table if not exists` and has T-SQL's savepoint statements.
+pub(crate) struct MssqlTestAdapter;
+
+impl DialectAdapter for MssqlTestAdapter {
+    fn supports_create_if_not_exists(&self) -> bool {
+        false
+    }
+
+    fn savepoint_statements(&self, command: SavepointCommand) -> &'static [&'static str] {
+        match command {
+            SavepointCommand::Create => &["save transaction "],
+            SavepointCommand::RollbackTo => &["rollback transaction ", "save transaction "],
+            SavepointCommand::Release => &[],
+            _ => &[],
+        }
+    }
+}
+
+/// A dialect that compiles for T-SQL and runs nothing.
+pub(crate) struct MssqlTestDialect;
+
+impl Dialect for MssqlTestDialect {
+    fn create_query_compiler(&self) -> Arc<dyn QueryCompiler> {
+        Arc::new(MssqlTestCompiler)
+    }
+
+    fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
+        Arc::new(MssqlTestAdapter)
+    }
+
+    fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
+        SqliteDialect::compile_only().create_introspector()
+    }
+
+    fn create_driver(&self) -> Arc<dyn Driver> {
+        Arc::new(NoDriver)
+    }
+}
+
+pub(crate) fn mssql_db() -> Kiseri {
+    Kiseri::new(MssqlTestDialect)
 }
 
 /// The SQL and parameters one dialect must produce.

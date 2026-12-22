@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T16:00:00+07:00
+updated: 2026-12-22T17:00:00+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -12,7 +12,7 @@ phases:
       status: done
     - id: 2
       title: Core hooks and refusals for T-SQL
-      status: pending
+      status: done
     - id: 3
       title: The kiseri-mssql crate and MssqlDialect
       status: pending
@@ -267,6 +267,16 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
      - This plan's phases marked done.
    - _Commit: `docs: record the SQL Server release in the ledger`._
 10. **Final validation and release of v0.7.0.** The test matrix over the tree, then `ship` on the owner's word. Then the plan moves to `archive/` in a docs PR. _Commit: the release commit._
+
+## Phase notes
+
+- **Phase 2 (core hooks), K172 to K180.**
+  - The hooks landed as the plan lists them, each default-keeping. Every existing snapshot of the other dialects is unchanged, and the seven database suites pass.
+  - Three points differ from the text above:
+    - **The migrator's table guard** asks the introspector for its table (the lookup `status` already uses) and creates it without `if not exists`, behind `DialectAdapter::supports_create_if_not_exists`, as Kysely's migrator does. P8 named `if object_id(..) is null`; that needs a raw-text hook with its own literal escaping and adds nothing. K180 records it.
+    - **The savepoint name length** (P5, 32 characters) has no client check. The server rejects a longer name with error 103 before it changes anything, and a check would need a new public error or a second adapter method. K179 records it.
+    - **`set` and `drop` of `not null` and `default`, `rename column`, and `rename to`** are not refused: they have no `Clause`, and the plan names only the table clause as new. The server answers with a syntax error. K178 records it.
+  - **A probe found one claim false.** `order by (select null)` is not accepted in a set operation or after `select distinct`: SQL Server 2022 answers errors 104 and 145 when the query has a limit and no `order by` of its own. With an `order by` the same queries run. U3 stands as picked and K172 records the gap; the owner decides whether the printer writes `order by 1` there (open question in the Phase 2 report).
 
 ## Test matrix
 

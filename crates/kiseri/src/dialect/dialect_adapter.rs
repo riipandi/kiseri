@@ -42,6 +42,31 @@ pub trait DialectAdapter: Send + Sync {
         true
     }
 
+    /// Whether `create table if not exists` runs. When it does not (T-SQL), the migrator looks for
+    /// its table first and creates it without the clause; a builder that writes
+    /// `if not exists` is refused by the compiler, through [`Clause::CreateTableIfNotExists`](crate::query_compiler::Clause::CreateTableIfNotExists). The
+    /// default is `true`.
+    ///
+    /// Since v0.7.0.
+    fn supports_create_if_not_exists(&self) -> bool {
+        true
+    }
+
+    /// The statements a savepoint command sends, each the text before the quoted savepoint name.
+    /// The default is `savepoint `, `rollback to `, and `release `. A database whose syntax
+    /// differs says so here: T-SQL creates with `save transaction `, rolls back with `rollback
+    /// transaction ` and then creates the savepoint again, because the rollback consumes it, and
+    /// has no release, which is the empty list. Each statement is sent on its own, in order.
+    ///
+    /// Since v0.7.0.
+    fn savepoint_statements(&self, command: SavepointCommand) -> &'static [&'static str] {
+        match command {
+            SavepointCommand::Create => &["savepoint "],
+            SavepointCommand::RollbackTo => &["rollback to "],
+            SavepointCommand::Release => &["release "],
+        }
+    }
+
     /// The statement that returns the schema an unqualified table is created in, as one row with
     /// one column named `schema`. The migrator runs it to find its own table. The default is
     /// Postgres's `select current_schema() as schema`; MySQL says `database()` instead.
@@ -83,6 +108,21 @@ pub trait DialectAdapter: Send + Sync {
         let _ = (db, lock);
         Box::pin(ready(Ok(())))
     }
+}
+
+/// What a transaction asks of its database for a savepoint, as
+/// [`DialectAdapter::savepoint_statements`] takes it.
+///
+/// Since v0.7.0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum SavepointCommand {
+    /// `Transaction::savepoint`.
+    Create,
+    /// `Transaction::rollback_to_savepoint`.
+    RollbackTo,
+    /// `Transaction::release_savepoint`.
+    Release,
 }
 
 /// What an adapter keeps of the migration lock it took, between

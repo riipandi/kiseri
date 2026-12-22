@@ -310,10 +310,19 @@ impl Migrator {
     async fn ensure_table(&self, creator: &QueryCreator) -> Result<()> {
         // The other statements on the table are written whole, so a plugin must not rewrite this
         // one either.
-        QueryCreator::new(creator.context().without_plugins())
+        let table = QueryCreator::new(creator.context().without_plugins())
             .schema()
-            .create_table(&self.table)
-            .if_not_exists()
+            .create_table(&self.table);
+        // A database with no `create table if not exists` is asked first; the migration lock
+        // is held, so no other run can create the table between the question and the statement.
+        let table = if creator.context().adapter.supports_create_if_not_exists() {
+            table.if_not_exists()
+        } else if self.table_exists(creator).await? {
+            return Ok(());
+        } else {
+            table
+        };
+        table
             .add_column_with("name", "varchar(255)", |col| col.primary_key())
             .add_column_with("version", "bigint", |col| col.not_null())
             .add_column_with("batch", "integer", |col| col.not_null())
@@ -393,11 +402,20 @@ impl Migrator {
     }
 
     /// Like `read_applied`, but a database without the table has nothing applied.
+    async fn read_status_rows(&self, creator: &QueryCreator) -> Result<Vec<Applied>> {
+        if self.table_exists(creator).await? {
+            self.read_applied(creator).await
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
+    /// Whether the migration table exists, looked up by name and schema through the introspector.
     ///
     /// A name with no schema is looked up where `ensure_table` would create it: the connection's
     /// current schema. Matching any schema would find another schema's table, which the unqualified
     /// read does not resolve to.
-    async fn read_status_rows(&self, creator: &QueryCreator) -> Result<Vec<Applied>> {
+    async fn table_exists(&self, creator: &QueryCreator) -> Result<bool> {
         let wanted = parse_table(&self.table)?.table;
         let schema = match &wanted.schema {
             Some(schema) => Some(schema.name.clone()),
@@ -410,17 +428,12 @@ impl Migrator {
                 ..Default::default()
             })
             .await?;
-        let exists = tables.iter().any(|table| {
+        Ok(tables.iter().any(|table| {
             table.name == wanted.identifier.name
                 && schema
                     .as_ref()
                     .is_none_or(|schema| table.schema.as_ref() == Some(schema))
-        });
-        if exists {
-            self.read_applied(creator).await
-        } else {
-            Ok(Vec::new())
-        }
+        }))
     }
 
     /// Checks the applied migrations against the list, then picks the steps `operation` asks for.

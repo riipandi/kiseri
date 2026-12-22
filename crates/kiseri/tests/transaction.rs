@@ -403,6 +403,63 @@ fn savepoint_names_are_quoted_as_identifiers() {
     );
 }
 
+/// Postgres's compiler and introspector with T-SQL's savepoint statements, over the fake driver.
+struct TsqlSavepointDialect {
+    events: Arc<Events>,
+}
+
+impl kiseri::dialect::Dialect for TsqlSavepointDialect {
+    fn create_query_compiler(&self) -> Arc<dyn kiseri::query_compiler::QueryCompiler> {
+        PostgresDialect::compile_only().create_query_compiler()
+    }
+
+    fn create_adapter(&self) -> Arc<dyn kiseri::dialect::DialectAdapter> {
+        Arc::new(common::MssqlTestAdapter)
+    }
+
+    fn create_introspector(&self) -> Arc<dyn kiseri::introspection::DatabaseIntrospector> {
+        PostgresDialect::compile_only().create_introspector()
+    }
+
+    fn create_driver(&self) -> Arc<dyn Driver> {
+        Arc::new(FakeDriver {
+            events: Arc::clone(&self.events),
+        })
+    }
+}
+
+#[test]
+fn a_dialect_with_its_own_savepoint_statements_sends_them_in_order() {
+    use kiseri::dialect::Dialect as _;
+    let events = Arc::new(Events::default());
+    let db = Kiseri::new(TsqlSavepointDialect {
+        events: Arc::clone(&events),
+    });
+    let trx = block_on(db.start_transaction().execute()).unwrap();
+    block_on(trx.savepoint("after_lumos")).unwrap();
+    block_on(trx.rollback_to_savepoint("after_lumos")).unwrap();
+    block_on(trx.rollback_to_savepoint("after_lumos")).unwrap();
+    // T-SQL has no release: nothing is sent.
+    block_on(trx.release_savepoint("after_lumos")).unwrap();
+    block_on(trx.commit()).unwrap();
+    let starts: Vec<String> = events
+        .take()
+        .into_iter()
+        .filter_map(|event| event.strip_prefix("start ").map(str::to_owned))
+        .collect();
+    assert_eq!(
+        starts,
+        [
+            r#"save transaction "after_lumos""#,
+            r#"rollback transaction "after_lumos""#,
+            r#"save transaction "after_lumos""#,
+            r#"rollback transaction "after_lumos""#,
+            r#"save transaction "after_lumos""#,
+        ]
+    );
+    let _ = PostgresDialect::compile_only().create_adapter();
+}
+
 #[test]
 fn a_committed_transaction_refuses_more_use() {
     let (db, _events) = fixture();
