@@ -3,7 +3,7 @@
 //!
 //! Configuration comes from the nearest `kiseri.toml` and a `.env` beside it; the database URL from
 //! `--database-url`, the config, or `DATABASE_URL`. The `mssql`, `mysql`, `postgres`, and `sqlite` Cargo
-//! features choose which drivers the build contains; all are on by default except `mssql`.
+//! features choose which drivers the build contains, and are on by default.
 //!
 //! Since v0.1.0.
 

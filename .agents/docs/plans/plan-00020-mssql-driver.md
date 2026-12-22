@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T23:30:00+07:00
+updated: 2026-12-22T23:59:00+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -27,7 +27,7 @@ phases:
       status: done
     - id: 7
       title: Packaging and the release builds
-      status: pending
+      status: done
     - id: 8
       title: Docsite and READMEs for SQL Server
       status: pending
@@ -90,7 +90,7 @@ Research:
 
 ## Approval
 
-The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accepts the open picks P1 to P15 as recommended and records U1 to U4. The owner approved phases 4 to 6 on 2026-12-22. Phases 7 to 10 wait for their own go-ahead. D78 holds the picks (`architecture.md`).
+The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accepts the open picks P1 to P15 as recommended and records U1 to U4. The owner approved phases 4 to 6 on 2026-12-22. The owner approved phases 7 and 8 on 2026-12-22, on condition that CI is green on the branch (it was, on `f18c007`, after the rustls fix below). Phases 9 and 10 wait for their own go-ahead. D78 holds the picks (`architecture.md`).
 
 ## Owner picks (2026-12-22)
 
@@ -312,11 +312,21 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
 
 - **Phase 6 (the CLI), K194.**
   - **Result.** `kiseri --database-url mssql://..` runs `migration:run`, `status`, `rollback`, `reset`, `fresh`, `seed:run`, `sql`, and `database:create`, `drop`, and `reset` against a scratch database on the compose service (2022); `tests/mssql.rs` (module `against_mssql`, `just test-mssql`) covers them, and the CI job runs it.
-  - **P13: the feature is opt-in.** `mssql` is off by default in `kiseri-cli`, as `duckdb`, `turso`, and `libsql` are. Phase 7's `cargo zigbuild` check decides whether it joins `default`; until then the release archives do not carry it.
+  - **P13: the feature is opt-in until Phase 7.** `mssql` was off by default in `kiseri-cli`, as `duckdb`, `turso`, and `libsql` are; Phase 7's build of the four release targets decided it (see Phase 7).
   - **Maintenance database.** `database:create` and `drop` connect to `master` (`mssql_maintenance_url`), not to the login's default database, which could be the one being dropped.
   - **`migration:fresh`.** SQL Server has no `cascade`, so the foreign keys of the current schema's tables go first (`drop_mssql_objects`), then the views and tables one at a time; a case in `tests/mssql.rs` has one table that references another.
   - **ADO strings are not a CLI form.** The driver takes one (P12), but `Target::parse` needs `://`, and a string without it prints as `<hidden>`.
   - **Not checked.** A drop that fails after `set single_user` leaves the database single-user (the next `database:drop` clears it; no cleanup is attempted); the build for the four release targets (Phase 7).
+
+- **A fix between Phases 6 and 7: the process-wide `rustls` provider.**
+  - **Cause.** `mysql_async` 0.37.1 builds its TLS settings with `ClientConfig::builder()` (`io/tls/rustls_io.rs:46`), which reads the process-wide provider and, when none is installed, picks one from rustls's crate features. A build with `kiseri-mysql`'s `tls` (`ring`) and `kiseri-mssql` (`tiberius` brings `aws-lc-rs`) has both features on, so rustls 0.23.49 panics (`crypto/mod.rs:251`). CI hit it in `kiseri-cli --test mysql` once `mssql` was in the same build. `tiberius` 0.13.0 does not break: `resolve_crypto_provider` uses the installed default and falls back to `aws-lc-rs`.
+  - **Fix.** `mysql_async` has no option for a provider, so `options()` in `kiseri-mysql/src/pool.rs` installs `ring` as the default when a URL asks for TLS and none is installed; an application's own `install_default` wins, and `tiberius` then uses whichever is installed. `kiseri-mysql` takes `rustls` directly for it (already in the lock). `crates/kiseri-cli/tests/crypto_provider.rs` fails without the fix and passes with it. `rules.md`, `crates/AGENTS.md`, rustdoc, and both MySQL docsite pages say so.
+
+- **Phase 7 (packaging and the release builds).**
+  - **Already in place from earlier phases:** the crate metadata (description, readme, keywords, docs.rs block, no `publish = false`), the licenses, and the root `Cargo.toml` entry.
+  - **Landed:** the README (install, quick usage, the C compiler `aws-lc-sys` needs, the license note), the MSRV job's checks of `kiseri-mssql` with and without its driver, and `mssql` in `kiseri-cli`'s default features.
+  - **No `THIRD-PARTY-NOTICES`.** The C code `kiseri-mssql` brings (`aws-lc-sys`) is a registry crate that carries its own `LICENSE` and a full SPDX expression (`ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND ..`), which `cargo deny` reads, so nothing hides as DuckDB's vendored code did. `deny.toml` needed no change (`cargo deny check` passed).
+  - **Release builds (P13).** zig 0.17.1, the version `release.yml` uses, and the workflow's toolchain, with the features `turso,libsql,mssql` (the release set plus SQL Server), `--locked`, the `dev` profile (the link, the C build, and the glibc check do not depend on the profile): `x86_64-unknown-linux-gnu.2.17` and `aarch64-unknown-linux-gnu.2.17` under `cargo zigbuild`; `x86_64-apple-darwin` and the host `aarch64-apple-darwin` under `cargo build`, as the workflow builds macOS. All four built. The aarch64 Linux binary ran in a container and read `select @@version` from SQL Server 2022 over TLS, so `aws-lc-rs` works under zig's glibc 2.17 link. Decision: `mssql` is a default feature, and the release workflow and the Dockerfile, which build the default features, carry it with no other change. `cargo publish --workspace --dry-run --locked` packages ten crates with `--no-verify`; with verification it fails at `kiseri-mssql`, because the verify build takes `kiseri` 0.6.0 from crates.io, which has none of the new hooks. The verify passes once the workspace is at 0.7.0 (checked in a scratch worktree for `kiseri-macros`, `kiseri`, and `kiseri-mssql`), so Phase 10's version bump decides it. Not run: the `dist` profile build (thin LTO), the `release.yml` branch run, and a Docker build (disk).
 
 ## Test matrix
 
