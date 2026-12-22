@@ -2262,6 +2262,7 @@ dependencies = [
  "kiseri",
  "kiseri-duckdb",
  "kiseri-libsql",
+ "kiseri-mssql",
  "kiseri-mysql",
  "kiseri-postgres",
  "kiseri-sqlite",

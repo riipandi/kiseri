@@ -30,6 +30,8 @@ default = ["mysql", "postgres", "sqlite"]
 # megabytes to the binary, so the release archives and the container image leave it out.
 duckdb = ["dep:kiseri-duckdb", "kiseri-duckdb/driver"]
 libsql = ["dep:kiseri-libsql"]
+# Off by default until the release builds settle which targets carry it: tiberius's `rustls` pulls `aws-lc-rs`, C code the other drivers avoid.
+mssql = ["dep:kiseri-mssql", "kiseri-mssql/driver"]
 mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver", "kiseri-mysql/tls", "dep:rustls-pki-types"]
 # `sslmode` in a Postgres URL picks the connector (`tls.rs`), on the `rustls` stack the `mysql` feature also brings.
 postgres = [
@@ -52,6 +54,7 @@ clap_complete.workspace = true
 kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
 kiseri-duckdb = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-libsql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
+kiseri-mssql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-mysql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-postgres = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-sqlite = { workspace = true, optional = true }

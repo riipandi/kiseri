@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::CliError;
 
-const SCHEMES: &str = "mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
+const SCHEMES: &str = "mssql://, mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
 turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://";
 
 /// The query parameter that carries a libSQL auth token, as libSQL clients write it.
@@ -50,6 +50,7 @@ impl fmt::Debug for Token {
 pub(crate) enum Target {
     Postgres(String),
     Mysql(String),
+    Mssql(String),
     SqliteMemory,
     SqliteFile(PathBuf),
     TursoMemory,
@@ -108,6 +109,9 @@ impl Target {
                     && url.contains("://") =>
             {
                 Ok(Self::Mysql(url.to_owned()))
+            }
+            Some(scheme) if scheme.eq_ignore_ascii_case("mssql") && url.contains("://") => {
+                Ok(Self::Mssql(url.to_owned()))
             }
             Some("http" | "https" | "libsql") if url.contains("://") => libsql_target(url),
             Some("postgres" | "postgresql") if url.contains("://") => Ok(Self::Postgres(url.to_owned())),
@@ -322,14 +326,14 @@ impl PostgresAddress {
     }
 }
 
-/// The parts of a MySQL URL the guard and the `database:` commands read: where it connects and
-/// which database it names. It never keeps the password.
+/// The parts of a MySQL or SQL Server URL the guard and the `database:` commands read: where it
+/// connects and which database it names. It never keeps the password.
 ///
 /// It reads the URL the way the `url` crate does, because that is the parser `mysql_async` connects
 /// with: the credentials end at the last `@` of the authority (a password may hold an `@`), the
 /// database is the first path segment, and the host is kept as written, so a percent-encoded or
 /// shortened spelling of `localhost` counts as remote. MySQL has no `host` or `hostaddr` parameter
-/// to read, and a URL with no host is no URL for the driver.
+/// to read, and a URL with no host is no URL for the driver. A SQL Server URL has the same shape.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct MysqlAddress {
     host: Option<String>,
@@ -378,6 +382,18 @@ pub(crate) fn mysql_maintenance_url(url: &str) -> String {
     let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
     let after_path = tail.find(['?', '#']).map_or("", |at| &tail[at..]);
     format!("{scheme}://{authority}{after_path}")
+}
+
+/// The URL of the `master` database on the same server, where `create database` and `drop database`
+/// run: the path becomes `/master`, and the credentials, host, port, and query stay as written.
+pub(crate) fn mssql_maintenance_url(url: &str) -> String {
+    let url = url.trim();
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let after_path = tail.find(['?', '#']).map_or("", |at| &tail[at..]);
+    format!("{scheme}://{authority}/master{after_path}")
 }
 
 fn is_loopback(address: &str) -> bool {
@@ -647,6 +663,60 @@ mod tests {
             "mysql://harry@localhost"
         );
         assert_eq!(mysql_maintenance_url("mysql://harry@localhost"), "mysql://harry@localhost");
+    }
+
+    #[test]
+    fn the_mssql_scheme_opens_sql_server() {
+        for url in [
+            "mssql://harry:wand@localhost/hogwarts",
+            "MSSQL://harry:wand@db.example.com:1444/hogwarts?trust_server_certificate=true",
+        ] {
+            assert_eq!(Target::parse(url, &base()).unwrap(), Target::Mssql(url.to_owned()));
+        }
+        assert!(message("sqlserver://harry:SECRETPW@localhost/hogwarts").contains("mssql://"));
+        assert!(!message("sqlserver://harry:SECRETPW@localhost/hogwarts").contains("SECRETPW"));
+    }
+
+    #[test]
+    fn the_mssql_maintenance_url_points_at_master() {
+        assert_eq!(
+            mssql_maintenance_url("mssql://harry:pa%2Fss@db.example.com:1444/hogwarts?encrypt=true"),
+            "mssql://harry:pa%2Fss@db.example.com:1444/master?encrypt=true"
+        );
+        assert_eq!(
+            mssql_maintenance_url("mssql://harry@localhost/hogwarts"),
+            "mssql://harry@localhost/master"
+        );
+        assert_eq!(
+            mssql_maintenance_url("mssql://harry@localhost"),
+            "mssql://harry@localhost/master"
+        );
+    }
+
+    #[test]
+    fn masking_hides_the_sql_server_password_in_a_url_and_an_ado_string() {
+        assert_eq!(
+            mask_url("mssql://harry:wand@localhost:1433/hogwarts?encrypt=true"),
+            "mssql://harry:***@localhost:1433/hogwarts?encrypt=true"
+        );
+        assert_eq!(
+            mask_url("mssql://harry:p@ss:word@localhost/hogwarts"),
+            "mssql://harry:***@localhost/hogwarts"
+        );
+        assert_eq!(
+            mask_url("mssql://localhost/hogwarts?Password=SECRETPW&encrypt=true"),
+            "mssql://localhost/hogwarts?Password=***&encrypt=true"
+        );
+        // An ADO string has no `://`, so nothing of it prints.
+        assert_eq!(
+            mask_url("Server=tcp:localhost,1433;User Id=harry;Password=SECRETPW;Database=hogwarts"),
+            "<hidden>"
+        );
+        assert!(
+            message("Server=tcp:localhost,1433;Password=SECRETPW")
+                .find("SECRETPW")
+                .is_none()
+        );
     }
 
     #[test]

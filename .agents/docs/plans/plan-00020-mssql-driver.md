@@ -24,7 +24,7 @@ phases:
       status: done
     - id: 6
       title: The CLI on SQL Server
-      status: pending
+      status: done
     - id: 7
       title: Packaging and the release builds
       status: pending
@@ -309,6 +309,14 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
   - **Bug found by the suite.** A connection whose transaction the server ended (a batch-aborting error such as 4188) went back to the pool while its session still held the migrator's `sp_getapplock`, so the second migrator waited for ever. The driver now closes such a connection (`tests/driver.rs` has the case); K189 records it. The same hole exists in the core for a driver that reports `transaction_ended` while a pinned session holds a lock (the executor releases the connection to the driver and the migrator cannot release the lock); only `kiseri-mssql` reports it for a pinned connection, so the driver closes the connection, and the core is unchanged.
   - **CI.** The job runs the `mssql_setup` script of `compose.yaml` (extracted with `awk`, so the SQL has one copy) inside the service container, then the suite. The images are amd64 and take about 2 GB; the CI result is recorded in the PR.
   - **Timing.** About 40 s on 2022 and 70 s on 2025 under Rosetta.
+
+- **Phase 6 (the CLI), K194.**
+  - **Result.** `kiseri --database-url mssql://..` runs `migration:run`, `status`, `rollback`, `reset`, `fresh`, `seed:run`, `sql`, and `database:create`, `drop`, and `reset` against a scratch database on the compose service (2022); `tests/mssql.rs` (module `against_mssql`, `just test-mssql`) covers them, and the CI job runs it.
+  - **P13: the feature is opt-in.** `mssql` is off by default in `kiseri-cli`, as `duckdb`, `turso`, and `libsql` are. Phase 7's `cargo zigbuild` check decides whether it joins `default`; until then the release archives do not carry it.
+  - **Maintenance database.** `database:create` and `drop` connect to `master` (`mssql_maintenance_url`), not to the login's default database, which could be the one being dropped.
+  - **`migration:fresh`.** SQL Server has no `cascade`, so the foreign keys of the current schema's tables go first (`drop_mssql_objects`), then the views and tables one at a time; a case in `tests/mssql.rs` has one table that references another.
+  - **ADO strings are not a CLI form.** The driver takes one (P12), but `Target::parse` needs `://`, and a string without it prints as `<hidden>`.
+  - **Not checked.** A drop that fails after `set single_user` leaves the database single-user (the next `database:drop` clears it; no cleanup is attempted); the build for the four release targets (Phase 7).
 
 ## Test matrix
 

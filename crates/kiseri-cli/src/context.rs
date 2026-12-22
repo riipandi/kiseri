@@ -293,7 +293,7 @@ impl Context {
     /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
     /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
     /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
-    /// the environment. The scheme picks the driver (`mysql://`, `mariadb://`, `postgres://`, `postgresql://`,
+    /// the environment. The scheme picks the driver (`mssql://`, `mysql://`, `mariadb://`, `postgres://`, `postgresql://`,
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
     /// `turso::memory:`, `duckdb:<path>`, `duckdb://<path>`, `duckdb::memory:`, `http://`, `https://`,
     /// `libsql://`); a relative SQLite, Turso, or DuckDB path resolves against the config directory. A Postgres URL's `sslmode` picks the TLS: `disable`
@@ -302,7 +302,8 @@ impl Context {
     /// Mozilla roots and the certificates of the PEM file `sslrootcert` names (a relative path resolves
     /// against the config directory; `verify-ca` leaves the host name unchecked); `allow` and any other
     /// value are refused. A `mysql://` or `mariadb://` URL takes `sslrootcert` too, with `require_ssl=true`.
-    /// A libSQL URL takes its auth token from the
+    /// A `mssql://` URL takes `encrypt` (`true`, `false`, or `strict`), `trust_server_certificate`, and
+    /// `application_name`. A libSQL URL takes its auth token from the
     /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`, which
     /// goes only to a local host (any other `http://` host is refused). A
     /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
@@ -322,6 +323,7 @@ impl Context {
         match self.target()? {
             Target::Postgres(url) => open_postgres(&url, &self.config_dir),
             Target::Mysql(url) => open_mysql_detected(&url, &self.config_dir).await,
+            Target::Mssql(url) => open_mssql(&url),
             Target::SqliteMemory => open_sqlite(None),
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
             Target::TursoMemory => open_turso(None),
@@ -481,6 +483,21 @@ async fn open_mysql_detected(_: &str, _: &Path) -> Result<Session, CliError> {
     Err(missing_driver("MySQL", "mysql"))
 }
 
+/// Opens SQL Server. The pool connects on first use, so a wrong host or password fails the first
+/// statement. TLS and its certificate trust come from the URL's parameters (`encrypt`,
+/// `trust_server_certificate`); the driver builds inside the runtime that runs the command.
+#[cfg(feature = "mssql")]
+pub(crate) fn open_mssql(url: &str) -> Result<Session, CliError> {
+    use kiseri_mssql::{MssqlDialect, MssqlDriver};
+    let driver = MssqlDriver::connect(url)?;
+    Ok(Session::new(MssqlDialect::new(driver), crate::session::Engine::Mssql))
+}
+
+#[cfg(not(feature = "mssql"))]
+pub(crate) fn open_mssql(_: &str) -> Result<Session, CliError> {
+    Err(missing_driver("SQL Server", "mssql"))
+}
+
 #[cfg(feature = "sqlite")]
 fn open_sqlite(path: Option<&Path>) -> Result<Session, CliError> {
     use kiseri_sqlite::{SqliteDialect, SqliteDriver};
@@ -605,6 +622,7 @@ fn open_libsql(_: &str, _: Option<&str>) -> Result<Session, CliError> {
 }
 
 #[cfg(any(
+    not(feature = "mssql"),
     not(feature = "mysql"),
     not(feature = "postgres"),
     not(feature = "sqlite"),
