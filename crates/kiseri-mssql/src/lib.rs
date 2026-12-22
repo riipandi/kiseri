@@ -27,7 +27,7 @@
 //!
 //! The compiler keeps one API across databases where T-SQL spells a form differently: `limit` and
 //! `offset` become `offset .. rows fetch next .. rows only` (with `order by (select null)` when the
-//! query has no `order by`), and `returning` becomes `output inserted.<column>` (`deleted.` in a
+//! query has no `order by`, or `order by 1` in a set operation or a `select distinct`), and `returning` becomes `output inserted.<column>` (`deleted.` in a
 //! delete). It refuses what SQL Server has no syntax for, such as `on conflict`, row locks, and
 //! `create table if not exists`, when the query compiles.
 //!

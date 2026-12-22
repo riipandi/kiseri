@@ -11,6 +11,8 @@ use kiseri::{Error, Result, Value};
 ///
 /// - `limit` and `offset` write `offset <n> rows fetch next <n> rows only`, and a query with no
 ///   `order by` gets `order by (select null)`, because `offset` is valid only after an `order by`.
+///   A set operation or a `select distinct` gets `order by 1`, since the server rejects
+///   `(select null)` there.
 /// - `returning` writes `output inserted.<column>` (`deleted.` in a `delete`) where T-SQL puts it,
 ///   before `values`, `from`, and `where`. A table with an enabled trigger rejects it.
 /// - A recursive `with` drops the `recursive` keyword, a `delete .. using` writes a second `from`,

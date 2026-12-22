@@ -468,7 +468,8 @@ pub trait DefaultQueryCompiler {
     /// only paging T-SQL has that works in a subquery and a set operation. A limit with no offset
     /// writes `offset 0 rows`, an offset with no limit writes no `fetch`, and a query with no
     /// `order by` gets `order by (select null)`, because `offset` is valid only after an `order
-    /// by`. [`Clause::OffsetWithoutLimit`] is not checked then. The default writes `limit` and
+    /// by`. A set operation or a `select distinct` gets `order by 1` instead, since the server
+    /// rejects `(select null)` there. [`Clause::OffsetWithoutLimit`] is not checked then. The default writes `limit` and
     /// `offset`.
     ///
     /// Since v0.7.0.
