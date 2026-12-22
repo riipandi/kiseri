@@ -1,12 +1,15 @@
 ---
 status: done
 created: 2026-12-22T01:10:00+07:00
+updated: 2026-12-22T13:30:00+07:00
 plan: plan-00019-duckdb-driver
 ---
 
 # Handover: the DuckDB driver, ready for v0.6.0
 
 ## Outcome
+
+**Released (2026-12-22).** v0.6.0 shipped: PR #86 merged at `32a3bd1`, the release PR #87 (`chore(release): 0.6.0`) at `09336c2`, tag `v0.6.0`. The `Release` and `Release - Docker image` runs were green; nine crates are on crates.io at 0.6.0 (`kiseri-duckdb` new), the Homebrew tap is at `kiseri 0.6.0`, and `ghcr.io/riipandi/kiseri:0.6.0` has `linux/amd64` and `linux/arm64`. `Public API changes` reported no semver update required, so the notes have no **Breaking** entry. Plan-00019 is archived. The macOS linker warnings below are issue-00012. What follows is the state before the release.
 
 Plan-00019 phases 1 to 9 are done on `feat/duckdb-driver` (draft PR #86). Phase 10, the final validation and the release, waits for the owner. `main` and the workspace still report version 0.5.0: the bump to 0.6.0, `## Unreleased` of `docsite/docs/0.x/en/releases.md` becoming `## v0.6.0`, the tag, and the publish belong to the release step (`ship`; `.agents/skills/ship/references/release.md`). The plan stays in `plans/` and moves to `archive/` after the release, as plan-00018 did.
 
