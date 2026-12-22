@@ -7,13 +7,13 @@ description: Perbandingan Kiseri dengan SeaQuery, query builder yang membangun S
 
 SeaQuery adalah query builder yang sudah dirilis, membuat AST, dan tidak menjalankan apa pun, serta menjadi dasar SeaORM. Halaman ini menyandingkannya dengan Kiseri, baris demi baris, dan menyebut di mana masing-masing menjadi pilihan yang lebih baik. [Ikhtisar](/guide/comparison/) membahas pilihan lainnya.
 
-Kolom Kiseri menggambarkan v0.5.0, dicek terhadap repositori pada 2026-12-18. Sel bertanda "Direncanakan" belum ada; setiap sel Kiseri lainnya sudah ada di v0.5.0.
+Kolom Kiseri menggambarkan v0.6.0, dicek terhadap repositori pada 2026-12-18. Sel bertanda "Direncanakan" belum ada; setiap sel Kiseri lainnya sudah ada di v0.6.0.
 
 Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README proyek, rustdoc-nya di docs.rs, atau source-nya pada rilis itu (lihat [Sumber](#sources)). Apa pun yang tidak bisa dipastikan di sana dibuang, bukan ditebak. Versi terus bergerak, jadi cek dokumentasi proyeknya sendiri sebelum memutuskan.
 
 ## Menulis query
 
-| | Kiseri 0.5.0 | SeaQuery |
+| | Kiseri 0.6.0 | SeaQuery |
 | --- | --- | --- |
 | Pendekatan | Query builder yang membuat tree, dikompilasi per dialect dan dijalankan oleh driver. Terasa familiar kalau kamu mengenal Kysely | Query builder yang membuat AST. Dasar SeaORM |
 | Cara query ditulis | Method chain dengan nama tabel dan kolom berupa string | Method chain dengan `Expr`, serta string atau tipe `Iden` untuk nama |
@@ -25,7 +25,7 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 
 ## Menjalankan query
 
-| | Kiseri 0.5.0 | SeaQuery |
+| | Kiseri 0.6.0 | SeaQuery |
 | --- | --- | --- |
 | Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
 | Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, dan MariaDB hanya berjalan di tokio | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
@@ -34,12 +34,12 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 
 ## Migration dan tooling
 
-| | Kiseri 0.5.0 | SeaQuery |
+| | Kiseri 0.6.0 | SeaQuery |
 | --- | --- | --- |
 | Migration | File SQL dan kode Rust. Satu file memuat kedua arah. Setiap migration berjalan di transaksinya sendiri, dengan checksum | Tidak ada di SeaQuery. `sea-orm-migration` milik SeaORM menulis migration dalam Rust, dengan `up` dan `down` |
 | Rollback | Batch terakhir, N terakhir, atau sampai migration tertentu | `migrate down`, atau `-n` untuk N terakhir, dari `sea-orm-cli` |
 | CLI | `kiseri`: migration, seed, perintah database, dan query sekali jalan. Lihat [perintah `kiseri`](/guide/cli) | Tidak ada di SeaQuery. `sea-orm-cli` menjalankan migration dan menghasilkan entity |
-| Kematangan | v0.5.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB, schema builder, migrator, dan CLI ada di dalamnya | 1.0.2, terbit 2026-08-12 |
+| Kematangan | v0.6.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, dan DuckDB, schema builder, migrator, dan CLI ada di dalamnya | 1.0.2, terbit 2026-08-12 |
 
 ## Kapan SeaQuery lebih baik
 

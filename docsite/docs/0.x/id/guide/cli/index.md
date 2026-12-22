@@ -31,7 +31,7 @@ kiseri --version
 ```
 
 ```text
-kiseri 0.5.0
+kiseri 0.6.0
 ```
 
 Binary sebuah rilis membawa lima driver: MySQL dan MariaDB (satu driver), Postgres, SQLite, Turso, dan libSQL lewat `http://`. DuckDB adalah yang keenam, di balik feature `duckdb` yang dilewatkan rilis: bangun sendiri dengan `--features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)). Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).

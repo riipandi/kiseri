@@ -15,8 +15,8 @@ Turso menyebut enginenya beta, dan `kiseri-turso` mengunci engine itu ke pre-rel
 
 ```toml
 [dependencies]
-kiseri = "0.5"
-kiseri-turso = "0.5"
+kiseri = "0.6"
+kiseri-turso = "0.6"
 ```
 
 `json`, `uuid`, dan `jiff` meneruskan fitur `kiseri` yang bernama sama, seperti di [`kiseri-sqlite`](/guide/installation#features). Fitur `sync` mengaktifkan [sinkronisasi dengan Turso Cloud](#sync-with-turso-cloud). Fitur ini mati secara default, karena menambah `tokio`, `hyper`, dan `rustls`.

@@ -15,8 +15,8 @@ Turso calls its engine a beta, and `kiseri-turso` pins it to an exact pre-releas
 
 ```toml
 [dependencies]
-kiseri = "0.5"
-kiseri-turso = "0.5"
+kiseri = "0.6"
+kiseri-turso = "0.6"
 ```
 
 `json`, `uuid`, and `jiff` forward to the features of `kiseri` of the same name, as in [`kiseri-sqlite`](/guide/installation#features). The `sync` feature turns on [sync with Turso Cloud](#sync-with-turso-cloud). It is off by default, because it adds `tokio`, `hyper`, and `rustls`.

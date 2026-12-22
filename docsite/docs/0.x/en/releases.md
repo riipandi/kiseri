@@ -12,11 +12,26 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.6.0
+
+_Dec 22, 2026_
+
+Kiseri runs on DuckDB through a new crate, `kiseri-duckdb`, and the `kiseri` command reaches DuckDB behind an opt-in feature. Nothing breaks: `Clause` is non-exhaustive, and the new adapter methods have defaults.
+
+**Highlights**
+
+- Run queries, migrations, and the schema introspector on DuckDB 2.0, embedded in your process: [DuckDB driver](/guide/drivers/official/duckdb).
+- Get a clear `UnsupportedClause` error before any SQL is sent when you use something DuckDB cannot run, such as savepoints, auto-increment columns, or `cascade`: [What DuckDB cannot run](/guide/drivers/official/duckdb#limits).
+- Point the `kiseri` command at a DuckDB file with `duckdb:<path>`, after `cargo install kiseri-cli --features duckdb`: [The database URL](/guide/cli/configuration#the-database-url).
+
+<details>
+<summary>All changes (11)</summary>
+
 **General**
 
-- Add `Clause` variants for what a database can refuse (`InsertOrAbortFailRollback`, `AutoIncrement`, `Identity`, `StoredGeneratedColumn`, `ForeignKeyAction`, `Savepoint`, `IsolationLevel`), so an unsupported clause is an `Error::UnsupportedClause` at `compile()` or `execute`.
-- Add `DialectAdapter::supports_savepoints` and `supports_isolation_levels` (both `true` by default). A database that returns `false` makes `savepoint`, `rollback_to_savepoint`, `release_savepoint`, and an isolation level fail with `Error::UnsupportedClause` before any SQL is sent: [Transactions](/guide/transactions/manual).
-- Add the `DefaultQueryCompiler` hook `parenthesize_json_reference`, for a dialect that needs parentheses around a JSON reference such as `(data->>'house')`; it is `false` by default.
+- Add `Clause` variants for what a database can refuse (`InsertOrAbortFailRollback`, `AutoIncrement`, `Identity`, `StoredGeneratedColumn`, `ForeignKeyAction`, `Savepoint`, `IsolationLevel`), so an unsupported clause is an `Error::UnsupportedClause` at `compile()` or `execute`. ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Add `DialectAdapter::supports_savepoints` and `supports_isolation_levels` (both `true` by default). A database that returns `false` makes `savepoint`, `rollback_to_savepoint`, `release_savepoint`, and an isolation level fail with `Error::UnsupportedClause` before any SQL is sent: [Transactions](/guide/transactions/manual). ([#86](https://github.com/riipandi/kiseri/pull/86))
+- Add the `DefaultQueryCompiler` hook `parenthesize_json_reference`, for a dialect that needs parentheses around a JSON reference such as `(data->>'house')`; it is `false` by default. ([#86](https://github.com/riipandi/kiseri/pull/86))
 
 **DuckDB**
 
@@ -31,6 +46,8 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 - Add the `duckdb` feature of `kiseri-cli`, off by default, and `duckdb:<path>`, `duckdb://<path>`, and `duckdb::memory:` URLs. The release archives and the Docker image leave it out because DuckDB adds about 47 MB and minutes to the build: install it with `cargo install kiseri-cli --features duckdb`: [The `kiseri` command](/guide/cli/configuration#the-database-url). ([#86](https://github.com/riipandi/kiseri/pull/86))
 - Run `database:create`, `database:drop`, `database:reset`, `migration:fresh`, and `schema:generate` on DuckDB. `database:drop` removes the file and its `.wal` after it reads the `DUCK` magic, and leaves the `<file>.tmp` spill folder. `migration:fresh` drops views, tables, and sequences, and `schema:generate` writes every DuckDB column as `kiseri::Value`: [Databases](/guide/cli/database). ([#86](https://github.com/riipandi/kiseri/pull/86))
+
+</details>
 
 ## v0.5.0
 
