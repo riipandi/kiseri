@@ -47,8 +47,12 @@
 //! decodes the rows; `MysqlDialect::new(driver)` joins it to the dialect. Build the driver inside a
 //! tokio runtime with `MysqlDriver::connect("mysql://user:password@host/database")`; a `mariadb://`
 //! URL is read as `mysql://`. The features `json`, `uuid`, and `jiff` add the matching `Value`
-//! conversions, and `tls` adds TLS 1.2 and 1.3 (`require_ssl=true` in the connection string). With
-//! `default-features = false` the crate is the dialects alone and builds no client.
+//! conversions, and `tls` adds TLS 1.2 and 1.3 (`require_ssl=true` in the connection string). A
+//! connection that asks for TLS makes `ring` the process's default `rustls` provider when the
+//! application has not installed one, so a program that links `kiseri-mssql` too, which brings
+//! `aws-lc-rs`, does not panic; call `rustls::crypto::CryptoProvider::install_default` first to
+//! pick another. With `default-features = false` the crate is the dialects alone and builds no
+//! client.
 //!
 //! Since v0.3.0.
 

@@ -23,6 +23,7 @@ futures-core = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 kiseri.workspace = true
 mysql_async = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, features = ["rt", "time", "sync"] }
 tracing = { workspace = true, optional = true }
@@ -46,8 +47,9 @@ default = ["driver"]
 driver = ["dep:mysql_async", "dep:deadpool", "dep:tokio", "dep:futures-core", "dep:tracing"]
 # TLS 1.2 and 1.3 to the server, with `rustls` on `ring` and the `webpki-roots` certificates. Off by
 # default; a connection string asks for it with `require_ssl=true`. `tls12` is on because a server
-# limited to TLS 1.2 (a `tls_version` setting, or an older build) offers nothing newer.
-tls = ["driver", "mysql_async/rustls-tls", "mysql_async/ring", "mysql_async/tls12"]
+# limited to TLS 1.2 (a `tls_version` setting, or an older build) offers nothing newer. `rustls` is
+# direct only to install the `ring` provider as the process default (`pool.rs`).
+tls = ["driver", "dep:rustls", "mysql_async/rustls-tls", "mysql_async/ring", "mysql_async/tls12"]
 # Each forwards to the core feature of the same name and, with `driver`, adds the matching `Value`
 # conversions.
 json = ["kiseri/json", "dep:serde_json"]

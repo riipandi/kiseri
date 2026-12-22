@@ -2353,6 +2353,7 @@ dependencies = [
  "kiseri",
  "kiseri-conformance",
  "mysql_async",
+ "rustls",
  "serde_json",
  "tokio",
  "tracing",

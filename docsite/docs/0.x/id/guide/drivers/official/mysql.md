@@ -113,6 +113,8 @@ let driver = MysqlDriver::connect("mysql://hermione:crookshanks@db.example.com:3
 let db = Kiseri::new(MysqlDialect::new(driver));
 ```
 
+`mysql_async` menyusun pengaturan TLS-nya dari penyedia kripto `rustls` bawaan seluruh proses. Saat URL meminta TLS dan program belum memasang penyedia, driver memasang `ring`, jadi program yang juga me-link `kiseri-mssql` (yang membawa `aws-lc-rs`) tidak panic pada koneksi TLS pertama. Untuk memakai penyedia lain, panggil `rustls::crypto::CryptoProvider::install_default` sebelum membangun driver.
+
 Build tanpa feature `tls` menolak URL yang meminta TLS, dengan pesan bahwa build ini tidak punya dukungan TLS. Perintah `kiseri` dibangun dengan feature itu, jadi ia bisa menjangkau server MySQL jarak jauh lewat TLS: lihat [Konfigurasi](/guide/cli/configuration#mysql-over-tls).
 
 ## Yang disiapkan setiap koneksi {#session}

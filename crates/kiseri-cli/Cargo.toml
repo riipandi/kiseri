@@ -32,7 +32,7 @@ duckdb = ["dep:kiseri-duckdb", "kiseri-duckdb/driver"]
 libsql = ["dep:kiseri-libsql"]
 # Off by default until the release builds settle which targets carry it: tiberius's `rustls` pulls `aws-lc-rs`, C code the other drivers avoid.
 mssql = ["dep:kiseri-mssql", "kiseri-mssql/driver"]
-mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver", "kiseri-mysql/tls", "dep:rustls-pki-types"]
+mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver", "kiseri-mysql/tls", "dep:rustls", "dep:rustls-pki-types"]
 # `sslmode` in a Postgres URL picks the connector (`tls.rs`), on the `rustls` stack the `mysql` feature also brings.
 postgres = [
     "dep:kiseri-postgres",

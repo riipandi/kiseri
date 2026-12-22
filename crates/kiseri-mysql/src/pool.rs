@@ -84,6 +84,9 @@ pub(crate) fn options(url: &str, statement_cache_size: usize, root_certificates:
             "the URL asks for TLS, but this build has no TLS support (the `tls` feature of kiseri-mysql)".into(),
         ));
     }
+    if opts.ssl_opts().is_some() {
+        install_default_crypto_provider();
+    }
     let ssl_opts = match (opts.ssl_opts(), root_certificates.is_empty()) {
         (Some(ssl), false) => {
             let mut roots = ssl.root_certs().to_vec();
@@ -105,6 +108,22 @@ pub(crate) fn options(url: &str, statement_cache_size: usize, root_certificates:
         .setup(vec![SESSION_SETUP])
         .into())
 }
+
+/// Makes `ring` the process's rustls provider when the application has not picked one.
+/// `mysql_async` builds its TLS configuration with `ClientConfig::builder()`, which reads the
+/// process default and panics when none is set and the build links both `ring` and `aws-lc-rs`
+/// (`kiseri-mssql` brings the second). An application's own `install_default` always wins.
+#[cfg(feature = "tls")]
+fn install_default_crypto_provider() {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        // A lost race means another thread installed one; either provider serves.
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+}
+
+#[cfg(not(feature = "tls"))]
+fn install_default_crypto_provider() {}
 
 /// The flavor of the server the pool reaches and the flavor the dialect was picked for, each
 /// learned at a different time (the first connection, the dialect's construction), so a mismatch
@@ -363,6 +382,7 @@ mod tests {
         let ssl = opts.ssl_opts().unwrap();
         assert_eq!(ssl.root_certs().len(), 2);
         assert!(ssl.skip_domain_validation());
+        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
         assert!(
             options(url, 7, &[])
                 .unwrap()
