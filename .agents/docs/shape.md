@@ -1,6 +1,6 @@
 # Shape
 
-updated: 2026-12-22T21:47:17+07:00
+updated: 2026-12-23T03:24:29+07:00
 
 Layout, toolchain, and commands. Verified against the tree on the date above.
 
@@ -65,7 +65,7 @@ Layout, toolchain, and commands. Verified against the tree on the date above.
 
 - Rust `1.100.0`, pinned in `rust-toolchain.toml` (components `clippy`, `rustfmt`) as the build toolchain; `rust-version = "1.90"`, the MSRV, which differs on purpose: the lowest toolchain that compiles every published crate with every feature (`roaring` 0.11.5, through `turso`, declares 1.90.0; `Cargo.lock` holds it). The CI job `Check on Rust 1.90` installs it and runs `cargo +1.90.0 check --workspace --all-features --all-targets --locked`, check only, because `crates/kiseri/tests/from_row.rs` asserts std's error wording, which differs on 1.90. A bump of either is a reviewed change; edition 2024; resolver 3.
 - `rustfmt.toml`: `max_width = 120`, imports and modules reordered.
-- Profiles: `dev` keeps line tables only (faster links, smaller cache entries); `dist` (thin LTO, one codegen unit, stripped) builds the release archives.
+- Profiles: `dev` keeps line tables only (faster links, smaller cache entries), and none for `libduckdb-sys`, whose build script would otherwise compile DuckDB's C++ with `-g`; `dist` (thin LTO, one codegen unit, stripped) builds the release archives.
 - Local tools: `just` (the `justfile` holds the `kache` setup and the default recipe, and imports the recipes from `scripts/task-development.just`, `task-container.just`, `task-docsite.just`, and `task-quality.just`, one file per `just --list` group); `kache` (required by the `justfile`, which sets `RUSTC_WRAPPER=kache`; `KACHE=false just …` runs plain cargo; `just cache-stats` and `just cache-explain` inspect it); optional `rumdl`, Node 22.12+ with pnpm (the docsite), `cargo-deny`, `cargo-nextest` (used by `just test` when installed), `cargo-hack`, `cargo-semver-checks` (`cargo semver-checks --workspace` compares the public API with the last release on crates.io).
 
 ## Commands
