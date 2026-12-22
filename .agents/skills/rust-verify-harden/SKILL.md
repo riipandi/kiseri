@@ -56,7 +56,7 @@ Same scope. Look for needless `clone()` / `to_string()` on hot paths, `Vec` / `S
 
 ## Phase 4 — Close out
 
-1. Re-run every gate from Phase 1; all must pass. A change to a driver, the executor, or the migrator also runs the integration suites against real databases (`just test-sqlite`, and `just test-pg` with `DATABASE_URL` set): SQL snapshots never prove the database accepts the statement.
+1. Re-run every gate from Phase 1; all must pass. A change to a driver, the executor, or the migrator also runs the integration suites against real databases (the `just test-*` suite of each database the change touches, as `.agents/docs/shape.md` ("Commands") lists them): SQL snapshots never prove the database accepts the statement.
 2. Summarize, in the user's language:
     - **Files changed**, each with its reason.
     - **Issues found** by category (SQL safety, leak, deadlock, race, database, boundary, perf), with `file:line`.
