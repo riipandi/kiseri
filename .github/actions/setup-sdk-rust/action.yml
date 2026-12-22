@@ -8,9 +8,18 @@
 #   the crates it touches. Its store is S3 when the job's environment carries `KACHE_S3_BUCKET`
 #   (with `KACHE_S3_ACCESS_KEY`, `KACHE_S3_SECRET_KEY`, and optionally `KACHE_S3_REGION`,
 #   `KACHE_S3_ENDPOINT`, `KACHE_S3_PREFIX`; the workflow maps them from repository variables and
-#   secrets), and the GitHub Actions cache otherwise.
+#   secrets), and the GitHub Actions cache otherwise. kache does not upload C/C++ objects to S3, so
+#   with a bucket every job compiles DuckDB's C++ again.
 # Both save only on the default branch by default: pull requests restore the warm cache without
-# filling the repository's 10 GB quota with one-off entries.
+# filling the repository's cache quota with one-off entries.
+#
+# Each workflow job has a cache entry of its own (`cache-key-prefix`). An entry is written once per
+# `Cargo.lock`, by the first job to finish, so jobs that share a key all restore the store of the
+# fastest one, without the crates only they build. The legs of a matrix build the same crates and
+# share an entry.
+#
+# The kache version is part of the key, so it is pinned: each new release would start every job from
+# an empty store. Dependabot does not see it; raise it by hand.
 #
 # Build scripts bypass kache (`bypass_crates`): CI runs failed when a build script that kache had
 # handled (`fs-err`'s) exited 1 without output, with saving on and off, and with kache's
@@ -69,6 +78,8 @@ runs:
     - name: Set up the kache compiler cache (${{ steps.store.outputs.backend }} store)
       uses: kunobi-ninja/kache-action@66f8e9fa2c4dc1d4e3e1b2018a2cd8161ae41288 # v1
       with:
+        version: v2.5.1
+        cache-key-prefix: kache-${{ github.job }}
         pr-comment: false
         save-cache: ${{ inputs.save-cache }}
         s3-bucket: ${{ env.KACHE_S3_BUCKET }}
