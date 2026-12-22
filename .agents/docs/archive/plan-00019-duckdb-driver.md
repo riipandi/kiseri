@@ -1,7 +1,7 @@
 ---
-status: approved
+status: done
 created: 2026-12-21T09:30:00+07:00
-updated: 2026-12-22T01:10:00+07:00
+updated: 2026-12-22T13:30:00+07:00
 releases:
     - version: v0.6.0
       scope: kiseri-duckdb (DuckdbDialect and its driver), DuckDB in the conformance suite and CI, the CLI behind an opt-in feature
@@ -36,7 +36,7 @@ phases:
       status: done
     - id: 10
       title: Final validation and release of v0.6.0
-      status: pending
+      status: done
 ---
 
 # Ship DuckDB in v0.6.0
