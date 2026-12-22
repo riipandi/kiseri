@@ -58,6 +58,13 @@ impl Harness for Libsql {
             multi_table_writes: false,
             explain_format: None,
             explain_options: "query plan",
+            rejects_second_statement: true,
+            create_table_as: true,
+            alter_table_renames: true,
+            explain: true,
+            duplicate_key_upserts: false,
+            view_columns_keep_nullability: false,
+            drop_index_if_exists: true,
         }
     }
 

@@ -604,19 +604,15 @@ async fn stream_rows(
             _ => {}
         }
     }
-    if sending && !rows.is_empty() {
-        let chunk = QueryResult {
+    // The last rows and the count go in one chunk, so a write that returns a row is one chunk.
+    let num_affected_rows = counts_when.applies(columns.is_some()).then(|| affected(&counts));
+    if sending && (!rows.is_empty() || num_affected_rows.is_some()) {
+        let last = QueryResult {
             rows,
+            num_affected_rows,
             ..QueryResult::default()
         };
-        sending = chunks.send(Ok(chunk)).await.is_ok();
-    }
-    if sending && counts_when.applies(columns.is_some()) {
-        let result = QueryResult {
-            num_affected_rows: Some(affected(&counts)),
-            ..QueryResult::default()
-        };
-        let _ = chunks.send(Ok(result)).await;
+        let _ = chunks.send(Ok(last)).await;
     }
     Ok(())
 }
@@ -718,11 +714,18 @@ impl MssqlConnection {
     fn start_cleanup(&mut self, strategy: CancelStrategy) {
         let flight = self.flight.take();
         let client = self.client.take();
-        if flight.is_none() && !self.in_transaction && !self.level_set {
+        if flight.is_none() && !self.in_transaction && !self.ended && !self.level_set {
             // Idle and outside a transaction: the connection is as the pool left it.
             return drop(client);
         }
         let open = std::mem::take(&mut self.in_transaction);
+        let leftover = if std::mem::take(&mut self.ended) {
+            Leftover::Ended
+        } else if open {
+            Leftover::Open
+        } else {
+            Leftover::None
+        };
         let level_set = std::mem::take(&mut self.level_set);
         let backends = Arc::clone(&self.backends);
         let spid = self.spid;
@@ -730,7 +733,7 @@ impl MssqlConnection {
         let client = client.map(Held::new);
         let cleanup_backends = Arc::clone(&backends);
         backends.spawn(async move {
-            let cleanup = cleanup(cleanup_backends, flight, client, spid, strategy, open, level_set);
+            let cleanup = cleanup(cleanup_backends, flight, client, spid, strategy, leftover, level_set);
             if timeout(CLEANUP_DEADLINE, cleanup).await.is_err()
                 && let Some(abort) = abort
             {
@@ -742,6 +745,16 @@ impl MssqlConnection {
     }
 }
 
+/// What a dropped connection's transaction left on the server.
+#[derive(Clone, Copy)]
+enum Leftover {
+    None,
+    /// Open: a rollback ends it.
+    Open,
+    /// Ended by the server, which may have left session state the caller never saw settle.
+    Ended,
+}
+
 /// Stops the statement still running on a connection as `strategy` says, then rolls back what the
 /// connection has open, puts its isolation level back, and returns it.
 async fn cleanup(
@@ -750,7 +763,7 @@ async fn cleanup(
     mut client: Option<Held>,
     spid: u16,
     strategy: CancelStrategy,
-    open: bool,
+    leftover: Leftover,
     level_set: bool,
 ) {
     if let Some(mut flight) = flight {
@@ -776,8 +789,15 @@ async fn cleanup(
         client = finished.and_then(|finished| finished.client).map(Held::new);
     }
     let Some(mut held) = client else { return };
-    if open && held.conn.rollback_transaction().await.is_err() {
-        // A server that ended the transaction already answers a rollback with an error.
+    // A transaction the server ended (a deadlock victim, a batch it aborted) leaves a session whose
+    // state the caller never saw settle: a migrator's session lock, say, would go back to the pool
+    // with it. Closing the connection frees all of that.
+    let rolled_back = match leftover {
+        Leftover::Ended => false,
+        Leftover::Open => held.conn.rollback_transaction().await.is_ok(),
+        Leftover::None => true,
+    };
+    if !rolled_back {
         return drop(held);
     }
     if level_set && held.conn.simple_query(RESET_LEVEL).await.and(Ok(())).is_err() {

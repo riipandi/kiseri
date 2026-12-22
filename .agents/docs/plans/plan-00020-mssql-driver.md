@@ -21,7 +21,7 @@ phases:
       status: done
     - id: 5
       title: Conformance and CI on SQL Server
-      status: pending
+      status: done
     - id: 6
       title: The CLI on SQL Server
       status: pending
@@ -300,6 +300,15 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
     - `jiff::Timestamp` ends a day short of `9999-12-31` and starts after `0001-01-01`, so dates are computed from the calendar (`civil.rs`) and not through a `Timestamp`.
   - **Bug found by the tests.** A cleanup that killed a statement which had already ended returned the dead connection to the pool through the finished task's result; `cleanup` now closes it.
   - **Not checked.** The `KILL` path of a login without `ALTER ANY CONNECTION` (it needs a second login; the code closes the connection either way), and SQL Server 2025 (Phase 5 runs the suite on it).
+
+- **Phase 5 (conformance and CI), K193.**
+  - **Result.** The whole suite (119 conformance cases and 24 driver tests, none ignored or skipped) passes on SQL Server 2022 (RTM-CU28) and 2025 (RTM-CU11) locally, and the seven other suites still pass. `just test-mssql` runs it; CI has a `mssql` job with the two versions as service containers.
+  - **`Profile` fields added** (the others keep today's behavior), each in K193: `rejects_second_statement` (P3), `create_table_as`, `alter_table_renames`, `drop_index_if_exists`, `explain`, `duplicate_key_upserts`, and `view_columns_keep_nullability`.
+  - **Case changes that apply to every driver:** the migration cases take their text column from `text_type` (`text` fails in a UTF-8 collation), `fill_spells` inserts in batches of 500 rows, the primary key case makes its own table (an identity column takes no explicit key), and the recursive CTE casts its anchor to `cast_integer` (a bound `1` is a bigint).
+  - **The seed** uses identity columns and `set identity_insert` in one batch each, as P3 of the research said. The test database has the binary UTF-8 collation and read committed snapshot; the suite turns snapshot isolation on per case.
+  - **Bug found by the suite.** A connection whose transaction the server ended (a batch-aborting error such as 4188) went back to the pool while its session still held the migrator's `sp_getapplock`, so the second migrator waited for ever. The driver now closes such a connection (`tests/driver.rs` has the case); K189 records it. The same hole exists in the core for a driver that reports `transaction_ended` while a pinned session holds a lock (the executor releases the connection to the driver and the migrator cannot release the lock); only `kiseri-mssql` reports it for a pinned connection, so the driver closes the connection, and the core is unchanged.
+  - **CI.** The job runs the `mssql_setup` script of `compose.yaml` (extracted with `awk`, so the SQL has one copy) inside the service container, then the suite. The images are amd64 and take about 2 GB; the CI result is recorded in the PR.
+  - **Timing.** About 40 s on 2022 and 70 s on 2025 under Rosetta.
 
 ## Test matrix
 

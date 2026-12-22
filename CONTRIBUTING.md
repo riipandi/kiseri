@@ -36,6 +36,8 @@ just test-pg
 
 `just test-mariadb` runs the MariaDB conformance suite, the dialect tests, and the CLI's MariaDB tests against the `mariadb` service (MariaDB 11.4 on 127.0.0.1:3307, `MARIADB_PORT` changes it). Set `MARIADB_URL` from `.env.example`; the same user rule holds. CI runs 10.11, 11.4, and 11.8.
 
+`just test-mssql` runs the SQL Server driver suite and the conformance suite against the `mssql` service (SQL Server 2022 on 127.0.0.1:1433, `MSSQL_PORT` changes it; the image is amd64 and takes about 2 GB). Set `MSSQL_URL` from `.env.example`; its login must be allowed to create and drop databases and to `KILL` a session, as `compose.yaml`'s `kiseri` login is. To run 2025, start the service with `MSSQL_VERSION=2025-latest`; CI runs 2022 and 2025.
+
 SQLite, Turso, and DuckDB are embedded, so `just test`, `just test-sqlite`, `just test-turso`, and `just test-duckdb` need nothing else.
 
 ### The website
@@ -107,6 +109,7 @@ just test-libsql                                          # libSQL, needs `just 
 just test-pg                                              # Postgres, needs DATABASE_URL
 just test-mysql                                           # MySQL, needs MYSQL_URL
 just test-mariadb                                         # MariaDB, needs MARIADB_URL
+just test-mssql                                           # SQL Server, needs MSSQL_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
 cargo test -p kiseri-turso --all-features --test conformance --test conformance_file
 cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored

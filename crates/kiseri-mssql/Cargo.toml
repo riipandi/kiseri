@@ -27,6 +27,8 @@ tokio = { workspace = true, optional = true, features = ["rt", "time", "sync", "
 tokio-util = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The shared behavior suite, run by `tests/conformance.rs`.
+kiseri-conformance.workspace = true
 # The scripted driver of the unit tests names `Stream` in a signature.
 futures-core.workspace = true
 # The integration tests (`#[tokio::test]`) and the scripted driver of the unit tests.

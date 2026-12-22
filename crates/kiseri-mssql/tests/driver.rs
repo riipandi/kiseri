@@ -1025,3 +1025,28 @@ async fn the_migration_lock_makes_a_second_run_wait() {
         .await
         .unwrap();
 }
+
+/// A migration the server aborts (a compile error ends the batch and its transaction) must not
+/// leave its session lock on a connection that goes back to the pool: the second run would wait
+/// for it forever.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs MSSQL_URL"]
+async fn a_migration_the_server_aborts_frees_the_lock_for_the_next_run() {
+    use kiseri::migration::{Migration, Migrator};
+
+    let db = kiseri(2).await;
+    // `text` has no place in a UTF-8 collation (error 4188), which ends the batch.
+    let bad = || {
+        vec![Migration::sql(
+            "00000001_create_owl_table.sql",
+            "-- +kiseri-up\ncreate table smoke_owl_bad (id integer primary key, name text not null);\n",
+        )]
+    };
+    let (first, second) = (Migrator::new(&db, bad()), Migrator::new(&db, bad()));
+    let both = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(first.migrate_to_latest(), second.migrate_to_latest())
+    })
+    .await
+    .expect("neither run waits for the other's lock forever");
+    assert!(both.0.is_err() && both.1.is_err());
+}

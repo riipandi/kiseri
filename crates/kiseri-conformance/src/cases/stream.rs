@@ -22,10 +22,14 @@ use crate::Fixture;
 
 /// Adds `total` spells named `Charm 1` and so on, after the three of the seed.
 async fn fill_spells(db: &Kiseri, total: usize) {
-    let rows: Vec<_> = (1..=total)
-        .map(|i| [("name", Value::from(format!("Charm {i}")))])
-        .collect();
-    db.insert_into("spell").values(rows).execute_result().await.unwrap();
+    // In batches: a database limits the rows of one insert, or its parameters (SQL Server takes
+    // 1,000 rows and 2,100 parameters).
+    for first in (1..=total).step_by(500) {
+        let rows: Vec<_> = (first..(first + 500).min(total + 1))
+            .map(|i| [("name", Value::from(format!("Charm {i}")))])
+            .collect();
+        db.insert_into("spell").values(rows).execute_result().await.unwrap();
+    }
 }
 
 async fn collect<T>(stream: impl Stream<Item = Result<T>>) -> Vec<Result<T>> {

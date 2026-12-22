@@ -45,11 +45,12 @@ pub async fn introspection_lists_tables_views_and_columns(f: &Fixture) {
         shape(by_name("broom")),
         [("name", false, false, true), ("price", true, false, false)]
     );
-    // A view reads as nullable with no default, except where the database keeps the table's shape.
+    // A view reads as nullable with no default, except where the database keeps the table's shape
+    // or, as SQL Server does, the nullability alone.
     let view = if f.profile.view_columns_keep_shape {
         [("name", false, false, true)]
     } else {
-        [("name", true, false, false)]
+        [("name", !f.profile.view_columns_keep_nullability, false, false)]
     };
     assert_eq!(shape(by_name("broom_names")), view);
     assert_eq!(

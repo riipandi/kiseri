@@ -99,6 +99,12 @@ test-mariadb *args: kache
     cargo test -p kiseri-mysql --all-features --test mariadb --test conformance_mariadb {{ args }} -- --include-ignored
     cargo test -p kiseri-cli --all-features --test mysql {{ args }} -- --include-ignored --skip against_mysql
 
+[doc('SQL Server integration tests against MSSQL_URL (see .env.example; the login may create and drop databases and `KILL`): the conformance suite and the driver tests')]
+[group('quality')]
+test-mssql *args: kache
+    @[ -n "${MSSQL_URL:-}" ] || { echo 'error: set MSSQL_URL (see .env.example)' >&2; exit 1; }
+    cargo test -p kiseri-mssql --all-features {{ args }} -- --include-ignored
+
 [doc('Time the driver hot paths: SQLite parameter sizes, a repeated Postgres statement (needs DATABASE_URL)')]
 [group('quality')]
 bench *args: kache

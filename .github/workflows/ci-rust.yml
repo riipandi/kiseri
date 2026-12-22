@@ -2,7 +2,7 @@
 
 # The Rust gate: format, clippy, tests, docs, and the supply-chain check (the cargo half of
 # `just verify`), a check of every feature of every crate on its own, a check on the oldest supported
-# Rust, then the Postgres suite (on tokio and on smol) and the MySQL suite (8.4 and 9.7) against service containers, the Turso suites
+# Rust, then the Postgres suite (on tokio and on smol), the MySQL suite (8.4 and 9.7), and the SQL Server suite (2022 and 2025) against service containers, the Turso suites
 # (embedded, and a sync server downloaded and checksum-verified), the DuckDB suite (embedded), and the libSQL suite against the
 # `libsql` service of `compose.yaml`. SQLite, Turso's, and DuckDB's embedded tests also run in the gate job. The toolchain and both caches (downloaded crates
 # and kache's compiler cache) come from `.github/actions/setup-sdk-rust`.
@@ -292,6 +292,55 @@ jobs:
         run: |
           cargo test -p kiseri-mysql --all-features --locked --test mariadb --test conformance_mariadb -- --include-ignored
           cargo test -p kiseri-cli --all-features --locked --test mysql -- --include-ignored --skip against_mysql
+
+  mssql:
+    name: SQL Server integration (${{ matrix.mssql }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The supported window: SQL Server 2022 and 2025.
+        mssql: ["2022-latest", "2025-latest"]
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:${{ matrix.mssql }}
+        # Throwaway credentials for the service container only. The SA password must meet the server's
+        # policy; the suite logs in as `kiseri`, which the setup step below creates.
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Kiseri-Test-Passw0rd
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Kiseri-Test-Passw0rd -Q 'select 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 20s
+    env:
+      MSSQL_URL: mssql://kiseri:kiseri@127.0.0.1:1433/kiseri_test?trust_server_certificate=true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      # The image has no init directory, so the login and the databases come from the setup script of
+      # `compose.yaml` (the `mssql_setup` config), run inside the container. `$$` is compose's escape.
+      - name: Create the test login and databases
+        run: |
+          script="$(awk '/^  mssql_setup:/{f=1;next} f&&/^    content: \|/{c=1;next} c&&/^      /{sub(/^      /,"");print;next} c{exit}' compose.yaml | sed 's/\$\$/$/g')"
+          test -n "$script"
+          container="$(docker ps --filter "ancestor=mcr.microsoft.com/mssql/server:${{ matrix.mssql }}" --format '{{.ID}}')"
+          printf '%s\n' "$script" | docker exec -i "$container" bash -s
+
+      - name: Run the SQL Server suites, ignored tests included
+        run: cargo test -p kiseri-mssql --all-features --locked -- --include-ignored
 
   # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
   turso:
