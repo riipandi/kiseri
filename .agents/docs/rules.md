@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-20T11:12:31+07:00
+updated: 2026-12-22T21:47:17+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -50,11 +50,13 @@ The docsite is English (default) and Indonesian (D73). The owner's picks of 2026
 
 - A new dependency needs the owner's approval. Declared once in `[workspace.dependencies]` with the full version and only the features used (`rust.md`, "Rust code").
 - Approved so far (owner, 2026-12-11), each landing with the first code that uses it:
-  - Drivers: `tokio-postgres` and `deadpool` (core, no runtime; `kiseri-postgres`), `rusqlite` (`kiseri-sqlite`), `turso` (`kiseri-turso`), `libsql` (`kiseri-libsql`); `tokio` for `kiseri-postgres` and `kiseri-cli`, and as a dev-dependency of `kiseri-sqlite` for the README doc test (owner, 2026-12-12).
+  - Drivers: `tokio-postgres` and `deadpool` (core, no runtime; `kiseri-postgres`), `rusqlite` (`kiseri-sqlite`), `turso` (`kiseri-turso`), `libsql` (`kiseri-libsql`), `tiberius` (`kiseri-mssql`, below); `tokio-util` (feature `compat`, for `kiseri-mssql`: `tiberius` reads and writes through the `futures` I/O traits); `tokio` for `kiseri-postgres` and `kiseri-cli`, and as a dev-dependency of `kiseri-sqlite` for the README doc test (owner, 2026-12-12).
   - Runtimes for `kiseri-postgres` (owner, 2026-12-14): `async-io` and `async-net`, optional behind `runtime-smol`; `deadpool` (core) replaced `deadpool-postgres`, which is removed.
   - `socket2` for `kiseri-postgres` (owner, 2026-12-15): optional behind `runtime-tokio` and `runtime-smol`, at the version `tokio` already locks, with its `all` feature; both runtimes use it to apply the keepalive and user timeout settings of the connection string.
   - `kiseri-libsql` (owner, 2026-12-18): `libsql =0.10.0` with `default-features = false` and `remote` only (T9); `hyper` 0.14 with `client` and `tcp`, for the `HttpConnector` of plain `http://` (`libsql` panics without a connector when its `tls` feature is off); `tokio` with `rt`, `sync`, and `time` only. `deny.toml` ignores RUSTSEC-2026-0258 (`h2` 0.3.27 through `libsql` and `hyper` 0.14, low severity, patched only in `h2` 0.4.16): drop it when `libsql` moves to `hyper` 1. The owner also approved `hyper-rustls` 0.24 for `kiseri-cli`'s `libsql` feature (2026-12-18), but it is not in the tree: its graph brings seven advisories, and the owner chose to add neither it nor an ignore until `libsql` moves to `hyper` 1 (D75, `issue-00009`).
   - `kiseri-duckdb` (owner, 2026-12-21): `duckdb =1.20001.0` with `default-features = false` and `bundled` and `json` only (U1); `arrow` comes with it, and its `chrono` is why `deny.toml` ignores RUSTSEC-2026-0543. Another `duckdb` feature needs approval.
+  - `kiseri-mssql` (owner, 2026-12-22): `tiberius =0.13.0` with `default-features = false` and `rustls` and `tds80` only (D78, U1). Its `rustls` feature always pulls `aws-lc-sys`, so this crate alone is excepted from the rule against `aws-lc-rs` (`crates/AGENTS.md`); `native-tls` stays out. `tiberius` takes the process-wide `rustls` provider when one is installed and falls back to `aws-lc-rs` otherwise, so it never panics; `kiseri-mysql` installs `ring` (`crates/AGENTS.md`). Another `tiberius` feature, or any other new dependency, needs approval.
+  - `kiseri-mysql` and the process-wide `rustls` provider (owner, 2026-12-22, plan-00020): `rustls` (already in the lock, `std`, `ring`, `tls12`) is a direct, optional dependency of `kiseri-mysql` behind its `tls` feature, so `options()` can install `ring` as the default provider when a URL asks for TLS and none is installed. It is a global side effect, approved because `mysql_async` has no option for a provider and panics when a build links both `ring` and `aws-lc-rs`; an application's own `install_default` wins.
   - `zeroize` for `kiseri-turso` (owner, 2026-12-18): `default-features = false` with `alloc`, wipes the encryption key the builder holds (`Zeroizing<String>`).
   - Core: `thiserror`, `futures-core`; feature-gated `jiff`, `uuid`, `serde_json`, `tracing`; `sha2` for migration checksums.
   - Macros: `syn` 3, `quote`, `proc-macro2` (`kiseri-macros`).

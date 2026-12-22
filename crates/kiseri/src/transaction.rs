@@ -8,7 +8,7 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
-use crate::dialect::DialectAdapter;
+use crate::dialect::{DialectAdapter, SavepointCommand};
 use crate::driver::{AccessMode, IsolationLevel, TransactionSettings};
 use crate::executor::{Pinned, PinnedGuard, Status};
 use crate::operation_node::{ExpressionNode, IdentifierNode, RawNode, RootNode};
@@ -367,37 +367,41 @@ impl ControlledTransaction {
     ///
     /// Since v0.1.0.
     pub async fn savepoint(&self, name: &str) -> Result<()> {
-        self.savepoint_command("savepoint ", name).await
+        self.savepoint_command(SavepointCommand::Create, name).await
     }
 
     /// Rolls back to a savepoint made earlier in this transaction, keeping the savepoint.
     ///
     /// Since v0.1.0.
     pub async fn rollback_to_savepoint(&self, name: &str) -> Result<()> {
-        self.savepoint_command("rollback to ", name).await
+        self.savepoint_command(SavepointCommand::RollbackTo, name).await
     }
 
     /// Releases a savepoint, keeping the changes made since.
     ///
     /// Since v0.1.0.
     pub async fn release_savepoint(&self, name: &str) -> Result<()> {
-        self.savepoint_command("release ", name).await
+        self.savepoint_command(SavepointCommand::Release, name).await
     }
 
-    /// Compiles `command` plus the quoted name, as Kysely's `parseSavepointCommand` does, so the
-    /// name cannot carry SQL.
-    async fn savepoint_command(&self, command: &str, name: &str) -> Result<()> {
+    /// Compiles each statement the adapter names for `command` plus the quoted name, as Kysely's
+    /// `parseSavepointCommand` does, so the name cannot carry SQL, and sends them in order. A
+    /// database with no statement for the command sends nothing.
+    async fn savepoint_command(&self, command: SavepointCommand, name: &str) -> Result<()> {
         if !self.context.adapter.supports_savepoints() {
             return Err(Clause::Savepoint.unsupported_by(REFUSING_DATABASE));
         }
-        let node = RawNode::from_fragments(
-            vec![command.to_owned(), String::new()],
-            vec![ExpressionNode::Identifier(IdentifierNode { name: name.to_owned() })],
-        );
-        let query = self
-            .context
-            .compiler
-            .compile_query(&RootNode::Raw(node), QueryId::new())?;
-        self.context.execute(&query).await.map(drop)
+        for statement in self.context.adapter.savepoint_statements(command) {
+            let node = RawNode::from_fragments(
+                vec![(*statement).to_owned(), String::new()],
+                vec![ExpressionNode::Identifier(IdentifierNode { name: name.to_owned() })],
+            );
+            let query = self
+                .context
+                .compiler
+                .compile_query(&RootNode::Raw(node), QueryId::new())?;
+            self.context.execute(&query).await?;
+        }
+        Ok(())
     }
 }

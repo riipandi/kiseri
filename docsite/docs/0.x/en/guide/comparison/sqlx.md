@@ -26,9 +26,9 @@ Checked against SQLx 0.9.1 on 2026-12-12. Each cell comes from the project's REA
 
 | | Kiseri 0.6.0 | SQLx |
 | --- | --- | --- |
-| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, and DuckDB run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
-| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, and MariaDB drivers run on tokio only | Async. tokio or async-std, chosen by a feature |
-| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), and `kiseri-duckdb` on `duckdb`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, MySQL, and DuckDB crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
+| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, MariaDB, SQLite |
+| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, MariaDB, and SQL Server drivers run on tokio only | Async. tokio or async-std, chosen by a feature |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), `kiseri-mssql` on `tiberius`, and `kiseri-duckdb` on `duckdb`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, MySQL, SQL Server, and DuckDB crates keep the driver behind a default `driver` feature | Included. Its own Postgres and MySQL drivers in Rust, SQLite through `libsqlite3`. A pool is included |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `FromRow` derive, `query_as`, or anonymous records from `query!` |
 
 ## Migrations and tooling

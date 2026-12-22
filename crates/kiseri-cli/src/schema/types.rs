@@ -53,8 +53,8 @@ pub(crate) fn map(engine: Engine, data_type: &str, data_type_schema: Option<&str
     match engine {
         Engine::Postgres => postgres(data_type, data_type_schema),
         Engine::Sqlite => sqlite(data_type),
-        // Every MySQL or DuckDB column is spelled `kiseri::Value` until a mapping exists.
-        Engine::Mysql | Engine::Duckdb => None,
+        // Every MySQL, SQL Server, or DuckDB column is spelled `kiseri::Value` until a mapping exists.
+        Engine::Mysql | Engine::Mssql | Engine::Duckdb => None,
     }
 }
 

@@ -8,12 +8,14 @@ use std::path::Path;
 use kiseri::introspection::{DatabaseMetadataOptions, TableMetadata};
 
 use crate::cli::DatabaseCommand;
-use crate::context::{Context, open_duckdb, open_mysql, open_postgres};
+use crate::context::{Context, open_duckdb, open_mssql, open_mysql, open_postgres};
 use crate::error::CliError;
 use crate::guard;
 use crate::migration::{self, Source};
 use crate::session::{Engine, Session, identifier, statement, table, text, word};
-use crate::url::{MysqlAddress, PostgresAddress, Target, maintenance_url, mysql_maintenance_url};
+use crate::url::{
+    MysqlAddress, PostgresAddress, Target, maintenance_url, mssql_maintenance_url, mysql_maintenance_url,
+};
 
 /// The database every Postgres server has, where `create database` and `drop database` run.
 const MAINTENANCE_DATABASE: &str = "postgres";
@@ -21,6 +23,9 @@ const MAINTENANCE_DATABASE: &str = "postgres";
 /// The databases every MySQL server has for itself: `drop database` on one would break the server,
 /// and Kiseri never creates them.
 const MYSQL_SYSTEM_DATABASES: [&str; 4] = ["mysql", "information_schema", "performance_schema", "sys"];
+
+/// The databases every SQL Server instance has for itself.
+const MSSQL_SYSTEM_DATABASES: [&str; 4] = ["master", "model", "msdb", "tempdb"];
 
 /// SQLite keeps these beside the database file.
 const SQLITE_SIDE_FILES: [&str; 3] = ["-wal", "-shm", "-journal"];
@@ -96,6 +101,15 @@ async fn create(target: &Target, base: &Path) -> Result<(), CliError> {
             say(&format!("created database {name}"));
             Ok(())
         }
+        Target::Mssql(url) => {
+            let name = mysql_database_name(url)?;
+            let admin = open_mssql(&mssql_maintenance_url(url))?;
+            admin
+                .run(&statement("create database ", vec![identifier(&name)]))
+                .await?;
+            say(&format!("created database {name}"));
+            Ok(())
+        }
     }
 }
 
@@ -155,6 +169,39 @@ async fn drop_database(target: &Target, base: &Path) -> Result<(), CliError> {
                 say(&format!("nothing to drop: database {name} does not exist"));
                 return Ok(());
             }
+            // `if exists` stays: another session may drop the database after the check.
+            admin
+                .run(&statement("drop database if exists ", vec![identifier(&name)]))
+                .await?;
+            say(&format!("dropped database {name}"));
+            Ok(())
+        }
+        Target::Mssql(url) => {
+            let name = mysql_database_name(url)?;
+            if MSSQL_SYSTEM_DATABASES
+                .iter()
+                .any(|system| name.eq_ignore_ascii_case(system))
+            {
+                return Err(CliError::Invalid(format!(
+                    "refusing to drop `{name}`: it is one of the server's own databases"
+                )));
+            }
+            let admin = open_mssql(&mssql_maintenance_url(url))?;
+            let found = admin
+                .run(&statement("select 1 from sys.databases where name = ", vec![text(&name)]))
+                .await?;
+            if found.rows.is_empty() {
+                say(&format!("nothing to drop: database {name} does not exist"));
+                return Ok(());
+            }
+            // `drop database` waits for every session in the database; single-user mode rolls them
+            // back and keeps a new one out.
+            admin
+                .run(&statement(
+                    "alter database ",
+                    vec![identifier(&name), word(" set single_user with rollback immediate")],
+                ))
+                .await?;
             // `if exists` stays: another session may drop the database after the check.
             admin
                 .run(&statement("drop database if exists ", vec![identifier(&name)]))
@@ -308,6 +355,7 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
             error => error,
         },
         Engine::Mysql => drop_mysql_objects(session, &objects).await,
+        Engine::Mssql => drop_mssql_objects(session, &objects).await,
         Engine::Sqlite => {
             let enabled = foreign_keys_enabled(session).await?;
             session.run(&statement("pragma foreign_keys = off", Vec::new())).await?;
@@ -338,7 +386,7 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
 fn cascade(engine: Engine) -> &'static str {
     match engine {
         Engine::Postgres => " cascade",
-        Engine::Sqlite | Engine::Mysql | Engine::Duckdb => "",
+        Engine::Sqlite | Engine::Mysql | Engine::Mssql | Engine::Duckdb => "",
     }
 }
 
@@ -350,6 +398,7 @@ async fn in_current_schema(session: &Session, found: Vec<TableMetadata>) -> Resu
         Engine::Postgres => "select current_schema()::text",
         Engine::Duckdb => "select current_schema()",
         Engine::Mysql => "select database()",
+        Engine::Mssql => "select schema_name()",
     };
     let rows = session.run(&statement(current_schema, Vec::new())).await?.rows;
     let current: Option<String> = match rows.first() {
@@ -464,6 +513,30 @@ async fn drop_mysql_objects(session: &Session, objects: &[TableMetadata]) -> Res
         }
     }
     Ok(())
+}
+
+/// Drops the foreign keys of the current schema's tables first, since SQL Server refuses to drop a
+/// table another table's key names (it has no `cascade`), then the views and the tables one by one.
+async fn drop_mssql_objects(session: &Session, objects: &[TableMetadata]) -> Result<(), CliError> {
+    let keys = session
+        .run(&statement(
+            "select t.name, fk.name from sys.foreign_keys fk \
+             join sys.tables t on t.object_id = fk.parent_object_id \
+             where t.schema_id = schema_id() order by t.name, fk.name",
+            Vec::new(),
+        ))
+        .await?
+        .rows;
+    for row in keys {
+        let (table_name, key): (String, String) = (row.get(0)?, row.get(1)?);
+        session
+            .run(&statement(
+                "alter table ",
+                vec![table(None, &table_name), word(" drop constraint "), identifier(&key)],
+            ))
+            .await?;
+    }
+    drop_objects(session, objects, false).await
 }
 
 fn say(line: &str) {

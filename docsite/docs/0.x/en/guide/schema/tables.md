@@ -194,6 +194,10 @@ alter table `wizard` modify column `last_name` varchar(255) not null
 
 SQLite and Postgres refuse `modify_column` and `unsigned` with `UnsupportedClause`. `add_index` on `alter_table` is on the [Indexes](/guide/schema/indexes#mysql-indexes) page.
 
+## SQL Server columns {#mssql-columns}
+
+T-SQL has no `text`, `boolean`, or `uuid` column type, so the compiler maps a portable name when it writes a column: `boolean` to `bit`, `uuid` to `uniqueidentifier`, `text` and `json` to `nvarchar(max)`, `timestamp` to `datetime2`, and `timestamptz` to `datetimeoffset`. `nvarchar(n)`, `nvarchar(max)`, `varchar(max)`, `bit`, `uniqueidentifier`, `datetime2`, and `datetimeoffset` are on the list of types. `generated_always_as_identity()`, `generated_by_default_as_identity()`, `unsigned()`, and `stored()` on a generated column return `Error::UnsupportedClause`; an identity column is `sql::raw("int identity")`. `if_not_exists()` on `create_table` and `create_index` is refused too. `alter_table` writes `add [col] type` and `alter column [col] type`, with no `column` and no `type` keyword. See [SQL Server](/guide/drivers/official/mssql#schema).
+
 ## DuckDB columns {#duckdb-columns}
 
 DuckDB has no auto-increment column. `auto_increment()`, `generated_always_as_identity()`, `generated_by_default_as_identity()`, and `stored()` on a generated column return `Error::UnsupportedClause` from `compile()` on DuckDB, and the other dialects write them as before. A generated column is virtual there: `generated_always_as(expr)` runs. A key comes from a sequence you create with raw SQL and a column that defaults to `nextval`: see [Keys from a sequence](/guide/drivers/official/duckdb#sequence-key).
@@ -208,7 +212,7 @@ db.schema().drop_table("student").if_exists().execute().await?;
 
 ## In a transaction
 
-`schema()` is on the transaction handle as well, so DDL joins the transaction. Both SQLite and Postgres roll DDL back with it. MySQL does not: each DDL statement commits at once, and with it the transaction it ran in, so a failure later in the closure leaves the table behind:
+`schema()` is on the transaction handle as well, so DDL joins the transaction. SQLite, Postgres, SQL Server, and DuckDB roll DDL back with it. MySQL does not: each DDL statement commits at once, and with it the transaction it ran in, so a failure later in the closure leaves the table behind:
 
 ```rust
 use kiseri::Error;

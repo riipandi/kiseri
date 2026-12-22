@@ -24,12 +24,13 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | MySQL | 8.4 | 8.4 and 9.7 | MySQL 8.0 reached end of life on 30 April 2026. See [MySQL](/guide/drivers/official/mysql#supported-versions) |
 | MariaDB | 10.11 | 10.11, 11.4, and 11.8 | MariaDB 10.6 reached end of life on 6 July 2026. See [MariaDB](/guide/drivers/official/mariadb#supported-versions) |
 | DuckDB | 2.0 | `duckdb` 1.20001.0, an exact pin that bundles DuckDB 2.0.1 | The crate's version encodes the engine's, so the pin is the engine. DuckDB 2.0 is a long-term support release. See [DuckDB](/guide/drivers/official/duckdb#supported-versions) |
+| SQL Server | 2022 | 2022 and 2025, in Linux containers | 2019 has no `is distinct from`, `greatest`, `least`, or `json_object`, and its mainstream support ended in February 2025. See [SQL Server](/guide/drivers/official/mssql#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, and DuckDB only.** MSSQL, ClickHouse, and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, and SQL Server only.** ClickHouse and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). The DuckDB driver works the same way, and also opens a file once per process: see [DuckDB driver](/guide/drivers/official/duckdb#connection).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).
@@ -94,6 +95,23 @@ A version below the minimum is unsupported and untested. The builder still write
 - **A `HUGEINT` outside `i64`, an `INTERVAL`, a list, a struct, and a map do not decode.** Cast the column to `varchar` in the query.
 - **Extensions are off.** Only the core functions and `json` are built in.
 
+## SQL Server driver {#mssql-driver}
+
+- **SQL Server 2022 and 2025 only,** and SQL logins only. There is no Windows, Kerberos, NTLM, or Entra authentication. See [SQL Server](/guide/drivers/official/mssql#supported-versions).
+- **SQL Server cannot run some clauses, and the compiler says so.** `on conflict` and its relatives (`insert ignore`, `on duplicate key update`, `replace into`), row locks, `materialized`, `lateral` joins, `filter (where ..)`, `distinct on`, `between symmetric`, `intersect all` and `except all`, `deferrable`, `unsigned`, identity and stored generated columns from the builders, JSON path operators, `explain` formats, `order by` and `limit` on `update` and `delete`, `modify column`, and `if not exists` on `create table` and `create index` return `Error::UnsupportedClause` from `compile()`. See [SQL Server driver](/guide/drivers/official/mssql#limits).
+- **A table with an enabled trigger rejects `returning`.** The compiler writes `output`, and the server answers with error 334. Run the statement without `returning` and read the keys in a second query.
+- **A `limit` with no `order by` is unordered,** and `limit(0)` is the server's error 10744. A set operation or a `select distinct` with a limit and no `order by` is ordered by its first column. See [Pagination needs an order](/guide/drivers/official/mssql#pagination).
+- **Some `alter table` forms reach the server.** `set` and `drop` of `not null` and `default`, `rename column`, and `rename to` have no T-SQL syntax, and the server answers with a syntax error. `drop column` fails on a column with a default constraint.
+- **The builders have no `top`, `fetch`, table hints, or `output .. into`.** The `limit`, `offset`, and `returning` builders write the T-SQL forms.
+- **`insert_id` is always `None`.** Read a generated key with `returning`.
+- **The driver runs on tokio only,** because `tiberius` needs it, and it must be built inside a tokio runtime.
+- **The TLS library is C code.** `rustls` on `aws-lc-rs` compiles `aws-lc-sys`, so the build needs a C compiler. The other drivers' TLS has no such step.
+- **`KILL` needs `ALTER ANY CONNECTION`.** A dropped query is stopped by `KILL` from a second connection. A login without the permission still has its connection closed, and the statement runs until the server notices.
+- **A pooled connection keeps what raw SQL sets on it.** `tiberius` cannot reset a connection, so a `set`, a temporary table, or an application lock from raw SQL stays on it.
+- **A raw statement may hold a second statement.** SQL Server runs it, because T-SQL separates statements by keyword too, and no scan of the text is exact. Raw SQL takes trusted text only.
+- **`encrypt=strict` is not tested** against a server that forces TDS 8.
+- **A migration lock is per database.** Two migration tables in one database share one lock.
+
 ## Migrations and the CLI
 
 - **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
@@ -103,4 +121,4 @@ A version below the minimum is unsupported and untested. The builder still write
 - **The CLI's Postgres default does not check the certificate.** With no `sslmode`, the CLI uses `prefer`: TLS when the server offers it, plain text when it does not, and no certificate check either way. `sslmode=require` also skips the check, and `verify-ca` and `verify-full` are the strict modes. `allow` is refused. See [Postgres over TLS](/guide/cli/configuration#postgres-over-tls).
 - **The runner is untested on Windows.** It has run on macOS and Linux only.
 - **libSQL over TLS is not accepted.** The CLI reaches a libSQL server over `http://` and refuses `libsql://` and `https://` URLs, because it carries no TLS connector yet. Turso files and `http://` servers work. See [Known limits](/guide/cli#known-limits).
-- **`schema:generate` maps SQLite and Postgres only.** Every MySQL, MariaDB, and DuckDB column becomes `kiseri::Value`. It writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).
+- **`schema:generate` maps SQLite and Postgres only.** Every MySQL, MariaDB, DuckDB, and SQL Server column becomes `kiseri::Value`. It writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).

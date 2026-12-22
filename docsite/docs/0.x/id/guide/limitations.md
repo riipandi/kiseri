@@ -24,12 +24,13 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | MySQL | 8.4 | 8.4 dan 9.7 | MySQL 8.0 mencapai end of life pada 30 April 2026. Lihat [MySQL](/guide/drivers/official/mysql#supported-versions) |
 | MariaDB | 10.11 | 10.11, 11.4, dan 11.8 | MariaDB 10.6 mencapai end of life pada 6 Juli 2026. Lihat [MariaDB](/guide/drivers/official/mariadb#supported-versions) |
 | DuckDB | 2.0 | `duckdb` 1.20001.0, pin persis yang membawa DuckDB 2.0.1 | Nomor versi crate menyandikan versi engine, jadi pin itu adalah engine-nya. DuckDB 2.0 adalah rilis long-term support. Lihat [DuckDB](/guide/drivers/official/duckdb#supported-versions) |
+| SQL Server | 2022 | 2022 dan 2025, di container Linux | 2019 tidak punya `is distinct from`, `greatest`, `least`, atau `json_object`, dan mainstream support-nya berakhir pada Februari 2025. Lihat [SQL Server](/guide/drivers/official/mssql#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, dan DuckDB.** MSSQL, ClickHouse, dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, dan SQL Server.** ClickHouse dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). Driver DuckDB bekerja sama, dan juga membuka file sekali per proses: lihat [driver DuckDB](/guide/drivers/official/duckdb#connection).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).
@@ -94,6 +95,23 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **`HUGEINT` di luar `i64`, `INTERVAL`, list, struct, dan map tidak bisa di-decode.** Cast kolomnya ke `varchar` di query.
 - **Extension mati.** Hanya fungsi inti dan `json` yang built in.
 
+## Driver SQL Server {#mssql-driver}
+
+- **Hanya SQL Server 2022 dan 2025,** dan hanya login SQL. Tidak ada autentikasi Windows, Kerberos, NTLM, atau Entra. Lihat [SQL Server](/guide/drivers/official/mssql#supported-versions).
+- **SQL Server tidak bisa menjalankan sebagian clause, dan compiler mengatakannya.** `on conflict` beserta kerabatnya (`insert ignore`, `on duplicate key update`, `replace into`), row lock, `materialized`, join `lateral`, `filter (where ..)`, `distinct on`, `between symmetric`, `intersect all` dan `except all`, `deferrable`, `unsigned`, kolom identity dan generated stored dari builder, operator path JSON, format `explain`, `order by` dan `limit` pada `update` dan `delete`, `modify column`, serta `if not exists` pada `create table` dan `create index` mengembalikan `Error::UnsupportedClause` dari `compile()`. Lihat [Driver SQL Server](/guide/drivers/official/mssql#limits).
+- **Tabel dengan trigger aktif menolak `returning`.** Compiler menulis `output`, dan server menjawab dengan error 334. Jalankan statement tanpa `returning` dan baca key-nya di query kedua.
+- **`limit` tanpa `order by` tidak berurutan,** dan `limit(0)` adalah error 10744 dari server. Set operation atau `select distinct` yang punya limit dan tanpa `order by` diurutkan menurut kolom pertamanya. Lihat [Paginasi butuh urutan](/guide/drivers/official/mssql#pagination).
+- **Sebagian bentuk `alter table` sampai ke server.** `set` dan `drop` pada `not null` dan `default`, `rename column`, dan `rename to` tidak punya sintaks T-SQL, dan server menjawab dengan error sintaks. `drop column` gagal pada kolom yang punya default constraint.
+- **Builder tidak punya `top`, `fetch`, table hint, atau `output .. into`.** Builder `limit`, `offset`, dan `returning` menulis bentuk T-SQL-nya.
+- **`insert_id` selalu `None`.** Baca key yang dibuat dengan `returning`.
+- **Driver hanya berjalan di tokio,** karena `tiberius` membutuhkannya, dan harus dibangun di dalam runtime tokio.
+- **Library TLS-nya adalah kode C.** `rustls` di atas `aws-lc-rs` mengompilasi `aws-lc-sys`, jadi build butuh compiler C. TLS driver lain tidak punya langkah itu.
+- **`KILL` butuh `ALTER ANY CONNECTION`.** Query yang di-drop dihentikan oleh `KILL` dari koneksi kedua. Login tanpa izin itu tetap ditutup koneksinya, dan statement berjalan sampai server menyadarinya.
+- **Koneksi pool menyimpan apa yang diatur SQL mentah di sana.** `tiberius` tidak bisa me-reset koneksi, jadi `set`, tabel sementara, atau application lock dari SQL mentah tetap ada di koneksi itu.
+- **Statement mentah boleh memuat statement kedua.** SQL Server menjalankannya, karena T-SQL juga memisahkan statement dengan kata kunci, dan tidak ada pemindaian teks yang tepat. SQL mentah hanya menerima teks tepercaya.
+- **`encrypt=strict` tidak diuji** terhadap server yang memaksa TDS 8.
+- **Lock migration berlaku per database.** Dua tabel migration di satu database berbagi satu lock.
+
 ## Migration dan CLI
 
 - **CLI berjalan di tokio.** Library tidak membutuhkannya, binary `kiseri` membutuhkannya.
@@ -103,4 +121,4 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **Default Postgres di CLI tidak memeriksa sertifikat.** Tanpa `sslmode`, CLI memakai `prefer`: TLS kalau server menawarkannya, teks biasa kalau tidak, dan sertifikat tidak diperiksa dalam kedua kasus. `sslmode=require` juga melewati pemeriksaan, dan `verify-ca` serta `verify-full` adalah mode yang ketat. `allow` ditolak. Lihat [Postgres lewat TLS](/guide/cli/configuration#postgres-over-tls).
 - **Runner belum diuji di Windows.** Ia baru dijalankan di macOS dan Linux.
 - **libSQL lewat TLS tidak diterima.** CLI menjangkau server libSQL lewat `http://` dan menolak URL `libsql://` dan `https://`, karena belum membawa konektor TLS. File Turso dan server `http://` berfungsi. Lihat [Batasan yang diketahui](/guide/cli#known-limits).
-- **`schema:generate` hanya memetakan SQLite dan Postgres.** Setiap kolom MySQL, MariaDB, dan DuckDB menjadi `kiseri::Value`. Perintah ini menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).
+- **`schema:generate` hanya memetakan SQLite dan Postgres.** Setiap kolom MySQL, MariaDB, DuckDB, dan SQL Server menjadi `kiseri::Value`. Perintah ini menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).

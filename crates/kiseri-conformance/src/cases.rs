@@ -121,11 +121,13 @@ pub async fn recursive_and_materialized_ctes_run(f: &Fixture) {
     let rows =
         f.db.with_recursive(
             "counting(n)",
-            f.db.select_no_from(|eb| [eb.lit(1).as_("n")]).union_all(
-                f.db.select_from("counting")
-                    .select_expr(|eb| [eb.cmp("n", "+", 1).as_("n")])
-                    .and_where("n", "<", 5),
-            ),
+            // Cast, so the anchor has the type of `n + 1` (SQL Server binds the 1 as a bigint).
+            f.db.select_no_from(|eb| [eb.cast(eb.lit(1), sql::raw(f.profile.cast_integer)).as_("n")])
+                .union_all(
+                    f.db.select_from("counting")
+                        .select_expr(|eb| [eb.cmp("n", "+", 1).as_("n")])
+                        .and_where("n", "<", 5),
+                ),
         )
         .select_from("counting")
         .select("n")
@@ -268,7 +270,11 @@ pub async fn insert_from_a_select_copies_rows(f: &Fixture) {
 
 pub async fn upserts_insert_update_or_skip(f: &Fixture) {
     if !f.profile.on_conflict {
-        return upserts_by_duplicate_key(f).await;
+        return if f.profile.duplicate_key_upserts {
+            upserts_by_duplicate_key(f).await
+        } else {
+            upserts_are_refused(f).await
+        };
     }
     let founder = |name: &'static str| {
         let db = f.db.clone();
@@ -560,6 +566,17 @@ pub async fn update_from_reads_another_table(f: &Fixture) {
 }
 
 pub async fn explain_returns_the_plan_and_runs_nothing(f: &Fixture) {
+    if !f.profile.explain {
+        // SQL Server has no `explain` (a plan is a session option); the server rejects it.
+        let result =
+            f.db.select_from("wizard")
+                .select_all()
+                .explain(None, None)
+                .execute()
+                .await;
+        assert!(matches!(result, Err(Error::Database(_))), "{result:?}");
+        return;
+    }
     let rows =
         f.db.select_from("wizard")
             .select_all()
@@ -603,6 +620,9 @@ pub async fn explain_returns_the_plan_and_runs_nothing(f: &Fixture) {
 }
 
 pub async fn explain_takes_the_format_and_options_the_database_has(f: &Fixture) {
+    if !f.profile.explain {
+        return;
+    }
     let select = || f.db.select_from("wizard").select("id").and_where("id", "=", 1);
     match f.profile.explain_format {
         Some(format) => {
@@ -1198,12 +1218,15 @@ pub async fn a_raw_statement_creates_a_view_that_reads_back(f: &Fixture) {
         .unwrap();
     assert_eq!(none.num_affected_rows, Some(0));
 
-    // A raw statement is one statement: a second one after a semicolon is refused, not run.
-    let result = sql::raw("create view hogsmeade as select 1; drop table spell")
-        .execute(&f.db)
-        .await;
-    assert!(result.is_err(), "a second statement must not run");
-    assert_eq!(f.db.select_from("spell").select("id").execute().await.unwrap().len(), 3);
+    // A raw statement is one statement: a second one after a semicolon is refused, not run. SQL
+    // Server runs it (the `a_second_statement_in_one_query_is_rejected` case says how).
+    if f.profile.rejects_second_statement {
+        let result = sql::raw("create view hogsmeade as select 1; drop table spell")
+            .execute(&f.db)
+            .await;
+        assert!(result.is_err(), "a second statement must not run");
+        assert_eq!(f.db.select_from("spell").select("id").execute().await.unwrap().len(), 3);
+    }
 
     // A statement the database rejects is its error, not a panic or a silent success.
     let error = sql::raw("create view gryffindor as select 1 1")
@@ -1357,9 +1380,21 @@ pub async fn a_unique_violation_maps_to_its_kind(f: &Fixture) {
 }
 
 pub async fn a_primary_key_violation_maps_to_the_unique_kind(f: &Fixture) {
+    // A table of its own: a key the database fills in (SQL Server's identity) takes no explicit value.
+    f.db.schema()
+        .create_table("trunk")
+        .add_column_with("id", "integer", |col| col.primary_key())
+        .execute()
+        .await
+        .unwrap();
+    f.db.insert_into("trunk")
+        .values([("id", 1.into())])
+        .execute_result()
+        .await
+        .unwrap();
     let error =
-        f.db.insert_into("house")
-            .values([("id", 1.into()), ("name", "Beauxbatons".into())])
+        f.db.insert_into("trunk")
+            .values([("id", 1.into())])
             .execute_result()
             .await
             .unwrap_err();
@@ -1397,8 +1432,39 @@ pub async fn a_second_statement_in_one_query_is_rejected(f: &Fixture) {
             .and_where("id", ">", sql::raw("0; drop table spell"))
             .execute()
             .await;
-    assert!(result.is_err(), "a second statement must not run");
-    assert_eq!(f.db.select_from("spell").select_all().execute().await.unwrap().len(), 3);
+    if f.profile.rejects_second_statement {
+        assert!(result.is_err(), "a second statement must not run");
+        assert_eq!(f.db.select_from("spell").select_all().execute().await.unwrap().len(), 3);
+    } else {
+        // T-SQL needs no separator between statements, so no scan of the text is exact, and raw
+        // text is trusted. The statement ran.
+        result.unwrap();
+        assert!(f.db.select_from("spell").select_all().execute().await.is_err());
+    }
+}
+
+/// A database with no upsert (SQL Server) refuses `on conflict`, `on duplicate key update`, and
+/// `ignore`, and a plain insert of a taken name fails.
+async fn upserts_are_refused(f: &Fixture) {
+    let insert = || {
+        f.db.insert_into("house")
+            .values([("name", "Gryffindor".into()), ("founder", "Godric".into())])
+    };
+    assert_refused(
+        insert()
+            .on_conflict(|oc| oc.column("name").do_nothing())
+            .execute()
+            .await,
+    );
+    assert_refused(insert().on_duplicate_key_update("founder", "Godric").execute().await);
+    assert_refused(
+        f.db.insert_into("house")
+            .ignore()
+            .values([("name", "Gryffindor".into())])
+            .execute()
+            .await,
+    );
+    assert!(insert().execute().await.is_err());
 }
 
 /// The upsert of a database without `on conflict` (MySQL): `on duplicate key update` and `ignore`.

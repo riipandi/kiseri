@@ -9,4 +9,4 @@ mod dialect;
 mod dialect_adapter;
 
 pub use dialect::Dialect;
-pub use dialect_adapter::{DialectAdapter, MigrationLock};
+pub use dialect_adapter::{DialectAdapter, MigrationLock, SavepointCommand};

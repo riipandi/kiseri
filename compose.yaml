@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json
 
 # The databases the integration suites run against: `just compose-up`, then `just test-pg` (and
-# the libSQL, MySQL, and MariaDB suites). SQLite and Turso are embedded and need no service. The credentials match
+# the libSQL, MySQL, MariaDB, and SQL Server suites). SQLite and Turso are embedded and need no service. The credentials match
 # `.env.example` and CI's service container; they are throwaway test values.
 
 name: kiseri
@@ -106,6 +106,35 @@ services:
       timeout: 5s
       retries: 5
 
+  mssql:
+    <<: *common
+    # The images are amd64 only; on Apple silicon Docker runs them under Rosetta.
+    image: mcr.microsoft.com/mssql/server:${MSSQL_VERSION:-2022-latest}
+    platform: linux/amd64
+    hostname: mssql
+    # Loopback only: the throwaway credentials are in the repository.
+    ports: ["127.0.0.1:${MSSQL_PORT:-1433}:1433"]
+    volumes: ["mssql_data:/var/opt/mssql:rw"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      # The SA password must meet SQL Server's policy (8+ characters, three character classes), so it cannot be
+      # the house `kiseri`; the suites log in as `kiseri`, which the setup below creates.
+      MSSQL_SA_PASSWORD: Kiseri-Test-Passw0rd
+      MSSQL_MEMORY_LIMIT_MB: "1536"
+    configs: [{ source: mssql_setup, target: /usr/local/bin/kiseri-setup.sh, mode: 0555 }]
+    cpus: 2.0
+    mem_limit: 2g
+    healthcheck:
+      # The image has no init directory, so the healthcheck runs the setup: it creates the login and the
+      # databases when they are missing, changes nothing once they exist (so it never drops a session), and
+      # reports healthy only when they do.
+      test: ["CMD", "/usr/local/bin/kiseri-setup.sh"]
+      start_period: 60s
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
 configs:
   pgsql_multidb:
     content: |
@@ -126,11 +155,34 @@ configs:
       GRANT ALL PRIVILEGES ON *.* TO 'kiseri'@'%';
       FLUSH PRIVILEGES;
 
+  # Run by the mssql healthcheck as SA. `kiseri`/`kiseri` matches the other services (the policy check is off for
+  # this throwaway login). A binary UTF-8 collation makes comparisons case-sensitive and byte-ordered, as the MySQL
+  # services' `utf8mb4_bin`; read committed snapshot keeps readers from waiting behind a writer, as on Postgres.
+  # `ALTER ANY CONNECTION` lets the driver `KILL` a statement it cancels, which the dropped-query tests need.
+  mssql_setup:
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -o /dev/null -Q "
+        IF SUSER_ID(N'kiseri') IS NULL CREATE LOGIN kiseri WITH PASSWORD = N'kiseri', CHECK_POLICY = OFF;
+        IF IS_SRVROLEMEMBER(N'dbcreator', N'kiseri') = 0 ALTER SERVER ROLE dbcreator ADD MEMBER kiseri;
+        GRANT ALTER ANY CONNECTION TO kiseri;
+        IF DB_ID(N'kiseri_test') IS NULL CREATE DATABASE kiseri_test COLLATE Latin1_General_100_BIN2_UTF8;
+        IF DB_ID(N'kiseri_dev') IS NULL CREATE DATABASE kiseri_dev COLLATE Latin1_General_100_BIN2_UTF8;
+        IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'kiseri_test' AND is_read_committed_snapshot_on = 0)
+          ALTER DATABASE kiseri_test SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+        IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'kiseri_test' AND snapshot_isolation_state = 0)
+          ALTER DATABASE kiseri_test SET ALLOW_SNAPSHOT_ISOLATION ON;
+        IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'kiseri_test' AND owner_sid <> SUSER_SID(N'kiseri'))
+          ALTER AUTHORIZATION ON DATABASE::kiseri_test TO kiseri;
+        IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'kiseri_dev' AND owner_sid <> SUSER_SID(N'kiseri'))
+          ALTER AUTHORIZATION ON DATABASE::kiseri_dev TO kiseri;"
 volumes:
   pgsql_data:
   libsql_data:
   mysql_data:
   mariadb_data:
+  mssql_data:
 
 networks:
   intranet:

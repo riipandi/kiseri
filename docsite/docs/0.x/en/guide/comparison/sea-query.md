@@ -27,9 +27,9 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 
 | | Kiseri 0.6.0 | SeaQuery |
 | --- | --- | --- |
-| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, and DuckDB run today, more on the [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server under SeaORM X |
-| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, and MariaDB drivers run on tokio only | None: it builds SQL and parameters and runs nothing |
-| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), and `kiseri-duckdb` on `duckdb`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, MySQL, and DuckDB crates keep the driver behind a default `driver` feature | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
+| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server run today, more on the [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server under SeaORM X |
+| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, MariaDB, and SQL Server drivers run on tokio only | None: it builds SQL and parameters and runs nothing |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), `kiseri-mssql` on `tiberius`, and `kiseri-duckdb` on `duckdb`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, MySQL, SQL Server, and DuckDB crates keep the driver behind a default `driver` feature | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | Not in SeaQuery. SeaORM maps rows to entities |
 
 ## Migrations and tooling

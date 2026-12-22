@@ -131,7 +131,8 @@ pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture
 
 pub async fn create_table_as_and_drop_table_run(f: &Fixture) {
     let db = &f.db;
-    db.schema()
+    let as_select = db
+        .schema()
         .create_table("slytherin")
         .as_(
             db.select_from("wizard")
@@ -139,8 +140,23 @@ pub async fn create_table_as_and_drop_table_run(f: &Fixture) {
                 .and_where("house_id", "=", 2),
         )
         .execute()
-        .await
-        .unwrap();
+        .await;
+    if !f.profile.create_table_as {
+        // SQL Server writes `select .. into` instead; the server rejects `create table .. as`.
+        assert!(matches!(as_select, Err(Error::Database(_))), "{as_select:?}");
+        db.schema()
+            .create_table("slytherin")
+            .add_column("first_name", f.profile.text_type)
+            .execute()
+            .await
+            .unwrap();
+        db.schema().drop_table("slytherin").if_exists().execute().await.unwrap();
+        db.schema().drop_table("slytherin").if_exists().execute().await.unwrap();
+        assert!(db.schema().drop_table("slytherin").execute().await.is_err());
+        assert!(!table_names(f).await.contains(&"slytherin".to_owned()));
+        return;
+    }
+    as_select.unwrap();
     let rows = db
         .select_from("slytherin")
         .select("first_name")
@@ -172,40 +188,62 @@ pub async fn alter_table_runs_the_forms_every_driver_supports(f: &Fixture) {
         .execute()
         .await
         .unwrap();
-    db.schema()
-        .alter_table("patronus")
-        .rename_column("form", "shape")
-        .execute()
-        .await
-        .unwrap();
+    let (renamed, table) = if f.profile.alter_table_renames {
+        db.schema()
+            .alter_table("patronus")
+            .rename_column("form", "shape")
+            .execute()
+            .await
+            .unwrap();
+        ("shape", "charm")
+    } else {
+        // SQL Server renames through `sp_rename`; the server rejects `rename`.
+        let column = db
+            .schema()
+            .alter_table("patronus")
+            .rename_column("form", "shape")
+            .execute()
+            .await;
+        assert!(matches!(column, Err(Error::Database(_))), "{column:?}");
+        ("form", "patronus")
+    };
     db.schema()
         .alter_table("patronus")
         .drop_column("wand")
         .execute()
         .await
         .unwrap();
-    db.schema()
-        .alter_table("patronus")
-        .rename_to("charm")
-        .execute()
-        .await
-        .unwrap();
+    if f.profile.alter_table_renames {
+        db.schema()
+            .alter_table("patronus")
+            .rename_to("charm")
+            .execute()
+            .await
+            .unwrap();
+    } else {
+        let to = db.schema().alter_table("patronus").rename_to("charm").execute().await;
+        assert!(matches!(to, Err(Error::Database(_))), "{to:?}");
+    }
 
-    db.insert_into("charm")
-        .values([("shape", "Stag".into())])
+    db.insert_into(table)
+        .values([(renamed, "Stag".into())])
         .execute()
         .await
         .unwrap();
     let row = db
-        .select_from("charm")
-        .select(["note", "shape"])
+        .select_from(table)
+        .select(["note", renamed])
         .execute_take_first_or_throw()
         .await
         .unwrap();
     assert_eq!(row.get::<String>("note").unwrap(), "none");
-    assert_eq!(row.get::<String>("shape").unwrap(), "Stag");
+    assert_eq!(row.get::<String>(renamed).unwrap(), "Stag");
     let names = table_names(f).await;
-    assert!(names.contains(&"charm".to_owned()) && !names.contains(&"patronus".to_owned()));
+    if f.profile.alter_table_renames {
+        assert!(names.contains(&"charm".to_owned()) && !names.contains(&"patronus".to_owned()));
+    } else {
+        assert!(names.contains(&"patronus".to_owned()) && !names.contains(&"charm".to_owned()));
+    }
 }
 
 pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
@@ -285,7 +323,7 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
     } else {
         "student_name_index"
     };
-    if f.profile.index_if_exists {
+    if f.profile.drop_index_if_exists {
         drop(last).if_exists().execute().await.unwrap();
     } else {
         assert_refused(drop(last).if_exists().execute().await);

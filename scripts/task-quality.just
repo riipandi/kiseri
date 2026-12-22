@@ -83,7 +83,7 @@ test-libsql *args: kache
 [group('quality')]
 test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
-    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip against_mysql --skip against_mariadb
+    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip against_mysql --skip against_mariadb --skip against_mssql
 
 [doc('MySQL integration tests against MYSQL_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
 [group('quality')]
@@ -98,6 +98,13 @@ test-mariadb *args: kache
     @[ -n "${MARIADB_URL:-}" ] || { echo 'error: set MARIADB_URL (see .env.example)' >&2; exit 1; }
     cargo test -p kiseri-mysql --all-features --test mariadb --test conformance_mariadb {{ args }} -- --include-ignored
     cargo test -p kiseri-cli --all-features --test mysql {{ args }} -- --include-ignored --skip against_mysql
+
+[doc('SQL Server integration tests against MSSQL_URL (see .env.example; the login may create and drop databases and `KILL`): the conformance suite, the driver tests, and the CLI')]
+[group('quality')]
+test-mssql *args: kache
+    @[ -n "${MSSQL_URL:-}" ] || { echo 'error: set MSSQL_URL (see .env.example)' >&2; exit 1; }
+    cargo test -p kiseri-mssql --all-features {{ args }} -- --include-ignored
+    cargo test -p kiseri-cli --all-features --test mssql {{ args }} -- --include-ignored
 
 [doc('Time the driver hot paths: SQLite parameter sizes, a repeated Postgres statement (needs DATABASE_URL)')]
 [group('quality')]

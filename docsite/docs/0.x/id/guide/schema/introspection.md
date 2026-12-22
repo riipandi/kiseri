@@ -33,6 +33,8 @@ Kolom membawa `name`, `data_type`, `data_type_schema`, `is_nullable`, `is_auto_i
 
 Di MySQL, `schema` sebuah tabel adalah database yang dipakai koneksi, dan `get_schemas()` mendaftar setiap database di server.
 
+Di SQL Server introspector membaca `sys.schemas`, `sys.objects`, `sys.columns`, dan `sys.types`. Ia melewatkan `sys`, `INFORMATION_SCHEMA`, `guest`, dan role `db_*`, kolom identity adalah auto-increment tanpa nilai default, dan `has_default_value` berarti default constraint.
+
 Di DuckDB, introspector membaca `duckdb_columns()`, jadi type kembali dalam huruf besar (`INTEGER`, `DECIMAL(10,2)`), kolom yang default-nya memanggil `nextval(..)` adalah auto-increment tanpa nilai default, dan tabel milik migrator disembunyikan apa pun besar-kecil huruf namanya.
 
 `get_tables()` tidak menyertakan tabel milik migrator sendiri (`kiseri_migration`) dan tabel internal `sqlite_` milik SQLite. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() })` menyertakan tabel milik migrator; tabel `sqlite_` tetap tidak disertakan. Pemanggilan berjalan lewat handle mana pun yang kamu panggil, jadi `trx.introspection()` melihat perubahan transaksi yang belum di-commit.

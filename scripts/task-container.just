@@ -48,7 +48,7 @@ docker-build tag="dev":
 docker-run tag="dev" *args:
     docker run --rm -it -v "$PWD:/work" -e DATABASE_URL {{ image }}:{{ tag }} {{ args }}
 
-# On the compose network a database URL names the service as its host (pgsql, mysql, libsql), not localhost.
+# On the compose network a database URL names the service as its host (pgsql, mysql, mariadb, libsql, mssql), not localhost.
 [doc('Run the Kiseri CLI image against the test databases: `just docker-exec migration:status`')]
 [group('container')]
 [no-exit-message]

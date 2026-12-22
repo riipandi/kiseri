@@ -60,6 +60,13 @@ impl Harness for Mysql {
             multi_table_writes: true,
             explain_format: Some(kiseri::ExplainFormat::Json),
             explain_options: "analyze",
+            rejects_second_statement: true,
+            create_table_as: true,
+            alter_table_renames: true,
+            explain: true,
+            duplicate_key_upserts: true,
+            view_columns_keep_nullability: false,
+            drop_index_if_exists: false,
         }
     }
 

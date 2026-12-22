@@ -194,6 +194,10 @@ alter table `wizard` modify column `last_name` varchar(255) not null
 
 SQLite dan Postgres menolak `modify_column` dan `unsigned` dengan `UnsupportedClause`. `add_index` pada `alter_table` ada di halaman [Index](/guide/schema/indexes#mysql-indexes).
 
+## Kolom SQL Server {#mssql-columns}
+
+T-SQL tidak punya type kolom `text`, `boolean`, atau `uuid`, jadi compiler memetakan nama yang portabel saat menulis kolom: `boolean` menjadi `bit`, `uuid` menjadi `uniqueidentifier`, `text` dan `json` menjadi `nvarchar(max)`, `timestamp` menjadi `datetime2`, dan `timestamptz` menjadi `datetimeoffset`. `nvarchar(n)`, `nvarchar(max)`, `varchar(max)`, `bit`, `uniqueidentifier`, `datetime2`, dan `datetimeoffset` ada di daftar type. `generated_always_as_identity()`, `generated_by_default_as_identity()`, `unsigned()`, dan `stored()` pada generated column mengembalikan `Error::UnsupportedClause`; kolom identity ditulis `sql::raw("int identity")`. `if_not_exists()` pada `create_table` dan `create_index` juga ditolak. `alter_table` menulis `add [col] type` dan `alter column [col] type`, tanpa `column` dan tanpa kata kunci `type`. Lihat [SQL Server](/guide/drivers/official/mssql#schema).
+
 ## Kolom DuckDB {#duckdb-columns}
 
 DuckDB tidak punya kolom auto-increment. `auto_increment()`, `generated_always_as_identity()`, `generated_by_default_as_identity()`, dan `stored()` pada generated column mengembalikan `Error::UnsupportedClause` dari `compile()` di DuckDB, dan dialect lain menulisnya seperti sebelumnya. Generated column di sana bersifat virtual: `generated_always_as(expr)` berjalan. Key datang dari sequence yang dibuat dengan SQL mentah dan kolom yang default-nya `nextval`: lihat [Key dari sequence](/guide/drivers/official/duckdb#sequence-key).
@@ -208,7 +212,7 @@ db.schema().drop_table("student").if_exists().execute().await?;
 
 ## Dalam transaksi
 
-`schema()` juga ada di handle transaksi, sehingga DDL ikut dalam transaksi. SQLite dan Postgres sama-sama me-rollback DDL bersama transaksinya. MySQL tidak: setiap statement DDL di-commit seketika, berikut transaksi tempat ia berjalan, jadi kegagalan di bagian akhir closure meninggalkan tabelnya:
+`schema()` juga ada di handle transaksi, sehingga DDL ikut dalam transaksi. SQLite, Postgres, SQL Server, dan DuckDB me-rollback DDL bersama transaksinya. MySQL tidak: setiap statement DDL di-commit seketika, berikut transaksi tempat ia berjalan, jadi kegagalan di bagian akhir closure meninggalkan tabelnya:
 
 ```rust
 use kiseri::Error;

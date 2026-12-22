@@ -196,6 +196,10 @@ pub enum Clause {
     ///
     /// Since v0.6.0.
     IsolationLevel,
+    /// `create table if not exists`.
+    ///
+    /// Since v0.7.0.
+    CreateTableIfNotExists,
 }
 
 impl Clause {
@@ -253,6 +257,7 @@ impl Clause {
             Self::ForeignKeyAction => "`cascade`, `set null`, and `set default` on a foreign key",
             Self::Savepoint => "a savepoint",
             Self::IsolationLevel => "an isolation level",
+            Self::CreateTableIfNotExists => "`create table if not exists`",
         }
     }
 
@@ -447,6 +452,91 @@ pub trait DefaultQueryCompiler {
         ")"
     }
 
+    /// The data type a column definition or an `alter column` writes for a `data_type` of the
+    /// fixed list, for a database that spells a portable name differently: SQL Server has no
+    /// `text`, `boolean`, or `uuid` column. The default is the name as given. A `cast` goes through
+    /// [`DefaultQueryCompiler::get_cast_data_type`] instead. Only a data type from the fixed list
+    /// is passed in, so the result is written as returned: it must be a type name and nothing
+    /// else.
+    ///
+    /// Since v0.7.0.
+    fn get_column_data_type(&self, data_type: &str) -> String {
+        data_type.to_owned()
+    }
+
+    /// Whether `limit` and `offset` are written as `offset <n> rows fetch next <n> rows only`, the
+    /// only paging T-SQL has that works in a subquery and a set operation. A limit with no offset
+    /// writes `offset 0 rows`, an offset with no limit writes no `fetch`, and a query with no
+    /// `order by` gets `order by (select null)`, because `offset` is valid only after an `order
+    /// by`. A set operation or a `select distinct` gets `order by 1` instead, since the server
+    /// rejects `(select null)` there. [`Clause::OffsetWithoutLimit`] is not checked then. The default writes `limit` and
+    /// `offset`.
+    ///
+    /// Since v0.7.0.
+    fn paginate_with_offset_fetch(&self) -> bool {
+        false
+    }
+
+    /// Whether `returning` is written as T-SQL's `output`: in the middle of the statement (after
+    /// the column list of an insert, after the `set` list of an update, after the target of a
+    /// delete, and after the last `when` of a merge), with every column prefixed by `inserted.`
+    /// (`deleted.` in a delete), and `*` as `inserted.*`. A column keeps no table qualifier. The
+    /// default writes `returning` at the end.
+    ///
+    /// Since v0.7.0.
+    fn returning_as_output(&self) -> bool {
+        false
+    }
+
+    /// Whether a recursive `with` writes the `recursive` keyword. T-SQL recurses without it and
+    /// rejects it. The default writes it.
+    ///
+    /// Since v0.7.0.
+    fn recursive_keyword(&self) -> bool {
+        true
+    }
+
+    /// The keyword that starts the extra tables of a `delete`: `using` by default, and T-SQL's
+    /// second `from`.
+    ///
+    /// Since v0.7.0.
+    fn get_delete_using_keyword(&self) -> &'static str {
+        "using"
+    }
+
+    /// The text that ends a `merge` statement, after its last clause: nothing by default, and `;`
+    /// for T-SQL, which requires it.
+    ///
+    /// Since v0.7.0.
+    fn get_merge_terminator(&self) -> &'static str {
+        ""
+    }
+
+    /// The keyword before a column an `alter table` adds, with its trailing space: `add column `
+    /// by default, `add ` for T-SQL.
+    ///
+    /// Since v0.7.0.
+    fn get_add_column_keyword(&self) -> &'static str {
+        "add column "
+    }
+
+    /// Whether the columns an `alter table` adds in a row share one
+    /// [`get_add_column_keyword`](DefaultQueryCompiler::get_add_column_keyword), as T-SQL's
+    /// `add "a" int, "b" int` does. The default repeats the keyword for each column.
+    ///
+    /// Since v0.7.0.
+    fn add_columns_share_keyword(&self) -> bool {
+        false
+    }
+
+    /// The text between `alter column "c"` and the new data type, with its trailing space: `type `
+    /// by default, nothing for T-SQL.
+    ///
+    /// Since v0.7.0.
+    fn get_alter_column_type_keyword(&self) -> &'static str {
+        "type "
+    }
+
     /// Writes the `default` keyword of an insert row.
     fn visit_default_insert_value(&self, sql: &mut String) {
         sql.push_str("default");
@@ -595,7 +685,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             ExpressionNode::Raw(n) => self.raw(n),
             ExpressionNode::SelectQuery(n) => self.select_query(n, parent),
             ExpressionNode::DataType(n) => {
-                self.append(n.data_type());
+                let name = self.hooks.get_column_data_type(n.data_type());
+                self.append(&name);
                 Ok(())
             }
             ExpressionNode::Cast(n) => {
@@ -784,16 +875,20 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" order by ");
             self.list(&n.items, ", ", |s, item| s.order_by_item(item))?;
         }
-        if let Some(n) = &node.limit {
-            self.append(" limit ");
-            self.expression(&n.limit)?;
-        }
-        if let Some(n) = &node.offset {
-            if node.limit.is_none() {
-                self.hooks.check_clause(Clause::OffsetWithoutLimit)?;
+        if self.hooks.paginate_with_offset_fetch() {
+            self.offset_fetch(node)?;
+        } else {
+            if let Some(n) = &node.limit {
+                self.append(" limit ");
+                self.expression(&n.limit)?;
             }
-            self.append(" offset ");
-            self.expression(&n.offset)?;
+            if let Some(n) = &node.offset {
+                if node.limit.is_none() {
+                    self.hooks.check_clause(Clause::OffsetWithoutLimit)?;
+                }
+                self.append(" offset ");
+                self.expression(&n.offset)?;
+            }
         }
         // Lock strengths come before `nowait` and `skip locked`, whatever order they were called in.
         let mut end_modifiers: Vec<_> = node.end_modifiers.iter().map(|n| n.modifier).collect();
@@ -805,6 +900,38 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         self.raw_end_modifiers(&node.raw_end_modifiers)?;
         if wrap {
             self.append(")");
+        }
+        Ok(())
+    }
+
+    /// `limit` and `offset` as T-SQL's `offset .. rows fetch next .. rows only`.
+    fn offset_fetch(&mut self, node: &SelectQueryNode) -> Result<()> {
+        if node.limit.is_none() && node.offset.is_none() {
+            return Ok(());
+        }
+        if node.order_by.is_none() {
+            // `(select null)` is an error (104, 145) where the order must name a selected column.
+            let selected = !node.set_operations.is_empty()
+                || node
+                    .front_modifiers
+                    .iter()
+                    .any(|m| m.modifier == SelectModifier::Distinct);
+            self.append(if selected {
+                " order by 1"
+            } else {
+                " order by (select null)"
+            });
+        }
+        self.append(" offset ");
+        match &node.offset {
+            Some(n) => self.expression(&n.offset)?,
+            None => self.append("0"),
+        }
+        self.append(" rows");
+        if let Some(n) = &node.limit {
+            self.append(" fetch next ");
+            self.expression(&n.limit)?;
+            self.append(" rows only");
         }
         Ok(())
     }
@@ -932,6 +1059,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if let (Parent::Root, Some(n)) = (parent, &node.explain) {
             self.explain(n)?;
         }
+        let output = self.hooks.returning_as_output();
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
@@ -971,6 +1099,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             })?;
             self.append(")");
         }
+        if output && let Some(n) = &node.returning {
+            self.hooks.check_clause(Clause::InsertReturning)?;
+            self.append(" ");
+            self.returning(n, "inserted.")?;
+        }
         if let Some(values) = &node.values {
             self.append(" values ");
             self.list(&values.values, ", ", |s, item| match item {
@@ -1009,10 +1142,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 s.expression(&n.value)
             })?;
         }
-        if let Some(n) = &node.returning {
+        if !output && let Some(n) = &node.returning {
             self.hooks.check_clause(Clause::InsertReturning)?;
             self.append(" ");
-            self.returning(n)?;
+            self.returning(n, "")?;
         }
         self.raw_end_modifiers(&node.end_modifiers)?;
         if wrap {
@@ -1030,6 +1163,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if let (Parent::Root, Some(n)) = (parent, &node.explain) {
             self.explain(n)?;
         }
+        let output = self.hooks.returning_as_output();
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
@@ -1052,6 +1186,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             s.append(" = ");
             s.expression(&n.value)
         })?;
+        if output && let Some(n) = &node.returning {
+            self.hooks.check_clause(Clause::UpdateReturning)?;
+            self.append(" ");
+            self.returning(n, "inserted.")?;
+        }
         if let Some(n) = &node.from {
             self.hooks.check_clause(Clause::UpdateFrom)?;
             self.append(" ");
@@ -1069,10 +1208,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
             self.where_(n)?;
         }
-        if let Some(n) = &node.returning {
+        if !output && let Some(n) = &node.returning {
             self.hooks.check_clause(Clause::UpdateReturning)?;
             self.append(" ");
-            self.returning(n)?;
+            self.returning(n, "")?;
         }
         if node.order_by.is_some() || node.limit.is_some() {
             self.hooks.check_clause(Clause::UpdateOrderByLimit)?;
@@ -1136,8 +1275,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         if let Some(n) = &node.returning {
             self.append(" ");
-            self.returning(n)?;
+            self.returning(n, "inserted.")?;
         }
+        self.append(self.hooks.get_merge_terminator());
         Ok(())
     }
 
@@ -1145,6 +1285,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if let (Parent::Root, Some(n)) = (parent, &node.explain) {
             self.explain(n)?;
         }
+        let output = self.hooks.returning_as_output();
         let wrap = !matches!(parent, Parent::Root | Parent::Parens | Parent::Raw);
         if wrap {
             self.append("(");
@@ -1158,9 +1299,16 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.hooks.check_clause(Clause::MultiTableDelete)?;
         }
         self.from(&node.from)?;
+        if output && let Some(n) = &node.returning {
+            self.hooks.check_clause(Clause::DeleteReturning)?;
+            self.append(" ");
+            self.returning(n, "deleted.")?;
+        }
         if let Some(n) = &node.using {
             self.hooks.check_clause(Clause::DeleteUsing)?;
-            self.append(" using ");
+            self.append(" ");
+            self.append(self.hooks.get_delete_using_keyword());
+            self.append(" ");
             self.list(&n.tables, ", ", |s, t| s.expression(t))?;
         } else if !node.joins.is_empty() {
             return Err(Error::InvalidJoin {
@@ -1175,10 +1323,10 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
             self.where_(n)?;
         }
-        if let Some(n) = &node.returning {
+        if !output && let Some(n) = &node.returning {
             self.hooks.check_clause(Clause::DeleteReturning)?;
             self.append(" ");
-            self.returning(n)?;
+            self.returning(n, "")?;
         }
         if node.order_by.is_some() || node.limit.is_some() {
             self.hooks.check_clause(Clause::DeleteOrderByLimit)?;
@@ -1215,6 +1363,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         }
         self.append("table ");
         if node.if_not_exists {
+            self.hooks.check_clause(Clause::CreateTableIfNotExists)?;
             self.append("if not exists ");
         }
         self.table(&node.table);
@@ -1489,7 +1638,15 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" to ");
             self.identifier(&rename.new_name);
         }
-        self.list(&node.column_alterations, ", ", |s, n| s.column_alteration(n))?;
+        let share_add = self.hooks.add_columns_share_keyword();
+        let mut after_add = false;
+        for (i, n) in node.column_alterations.iter().enumerate() {
+            if i > 0 {
+                self.append(", ");
+            }
+            self.column_alteration(n, share_add && after_add)?;
+            after_add = matches!(n, AlterTableColumnAlterationNode::AddColumn(_));
+        }
         if let Some(index) = &node.add_index {
             self.hooks.check_clause(Clause::AddIndex)?;
             self.append("add ");
@@ -1511,10 +1668,14 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         Ok(())
     }
 
-    fn column_alteration(&mut self, node: &AlterTableColumnAlterationNode) -> Result<()> {
+    /// One alteration of an `alter table`; `continues_add` is true for a column added right after
+    /// another, which writes no keyword of its own.
+    fn column_alteration(&mut self, node: &AlterTableColumnAlterationNode, continues_add: bool) -> Result<()> {
         match node {
             AlterTableColumnAlterationNode::AddColumn(n) => {
-                self.append("add column ");
+                if !continues_add {
+                    self.append(self.hooks.get_add_column_keyword());
+                }
                 self.column_definition(&n.column)
             }
             AlterTableColumnAlterationNode::DropColumn(n) => {
@@ -1542,7 +1703,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 self.identifier(&n.column.column);
                 self.append(" ");
                 if let Some(data_type) = &n.data_type {
-                    self.append("type ");
+                    self.append(self.hooks.get_alter_column_type_keyword());
                     self.expression(data_type)?;
                 }
                 if let Some(default) = &n.set_default {
@@ -1626,7 +1787,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
 
     fn with(&mut self, node: &WithNode) -> Result<()> {
         self.append("with ");
-        if node.recursive {
+        if node.recursive && self.hooks.recursive_keyword() {
             self.append("recursive ");
         }
         self.list(&node.expressions, ", ", |s, n| {
@@ -1684,9 +1845,55 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         self.expression(&node.where_)
     }
 
-    fn returning(&mut self, node: &ReturningNode) -> Result<()> {
-        self.append("returning ");
-        self.list(&node.selections, ", ", |s, n| s.selection(n))
+    /// `returning`, or T-SQL's `output` when the dialect asks for it: then each column takes
+    /// `prefix` (`inserted.` or `deleted.`) in place of its table.
+    fn returning(&mut self, node: &ReturningNode, prefix: &str) -> Result<()> {
+        if !self.hooks.returning_as_output() {
+            self.append("returning ");
+            return self.list(&node.selections, ", ", |s, n| s.selection(n));
+        }
+        self.append("output ");
+        self.list(&node.selections, ", ", |s, n| s.output_selection(n, prefix))
+    }
+
+    fn output_selection(&mut self, node: &SelectionNode, prefix: &str) -> Result<()> {
+        match &node.selection {
+            SelectionNodeChild::Reference(n) => {
+                self.output_reference(&n.column, prefix);
+                Ok(())
+            }
+            SelectionNodeChild::Column(n) => {
+                self.append(prefix);
+                self.identifier(&n.column);
+                Ok(())
+            }
+            SelectionNodeChild::Alias(n) => {
+                match &*n.node {
+                    ExpressionNode::Reference(r) => self.output_reference(&r.column, prefix),
+                    ExpressionNode::Column(c) => {
+                        self.append(prefix);
+                        self.identifier(&c.column);
+                    }
+                    other => self.expression(other)?,
+                }
+                self.append(" as ");
+                self.identifier(&n.alias);
+                Ok(())
+            }
+            SelectionNodeChild::SelectAll(_) => {
+                self.append(prefix);
+                self.append("*");
+                Ok(())
+            }
+        }
+    }
+
+    fn output_reference(&mut self, column: &ReferenceColumn, prefix: &str) {
+        self.append(prefix);
+        match column {
+            ReferenceColumn::Column(n) => self.identifier(&n.column),
+            ReferenceColumn::SelectAll(_) => self.append("*"),
+        }
     }
 
     fn join(&mut self, node: &JoinNode) -> Result<()> {

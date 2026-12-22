@@ -113,6 +113,8 @@ let driver = MysqlDriver::connect("mysql://hermione:crookshanks@db.example.com:3
 let db = Kiseri::new(MysqlDialect::new(driver));
 ```
 
+`mysql_async` builds its TLS settings from the process-wide default `rustls` crypto provider. When a URL asks for TLS and the program has not installed a provider, the driver installs `ring`, so a program that also links `kiseri-mssql` (which brings `aws-lc-rs`) does not panic on the first TLS connection. To use another provider, call `rustls::crypto::CryptoProvider::install_default` before you build the driver.
+
 A build without the `tls` feature refuses a URL that asks for TLS, with a message that says the build has no TLS support. The `kiseri` command is built with it, so it reaches a remote MySQL server over TLS: see [Configuration](/guide/cli/configuration#the-database-url).
 
 ## What every connection sets up {#session}

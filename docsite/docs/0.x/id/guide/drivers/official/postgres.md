@@ -346,6 +346,6 @@ println!("{}", letter.get::<jiff::Timestamp>("delivered_at")?);
 
 ## Transaksi dan pembatalan di Postgres
 
-Transaksi menerima isolation level dan access mode: lihat [Transaksi](/guide/transactions/manual#isolation-level-and-access-mode-postgres-and-mysql). Transaksi yang di-drop sebelum selesai diserahkan ke task yang me-rollback-nya sebelum pool menyerahkan lagi koneksinya. Pembatalan menjalankan panggilan `pg_cancel_backend` atau `pg_terminate_backend` pada koneksi pool kedua: lihat [Pembatalan](/guide/operations/cancellation).
+Transaksi menerima isolation level dan access mode: lihat [Transaksi](/guide/transactions/manual#isolation-level-and-access-mode-postgres-mysql-and-sql-server). Transaksi yang di-drop sebelum selesai diserahkan ke task yang me-rollback-nya sebelum pool menyerahkan lagi koneksinya. Pembatalan menjalankan panggilan `pg_cancel_backend` atau `pg_terminate_backend` pada koneksi pool kedua: lihat [Pembatalan](/guide/operations/cancellation).
 
 Error server kembali sebagai `Error::Database` dengan [kind](/guide/operations/errors#databaseerror) yang dicocokkan lewat SQLSTATE, ditambah constraint dan tabel yang disebut server. `kiseri_postgres::PostgresError` memberi field server lainnya.

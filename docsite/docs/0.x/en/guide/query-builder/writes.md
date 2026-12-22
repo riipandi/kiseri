@@ -5,7 +5,7 @@ description: Write rows with insert, update, and delete, resolve conflicts with 
 
 # Insert, update, delete, and merge
 
-The write statements of the [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, and `merge_into`, and the write methods that only MySQL runs. Each snippet uses `compile_only()`, so it shows the SQL without a database.
+The write statements of the [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, and `merge_into`, and the write methods that only MySQL runs. SQL Server has no `returning` and no `on conflict` either: it writes `returning` as `output` and refuses the upsert forms (see [SQL Server](/guide/drivers/official/mssql#output)). Each snippet uses `compile_only()`, so it shows the SQL without a database.
 
 ## Insert, update, and delete
 
@@ -230,7 +230,7 @@ Postgres, SQLite, and DuckDB refuse both with `UnsupportedClause`. MySQL itself 
 
 `then_delete` and `then_do_nothing` take no argument. `then_update_set` and `then_insert_values` take a closure that adds `set(column, value)` or `set_expr(column, |eb| ..)`. A column here is a plain name, because Postgres refuses `"owl"."name"` on the left of `set`. Each `when_*` method has `_and`, `_and_ref`, and `_and_expr` forms that add a condition, as `and_where` does. `returning` and `returning_expr` read the rows the merge changed, and `execute_result` returns a `MergeResult` with `num_changed_rows`.
 
-Only Postgres has `merge`, so the SQLite compiler returns `UnsupportedClause`. Kiseri supports Postgres 17 and newer, and every `merge_into` feature works on all of them. A server below 17 is unsupported: the builder writes the same SQL, and the older server refuses what it does not know (`when_not_matched_by_source`, `returning`, `merge_action()`) when the query runs:
+Postgres and SQL Server have `merge`, so the SQLite compiler returns `UnsupportedClause`. SQL Server ends the statement with the `;` T-SQL requires and writes `returning` as `output inserted.<column>`, so a row the merge deleted reads as NULLs. Kiseri supports Postgres 17 and newer, and every `merge_into` feature works on all of them. A server below 17 is unsupported: the builder writes the same SQL, and the older server refuses what it does not know (`when_not_matched_by_source`, `returning`, `merge_action()`) when the query runs:
 
 ```rust
 use kiseri::Kiseri;
@@ -283,4 +283,4 @@ println!("{}", query.sql);
 merge into "owl" using "wizard" on "owl"."wizard_id" = "wizard"."id" when not matched by source then delete returning merge_action() as "action", "owl"."name"
 ```
 
-The builder has no `then_update` or `then_insert` that take an update or insert builder, no `modifyEnd`, and none of the SQL Server clauses (`top`, `output`).
+The builder has no `then_update` or `then_insert` that take an update or insert builder, no `modifyEnd`, and none of the SQL Server clauses (`top`, `output .. into`): `returning` writes `output` for you.

@@ -87,7 +87,7 @@ An error from beginning or committing the transaction converts into the closure'
 
 ## Isolation level and access mode
 
-Set them on the builder before `execute`. `set_isolation_level` takes an `IsolationLevel` and `set_access_mode` an `AccessMode`; [Isolation level and access mode](/guide/transactions/manual#isolation-level-and-access-mode-postgres-and-mysql) lists the values and what each database does with them. This snippet runs on Postgres with a `house` table of four rows:
+Set them on the builder before `execute`. `set_isolation_level` takes an `IsolationLevel` and `set_access_mode` an `AccessMode`; [Isolation level and access mode](/guide/transactions/manual#isolation-level-and-access-mode-postgres-mysql-and-sql-server) lists the values and what each database does with them. This snippet runs on Postgres with a `house` table of four rows:
 
 ```rust
 use kiseri::{AccessMode, IsolationLevel};
@@ -119,4 +119,4 @@ println!("{}", result.unwrap_err());
 database error: ERROR: cannot execute INSERT in a read-only transaction
 ```
 
-SQLite ignores both settings, so a read-only transaction on SQLite still takes the write. MySQL applies both, as Postgres does. DuckDB applies the access mode and refuses an isolation level: see [DuckDB transactions](/guide/drivers/official/duckdb#transactions).
+SQLite ignores both settings, so a read-only transaction on SQLite still takes the write. MySQL applies both, as Postgres does. DuckDB applies the access mode and refuses an isolation level: see [DuckDB transactions](/guide/drivers/official/duckdb#transactions). SQL Server applies the isolation level and ignores the access mode, because it has no read only transaction: see [SQL Server transactions](/guide/drivers/official/mssql#transactions).

@@ -32,7 +32,7 @@ Nama tanpa ekstensinya (`00000001_create_house_table`) adalah yang dicatat datab
 
 ## Transaksi
 
-Setiap migration berjalan di transaksinya sendiri, dan row yang mencatatnya ditulis di transaksi yang sama. Migration yang gagal tidak meninggalkan perubahan maupun row, dan migration sebelumnya tetap utuh. Ini berlaku di SQLite, Postgres, dan DuckDB, yang sama-sama me-rollback DDL. Di DuckDB sequence di balik sebuah key adalah objek schema tersendiri, jadi migration yang membuatnya butuh `down` yang menghapusnya: lihat [DuckDB](/guide/drivers/official/duckdb#migrations). MySQL dan MariaDB tidak: lihat [Database yang tidak bisa me-rollback DDL](#databases-that-cannot-roll-back-ddl).
+Setiap migration berjalan di transaksinya sendiri, dan row yang mencatatnya ditulis di transaksi yang sama. Migration yang gagal tidak meninggalkan perubahan maupun row, dan migration sebelumnya tetap utuh. Ini berlaku di SQLite, Postgres, SQL Server, dan DuckDB, yang sama-sama me-rollback DDL. Di DuckDB sequence di balik sebuah key adalah objek schema tersendiri, jadi migration yang membuatnya butuh `down` yang menghapusnya: lihat [DuckDB](/guide/drivers/official/duckdb#migrations). MySQL dan MariaDB tidak: lihat [Database yang tidak bisa me-rollback DDL](#databases-that-cannot-roll-back-ddl).
 
 Statement yang ditolak Postgres di dalam transaksi punya marker sendiri: lihat [Statement yang tidak bisa berjalan dalam transaksi](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction). Migration Rust melakukan hal yang sama dengan `pub const TRANSACTION: bool = false;`.
 

@@ -12,6 +12,46 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+Kiseri runs on SQL Server 2022 and 2025 through a new crate, `kiseri-mssql`, and the `kiseri` command reaches SQL Server by default. Nothing breaks: `Clause` and `SavepointCommand` are non-exhaustive, and the new compiler hooks and adapter methods have defaults that keep today's SQL.
+
+**Highlights**
+
+- Run queries, transactions, migrations, and the schema introspector on SQL Server, over TLS, with a pool of connections: [SQL Server driver](/guide/drivers/official/mssql).
+- Keep `limit`, `offset`, and `returning` as they are: the compiler writes `offset .. rows fetch next .. rows only` and `output inserted.<column>`, and refuses what T-SQL has no syntax for, such as `on conflict`, row locks, and `create table if not exists`, before any SQL is sent: [Pagination](/guide/drivers/official/mssql#pagination) and [What SQL Server cannot run](/guide/drivers/official/mssql#limits).
+- Point the `kiseri` command at a server with a `mssql://` URL. The release archives and the Docker image carry SQL Server: [The database URL](/guide/cli/configuration#the-database-url).
+- Fix a panic when a program links both `kiseri-mysql` with `tls` and `kiseri-mssql`: the MySQL driver now installs `ring` as the process-wide `rustls` provider when none is installed: [MySQL TLS](/guide/drivers/official/mysql#tls).
+
+<details>
+<summary>All changes (14)</summary>
+
+**General**
+
+- Add `DefaultQueryCompiler` hooks for T-SQL, each a no-op by default: `paginate_with_offset_fetch`, `returning_as_output`, `recursive_keyword`, `get_delete_using_keyword`, `get_merge_terminator`, `get_column_data_type`, `get_add_column_keyword`, `add_columns_share_keyword`, and `get_alter_column_type_keyword`: [Writing a dialect](/guide/drivers/building/dialect). ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Add `DialectAdapter::supports_create_if_not_exists` and `savepoint_statements`, with `SavepointCommand` and `Clause::CreateTableIfNotExists`. A database without `create table if not exists` makes the migrator look for its table first, and a database with another savepoint syntax says it per command. ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Accept `nvarchar(n)`, `nvarchar(max)`, `varchar(max)`, `bit`, `uniqueidentifier`, `datetime2`, and `datetimeoffset` as column data types. ([#89](https://github.com/riipandi/kiseri/pull/89))
+
+**SQL Server**
+
+- Add `kiseri-mssql`, which runs Kiseri on SQL Server 2022 and 2025 with `MssqlDriver::connect` and `builder` (`max_size`, `wait_timeout`), on `tiberius` with TLS from `rustls`: [SQL Server driver](/guide/drivers/official/mssql). The TLS library builds C code, so the build needs a C compiler. ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Read a `mssql://` URL or an ADO string, require encryption unless the URL says `encrypt=false`, and accept a self-signed certificate only with `trust_server_certificate=true`: [TLS](/guide/drivers/official/mssql#tls). An unknown URL parameter is refused, and no error, `Debug`, or log carries the password. ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Write `limit` and `offset` as `offset .. rows fetch next .. rows only`, with an `order by` added when the query has none, and `returning` as `output inserted.` or `deleted.`: [Pagination](/guide/drivers/official/mssql#pagination) and [`returning` is `output`](/guide/drivers/official/mssql#output). A table with an enabled trigger rejects `output`. ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Quote identifiers in `[` and `]`, number parameters `@P1`, `@P2`, write `N'..'` text and `1` and `0` booleans, and map `boolean`, `uuid`, `text`, `json`, `timestamp`, and `timestamptz` to SQL Server's column types. ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Refuse what SQL Server cannot run before any SQL: `on conflict` and its relatives, row locks, `materialized`, `lateral`, `filter (where ..)`, `distinct on`, `intersect all`, `except all`, identity and stored generated columns, and `if not exists` on `create table` and `create index`: [What SQL Server cannot run](/guide/drivers/official/mssql#limits). ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Send an explicit isolation level on every transaction and put it back afterwards, write savepoints as `save transaction` and save again after a rollback, and close a connection whose transaction the server ended: [Transactions](/guide/drivers/official/mssql#transactions). ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Stop a dropped query with `KILL <session id>` from a second connection, which needs `ALTER ANY CONNECTION`: [Cancellation](/guide/operations/cancellation#sql-server). ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Tell the failures apart by error number (2627 and 2601 are `UniqueViolation`, 515 `NotNullViolation`, 547 a `ForeignKeyViolation` or a `CheckViolation`), with the key value of a duplicate left out of the text: [Errors](/guide/drivers/official/mssql#errors). ([#89](https://github.com/riipandi/kiseri/pull/89))
+- Run the migrator with a `sp_getapplock` session lock and a table created without `if not exists`: [Migrations](/guide/drivers/official/mssql#migrations). ([#89](https://github.com/riipandi/kiseri/pull/89))
+
+**MySQL**
+
+- Install `ring` as the process-wide `rustls` provider when a URL asks for TLS and none is installed, so a program that links `kiseri-mysql` with `tls` and `kiseri-mssql` (which brings `aws-lc-rs`) no longer panics on its first TLS connection. ([#89](https://github.com/riipandi/kiseri/pull/89))
+
+**CLI**
+
+- Add the `mssql` feature of `kiseri-cli`, on by default, and `mssql://` URLs. `database:create`, `database:drop`, `database:reset`, `migration:fresh`, and `schema:generate` run on SQL Server, `database:drop` ends the other sessions first, and a non-local host asks for confirmation: [Databases](/guide/cli/database). ([#89](https://github.com/riipandi/kiseri/pull/89))
+
+</details>
+
 ## v0.6.0
 
 _Dec 22, 2026_

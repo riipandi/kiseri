@@ -1,6 +1,6 @@
 # Rust drivers and support libraries
 
-updated: 2026-12-21T10:00:00+07:00
+updated: 2026-12-22T16:00:00+07:00
 
 Versions from the crates.io API on 2026-12-11; sources unpacked and built on aarch64-apple-darwin with Rust 1.100.1 (scratch, not in the repo). Every crate below has an MSRV at or under the workspace's `1.100` (highest: `async-sqlite` 1.95, `rusqlite` and `uuid` 1.89). Not run against a live Postgres; the Linux glibc 2.17 target was not built.
 
@@ -11,6 +11,10 @@ The MySQL crates (`mysql_async`, `mysql`, `sqlx-mysql`, `zero-mysql`), their can
 ## DuckDB
 
 The `duckdb` crate (1.20001.0, bundling DuckDB 2.0.1), its API, concurrency, errors, and build cost are in `research/duckdb.md`; DuckDB's SQL against the default compiler, the migrator, and the introspector, probed on 2.0.1 and 1.4.4, is in `research/duckdb-dialect.md`. The pick is recorded in `architecture.md`, D77.
+
+## SQL Server
+
+The SQL Server crates (`tiberius`, `mssql-tds`, `mssql-rs`, `sqlx-oldapi`, `odbc-api`), their cancel safety, TLS, MSRV, and the probes on SQL Server 2022 are in `research/mssql.md`; Kysely's MSSQL dialect against Kiseri's compiler, adapter, migrator, and introspector, probed on T-SQL, is in `research/mssql-dialect.md`. The pick (`tiberius`) is recorded in `architecture.md`, D78.
 
 ## Postgres
 

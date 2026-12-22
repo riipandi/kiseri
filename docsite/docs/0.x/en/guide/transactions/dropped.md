@@ -32,7 +32,7 @@ println!("{} rows named Crookshanks", crookshanks.len());
 `db` inside a `transaction` closure is still the outer instance, not the transaction. What that does depends on the driver:
 
 - SQLite and DuckDB have one connection. The outer query waits for it, and returns `Error::ConnectionBusy` after the driver's acquire timeout (5 seconds by default) instead of waiting forever.
-- Postgres and MySQL take another connection from the pool. That query runs outside the transaction, so it sees only committed data.
+- Postgres, MySQL, and SQL Server take another connection from the pool. That query runs outside the transaction, so it sees only committed data.
 
 Use `trx` for anything that belongs to the transaction.
 

@@ -32,7 +32,7 @@ println!("{} rows named Crookshanks", crookshanks.len());
 `db` di dalam closure `transaction` tetap instance luar, bukan transaksinya. Akibatnya bergantung pada driver:
 
 - SQLite dan DuckDB hanya punya satu koneksi. Query luar menunggu koneksi itu, dan mengembalikan `Error::ConnectionBusy` setelah acquire timeout driver (default 5 detik), bukan menunggu selamanya.
-- Postgres dan MySQL mengambil koneksi lain dari pool. Query itu berjalan di luar transaksi, jadi hanya melihat data yang sudah di-commit.
+- Postgres, MySQL, dan SQL Server mengambil koneksi lain dari pool. Query itu berjalan di luar transaksi, jadi hanya melihat data yang sudah di-commit.
 
 Pakai `trx` untuk apa pun yang menjadi bagian dari transaksi.
 

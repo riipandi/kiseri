@@ -29,26 +29,35 @@ fn sql_file(file: &str, up: &str, down: &str) -> Migration {
     Migration::sql(file, &format!("-- +kiseri-up\n{up}\n{down}"))
 }
 
-fn owl() -> Migration {
+fn owl(f: &Fixture) -> Migration {
     sql_file(
         "00000001_create_owl_table.sql",
-        "create table owl (id integer primary key, name text not null);",
+        &format!(
+            "create table owl (id integer primary key, name {} not null);",
+            f.profile.text_type
+        ),
         "drop table owl;",
     )
 }
 
-fn broom() -> Migration {
+fn broom(f: &Fixture) -> Migration {
     sql_file(
         "00000002_create_broom_table.sql",
-        "create table broom (id integer primary key, name text not null, owl_id integer references owl (id));",
+        &format!(
+            "create table broom (id integer primary key, name {} not null, owl_id integer references owl (id));",
+            f.profile.text_type
+        ),
         "drop table broom;",
     )
 }
 
-fn cauldron() -> Migration {
+fn cauldron(f: &Fixture) -> Migration {
     sql_file(
         "00000003_create_cauldron_table.sql",
-        "create table cauldron (id integer primary key, name text not null);",
+        &format!(
+            "create table cauldron (id integer primary key, name {} not null);",
+            f.profile.text_type
+        ),
         "drop table cauldron;",
     )
 }
@@ -107,7 +116,7 @@ async fn join2<A: Future, B: Future>(a: A, b: B) -> (A::Output, B::Output) {
 }
 
 pub async fn the_migration_table_has_the_recorded_columns(f: &Fixture) {
-    Migrator::new(&f.db, [owl()]).migrate_to_latest().await.unwrap();
+    Migrator::new(&f.db, [owl(f)]).migrate_to_latest().await.unwrap();
     let options = DatabaseMetadataOptions {
         with_internal_tables: true,
         ..Default::default()
@@ -134,7 +143,7 @@ pub async fn the_migration_table_has_the_recorded_columns(f: &Fixture) {
 }
 
 pub async fn migrate_to_latest_runs_every_pending_migration_in_one_batch(f: &Fixture) {
-    let migrator = Migrator::new(&f.db, [cauldron(), owl(), broom()]);
+    let migrator = Migrator::new(&f.db, [cauldron(f), owl(f), broom(f)]);
     let results = migrator.migrate_to_latest().await.unwrap();
     assert_eq!(
         names(&results),
@@ -167,15 +176,15 @@ pub async fn migrate_to_latest_runs_every_pending_migration_in_one_batch(f: &Fix
             .await
             .unwrap();
     assert_eq!(rows[1].get::<i64>("version").unwrap(), 2);
-    assert_eq!(rows[1].get::<String>("checksum").unwrap(), broom().checksum());
+    assert_eq!(rows[1].get::<String>("checksum").unwrap(), broom(f).checksum());
     assert!(rows[1].get::<i64>("execution_time_ms").unwrap() >= 0);
 
     assert!(migrator.migrate_to_latest().await.unwrap().is_empty());
 }
 
 pub async fn a_later_run_is_the_next_batch(f: &Fixture) {
-    Migrator::new(&f.db, [owl()]).migrate_to_latest().await.unwrap();
-    let results = Migrator::new(&f.db, [owl(), broom(), cauldron()])
+    Migrator::new(&f.db, [owl(f)]).migrate_to_latest().await.unwrap();
+    let results = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)])
         .migrate_to_latest()
         .await
         .unwrap();
@@ -187,7 +196,7 @@ pub async fn a_later_run_is_the_next_batch(f: &Fixture) {
 }
 
 pub async fn migrate_up_applies_the_next_migration_as_its_own_batch(f: &Fixture) {
-    let migrator = Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     assert_eq!(names(&migrator.migrate_up().await.unwrap()), ["00000001_create_owl_table"]);
     assert_eq!(names(&migrator.migrate_up().await.unwrap()), ["00000002_create_broom_table"]);
     assert_eq!(
@@ -197,8 +206,8 @@ pub async fn migrate_up_applies_the_next_migration_as_its_own_batch(f: &Fixture)
 }
 
 pub async fn rollback_batch_undoes_exactly_the_last_batch(f: &Fixture) {
-    Migrator::new(&f.db, [owl()]).migrate_to_latest().await.unwrap();
-    let migrator = Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    Migrator::new(&f.db, [owl(f)]).migrate_to_latest().await.unwrap();
+    let migrator = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     migrator.migrate_to_latest().await.unwrap();
 
     let results = migrator.rollback_batch().await.unwrap();
@@ -220,7 +229,7 @@ pub async fn rollback_batch_undoes_exactly_the_last_batch(f: &Fixture) {
 }
 
 pub async fn migrate_down_undoes_the_last_steps_across_batches(f: &Fixture) {
-    let migrator = Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     migrator.migrate_up().await.unwrap();
     migrator.migrate_to_latest().await.unwrap();
     let results = migrator.migrate_down(2).await.unwrap();
@@ -234,7 +243,7 @@ pub async fn migrate_down_undoes_the_last_steps_across_batches(f: &Fixture) {
 }
 
 pub async fn migrate_to_goes_up_and_down_and_keeps_the_target(f: &Fixture) {
-    let migrator = Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     let results = migrator.migrate_to("00000002_create_broom_table").await.unwrap();
     assert_eq!(names(&results), ["00000001_create_owl_table", "00000002_create_broom_table"]);
     assert_eq!(table_names(f).await, ["broom", "kiseri_migration", "owl"]);
@@ -252,7 +261,7 @@ pub async fn migrate_to_goes_up_and_down_and_keeps_the_target(f: &Fixture) {
 }
 
 pub async fn reset_undoes_every_migration(f: &Fixture) {
-    let migrator = Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     migrator.migrate_to_latest().await.unwrap();
     assert_eq!(migrator.reset().await.unwrap().len(), 3);
     assert_eq!(table_names(f).await, ["kiseri_migration"]);
@@ -265,7 +274,7 @@ pub async fn a_failing_migration_leaves_no_row_and_no_ddl(f: &Fixture) {
         "create table broom (id integer primary key);\ninsert into spell_book (name) values ('Lumos');",
         "",
     );
-    let migrator = Migrator::new(&f.db, [owl(), broken, cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), broken, cauldron(f)]);
     let MigrationError::Failed {
         migration,
         direction,
@@ -331,7 +340,7 @@ pub async fn a_rollback_that_reaches_a_migration_without_down_fails_before_anyth
         "create table broom (id integer primary key);",
         "",
     );
-    let migrator = Migrator::new(&f.db, [owl(), forward_only, cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), forward_only, cauldron(f)]);
     migrator.migrate_to_latest().await.unwrap();
     let error = migration_error(migrator.migrate_down(2).await);
     assert!(matches!(error, MigrationError::Irreversible { migration } if migration == "00000002_create_broom_table"));
@@ -342,16 +351,19 @@ pub async fn a_rollback_that_reaches_a_migration_without_down_fails_before_anyth
 }
 
 pub async fn a_changed_file_fails_unless_the_checksum_is_ignored(f: &Fixture) {
-    Migrator::new(&f.db, [owl(), broom()])
+    Migrator::new(&f.db, [owl(f), broom(f)])
         .migrate_to_latest()
         .await
         .unwrap();
     let edited = sql_file(
         "00000001_create_owl_table.sql",
-        "create table owl (id integer primary key, name text not null, species text);",
+        &format!(
+            "create table owl (id integer primary key, name {0} not null, species {0});",
+            f.profile.text_type
+        ),
         "drop table owl;",
     );
-    let migrator = Migrator::new(&f.db, [edited, broom(), cauldron()]);
+    let migrator = Migrator::new(&f.db, [edited, broom(f), cauldron(f)]);
     let error = migration_error(migrator.migrate_to_latest().await);
     assert!(
         matches!(&error, MigrationError::ChecksumMismatch { migration, .. } if migration == "00000001_create_owl_table")
@@ -368,11 +380,11 @@ pub async fn a_changed_file_fails_unless_the_checksum_is_ignored(f: &Fixture) {
 }
 
 pub async fn a_migration_below_the_latest_applied_one_fails_unless_unordered_is_allowed(f: &Fixture) {
-    Migrator::new(&f.db, [owl(), cauldron()])
+    Migrator::new(&f.db, [owl(f), cauldron(f)])
         .migrate_to_latest()
         .await
         .unwrap();
-    let migrator = Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     let error = migration_error(migrator.migrate_to_latest().await);
     assert!(matches!(&error, MigrationError::OutOfOrder { migration, latest }
         if migration == "00000002_create_broom_table" && latest == "00000003_create_cauldron_table"));
@@ -389,29 +401,29 @@ pub async fn a_migration_below_the_latest_applied_one_fails_unless_unordered_is_
 }
 
 pub async fn an_applied_migration_without_a_file_fails(f: &Fixture) {
-    Migrator::new(&f.db, [owl(), broom()])
+    Migrator::new(&f.db, [owl(f), broom(f)])
         .migrate_to_latest()
         .await
         .unwrap();
-    let error = migration_error(Migrator::new(&f.db, [owl(), cauldron()]).migrate_to_latest().await);
+    let error = migration_error(Migrator::new(&f.db, [owl(f), cauldron(f)]).migrate_to_latest().await);
     assert!(matches!(error, MigrationError::Missing { migration } if migration == "00000002_create_broom_table"));
     assert!(!table_names(f).await.contains(&"cauldron".to_owned()));
 
     // The last applied one missing counts too.
-    let error = migration_error(Migrator::new(&f.db, [broom()]).migrate_to_latest().await);
+    let error = migration_error(Migrator::new(&f.db, [broom(f)]).migrate_to_latest().await);
     assert!(matches!(error, MigrationError::Missing { migration } if migration == "00000001_create_owl_table"));
 }
 
 pub async fn duplicate_versions_fail_before_the_database_is_touched(f: &Fixture) {
     let twin = sql_file("00000001_create_wand_table.sql", "create table wand (id integer);", "");
-    let error = migration_error(Migrator::new(&f.db, [owl(), twin]).migrate_to_latest().await);
+    let error = migration_error(Migrator::new(&f.db, [owl(f), twin]).migrate_to_latest().await);
     assert!(matches!(error, MigrationError::DuplicateVersion { version: 1, .. }));
     assert!(table_names(f).await.is_empty());
 }
 
 pub async fn a_migration_that_did_not_parse_fails_the_run(f: &Fixture) {
     let error = migration_error(
-        Migrator::new(&f.db, [owl(), Migration::sql("00000002_broken.sql", "select 1;")])
+        Migrator::new(&f.db, [owl(f), Migration::sql("00000002_broken.sql", "select 1;")])
             .migrate_to_latest()
             .await,
     );
@@ -420,7 +432,7 @@ pub async fn a_migration_that_did_not_parse_fails_the_run(f: &Fixture) {
 }
 
 pub async fn status_lists_applied_pending_changed_and_missing(f: &Fixture) {
-    let migrator = Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    let migrator = Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     let before = migrator.status().await.unwrap();
     assert!(
         before
@@ -431,13 +443,16 @@ pub async fn status_lists_applied_pending_changed_and_missing(f: &Fixture) {
     assert!(table_names(f).await.is_empty());
 
     migrator.migrate_up().await.unwrap();
-    Migrator::new(&f.db, [owl(), broom()])
+    Migrator::new(&f.db, [owl(f), broom(f)])
         .migrate_to_latest()
         .await
         .unwrap();
     let edited = sql_file("00000001_create_owl_table.sql", "create table owl (id integer);", "");
     let wand = sql_file("00000004_create_wand_table.sql", "create table wand (id integer);", "");
-    let statuses = Migrator::new(&f.db, [edited, cauldron(), wand]).status().await.unwrap();
+    let statuses = Migrator::new(&f.db, [edited, cauldron(f), wand])
+        .status()
+        .await
+        .unwrap();
     let summary: Vec<_> = statuses
         .iter()
         .map(|status| (status.name.as_str(), status.state, status.batch))
@@ -462,7 +477,7 @@ pub async fn hooks_fire_in_order_around_each_migration(f: &Fixture) {
         "insert into spell_book (name) values ('Lumos');",
         "",
     );
-    let migrator = Migrator::new(&f.db, [owl(), broken, cauldron()])
+    let migrator = Migrator::new(&f.db, [owl(f), broken, cauldron(f)])
         .on_migrating(move |info: &MigrationInfo| migrating.lock().unwrap().push(format!("migrating {}", info.name)))
         .on_migrated(move |result: &MigrationResult| migrated.lock().unwrap().push(format!("migrated {}", result.name)))
         .on_failed(move |info: &MigrationInfo, error: &Error| {
@@ -559,7 +574,7 @@ pub async fn a_rust_migration_without_down_is_irreversible(f: &Fixture) {
 }
 
 pub async fn the_migration_table_name_is_configurable(f: &Fixture) {
-    Migrator::new(&f.db, [owl()])
+    Migrator::new(&f.db, [owl(f)])
         .table("hogwarts_migration")
         .migrate_to_latest()
         .await
@@ -584,7 +599,7 @@ pub async fn migrations_read_from_a_folder_run(f: &Fixture) {
 }
 
 pub async fn two_migrators_at_once_apply_each_migration_once(f: &Fixture) {
-    let make = || Migrator::new(&f.db, [owl(), broom(), cauldron()]);
+    let make = || Migrator::new(&f.db, [owl(f), broom(f), cauldron(f)]);
     let (first, second) = (make(), make());
     let (a, b) = join2(first.migrate_to_latest(), second.migrate_to_latest()).await;
     if f.profile.migration_lock {

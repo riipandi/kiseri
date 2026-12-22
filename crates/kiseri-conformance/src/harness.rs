@@ -146,6 +146,28 @@ pub struct Profile {
     /// An option `explain` takes and the database runs on a `select` (`analyze` on Postgres and
     /// MySQL, `extended` on MariaDB, `query plan` on SQLite). It is raw SQL, so it is dialect text.
     pub explain_options: &'static str,
+    /// A second statement after a `;` in raw SQL is rejected. SQL Server runs it: T-SQL needs no
+    /// separator between statements, so a scan of the text cannot be exact, and the case asserts
+    /// that the second statement ran. Raw text is trusted everywhere.
+    pub rejects_second_statement: bool,
+    /// `create table .. as select` runs. SQL Server has `select .. into` instead, and the server
+    /// rejects the statement.
+    pub create_table_as: bool,
+    /// `alter table .. rename column` and `rename to` run. SQL Server renames through `sp_rename`,
+    /// and the server rejects the statements.
+    pub alter_table_renames: bool,
+    /// `drop index if exists` runs, apart from `create index if not exists` (`index_if_exists`),
+    /// which SQL Server refuses while it takes the drop.
+    pub drop_index_if_exists: bool,
+    /// `explain` returns a plan. SQL Server has none (the plan is a session option), and the server
+    /// rejects the statement.
+    pub explain: bool,
+    /// `on duplicate key update` and `ignore` run, for a database without `on conflict` (MySQL).
+    /// Without both, the compiler refuses all three upsert forms (SQL Server).
+    pub duplicate_key_upserts: bool,
+    /// A view column is `not null` where its table column is, though it keeps no default (SQL
+    /// Server). Read only where `view_columns_keep_shape` is off.
+    pub view_columns_keep_nullability: bool,
 }
 
 /// A database made for one case: a `Kiseri` over the seed, and the driver's [`Profile`].

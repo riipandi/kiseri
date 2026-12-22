@@ -161,6 +161,70 @@ pub const MYSQL: &[&str] = &[
         (3, 'Killing Curse', null)",
 ];
 
+/// SQL Server: the same tables in the connection's database, in the `dbo` schema. The identity
+/// columns take explicit ids for the seed, in one batch with `identity_insert` because the switch
+/// belongs to the session and to one table, and the identity then continues after the last id, so
+/// the next insert gets the id it would get on SQLite. Text is `nvarchar`, the database's collation
+/// is binary, and an `artifact` column of each `Value` kind takes the native type.
+pub const MSSQL: &[&str] = &[
+    "create table house (
+        id int not null identity(1, 1) primary key,
+        name nvarchar(100) not null unique,
+        founder nvarchar(100)
+    )",
+    "create table wizard (
+        id int not null identity(1, 1) primary key,
+        first_name nvarchar(100) not null,
+        last_name nvarchar(100) not null,
+        house_id int,
+        year int,
+        constraint wizard_house_id_fk foreign key (house_id) references house (id),
+        check (year > 0),
+        unique (first_name, last_name)
+    )",
+    "create table spell (
+        id int not null identity(1, 1) primary key,
+        name nvarchar(100) not null unique,
+        incantation nvarchar(max)
+    )",
+    "create table artifact (
+        id int not null identity(1, 1) primary key,
+        label nvarchar(255),
+        count bigint,
+        weight float,
+        flag bit,
+        payload varbinary(max),
+        doc nvarchar(max),
+        uid uniqueidentifier,
+        day date,
+        at_time time(7),
+        moment datetime2(7),
+        instant datetimeoffset(7)
+    )",
+    "set identity_insert house on;
+     insert into house (id, name, founder) values
+        (1, 'Gryffindor', 'Godric Gryffindor'),
+        (2, 'Slytherin', 'Salazar Slytherin'),
+        (3, 'Hufflepuff', 'Helga Hufflepuff'),
+        (4, 'Ravenclaw', 'Rowena Ravenclaw');
+     set identity_insert house off",
+    "set identity_insert wizard on;
+     insert into wizard (id, first_name, last_name, house_id, year) values
+        (1, 'Harry', 'Potter', 1, 5),
+        (2, 'Hermione', 'Granger', 1, 5),
+        (3, 'Draco', 'Malfoy', 2, 5),
+        (4, 'Luna', 'Lovegood', 4, 4),
+        (5, 'Cedric', 'Diggory', 3, 6),
+        (6, 'Albus', 'Dumbledore', 1, null);
+     set identity_insert wizard off",
+    "set identity_insert spell on;
+     insert into spell (id, name, incantation) values
+        (1, 'Patronus Charm', 'Expecto Patronum'),
+        (2, 'Disarming Charm', 'Expelliarmus'),
+        (3, 'Killing Curse', null);
+     set identity_insert spell off",
+];
+
 /// DuckDB: the same tables in the connection's database. DuckDB has no auto-increment, so each key
 /// takes its default from a sequence that starts past the seed ids, and the next insert gets the id
 /// it would get on SQLite.

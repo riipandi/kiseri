@@ -88,6 +88,7 @@ Skema memilih driver:
 | --- | --- |
 | `mysql://user:password@host:3306/dbname` | MySQL atau MariaDB, sesuai servernya: lihat [MySQL dan MariaDB](#mysql-and-mariadb). Tambahkan `?require_ssl=true` untuk mengenkripsi koneksi: lihat [MySQL lewat TLS](#mysql-over-tls) |
 | `mariadb://user:password@host:3306/dbname` | Sama dengan `mysql://`. Skemanya hanya mengubah nama yang kamu tulis |
+| `mssql://user:password@host:1433/dbname` | SQL Server. Terenkripsi secara default; tambahkan `?trust_server_certificate=true` untuk server dengan sertifikat self-signed: lihat [SQL Server lewat TLS](#sql-server-over-tls) |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres. Tambahkan `?sslmode=require` untuk mengenkripsi koneksi: lihat [Postgres lewat TLS](#postgres-over-tls) |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | File SQLite. Path relatif dihitung dari direktori config |
 | `sqlite:///var/lib/hogwarts.db` | File SQLite di path absolut |
@@ -101,7 +102,7 @@ Skema memilih driver:
 Skema lain adalah error yang mendaftar yang didukung:
 
 ```text
-error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
+error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: mssql://, mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
 ```
 
 Error menampilkan URL dengan password diganti `***`.
@@ -123,6 +124,14 @@ Perintah `kiseri` dibangun dengan feature `tls` milik `kiseri-mysql`, jadi URL `
 | `require_ssl=true&verify_ca=false` | Koneksi dienkripsi, tetapi sertifikat apa pun diterima, jadi tidak ada bukti siapa yang menjawab |
 
 Server dengan sertifikat sendiri, seperti yang dibuat MySQL baru untuk dirinya, atau dari otoritas privat, gagal di bentuk pertama dengan `invalid peer certificate: UnknownIssuer`. Sebut sertifikat root otoritas itu dengan `sslrootcert`: path file PEM, absolut atau relatif terhadap direktori `kiseri.toml`. Perintah membaca file itu sekali dan mengeluarkan parameternya dari URL sebelum driver melihatnya. File yang tidak bisa dibaca, bukan PEM, atau tidak berisi sertifikat gagal dengan error yang menyebut path dan tidak memuat URL-nya. `sslrootcert` butuh `require_ssl=true`, dan ia menambah kepercayaan: nama host tetap harus cocok dengan sertifikat. `verify_identity=false` belum melewati pemeriksaan itu, karena `mysql_async` 0.37.1 tidak mengenali error nama yang dikembalikan `rustls` 0.23, jadi MySQL tidak punya bentuk `verify-ca`. Di jaringan yang kamu kuasai, `verify_ca=false` menerima sertifikat apa pun. Build `kiseri-cli` tanpa feature `mysql` gagal pada URL `mysql://` dan menyebut feature-nya.
+
+### SQL Server lewat TLS {#sql-server-over-tls}
+
+URL `mssql://` terenkripsi kecuali ia menulis `encrypt=false`, dan sertifikat server harus lolos dicek terhadap root tepercaya sistemmu. SQL Server membuat sertifikat self-signed untuk dirinya, jadi server lokal atau server uji butuh `trust_server_certificate=true`, yang menerima sertifikat apa pun dan tidak membuktikan siapa yang menjawab. Perintah `kiseri` hanya menerima bentuk URL, tanpa file sertifikat dan tanpa ADO string. Lihat [SQL Server](/guide/drivers/official/mssql#tls).
+
+```sh
+kiseri --database-url 'mssql://harry:Expecto-Patronum1@localhost:1433/hogwarts?trust_server_certificate=true' migration:status
+```
 
 ### Postgres lewat TLS {#postgres-over-tls}
 

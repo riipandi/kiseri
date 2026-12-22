@@ -24,6 +24,9 @@ enum Flavor {
     Postgres,
     /// A compiler with backtick quoting, `?` placeholders, and `char` as the cast to text.
     Backticks,
+    /// T-SQL's rules: `[ ]` quoting, `@P` placeholders, `nvarchar(max)` as the cast to text,
+    /// `datetime2` for `timestamp`, and an adapter with no `create table if not exists`.
+    Mssql,
 }
 
 struct BackticksCompiler;
@@ -60,11 +63,17 @@ struct SnapshotDialect {
     schema: Option<&'static str>,
 }
 
-struct SnapshotAdapter;
+struct SnapshotAdapter {
+    create_if_not_exists: bool,
+}
 
 impl DialectAdapter for SnapshotAdapter {
     fn supports_transactional_ddl(&self) -> bool {
         true
+    }
+
+    fn supports_create_if_not_exists(&self) -> bool {
+        self.create_if_not_exists
     }
 }
 
@@ -101,11 +110,14 @@ impl Dialect for SnapshotDialect {
             Flavor::Sqlite => SqliteDialect::compile_only().create_query_compiler(),
             Flavor::Postgres => PostgresDialect::compile_only().create_query_compiler(),
             Flavor::Backticks => Arc::new(BackticksCompiler),
+            Flavor::Mssql => Arc::new(common::MssqlTestCompiler),
         }
     }
 
     fn create_adapter(&self) -> Arc<dyn DialectAdapter> {
-        Arc::new(SnapshotAdapter)
+        Arc::new(SnapshotAdapter {
+            create_if_not_exists: !matches!(self.flavor, Flavor::Mssql),
+        })
     }
 
     fn create_introspector(&self) -> Arc<dyn DatabaseIntrospector> {
@@ -338,6 +350,35 @@ fn a_dialect_that_quotes_and_casts_its_own_way_gets_both_in_every_statement() {
     assert!(seen(true, down).contains(
         &"delete from `hogwarts`.`sorting_hat` where `name` = ? -- [Text(\"00000001_create_wizard_table\")]".to_owned()
     ));
+}
+
+#[test]
+fn a_database_with_no_create_if_not_exists_looks_for_the_table_first() {
+    let sum = migration().checksum().to_owned();
+    let run = |applied: bool| {
+        statements(Flavor::Mssql, applied, Some("dbo"), None, None, up)
+            .into_iter()
+            .map(|line| normalize(&line))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        run(false),
+        [
+            "select current_schema() as schema -- []".to_owned(),
+            "create table [kiseri_migration] ([name] varchar(255) primary key, [version] bigint not null, [batch] integer not null, [checksum] varchar(64) not null, [executed_at] datetime2 not null, [execution_time_ms] integer not null) -- []".to_owned(),
+            "select [name], [version], [batch], [checksum], cast([executed_at] as nvarchar(max)) as [executed_at] from [kiseri_migration] order by [batch], [version] -- []".to_owned(),
+            "begin".to_owned(),
+            "create table wizard (id integer); -- []".to_owned(),
+            format!("insert into [kiseri_migration] ([name], [version], [batch], [checksum], [executed_at], [execution_time_ms]) values (@P1, @P2, @P3, @P4, current_timestamp, @P5) -- [Text(\"00000001_create_wizard_table\"), I64(1), I64(1), Text(\"{sum}\"), I64(0)]"),
+            "commit".to_owned(),
+        ]
+    );
+    // With the table there, the migrator creates nothing.
+    assert!(
+        run(true)
+            .iter()
+            .all(|line| !line.starts_with("create table [kiseri_migration]"))
+    );
 }
 
 #[test]
