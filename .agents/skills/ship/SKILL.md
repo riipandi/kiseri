@@ -51,7 +51,7 @@ Conflicts: resolve the mechanical ones (both sides added lines under `## Unrelea
 Run the gates of the areas the branch changed, once, after a successful sync (`.agents/docs/shape.md`, "Commands"):
 
 - Rust (`crates/`, `Cargo.*`): `just verify` (format, check, clippy, tests, docs, licenses).
-- A driver, executor, or migrator change: also `just test-pg` against a running Postgres (`DATABASE_URL`).
+- A driver, executor, or migrator change: also the `just test-*` suite of each database it touches (`shape.md`, "Commands", names the service and URL each needs).
 - Docs or agent files only: `just format-check`.
 
 Do not run them again after a later fetch or a rejected push unless conflict resolution or another edit changed files since. A failure is fixed, not shipped. Ship past a failing check only when the same check fails on `origin/<default>` without these changes (check it in a temporary worktree: `git worktree add /tmp/kiseri-base-<n> origin/<default>`, run the one check, `git worktree remove`), and say so in the PR body's Testing section.
@@ -74,7 +74,7 @@ A GitHub issue tied to the work (in the branch name, a commit message, or this t
 
 ## 8. CI, merge, cleanup
 
-1. Wait for the checks: `gh pr checks <n> --watch --interval 30` in the background (not a foreground sleep loop). The workflows are `CI - Rust` (`.github/workflows/ci-rust.yml`: gates, SQLite, Turso, and Postgres suites) and `CI - Markdown` (`ci-markdown.yml`: rumdl); each runs only when its path filter matches, and a skipped one counts as passing.
+1. Wait for the checks: `gh pr checks <n> --watch --interval 30` in the background (not a foreground sleep loop). The workflows are `CI - Rust` (`.github/workflows/ci-rust.yml`: the gates, the feature and MSRV checks, the public API report, and the suites of every database) and `CI - Markdown` (`ci-markdown.yml`: rumdl); each runs only when its path filter matches, and a skipped one counts as passing.
 2. Red CI: read the failing job's log (`gh run view <run> --log-failed`), fix, commit, push, wait again. Do not merge red.
 3. Unless the owner said `no-merge`: `gh pr merge <n> --merge --delete-branch` (the repository merges with merge commits). For a stack shipped as separate PRs, merge bottom-up and re-sync each next branch (step 3) before its merge.
 4. Cleanup, only after the merge:
