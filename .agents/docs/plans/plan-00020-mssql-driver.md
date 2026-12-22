@@ -1,7 +1,7 @@
 ---
 status: approved
 created: 2026-12-22T15:00:00+07:00
-updated: 2026-12-22T20:00:00+07:00
+updated: 2026-12-22T23:30:00+07:00
 releases:
     - version: v0.7.0
       scope: kiseri-mssql (MssqlDialect and its driver on tiberius), the core hooks T-SQL needs, SQL Server in the conformance suite and CI, the CLI on SQL Server
@@ -18,7 +18,7 @@ phases:
       status: done
     - id: 4
       title: The SQL Server driver
-      status: pending
+      status: done
     - id: 5
       title: Conformance and CI on SQL Server
       status: pending
@@ -90,7 +90,7 @@ Research:
 
 ## Approval
 
-The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accepts the open picks P1 to P15 as recommended and records U1 to U4. Phases 4 to 10 wait for their own go-ahead. D78 holds the picks (`architecture.md`).
+The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accepts the open picks P1 to P15 as recommended and records U1 to U4. The owner approved phases 4 to 6 on 2026-12-22. Phases 7 to 10 wait for their own go-ahead. D78 holds the picks (`architecture.md`).
 
 ## Owner picks (2026-12-22)
 
@@ -284,6 +284,22 @@ The owner approved phases 1 to 3 on 2026-12-22 ("Mulai fase 1,2,3"). That accept
     - **No migration lock yet** (P10); the adapter's lock arrives with the driver.
   - **Spot-checks.** Every emitted form ran against the compose `mssql` service (SQL Server 2022) with `sqlcmd`, and so did the introspector's two queries (with the hidden table bound by name, and by name and schema). `sqlcmd` needs `-I` (`QUOTED_IDENTIFIER ON`) for a filtered index; Phase 4 must check the setting `tiberius` sends, because a filtered index and an indexed view need it on. The only failures were the two known ones of Phase 2 (a union, and `select distinct`, with a limit and no `order by`).
   - **Known gaps the server answers with an error:** `then do nothing` in a merge, a generated column without `stored`, `explain` with no format, `set` and `drop` of `not null` and `default`, and the rename forms. Each can get a `Clause` if the owner wants it refused earlier.
+
+- **Phase 4 (the driver), K186 to K192.**
+  - `MssqlDriver` (`connect` and `builder`), `MssqlDriverBuilder` (`max_size`, `wait_timeout`, `build`), and `MssqlError` landed with the features `driver` (default), `json`, `uuid`, and `jiff`, the `tiberius =0.13.0` dependency (`default-features = false`, `rustls` and `tds80`), and the migration lock. Differences from the text of the phase:
+    - **No TLS methods on the builder.** `tiberius` panics in `trust_cert()` and `trust_cert_ca_bundle()` when both are set, so TLS is the connection string's (`encrypt`, `trust_server_certificate`). K192.
+    - **`tokio-util` is a direct dependency** (feature `compat`, `default-features = false`): `tiberius` needs the `futures` I/O traits and tokio's `TcpStream` gets them from it. It was already in the lock through other crates, and `rules.md` lists it.
+    - **The pool recycles with `select 1` only after 30 s idle**, as the Postgres pool does, not on every checkout.
+    - **The migration lock's resource is `kiseri_migration_<database name>`.** The adapter cannot see the migration table's name, so P10's "database and migration table" is the database alone. K191.
+    - **`KILL` needs `ALTER ANY CONNECTION`.** The `kiseri` login lacked it (error 6102), so `compose.yaml`'s setup grants it; a login without it still has its connection closed, and the statement runs until the server notices. K188.
+  - **Probes.**
+    - `tiberius` sends `QUOTED_IDENTIFIER ON`, `ANSI_NULLS ON`, and `ANSI_PADDING ON`, so a filtered index works (a test creates one); `ARITHABORT` is off.
+    - `sp_executesql` with `@params` refuses `create trigger` (error 156), so a statement with no parameter is sent without it. K186.
+    - `Value::Null` cannot be one declared type for every column: `nvarchar(4000)` converts to 19 column types and not to `binary`, `varbinary`, or `image` (error 257); `varchar(1)` and `sql_variant` fail for `varbinary` too, and `varbinary(1)` fails for the date, time, and float types. K186 records the limit.
+    - The count of a statement is the last `RowsAffected` the server sends, also with a trigger that inserts; an insert with `output` reports rows and no count.
+    - `jiff::Timestamp` ends a day short of `9999-12-31` and starts after `0001-01-01`, so dates are computed from the calendar (`civil.rs`) and not through a `Timestamp`.
+  - **Bug found by the tests.** A cleanup that killed a statement which had already ended returned the dead connection to the pool through the finished task's result; `cleanup` now closes it.
+  - **Not checked.** The `KILL` path of a login without `ALTER ANY CONNECTION` (it needs a second login; the code closes the connection either way), and SQL Server 2025 (Phase 5 runs the suite on it).
 
 ## Test matrix
 

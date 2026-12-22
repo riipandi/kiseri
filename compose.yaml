@@ -158,6 +158,7 @@ configs:
   # Run by the mssql healthcheck as SA. `kiseri`/`kiseri` matches the other services (the policy check is off for
   # this throwaway login). A binary UTF-8 collation makes comparisons case-sensitive and byte-ordered, as the MySQL
   # services' `utf8mb4_bin`; read committed snapshot keeps readers from waiting behind a writer, as on Postgres.
+  # `ALTER ANY CONNECTION` lets the driver `KILL` a statement it cancels, which the dropped-query tests need.
   mssql_setup:
     content: |
       #!/bin/bash
@@ -165,6 +166,7 @@ configs:
       /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -o /dev/null -Q "
         IF SUSER_ID(N'kiseri') IS NULL CREATE LOGIN kiseri WITH PASSWORD = N'kiseri', CHECK_POLICY = OFF;
         IF IS_SRVROLEMEMBER(N'dbcreator', N'kiseri') = 0 ALTER SERVER ROLE dbcreator ADD MEMBER kiseri;
+        GRANT ALTER ANY CONNECTION TO kiseri;
         IF DB_ID(N'kiseri_test') IS NULL CREATE DATABASE kiseri_test COLLATE Latin1_General_100_BIN2_UTF8;
         IF DB_ID(N'kiseri_dev') IS NULL CREATE DATABASE kiseri_dev COLLATE Latin1_General_100_BIN2_UTF8;
         IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'kiseri_test' AND is_read_committed_snapshot_on = 0)

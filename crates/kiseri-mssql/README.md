@@ -1,8 +1,8 @@
 # kiseri-mssql
 
-Run [Kiseri](https://crates.io/crates/kiseri) on SQL Server. This release holds the SQL Server dialect: the query compiler, the adapter, and the introspector. The driver comes later in the same release line.
+Run [Kiseri](https://crates.io/crates/kiseri) on SQL Server 2022 and 2025. The crate holds the SQL Server dialect (the query compiler, the adapter, and the introspector) and a driver on [tiberius](https://crates.io/crates/tiberius).
 
-> **Status:** early development. The dialect compiles SQL Server 2022 and 2025 SQL and has no driver yet, so it can compile queries but not run them.
+> **Status:** early development.
 
 ## Install
 
@@ -29,6 +29,17 @@ assert_eq!(
     "select [first_name], [last_name] from [wizard] where [house_id] = @P1 \
      order by [last_name] offset 0 rows fetch next @P2 rows only"
 );
+```
+
+To run the queries, join the driver to the dialect inside a tokio runtime. The connection string is a `mssql://` URL or an ADO string; a certificate the system does not trust needs `trust_server_certificate=true`:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_mssql::{MssqlDialect, MssqlDriver};
+
+let driver = MssqlDriver::connect("mssql://harry:password@localhost:1433/hogwarts?trust_server_certificate=true")?;
+let db = Kiseri::new(MssqlDialect::new(driver));
+let wizards = db.select_from("wizard").select_all().execute().await?;
 ```
 
 ## License

@@ -63,9 +63,13 @@ sha2 = { version = "0.11.3", default-features = false }
 socket2 = { version = "0.6.7", features = ["all"] }
 syn = { version = "3.0.10", default-features = false, features = ["derive", "full", "parsing", "printing", "proc-macro"] }
 thiserror = "2.0.21"
+# An exact pin; `rustls` and `tds80` only. tiberius's `rustls` always pulls `aws-lc-rs` (C code), the one exception to the `kiseri-mysql` rule, so only `kiseri-mssql` takes it.
+tiberius = { version = "=0.13.0", default-features = false, features = ["rustls", "tds80"] }
 tokio = { version = "1.54.2", default-features = false }
 tokio-postgres = { version = "0.7.19", default-features = false }
 tokio-postgres-rustls = { version = "0.14.0", default-features = false, features = ["ring"] }
+# `compat` adapts tokio's `TcpStream` to the `futures` I/O traits tiberius reads; the version tiberius already uses.
+tokio-util = { version = "0.7.20", default-features = false, features = ["compat"] }
 toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 # An exact pre-release pin: 0.9.0-pre.10 is the first version with `Connection::interrupt`, and 0.8.4 has none. No default features: they install a global allocator and build C code.
