@@ -593,7 +593,9 @@ pub trait DefaultQueryCompiler {
     }
 
     /// Whether an `update` is written as ClickHouse's `alter table <table> update <column> =
-    /// <value>, .. where ..`. The default writes `update <table> set ..`.
+    /// <value>, .. where ..`. An `update` and a `delete` then name the columns of their table
+    /// without it, because ClickHouse 26.3 does not find `"wizard"."id"` there. The default writes
+    /// `update <table> set ..` and the columns as given.
     ///
     /// Since v0.9.0.
     fn update_as_alter_table(&self) -> bool {
@@ -629,6 +631,7 @@ impl<T: DefaultQueryCompiler + Send + Sync> QueryCompiler for T {
             sql: String::new(),
             parameters: Vec::new(),
             parent: Parent::Root,
+            bare_table: None,
         };
         printer.root(node)?;
         Ok(CompiledQuery {
@@ -655,6 +658,9 @@ struct Printer<'a, C: ?Sized> {
     sql: String,
     parameters: Vec<Value>,
     parent: Parent,
+    /// The table whose columns are written without it: the target of the `update` or the `delete`
+    /// being printed, outside its subqueries, where the hooks ask for that.
+    bare_table: Option<SchemableIdentifierNode>,
 }
 
 impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
@@ -666,6 +672,13 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     // its direct parent set.
     fn take_parent(&mut self) -> Parent {
         mem::replace(&mut self.parent, Parent::Other)
+    }
+
+    fn enter_mutation(&mut self, target: Option<&ExpressionNode>) {
+        self.bare_table = match target {
+            Some(ExpressionNode::Table(n)) if self.hooks.update_as_alter_table() => Some(n.table.clone()),
+            _ => None,
+        };
     }
 
     fn append_value(&mut self, value: &Value) {
@@ -910,6 +923,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if wrap {
             self.append("(");
         }
+        // A subquery reads tables of its own.
+        let bare_table = self.bare_table.take();
         if let Some(n) = &node.with {
             self.with(n)?;
             self.append(" ");
@@ -989,6 +1004,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if wrap {
             self.append(")");
         }
+        self.bare_table = bare_table;
         Ok(())
     }
 
@@ -1270,6 +1286,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
         }
         self.append(if alter { "update " } else { "set " });
+        self.enter_mutation(node.tables.first());
         self.list(&node.updates, ", ", |s, n| {
             s.expression(&n.column)?;
             s.append(" = ");
@@ -1390,6 +1407,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.hooks.check_clause(Clause::MultiTableDelete)?;
         }
         self.from(&node.from)?;
+        self.enter_mutation(node.from.froms.first());
         if output && let Some(n) = &node.returning {
             self.hooks.check_clause(Clause::DeleteReturning)?;
             self.append(" ");
@@ -2073,8 +2091,14 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
 
     fn reference(&mut self, node: &ReferenceNode) -> Result<()> {
         if let Some(table) = &node.table {
-            self.table(table);
-            self.append(".");
+            let bare = self.bare_table.as_ref().is_some_and(|target| {
+                target.identifier == table.table.identifier
+                    && (table.table.schema.is_none() || table.table.schema == target.schema)
+            });
+            if !bare {
+                self.table(table);
+                self.append(".");
+            }
         }
         match &node.column {
             ReferenceColumn::Column(n) => self.identifier(&n.column),

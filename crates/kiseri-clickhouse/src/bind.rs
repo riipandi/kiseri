@@ -8,6 +8,30 @@ use kiseri::{CompiledQuery, Result, Value};
 
 use crate::ClickhouseQueryCompiler;
 use crate::dialect::parameter_type;
+use crate::error::invalid;
+
+/// Refuses a value of a variant `kiseri` has through a feature this crate leaves off. The driver
+/// asks before it turns any value into text.
+pub(crate) fn check_features(values: &[Value]) -> Result<()> {
+    let known = |value: &Value| match value {
+        Value::Null | Value::Bool(_) | Value::I64(_) | Value::F64(_) | Value::Text(_) | Value::Bytes(_) => true,
+        #[cfg(feature = "json")]
+        Value::Json(_) => true,
+        #[cfg(feature = "uuid")]
+        Value::Uuid(_) => true,
+        #[cfg(feature = "jiff")]
+        Value::Date(_) | Value::Time(_) | Value::DateTime(_) | Value::Timestamp(_) => true,
+        #[allow(unreachable_patterns)]
+        _ => false,
+    };
+    if values.iter().all(known) {
+        Ok(())
+    } else {
+        Err(invalid(
+            "this value needs the matching feature of kiseri-clickhouse (json, uuid, or jiff)",
+        ))
+    }
+}
 
 /// The text of a value, before any escaping. A date and time is written in UTC, as its parameter
 /// type says. Bytes have none here: only [`parameter`] sends them.
@@ -31,6 +55,9 @@ fn text(value: &Value) -> String {
         Value::DateTime(value) => value.strftime("%Y-%m-%d %H:%M:%S%.6f").to_string(),
         #[cfg(feature = "jiff")]
         Value::Timestamp(value) => value.strftime("%Y-%m-%d %H:%M:%S%.6f").to_string(),
+        // `check_features` has refused it.
+        #[allow(unreachable_patterns)]
+        _ => String::new(),
     }
 }
 
@@ -249,6 +276,16 @@ mod tests {
         let instant: jiff::Timestamp = "1998-05-02T23:59:58.1234567+02:00".parse().unwrap();
         assert_eq!(parameter(&Value::from(instant)), "1998-05-02 21:59:58.123456");
         assert_eq!(parameter(&Value::from(jiff::civil::date(1998, 5, 2))), "1998-05-02");
+    }
+
+    // The conformance suite turns the features of `kiseri` on, whatever this crate's are.
+    #[cfg(not(feature = "uuid"))]
+    #[test]
+    fn a_value_whose_feature_is_off_is_refused() {
+        let values = [Value::from(1), Value::Uuid(uuid::Uuid::nil())];
+        assert!(check_features(&values[..1]).is_ok());
+        let error = check_features(&values).unwrap_err();
+        assert!(error.to_string().contains("feature of kiseri-clickhouse"), "{error}");
     }
 
     #[test]

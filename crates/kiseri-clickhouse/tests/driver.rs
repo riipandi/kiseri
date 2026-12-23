@@ -221,6 +221,31 @@ async fn bytes_and_the_ends_of_the_ranges_are_read() {
     assert_eq!(one(&db, "select '23:59:58'::Time").await, time(23, 59, 58, 0).into());
 }
 
+/// ClickHouse reads a bare name as the alias of the select list before it looks for a column.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs CLICKHOUSE_URL"]
+async fn an_alias_hides_a_column_of_the_same_name_until_the_table_is_named() {
+    let db = kiseri();
+    table(&db, "driver_alias", "id Int64, name String").await;
+    db.insert_into("driver_alias")
+        .values([("id", Value::I64(1)), ("name", "Harry".into())])
+        .execute()
+        .await
+        .unwrap();
+    let lowered = async |filter: &'static str| {
+        db.select_from("driver_alias")
+            .select_expr(|eb| [eb.fn_().agg("lower", ["name"]).as_("name")])
+            .and_where(filter, "=", "Harry")
+            .execute()
+            .await
+            .unwrap()
+            .len()
+    };
+    assert_eq!(lowered("name").await, 0);
+    assert_eq!(lowered("driver_alias.name").await, 1);
+    run(&db, "drop table driver_alias").await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs CLICKHOUSE_URL"]
 async fn a_null_in_a_column_that_is_not_nullable_is_an_error_on_every_path() {

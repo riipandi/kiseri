@@ -216,6 +216,14 @@ fn the_postgres_shaped_forms_run() {
         r#"explain select "name" from "wizard""#,
         [],
     );
+    check(
+        db.select_from("wizard")
+            .select("name")
+            .explain(None, Some(sql::raw("plan indexes = 1")))
+            .compile(),
+        r#"explain plan indexes = 1 select "name" from "wizard""#,
+        [],
+    );
 }
 
 #[test]
@@ -281,6 +289,46 @@ fn an_update_is_an_alter_table_and_a_missing_condition_is_true() {
 }
 
 // schema
+
+#[test]
+fn a_write_names_its_own_columns_without_the_table() {
+    let db = db();
+    check(
+        db.update_table("wizard")
+            .set_expr("name", |eb| eb.ref_("wizard.nickname"))
+            .and_where("wizard.id", "=", 7)
+            .and_where_expr(|eb| {
+                eb.cmp(
+                    "wizard.house_id",
+                    "in",
+                    eb.select_from("house")
+                        .inner_join("wizard", "wizard.house_id", "house.id")
+                        .select("house.id")
+                        .and_where("wizard.id", "=", 1),
+                )
+            })
+            .and_where("wizard.year", ">", 3)
+            .compile(),
+        r#"alter table "wizard" update "name" = "nickname" where "id" = {p1:Int64} and "house_id" in (select "house"."id" from "house" inner join "wizard" on "wizard"."house_id" = "house"."id" where "wizard"."id" = {p2:Int64}) and "year" > {p3:Int64}"#,
+        [7.into(), 1.into(), 3.into()],
+    );
+    check(
+        db.with_schema("hogwarts")
+            .delete_from("wizard")
+            .and_where("wizard.id", "=", 7)
+            .compile(),
+        r#"delete from "hogwarts"."wizard" where "id" = {p1:Int64}"#,
+        [7.into()],
+    );
+    // The same name in another schema is another table.
+    check(
+        db.delete_from("hogwarts.wizard")
+            .and_where("durmstrang.wizard.id", "=", 7)
+            .compile(),
+        r#"delete from "hogwarts"."wizard" where "durmstrang"."wizard"."id" = {p1:Int64}"#,
+        [7.into()],
+    );
+}
 
 #[test]
 fn a_table_takes_clickhouse_type_names_a_check_and_an_engine() {

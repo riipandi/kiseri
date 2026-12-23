@@ -11,10 +11,11 @@ use kiseri::{Result, Value};
 /// It writes ClickHouse's form where that differs:
 ///
 /// - an `update` is `alter table .. update`, and an `update` or a `delete` with no condition ends
-///   with `where true`;
+///   with `where true`; both name the columns of their table without it (`"id"` for `wizard.id`);
 /// - `union`, `intersect`, and `except` write `distinct`, and a set operation with an `order by`,
 ///   a `limit`, or an `offset` is wrapped in `select * from (..)`;
 /// - `rename_to` is `rename table`;
+/// - the options of an `explain` have no parentheses;
 /// - the column types `uuid`, `json`, and `timestamp` are `UUID`, `JSON`, and `DateTime64(6)`, in
 ///   a `cast` too. ClickHouse's own `timestamp` keeps whole seconds only.
 ///
@@ -100,6 +101,15 @@ impl DefaultQueryCompiler for ClickhouseQueryCompiler {
 
     fn rename_table_statement(&self) -> bool {
         true
+    }
+
+    // ClickHouse writes the options bare: `explain plan indexes = 1 select ..`.
+    fn get_left_explain_options_wrapper(&self) -> &'static str {
+        ""
+    }
+
+    fn get_right_explain_options_wrapper(&self) -> &'static str {
+        ""
     }
 
     fn check_clause(&self, clause: Clause) -> Result<()> {

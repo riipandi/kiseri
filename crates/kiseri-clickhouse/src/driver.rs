@@ -26,7 +26,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 
-use crate::bind::{RowInsert, parameter, row_insert};
+use crate::bind::{RowInsert, check_features, parameter, row_insert};
 use crate::builder::ClickhouseDriverBuilder;
 use crate::decode::Decoder;
 use crate::error::{invalid, map_error};
@@ -171,6 +171,7 @@ enum Job {
 
 impl Job {
     fn new(query: &CompiledQuery) -> Result<Self> {
+        check_features(&query.parameters)?;
         if let Some(insert) = row_insert(query)? {
             return Ok(Self::Rows(insert));
         }
