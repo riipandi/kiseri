@@ -17,7 +17,7 @@ phases:
       note: bare `intersect` and `except` keep duplicate rows on 26.8 and `distinct` removes them; every emitted form ran on 26.8; `just verify` and the eight database suites pass; the builder always names a primary key constraint, so a composite key needs raw SQL on ClickHouse
     - id: 3
       title: The kiseri-clickhouse crate and ClickhouseDialect
-      status: in_progress
+      status: committed (74fd82d)
       note: every statement `tests/compile.rs` expects, and the introspector's, ran on 26.3 and 26.8; `migration_lock_needs_session` moves to phase 4 with the lock itself; the README and the license copies stay in phase 7; `not null` in an `alter table` fails on 26.3 and phase 8 documents it
     - id: 4
       title: The ClickHouse driver
