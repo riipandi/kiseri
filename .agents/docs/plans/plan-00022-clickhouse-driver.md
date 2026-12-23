@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-23T16:28:15+07:00
-updated: 2026-12-23T16:37:22+07:00
+updated: 2026-12-23T16:39:42+07:00
 releases:
     - version: v0.9.0
       scope: kiseri-clickhouse (ClickhouseDialect and its driver on the official client), the core hooks ClickHouse needs, ClickHouse in the conformance suite and CI, the CLI on ClickHouse
@@ -75,6 +75,10 @@ It ships as one release, v0.9.0, on `feat/clickhouse-driver`. The boundary: no b
 
 Research: `research/clickhouse.md` (client crates, limits, values, cancellation, errors, lock candidates, versions) and `research/clickhouse-dialect.md` (every probed form). Kysely has no ClickHouse dialect, so each choice below is Kiseri's own and gets a K-row from K198.
 
+## Approval
+
+The owner approved Phase 1 on 2026-12-23 ("Commit, push, lalu mulai fase 1"), after the plan with its open picks was put to them. That accepts P1 to P16 as recommended. Phases 2 to 10 wait for the owner's next instruction. D80 holds the picks (`architecture.md`).
+
 ## Owner picks (2026-12-23)
 
 The owner took the recommendation on all four.
@@ -86,7 +90,7 @@ The owner took the recommendation on all four.
 | U3 | A column with no `not_null()` | Leave it as ClickHouse reads it: not nullable, and a null insert fails. Nullable columns are written `sql::raw("Nullable(String)")`. Rejected: make them nullable as on the other databases, through `data_type_default_nullable`. |
 | U4 | Migration lock | `create table` as a mutex, dropped at the end of the run. If the process dies, the table stays and the next run fails with an error that names the table to drop. Rejected: no lock and a warning in the docs. |
 
-## Open picks (the owner's approval of this plan accepts them unless changed)
+## Open picks (accepted as recommended, 2026-12-23)
 
 | ID | Question | Recommendation |
 | --- | --- | --- |

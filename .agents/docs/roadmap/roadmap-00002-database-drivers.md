@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-23T16:28:07+07:00
+updated: 2026-12-23T16:39:42+07:00
 references: research/clickhouse.md, research/clickhouse-dialect.md, research/neon.md, research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
@@ -17,7 +17,7 @@ references: research/clickhouse.md, research/clickhouse-dialect.md, research/neo
 | DR-8 | libSQL | landed (plan-00017; `kiseri-libsql`, 2bc3dd5 and cec0815; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-1 | Neon | landed (plan-00021; the `neon` feature of `kiseri-postgres`, 10b93d9 to 3f482fe; released in v0.8.0) | plan-00021 | 2026-12-23 |
 | DR-2 | DuckDB | landed (plan-00019; `kiseri-duckdb`, cd69f7b to bbff31a; released in v0.6.0) | plan-00019 | 2026-12-22 |
-| DR-3 | ClickHouse | taken (plan-00022; target v0.9.0; awaiting approval) | plan-00022 | 2026-12-23 |
+| DR-3 | ClickHouse | taken (plan-00022; target v0.9.0; in progress) | plan-00022 | 2026-12-23 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
 | DR-5 | MySQL | landed (plan-00018; `kiseri-mysql`, 5edd4e8 to 83e4e6c, docs fbd8e1f; ships in v0.3.0) | this file | 2026-12-20 |
 | DR-6 | MSSQL | landed (plan-00020; `kiseri-mssql`, cd3a619 to 56ae909; released in v0.7.0) | plan-00020 | 2026-12-23 |
@@ -82,7 +82,7 @@ Researched on 2026-12-21 (`research/duckdb.md`, `research/duckdb-dialect.md`) an
 
 ### DR-3: ClickHouse
 
-- status: taken (plan-00022; target v0.9.0; awaiting approval) · updated 2026-12-23
+- status: taken (plan-00022; target v0.9.0; in progress) · updated 2026-12-23
 
 A column-oriented analytical server; the owner's reference is <https://clickhouse.com/docs/integrations/language-clients/rust>.
 
