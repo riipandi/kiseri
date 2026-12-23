@@ -9,8 +9,8 @@ releases:
 phases:
     - id: 1
       title: Decision records and the compose service
-      status: pending
-      note: —
+      status: committed (eaff08f)
+      note: the service came up healthy on 26.3 and 26.8, and its user created and dropped a database on both; it creates `kiseri_dev` too, as the other services do
     - id: 2
       title: Core hooks and refusals for ClickHouse
       status: pending
