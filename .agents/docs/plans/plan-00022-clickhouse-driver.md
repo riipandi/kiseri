@@ -13,7 +13,7 @@ phases:
       note: the service came up healthy on 26.3 and 26.8, and its user created and dropped a database on both; it creates `kiseri_dev` too, as the other services do
     - id: 2
       title: Core hooks and refusals for ClickHouse
-      status: in_progress
+      status: committed (611ffc4)
       note: bare `intersect` and `except` keep duplicate rows on 26.8 and `distinct` removes them; every emitted form ran on 26.8; `just verify` and the eight database suites pass; the builder always names a primary key constraint, so a composite key needs raw SQL on ClickHouse
     - id: 3
       title: The kiseri-clickhouse crate and ClickhouseDialect
