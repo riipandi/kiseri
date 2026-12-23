@@ -25,8 +25,8 @@ phases:
       note: the number in the comment is random instead of counted, because other processes share the pooler's texts, and the pool remembers it, so a failure inside a transaction is recovered by the next one; the security review of phases 2 to 4 found no vulnerability and one data defect, filed in issue-00014 (a replaced column read under the old name)
     - id: 5
       title: The CLI on Neon URLs, and the live Neon test
-      status: in_progress
-      note: the live suite passed on both endpoints of the owner's database (Postgres 18.7), and it also shows that a certificate for another name is refused; `database:reset` dropped the database before the refusal as `migration:fresh` did, so every migrating command now checks the URL before it asks or connects; a suspended compute answered `kiseri sql` in 4.3 s, against 0.6 s when awake (one measurement); the CLI cannot be told about a pooler other than Neon's, filed in issue-00014
+      status: committed (2ca8048)
+      note: the live suite passed on both endpoints of the owner's database (Postgres 18.7), and it also shows that a certificate for another name is refused; `database:reset` dropped the database before the refusal as `migration:fresh` did, so every migrating command now checks the URL before it asks or connects; a suspended compute answered `kiseri sql` in 4.3 s, against 0.6 s when awake (one measurement); `transaction_pooler` in `kiseri.toml` names any other pooler (owner, 2026-12-23), and the replaced column of issue-00014 stays documented until tokio-postgres fixes `query_typed` (owner, 2026-12-23)
     - id: 6
       title: Docsite and READMEs
       status: pending
@@ -66,7 +66,7 @@ Research: `research/neon.md`.
 
 ## Approval
 
-The owner settled N1 to N6 on 2026-12-23, deleted the `kiseri-neon` crate from crates.io, and approved phases 1 to 5. Phases 6 to 8 wait for the owner's next instruction. N1 differs from what this plan first proposed; the rest are the recommendations.
+The owner settled N1 to N6 on 2026-12-23, deleted the `kiseri-neon` crate from crates.io, and approved phases 1 to 7. Phase 8 waits for the owner's next instruction. N1 differs from what this plan first proposed; the rest are the recommendations.
 
 ## Owner picks (2026-12-23)
 

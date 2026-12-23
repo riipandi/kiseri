@@ -134,16 +134,19 @@ pub(crate) async fn migrate(context: &Context, source: &Source) -> Result<(), Cl
 
 /// Fails when the URL names a transaction pooler, which cannot hold the migration lock. Every command
 /// that migrates calls it before it asks, connects, or drops anything. Only Postgres has such
-/// poolers, and its driver recognizes the ones whose host name says so.
+/// poolers: `transaction_pooler` in the config names one, and the driver recognizes Neon's by the host.
 pub(crate) fn refuse_a_pooler(context: &Context) -> Result<(), CliError> {
     let Target::Postgres(url) = context.target()? else {
         return Ok(());
     };
-    if open_postgres(&url, context.config_dir())?.driver.keeps_session() {
+    if open_postgres(&url, context.config_dir(), context.transaction_pooler())?
+        .driver
+        .keeps_session()
+    {
         return Ok(());
     }
     Err(CliError::Config(format!(
-        "cannot migrate through {}: it is a transaction pooler, which does not keep the session that holds the migration lock; use the direct connection string of the database (on Neon, the one without `-pooler` in the host)",
+        "cannot migrate through {}: it is a transaction pooler, which does not keep the session that holds the migration lock; pass the direct connection string of the database in `--database-url` (on Neon, the one without `-pooler` in the host)",
         PostgresAddress::parse(&url).host_label()
     )))
 }

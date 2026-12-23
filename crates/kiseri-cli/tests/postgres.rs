@@ -397,7 +397,7 @@ mod pgbouncer {
         let project = Project::with_url("pg_pooler", &url);
         project.write(
             "kiseri.toml",
-            &format!("database_url = \"{url}\"\n[migrations]\ntable = \"kiseri_cli_pooler_probe\"\n"),
+            &format!("database_url = \"{url}\"\ntransaction_pooler = true\n[migrations]\ntable = \"kiseri_cli_pooler_probe\"\n"),
         );
         project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
         for _ in 0..3 {
@@ -406,5 +406,7 @@ mod pgbouncer {
         }
         let status = project.kiseri(&["migration:status"]).ok();
         assert!(status.stdout.contains("pending"), "{}", status.stdout);
+        let run = project.kiseri(&["migration:run"]).failed();
+        assert!(run.stderr.contains("transaction pooler"), "{}", run.stderr);
     }
 }

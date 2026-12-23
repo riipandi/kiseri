@@ -1,5 +1,5 @@
-//! The CLI on Neon URLs: the commands that migrate refuse the pooled endpoint before they connect,
-//! which needs no server, and the module `on_neon` runs against a real database (`just test-neon`).
+//! The CLI on Neon URLs, and behind a pooler the config names: the commands that migrate refuse it
+//! before they connect, which needs no server, and the module `on_neon` runs against a real database (`just test-neon`).
 
 #![cfg(feature = "postgres")]
 
@@ -46,6 +46,25 @@ fn the_direct_endpoint_is_not_taken_for_a_pooler() {
     // It gets as far as the confirmation, which fails without a terminal.
     let run = project.kiseri(&["migration:reset"]).failed();
     assert!(run.stderr.contains("without --force"), "{}", run.stderr);
+}
+
+/// The key describes the project's own URL, so the direct one in the flag gets past it.
+#[test]
+fn the_config_key_names_a_pooler_and_does_not_apply_to_the_flag() {
+    let url = "postgres://hermione:crookshanks@db.example.com:6432/hogwarts";
+    let project = Project::with_url("named_pooler", url);
+    let reset = |args: &[&str]| project.kiseri(args).failed().stderr;
+    assert!(reset(&["migration:reset"]).contains("without --force"));
+
+    project.write("kiseri.toml", &format!("database_url = \"{url}\"\ntransaction_pooler = true\n"));
+    let refused = reset(&["migration:reset"]);
+    assert!(
+        refused.contains("db.example.com") && refused.contains("transaction pooler"),
+        "{refused}"
+    );
+    assert!(!refused.contains("crookshanks"), "{refused}");
+    let direct = url.replace("6432", "5432");
+    assert!(reset(&["--database-url", &direct, "migration:reset"]).contains("without --force"));
 }
 
 // The module name is the filter the recipes use to run or skip these tests.

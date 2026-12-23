@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:32:24+07:00
+updated: 2026-12-23T13:43:07+07:00
 summary: "Behind PgBouncer in transaction mode, a dropped Postgres query can cancel or kill another client's query, the migration lock leaks, and select * keeps failing after a schema change. Three items, planned in plan-00021 and resolved, and a fourth found in its phase 4: rows read under the wrong column name. A fifth, found in its phase 5: the CLI migrates through a pooler it cannot recognize."
 count: 5
 ---
@@ -36,16 +36,16 @@ Found while researching Neon (`research/neon.md`, "Probes behind PgBouncer"). It
 
 ## A replaced column is read under the old name
 
-- status: open
+- status: considering (trigger: rust-postgres issue #1420 is fixed in a release)
   area: kiseri-postgres (`src/driver.rs`, `run`, `open`, `open_rows`)
   summary: the driver decodes rows by the columns it got when it prepared the statement. Behind PgBouncer the statement may run on a server connection that has not seen it, which plans it for the present schema and reports nothing. Probe on PgBouncer 1.26.2: after `drop b, add c int default 7` from another session, `select *` returned 7 as column `b`. Another number of columns is noticed (an error, once). Every client that keeps named statements behind such a pooler has this.
-  plan: none; needs the owner's pick. Learn the parameter types from the prepared statement, then run with `query_typed`, which parses, binds, describes, and runs in one round trip, so the columns always fit and `0A000` cannot occur; the server then plans every run. N4 rejected an unnamed statement because a new client does not know the parameter types, which the first step answers.
+  plan: none. The owner picked documentation over a fix (2026-12-23). The fix would run the query with `query_typed` and parameter types learned from a prepared statement, one round trip as today, but `query_typed` in tokio-postgres 0.7.19 hangs when a result has a column of a type the connection has not met (an enum, for one) and more rows than its channel holds: probe, 100 rows of about 60 bytes passed and 1,000 hung, directly and behind PgBouncer. A migration that recreates an enum would trigger it. Rejected: a transaction around every query that returns rows (`begin` with the prepare, then the run with `commit`), always right, two round trips instead of one (0.40 ms against 0.18 ms on a local server).
   workaround: name the columns instead of `select *`, which makes the server refuse a dropped one.
 
 ## The CLI migrates through a pooler it does not recognize
 
-- status: open
+- status: resolved (2026-12-23; plan-00021 phase 5: `transaction_pooler = true` in `kiseri.toml`, checked by `tests/neon.rs` and `tests/postgres.rs` of the CLI; a user has to set it for a pooler other than Neon's)
   area: kiseri-cli (`src/migration/mod.rs`, `refuse_a_pooler`; `src/context.rs`, `open_postgres`)
-  summary: the CLI turns the pooler setting on only for Neon's pooled hosts, and has no way to be told about another pooler. Probe on PgBouncer 1.26.2: `migration:run` through port 6432 succeeded, so the lock it took does not exclude a second migrator (second item above). No lock was left behind in that one run.
-  plan: none; needs the owner's pick of a name, a key in `kiseri.toml` or a flag, that calls `transaction_pooler(true)`.
+  summary: the CLI turned the pooler setting on only for Neon's pooled hosts, and had no way to be told about another pooler. Probe on PgBouncer 1.26.2: `migration:run` through port 6432 succeeded, so the lock it took does not exclude a second migrator (second item above). No lock was left behind in that one run.
+  plan: plan-00021 phase 5; the owner picked a config key over a flag. It does not apply to a URL from `--database-url`, so a direct URL there still migrates.
   workaround: run migrations on a direct connection.
