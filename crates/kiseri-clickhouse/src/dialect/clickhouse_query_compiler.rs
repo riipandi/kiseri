@@ -40,24 +40,30 @@ fn type_name(data_type: &str) -> String {
     .to_owned()
 }
 
+/// The ClickHouse type a value that is not null is sent as.
+pub(crate) fn parameter_type(value: &Value) -> &'static str {
+    match value {
+        Value::Bool(_) => "Bool",
+        Value::I64(_) => "Int64",
+        Value::F64(_) => "Float64",
+        #[cfg(feature = "jiff")]
+        Value::Date(_) => "Date32",
+        // A `String` with a fraction does not convert to a `DateTime` column on 26.3.
+        #[cfg(feature = "jiff")]
+        Value::DateTime(_) | Value::Timestamp(_) => "DateTime64(6, 'UTC')",
+        // Text, and what ClickHouse converts from text: bytes, JSON, UUID, and a time of day.
+        _ => "String",
+    }
+}
+
 impl DefaultQueryCompiler for ClickhouseQueryCompiler {
     fn get_typed_parameter_placeholder(&self, parameter_number: usize, value: &Value) -> String {
-        let data_type = match value {
+        match value {
             // `Nullable(Nothing)` is refused by 26.3 and 26.8; a null of this type goes into a
             // column of any type.
-            Value::Null => "Nullable(String)",
-            Value::Bool(_) => "Bool",
-            Value::I64(_) => "Int64",
-            Value::F64(_) => "Float64",
-            #[cfg(feature = "jiff")]
-            Value::Date(_) => "Date32",
-            // A `String` with a fraction does not convert to a `DateTime` column on 26.3.
-            #[cfg(feature = "jiff")]
-            Value::DateTime(_) | Value::Timestamp(_) => "DateTime64(6, 'UTC')",
-            // Text, and what ClickHouse converts from text: bytes, JSON, UUID, and a time of day.
-            _ => "String",
-        };
-        format!("{{p{parameter_number}:{data_type}}}")
+            Value::Null => format!("{{p{parameter_number}:Nullable(String)}}"),
+            value => format!("{{p{parameter_number}:{}}}", parameter_type(value)),
+        }
     }
 
     fn sanitize_identifier(&self, identifier: &str) -> String {

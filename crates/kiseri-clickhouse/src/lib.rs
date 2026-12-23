@@ -1,6 +1,20 @@
 //! The ClickHouse dialect for `kiseri`.
 //!
 //! [`ClickhouseDialect`] compiles ClickHouse SQL for versions 26.3 and 26.8.
+//! [`ClickhouseDriver`] runs it over HTTP:
+//!
+//! ```no_run
+//! use kiseri::Kiseri;
+//! use kiseri_clickhouse::{ClickhouseDialect, ClickhouseDriver};
+//!
+//! # async fn example() -> kiseri::Result<()> {
+//! let driver = ClickhouseDriver::connect("clickhouse://harry:hedwig@localhost:8123/hogwarts")?;
+//! let db = Kiseri::new(ClickhouseDialect::new(driver));
+//! let rows = db.select_from("wizard").select("last_name").execute().await?;
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! `ClickhouseDialect::compile_only()` has no driver and only compiles:
 //!
 //! ```
@@ -54,14 +68,33 @@
 //! # }
 //! ```
 //!
-//! The features `json`, `uuid`, and `jiff` forward to the features of `kiseri` that add the
-//! matching [`Value`](kiseri::Value) variants.
+//! The feature `driver`, on by default, adds the driver. The features `json`, `uuid`, and `jiff`
+//! forward to the features of `kiseri` that add the matching [`Value`](kiseri::Value) variants:
+//! arrays, maps, and tuples need `json` to be read, and dates and times need `jiff`.
 //!
 //! Since v0.9.0.
 
 // docs.rs builds with `--cfg docsrs` on nightly, which labels each item with the feature it needs.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+#[cfg(feature = "driver")]
+mod bind;
+#[cfg(feature = "driver")]
+mod builder;
+#[cfg(feature = "driver")]
+mod config;
+#[cfg(feature = "driver")]
+mod decode;
 mod dialect;
+#[cfg(feature = "driver")]
+mod driver;
+#[cfg(feature = "driver")]
+mod error;
 
+#[cfg(feature = "driver")]
+pub use builder::ClickhouseDriverBuilder;
 pub use dialect::{ClickhouseAdapter, ClickhouseDialect, ClickhouseIntrospector, ClickhouseQueryCompiler};
+#[cfg(feature = "driver")]
+pub use driver::ClickhouseDriver;
+#[cfg(feature = "driver")]
+pub use error::ClickhouseError;

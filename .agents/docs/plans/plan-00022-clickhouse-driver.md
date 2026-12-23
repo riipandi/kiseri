@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T16:28:15+07:00
-updated: 2026-12-23T17:06:43+07:00
+updated: 2026-12-23T17:41:00+07:00
 releases:
     - version: v0.9.0
       scope: kiseri-clickhouse (ClickhouseDialect and its driver on the official client), the core hooks ClickHouse needs, ClickHouse in the conformance suite and CI, the CLI on ClickHouse
@@ -21,8 +21,8 @@ phases:
       note: every statement `tests/compile.rs` expects, and the introspector's, ran on 26.3 and 26.8; `migration_lock_needs_session` moves to phase 4 with the lock itself; the README and the license copies stay in phase 7; `not null` in an `alter table` fails on 26.3 and phase 8 documents it
     - id: 4
       title: The ClickHouse driver
-      status: pending
-      note: —
+      status: in_progress
+      note: `tests/driver.rs` (14 tests) passes on 26.3 and 26.8; a plain insert goes through `input(..)` and two default settings were added, which corrects P2 and P3 (D80); a statement is refused above 1,000 parameters
     - id: 5
       title: Conformance and CI on ClickHouse
       status: pending
@@ -77,7 +77,7 @@ Research: `research/clickhouse.md` (client crates, limits, values, cancellation,
 
 ## Approval
 
-The owner approved Phase 1 on 2026-12-23 ("Commit, push, lalu mulai fase 1"), after the plan with its open picks was put to them. That accepts P1 to P16 as recommended. The owner approved Phase 2 on 2026-12-23 ("Go ahead"). The owner approved Phase 3 on 2026-12-23 ("Go ahead"). Phases 4 to 10 wait for the owner's next instruction. D80 holds the picks (`architecture.md`).
+The owner approved Phase 1 on 2026-12-23 ("Commit, push, lalu mulai fase 1"), after the plan with its open picks was put to them. That accepts P1 to P16 as recommended. The owner approved Phase 2 on 2026-12-23 ("Go ahead"). The owner approved Phase 3 on 2026-12-23 ("Go ahead"). The owner approved Phase 4 on 2026-12-23 ("Go ahead"). Phases 5 to 10 wait for the owner's next instruction. D80 holds the picks (`architecture.md`).
 
 ## Owner picks (2026-12-23)
 

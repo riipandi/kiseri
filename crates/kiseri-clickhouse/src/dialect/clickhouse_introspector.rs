@@ -12,8 +12,8 @@ use kiseri::{Error, QueryCreator, Result, Row, Value};
 /// Reads `system.databases`, `system.tables`, and `system.columns`. A ClickHouse schema is a
 /// database, so `get_schemas` lists the databases of the server, without its own, and `get_tables`
 /// reads the current one. A data type is ClickHouse's full text, such as `Nullable(String)`. The
-/// `.inner` tables that hold the rows of a materialized view are left out like the migrator's
-/// table; `with_internal_tables` lists both.
+/// `.inner` tables that hold the rows of a materialized view and the migrator's lock are left out
+/// like the migrator's table; `with_internal_tables` lists them.
 ///
 /// Since v0.9.0.
 #[derive(Clone, Copy, Debug, Default)]
@@ -73,7 +73,9 @@ impl Hidden {
         match this {
             None => (tables_sql!(""), Vec::new()),
             Some(Self { schema: None, name }) => (
-                tables_sql!(" and not startsWith(c.table, '.inner') and c.table != {p1:String}"),
+                tables_sql!(
+                    " and not startsWith(c.table, '.inner') and c.table != 'kiseri_migration_lock' and c.table != {p1:String}"
+                ),
                 vec![Value::from(name.as_str())],
             ),
             Some(Self {
@@ -81,7 +83,7 @@ impl Hidden {
                 name,
             }) => (
                 tables_sql!(
-                    " and not startsWith(c.table, '.inner') and not (c.table = {p1:String} and c.database = {p2:String})"
+                    " and not startsWith(c.table, '.inner') and c.table != 'kiseri_migration_lock' and not (c.table = {p1:String} and c.database = {p2:String})"
                 ),
                 vec![Value::from(name.as_str()), Value::from(schema.as_str())],
             ),
@@ -164,6 +166,7 @@ mod tests {
         let hidden = Hidden::new(&options(None, false)).unwrap();
         let (sql, parameters) = Hidden::filter(hidden.as_ref());
         assert!(sql.contains("and c.table != {p1:String} order by"));
+        assert!(sql.contains(super::super::clickhouse_adapter::LOCK_TABLE));
         assert_eq!(parameters, [Value::from("kiseri_migration")]);
 
         let hidden = Hidden::new(&options(Some("hogwarts.owl_post"), false)).unwrap();

@@ -12,3 +12,5 @@ pub use clickhouse_adapter::ClickhouseAdapter;
 pub use clickhouse_dialect::ClickhouseDialect;
 pub use clickhouse_introspector::ClickhouseIntrospector;
 pub use clickhouse_query_compiler::ClickhouseQueryCompiler;
+#[cfg(feature = "driver")]
+pub(crate) use clickhouse_query_compiler::parameter_type;

@@ -35,7 +35,7 @@ Three facts shape the driver:
 | --- | --- | --- |
 | SQL verbatim | `Client::query_raw(sql)` | A `?` in the text stays a `?` |
 | Parameters | `Query::param(name, value)` | Sent as `param_<name>` in a multipart body. Escapes quotes, backslashes, and tabs. The text `\N` stays text and does not become null |
-| Raw parameter text | `Query::with_setting("param_p1", text)` | Goes into the URL (server limit 1 MiB), so only for small values |
+| Raw parameter text | `Query::with_setting("param_p1", text)` | Goes into the multipart body too: 0.15.3 sends every setting named `param_*` there (`query.rs:265-272`). The text is sent as given, so the caller escapes it |
 | Settings, `query_id` | `Query::with_setting` | - |
 | Rows | `Query::fetch_bytes("RowBinaryWithNamesAndTypes")` | Names and types first, then rows. `BytesCursor::next` is cancel-safe per its doc |
 | Type names | `clickhouse-types` | Parses `Nullable(Decimal(10, 2))` and the rest |
@@ -63,10 +63,12 @@ How each form treats values (`input_format_null_as_default = 0`):
 
 | Value | Parameter in `values` | `JSONCompactEachRow` | `TabSeparated` |
 | --- | --- | --- | --- |
-| Null into a non-nullable column | Error 53 | Error 117 | **Stored as an empty string, no error** |
+| Null into a non-nullable column | Error 53 | Error 117 for `String`; **stored as `0`, no error**, for `Int32` | **Stored as an empty string, no error** |
 | Text with a fraction into `DateTime` on 26.3 | **Stored as null, no error** (typed `String`); right when typed `DateTime64(6,'UTC')` | Error 27 | Error 27 |
 | Bytes that are not UTF-8 | Works (`\xff`) | JSON cannot hold them | Works |
 | `300` into `UInt8` | 44, no error | 44, no error | not probed |
+
+Found while building the driver (2026-12-23, 26.8): `insert into t select * from input('c1 Nullable(Int64)') format JSONCompactEachRow` converts each value as a parameter is converted. A null fails with 349, a UTC time keeps its instant in a column with a time zone (the direct form reads it in the column's zone), and JSON or array text goes into a `JSON` or an `Array` column. It needs `insert_null_as_default = 0`. ClickHouse does not batch it with `async_insert`, which the direct form takes. The parameter limit in a multipart body is exactly 1,000, and a value fails somewhere between 131,073 and 300,000 bytes (`Field value too long`).
 
 The overflow is ClickHouse's own behavior: the same happens with a literal. `TabSeparated` is out because of the silent null.
 
@@ -114,5 +116,5 @@ Kysely ships no ClickHouse dialect. The community one, `founderpathcom/kysely-cl
 ## Open questions
 
 - ClickHouse Cloud and clusters: whether `create table` as a mutex, and a read after a write, hold across replicas.
-- Whether closing the connection stops a mutation or an `insert .. select`.
+- Whether closing the connection alone stops an `insert .. select`. A mutation goes on after `kill query` ends the wait for it (`tests/driver.rs`).
 - The per-row cost of decoding `RowBinary` into `Value`.
