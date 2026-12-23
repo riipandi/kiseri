@@ -23,7 +23,18 @@ pub async fn a_text_default_with_a_quote_and_a_backslash_round_trips(f: &Fixture
         .execute()
         .await
         .unwrap();
-    f.db.insert_into("spell_note").default_values().execute().await.unwrap();
+    let defaults = f.db.insert_into("spell_note").default_values().execute().await;
+    if f.profile.default_values {
+        defaults.unwrap();
+    } else {
+        assert!(matches!(defaults, Err(Error::Database(_))), "{defaults:?}");
+        f.db.insert_into("spell_note")
+            .columns("incantation")
+            .expression(kiseri::sql::raw("values (default)"))
+            .execute()
+            .await
+            .unwrap();
+    }
     let rows =
         f.db.select_from("spell_note")
             .select("incantation")
@@ -52,9 +63,26 @@ pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture
             }
         })
         .add_column_with("weight", "integer", |col| col.default_to(2))
-        .add_check_constraint("relic_weight_is_positive", kiseri::sql::raw("weight > 0"))
-        .add_unique_constraint("relic_name_unique", ["name"]);
-    if !f.profile.inline_references {
+        .add_check_constraint("relic_weight_is_positive", kiseri::sql::raw("weight > 0"));
+    if f.profile.enforced_keys {
+        relic = relic.add_unique_constraint("relic_name_unique", ["name"]);
+    } else {
+        assert_refused(
+            relic
+                .clone()
+                .add_unique_constraint("relic_name_unique", ["name"])
+                .execute()
+                .await,
+        );
+        assert_refused(
+            relic
+                .clone()
+                .add_foreign_key_constraint("relic_owner_id_fk", ["owner_id"], "wizard", ["id"])
+                .execute()
+                .await,
+        );
+    }
+    if f.profile.enforced_keys && !f.profile.inline_references {
         // The database ignores a column's `references`, so the key is a table constraint.
         relic = relic.add_foreign_key_constraint_with("relic_owner_id_fk", ["owner_id"], "wizard", ["id"], |key| {
             if f.profile.foreign_key_actions {
@@ -94,6 +122,12 @@ pub async fn create_table_runs_with_columns_defaults_and_constraints(f: &Fixture
     }
     assert_eq!(kind(insert(f, 2, "Sword", -1, 1).await), DatabaseErrorKind::CheckViolation);
     insert(f, 2, "Sword", 1, 1).await.unwrap();
+    if !f.profile.enforced_keys {
+        // The same key, the same name, and an owner that does not exist.
+        insert(f, 2, "Sword", 1, 99).await.unwrap();
+        assert_eq!(db.select_from("relic").select("id").execute().await.unwrap().len(), 3);
+        return;
+    }
     assert_eq!(kind(insert(f, 3, "Sword", 1, 1).await), DatabaseErrorKind::UniqueViolation);
     assert_eq!(
         kind(insert(f, 3, "Locket", 1, 99).await),
@@ -256,6 +290,18 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
         .execute()
         .await
         .unwrap();
+    if !f.profile.create_index {
+        let plain = || {
+            db.schema()
+                .create_index("student_name_index")
+                .on("student")
+                .column("last_name")
+        };
+        assert_refused(plain().unique().execute().await);
+        let created = plain().execute().await;
+        assert!(matches!(created, Err(Error::Database(_))), "{created:?}");
+        return;
+    }
     let index = || {
         db.schema()
             .create_index("student_name_index")
@@ -331,6 +377,9 @@ pub async fn indexes_run_and_enforce_uniqueness(f: &Fixture) {
 }
 
 pub async fn ddl_runs_inside_a_transaction_and_rolls_back_with_it(f: &Fixture) {
+    if super::refuses_transactions(f).await {
+        return;
+    }
     f.db.transaction()
         .execute(async |trx| {
             trx.schema()

@@ -2360,6 +2360,7 @@ dependencies = [
  "futures-core",
  "jiff",
  "kiseri",
+ "kiseri-conformance",
  "serde_json",
  "tokio",
  "uuid",

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use kiseri::{AccessMode, Error, IsolationLevel, QueryCreator, Value};
 
+use super::refuses_transactions;
 use crate::Fixture;
 
 async fn count(db: &QueryCreator, table: &str) -> usize {
@@ -27,6 +28,9 @@ fn spell(name: &str) -> Vec<(&'static str, Value)> {
 }
 
 pub async fn a_transaction_commits_on_ok_and_returns_the_value(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let id =
         f.db.transaction()
             .execute(async |trx| {
@@ -54,6 +58,9 @@ pub async fn a_transaction_commits_on_ok_and_returns_the_value(f: &Fixture) {
 }
 
 pub async fn a_transaction_rolls_back_on_err_and_returns_the_error(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let result =
         f.db.transaction()
             .execute(async |trx| {
@@ -68,6 +75,9 @@ pub async fn a_transaction_rolls_back_on_err_and_returns_the_error(f: &Fixture) 
 }
 
 pub async fn a_user_error_rolls_back_too(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     #[derive(Debug)]
     enum SpellError {
         Database,
@@ -90,6 +100,9 @@ pub async fn a_user_error_rolls_back_too(f: &Fixture) {
 }
 
 pub async fn nested_savepoints_roll_back_to_the_right_point(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     if !f.profile.savepoints {
         // The refusal comes before the database, so the transaction goes on.
@@ -129,6 +142,9 @@ pub async fn nested_savepoints_roll_back_to_the_right_point(f: &Fixture) {
 }
 
 pub async fn a_failed_statement_can_be_undone_with_a_savepoint(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
     if !f.profile.savepoints {
@@ -150,6 +166,9 @@ pub async fn a_failed_statement_can_be_undone_with_a_savepoint(f: &Fixture) {
 }
 
 pub async fn a_savepoint_name_cannot_carry_sql(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     let hostile = r#"x"; drop table spell; --"#;
     if f.profile.savepoints {
@@ -164,6 +183,9 @@ pub async fn a_savepoint_name_cannot_carry_sql(f: &Fixture) {
 }
 
 pub async fn transaction_settings_follow_the_profile(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     // The level goes in only where the driver takes one; the access mode goes in everywhere.
     let begin = |level: IsolationLevel, mode: AccessMode| {
         let builder = f.db.start_transaction().set_access_mode(mode);
@@ -211,6 +233,9 @@ pub async fn transaction_settings_follow_the_profile(f: &Fixture) {
 }
 
 pub async fn a_closure_transaction_follows_the_settings_profile(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let read_only = {
         let builder = f.db.transaction().set_access_mode(AccessMode::ReadOnly);
         let builder = if f.profile.isolation_levels {
@@ -254,6 +279,9 @@ pub async fn a_closure_transaction_follows_the_settings_profile(f: &Fixture) {
 }
 
 pub async fn a_dropped_uncommitted_transaction_is_rolled_back(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
     drop(trx);
@@ -268,6 +296,9 @@ pub async fn a_dropped_uncommitted_transaction_is_rolled_back(f: &Fixture) {
 }
 
 pub async fn a_dropped_transaction_future_is_rolled_back(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let inserted = Cell::new(false);
     {
         let future = f.db.transaction().execute(async |trx| {
@@ -292,6 +323,9 @@ pub async fn a_dropped_transaction_future_is_rolled_back(f: &Fixture) {
 }
 
 pub async fn a_committed_transaction_refuses_more_use(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
     trx.commit().await.unwrap();
@@ -306,6 +340,9 @@ pub async fn a_committed_transaction_refuses_more_use(f: &Fixture) {
 }
 
 pub async fn a_rolled_back_transaction_refuses_more_use(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
     trx.rollback().await.unwrap();
@@ -325,6 +362,9 @@ pub async fn a_rolled_back_transaction_refuses_more_use(f: &Fixture) {
 }
 
 pub async fn a_failed_statement_aborts_the_transaction_where_the_database_says_so(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell").values(spell("Lumos")).execute().await.unwrap();
     let failed = trx.insert_into("spell").values(spell("Patronus Charm")).execute().await;
@@ -345,6 +385,9 @@ pub async fn a_failed_statement_aborts_the_transaction_where_the_database_says_s
 }
 
 pub async fn a_closure_that_swallows_an_error_commits_only_where_the_transaction_survives(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let result =
         f.db.transaction()
             .execute(async |trx| {
@@ -363,6 +406,9 @@ pub async fn a_closure_that_swallows_an_error_commits_only_where_the_transaction
 }
 
 pub async fn the_outer_db_inside_a_transaction_follows_the_connection_model(f: &Fixture) {
+    if refuses_transactions(f).await {
+        return;
+    }
     let started = Instant::now();
     let outer =
         f.db.transaction()

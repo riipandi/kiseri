@@ -90,6 +90,9 @@ pub async fn a_decode_error_ends_the_stream_and_frees_its_connection(f: &Fixture
 }
 
 pub async fn a_decode_error_leaves_the_transaction_usable(f: &Fixture) {
+    if super::refuses_transactions(f).await {
+        return;
+    }
     fill_spells(&f.db, 20).await;
     let trx = f.db.start_transaction().execute().await.unwrap();
     let mut stream = pin!(trx.select_from("spell").select(["name"]).stream_as::<SpellNumber>(2));
@@ -186,6 +189,9 @@ pub async fn a_stream_that_ends_on_an_error_frees_its_connection_at_the_end(f: &
 }
 
 pub async fn a_stream_that_ends_on_an_error_does_not_hold_up_its_transaction(f: &Fixture) {
+    if super::refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     let mut stream = pin!(trx.select_from("owl").select_all().stream(2));
     let first = poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
@@ -207,7 +213,7 @@ pub async fn a_statement_without_rows_streams_its_counts(f: &Fixture) {
     assert_eq!(chunks.len(), 1);
     let result = chunks[0].as_ref().unwrap();
     assert!(result.rows.is_empty());
-    assert_eq!(result.num_affected_rows, Some(3));
+    assert_eq!(result.num_affected_rows, f.profile.change_counts.then_some(3));
     // The statement ran and committed.
     let changed =
         f.db.select_from("wizard")
@@ -220,6 +226,9 @@ pub async fn a_statement_without_rows_streams_its_counts(f: &Fixture) {
 }
 
 pub async fn a_write_streamed_inside_a_transaction_reports_its_count(f: &Fixture) {
+    if super::refuses_transactions(f).await {
+        return;
+    }
     let query =
         f.db.update_table("wizard")
             .set("year", 6)
@@ -265,6 +274,9 @@ pub async fn a_write_with_returning_keeps_its_changes_when_streamed(f: &Fixture)
 }
 
 pub async fn a_stream_inside_a_transaction_sees_its_rows_and_leaves_it_open(f: &Fixture) {
+    if super::refuses_transactions(f).await {
+        return;
+    }
     let trx = f.db.start_transaction().execute().await.unwrap();
     trx.insert_into("spell")
         .values([("name", "Lumos".into())])

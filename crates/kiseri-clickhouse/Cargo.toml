@@ -28,6 +28,8 @@ uuid = { workspace = true, optional = true }
 [dev-dependencies]
 futures-core.workspace = true
 jiff.workspace = true
+# The shared behavior suite, run by `tests/conformance.rs`.
+kiseri-conformance.workspace = true
 serde_json.workspace = true
 # The integration tests (`#[tokio::test]`).
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "sync"] }

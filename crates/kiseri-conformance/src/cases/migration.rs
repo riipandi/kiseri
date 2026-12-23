@@ -44,8 +44,13 @@ fn broom(f: &Fixture) -> Migration {
     sql_file(
         "00000002_create_broom_table.sql",
         &format!(
-            "create table broom (id integer primary key, name {} not null, owl_id integer references owl (id));",
-            f.profile.text_type
+            "create table broom (id integer primary key, name {} not null, owl_id integer{});",
+            f.profile.text_type,
+            if f.profile.enforced_keys {
+                " references owl (id)"
+            } else {
+                ""
+            }
         ),
         "drop table broom;",
     )
@@ -515,7 +520,7 @@ fn drop_owl(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
     Box::pin(async move { db.schema().drop_table("owl").execute().await })
 }
 
-/// Creates `broom`, then breaks the seed's unique house name.
+/// Creates `broom`, then fails on a table that does not exist.
 fn fail_after_create(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
     Box::pin(async move {
         db.schema()
@@ -523,8 +528,8 @@ fn fail_after_create(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
             .add_column("id", "integer")
             .execute()
             .await?;
-        db.insert_into("house")
-            .values([("name", "Gryffindor".into())])
+        db.insert_into("spell_book")
+            .values([("name", "Lumos".into())])
             .execute()
             .await?;
         Ok(())
@@ -664,6 +669,12 @@ pub async fn sql_and_rust_seeds_commit_their_rows(f: &Fixture) {
         "insert into portrait (id, name) values (1, 'Violet');\ninsert into portrait (id, name) values (2, 'Nearly Headless Nick');\n",
     );
     sql.validate().unwrap();
+    if !f.profile.transactions {
+        super::assert_refused(sql.run(&f.db).await);
+        super::assert_refused(Seed::rust("paint_the_fat_lady.rs", paint_the_fat_lady).run(&f.db).await);
+        assert!(portraits(f).await.is_empty());
+        return;
+    }
     sql.run(&f.db).await.unwrap();
     Seed::rust("paint_the_fat_lady.rs", paint_the_fat_lady)
         .run(&f.db)
@@ -673,6 +684,9 @@ pub async fn sql_and_rust_seeds_commit_their_rows(f: &Fixture) {
 }
 
 pub async fn a_failing_seed_rolls_back_all_of_its_changes(f: &Fixture) {
+    if super::refuses_transactions(f).await {
+        return;
+    }
     create_portrait(f).await;
     Seed::rust("paint_the_fat_lady.rs", paint_the_fat_lady)
         .run(&f.db)

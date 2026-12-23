@@ -37,6 +37,21 @@ pub(crate) fn assert_refused<T: std::fmt::Debug>(result: kiseri::Result<T>) {
     );
 }
 
+/// Whether the database has no transactions, once both ways to start one were refused before the
+/// closure ran.
+async fn refuses_transactions(f: &Fixture) -> bool {
+    if f.profile.transactions {
+        return false;
+    }
+    let result =
+        f.db.transaction()
+            .execute(async |_| -> kiseri::Result<()> { panic!("the closure ran without a transaction") })
+            .await;
+    assert_refused(result);
+    assert_refused(f.db.start_transaction().execute().await.map(drop));
+    true
+}
+
 /// The tables and views of the case's own schema, as the introspector reports them.
 async fn tables_of(
     f: &Fixture,
@@ -126,7 +141,8 @@ pub async fn recursive_and_materialized_ctes_run(f: &Fixture) {
                 .union_all(
                     f.db.select_from("counting")
                         .select_expr(|eb| [eb.cmp("n", "+", 1).as_("n")])
-                        .and_where("n", "<", 5),
+                        // With its table: ClickHouse reads a bare `n` as the alias above.
+                        .and_where("counting.n", "<", 5),
                 ),
         )
         .select_from("counting")
@@ -138,28 +154,37 @@ pub async fn recursive_and_materialized_ctes_run(f: &Fixture) {
     let counted: Vec<i64> = rows.iter().map(|row| row.get("n").unwrap()).collect();
     assert_eq!(counted, [5, 4, 3, 2, 1]);
 
-    let query =
-        f.db.with_materialized(
+    let others = || {
+        f.db.select_from("wizard")
+            .select(["id", "first_name"])
+            .and_where("house_id", "!=", 1)
+    };
+    let query = |not_materialized: bool| {
+        let with = f.db.with_materialized(
             "gryffindors",
             f.db.select_from("wizard")
                 .select(["id", "first_name"])
                 .and_where("house_id", "=", 1),
-        )
-        .with_not_materialized(
-            "others",
-            f.db.select_from("wizard")
-                .select(["id", "first_name"])
-                .and_where("house_id", "!=", 1),
-        )
-        .select_from("gryffindors")
-        .select("first_name")
-        .union(f.db.select_from("others").select("first_name").and_where("id", "<", 4))
-        .order_by("first_name");
+        );
+        let with = if not_materialized {
+            with.with_not_materialized("others", others())
+        } else {
+            with.with("others", others())
+        };
+        with.select_from("gryffindors")
+            .select("first_name")
+            .union(f.db.select_from("others").select("first_name").and_where("id", "<", 4))
+            .order_by("first_name")
+    };
     if !f.profile.materialized_ctes {
-        assert_refused(query.execute().await);
+        assert_refused(query(true).execute().await);
         return;
     }
-    let rows = query.execute().await.unwrap();
+    if !f.profile.not_materialized_ctes {
+        let result = query(true).execute().await;
+        assert!(matches!(result, Err(Error::Database(_))), "{result:?}");
+    }
+    let rows = query(f.profile.not_materialized_ctes).execute().await.unwrap();
     let names: Vec<String> = rows.iter().map(|row| row.get("first_name").unwrap()).collect();
     assert_eq!(names, ["Albus", "Draco", "Harry", "Hermione"]);
 }
@@ -374,12 +399,14 @@ pub async fn plugins_rewrite_queries_and_rows(f: &Fixture) {
     assert_eq!(rows[0].get::<String>("name").unwrap(), "Gryffindor");
 
     // The plugins follow a transaction, and the original instance still has none.
-    let renamed = camel
-        .transaction()
-        .execute(async |trx| trx.select_from("wizard").select("firstName").limit(1).execute().await)
-        .await
-        .unwrap();
-    assert_eq!(renamed[0].columns(), ["firstName"]);
+    if !refuses_transactions(f).await {
+        let renamed = camel
+            .transaction()
+            .execute(async |trx| trx.select_from("wizard").select("firstName").limit(1).execute().await)
+            .await
+            .unwrap();
+        assert_eq!(renamed[0].columns(), ["firstName"]);
+    }
     let plain =
         f.db.select_from("wizard")
             .select("first_name")
@@ -585,24 +612,26 @@ pub async fn explain_returns_the_plan_and_runs_nothing(f: &Fixture) {
             .await
             .unwrap();
     assert!(!rows.is_empty(), "a select");
-    let rows =
+    let insert =
         f.db.insert_into("house")
             .values([("name", "Durmstrang".into())])
             .explain(None, None)
             .execute()
-            .await
-            .unwrap();
-    assert!(!rows.is_empty(), "an insert");
-    let rows =
+            .await;
+    let update =
         f.db.update_table("wizard")
             .set("year", 9)
             .explain(None, None)
             .execute()
-            .await
-            .unwrap();
-    assert!(!rows.is_empty(), "an update");
-    let rows = f.db.delete_from("spell").explain(None, None).execute().await.unwrap();
-    assert!(!rows.is_empty(), "a delete");
+            .await;
+    let delete = f.db.delete_from("spell").explain(None, None).execute().await;
+    for (statement, plan) in [("insert", insert), ("update", update), ("delete", delete)] {
+        if f.profile.explain_writes {
+            assert!(!plan.unwrap().is_empty(), "{statement}");
+        } else {
+            assert!(matches!(plan, Err(Error::Database(_))), "{statement}: {plan:?}");
+        }
+    }
 
     // The explained statements changed nothing.
     let houses = f.db.select_from("house").select("id").execute().await.unwrap();
@@ -677,12 +706,17 @@ pub async fn modify_end_adds_sql_to_the_end_of_the_statement(f: &Fixture) {
         .unwrap();
     let spells = f.db.select_from("spell").select("id").execute().await.unwrap();
     assert_eq!(spells.len(), 2);
-    f.db.insert_into("spell")
-        .values([("name", "Lumos".into())])
-        .modify_end(sql::raw("-- Expecto Patronum"))
-        .execute()
-        .await
-        .unwrap();
+    let insert =
+        f.db.insert_into("spell")
+            .values([("name", "Lumos".into())])
+            .modify_end(sql::raw("-- Expecto Patronum"))
+            .execute()
+            .await;
+    if !f.profile.sql_after_values {
+        assert!(matches!(insert, Err(Error::Database(_))), "{insert:?}");
+        return;
+    }
+    insert.unwrap();
     let spells = f.db.select_from("spell").select("id").execute().await.unwrap();
     assert_eq!(spells.len(), 3);
 }
@@ -982,15 +1016,17 @@ pub async fn insert_with_returning_returns_rows(f: &Fixture) {
     if !f.profile.returning_insert {
         assert_refused(insert().returning(["id", "name"]).execute().await);
         let result = insert().execute_result().await.unwrap();
-        assert_eq!(result.insert_id, Some(5));
+        assert_eq!(result.insert_id, f.profile.reports_insert_id.then_some(5));
         let row =
             f.db.select_from("house")
                 .select(["id", "name"])
-                .and_where("id", "=", 5)
+                .and_where("name", "=", "Durmstrang")
                 .execute_take_first_or_throw()
                 .await
                 .unwrap();
-        assert_eq!(row.get::<String>("name").unwrap(), "Durmstrang");
+        // The database filled the key in, after the seed's.
+        let id = row.get::<i64>("id").unwrap();
+        assert!(if f.profile.auto_increment { id == 5 } else { id > 4 }, "{id}");
         return;
     }
     let row = insert()
@@ -1010,7 +1046,20 @@ pub async fn update_and_delete_report_their_counts(f: &Fixture) {
             .execute_result()
             .await
             .unwrap();
-    assert_eq!(updated.num_updated_rows, 3);
+    assert_eq!(updated.num_updated_rows, f.profile.changed(3));
+    let of_house_one = async || {
+        let rows =
+            f.db.select_from("wizard")
+                .select("year")
+                .and_where("house_id", "=", 1)
+                .execute()
+                .await
+                .unwrap();
+        rows.iter()
+            .map(|row| row.get::<i64>("year").unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(of_house_one().await, [6, 6, 6]);
 
     let deleted =
         f.db.delete_from("wizard")
@@ -1018,7 +1067,8 @@ pub async fn update_and_delete_report_their_counts(f: &Fixture) {
             .execute_result()
             .await
             .unwrap();
-    assert_eq!(deleted.num_deleted_rows, 3);
+    assert_eq!(deleted.num_deleted_rows, f.profile.changed(3));
+    assert!(of_house_one().await.is_empty());
     let none =
         f.db.delete_from("wizard")
             .and_where("house_id", "=", 1)
@@ -1040,7 +1090,7 @@ pub async fn update_and_delete_with_returning_return_rows(f: &Fixture) {
         assert_eq!(rows[0].get::<i32>("year").unwrap(), 7);
     } else {
         assert_refused(update().returning(["first_name", "year"]).execute().await);
-        assert_eq!(update().execute_result().await.unwrap().num_updated_rows, 1);
+        assert_eq!(update().execute_result().await.unwrap().num_updated_rows, f.profile.changed(1));
     }
 
     let delete = || f.db.delete_from("wizard").and_where("first_name", "=", "Cedric");
@@ -1051,7 +1101,7 @@ pub async fn update_and_delete_with_returning_return_rows(f: &Fixture) {
         assert!(none.is_empty());
     } else {
         assert_refused(delete().returning("first_name").execute().await);
-        assert_eq!(delete().execute_result().await.unwrap().num_deleted_rows, 1);
+        assert_eq!(delete().execute_result().await.unwrap().num_deleted_rows, f.profile.changed(1));
         assert_eq!(delete().execute_result().await.unwrap().num_deleted_rows, 0);
     }
 }
@@ -1184,20 +1234,22 @@ pub async fn a_raw_statement_creates_a_view_that_reads_back(f: &Fixture) {
     assert_eq!(totals[0].get::<i64>("total").unwrap(), 3);
 
     // The statement runs on the transaction's connection and rolls back with it.
-    let result =
-        f.db.transaction()
-            .execute(async |trx| {
-                sql::raw("drop view gryffindor").execute(trx).await?;
-                Err::<(), _>(Error::NoResult)
-            })
-            .await;
-    assert!(matches!(result, Err(Error::NoResult)));
-    let view = f.db.select_from("gryffindor").select("id").execute().await;
-    if f.profile.transactional_ddl {
-        assert_eq!(view.unwrap().len(), 3);
-    } else {
-        // The `drop view` committed as it ran.
-        assert!(matches!(view, Err(Error::Database(_))), "{view:?}");
+    if !refuses_transactions(f).await {
+        let result =
+            f.db.transaction()
+                .execute(async |trx| {
+                    sql::raw("drop view gryffindor").execute(trx).await?;
+                    Err::<(), _>(Error::NoResult)
+                })
+                .await;
+        assert!(matches!(result, Err(Error::NoResult)));
+        let view = f.db.select_from("gryffindor").select("id").execute().await;
+        if f.profile.transactional_ddl {
+            assert_eq!(view.unwrap().len(), 3);
+        } else {
+            // The `drop view` committed as it ran.
+            assert!(matches!(view, Err(Error::Database(_))), "{view:?}");
+        }
     }
 
     // `execute_result` reports the rows a raw write changed, as the builders' results do.
@@ -1207,16 +1259,18 @@ pub async fn a_raw_statement_creates_a_view_that_reads_back(f: &Fixture) {
         .unwrap();
     assert!(inserted.rows.is_empty());
     assert_eq!(inserted.num_affected_rows, Some(1));
-    let updated = sql::raw("update wizard set house_id = 1 where house_id = 1")
-        .execute_result(&f.db)
-        .await
-        .unwrap();
-    assert_eq!(updated.num_affected_rows, Some(3));
+    if f.profile.change_counts {
+        let updated = sql::raw("update wizard set house_id = 1 where house_id = 1")
+            .execute_result(&f.db)
+            .await
+            .unwrap();
+        assert_eq!(updated.num_affected_rows, Some(3));
+    }
     let none = sql::raw("delete from house where name = 'Beauxbatons'")
         .execute_result(&f.db)
         .await
         .unwrap();
-    assert_eq!(none.num_affected_rows, Some(0));
+    assert_eq!(none.num_affected_rows, f.profile.change_counts.then_some(0));
 
     // A raw statement is one statement: a second one after a semicolon is refused, not run. SQL
     // Server runs it (the `a_second_statement_in_one_query_is_rejected` case says how).
@@ -1233,7 +1287,7 @@ pub async fn a_raw_statement_creates_a_view_that_reads_back(f: &Fixture) {
         .execute(&f.db)
         .await
         .unwrap_err();
-    assert!(error.to_string().contains("syntax"), "{error}");
+    assert!(error.to_string().to_lowercase().contains("syntax"), "{error}");
 }
 
 pub async fn decode_errors_name_the_column(f: &Fixture) {
@@ -1304,12 +1358,19 @@ pub async fn dates_and_timestamps_round_trip(f: &Fixture) {
             .unwrap();
     assert_eq!(row.get::<jiff::civil::Date>("day").unwrap(), day);
     assert_eq!(row.get::<jiff::civil::Time>("at_time").unwrap(), at_time);
-    assert_eq!(row.get::<jiff::civil::DateTime>("moment").unwrap(), moment);
+    if !f.profile.datetime_is_instant {
+        assert_eq!(row.get::<jiff::civil::DateTime>("moment").unwrap(), moment);
+    }
     assert_eq!(row.get::<jiff::Timestamp>("instant").unwrap(), instant);
     if f.profile.native_value_types {
         assert_eq!(row.values()[0], Value::Date(day));
         assert_eq!(row.values()[1], Value::Time(at_time));
-        assert_eq!(row.values()[2], Value::DateTime(moment));
+        if f.profile.datetime_is_instant {
+            let utc = "1980-07-31T00:00:01Z".parse::<jiff::Timestamp>().unwrap();
+            assert_eq!(row.values()[2], Value::Timestamp(utc));
+        } else {
+            assert_eq!(row.values()[2], Value::DateTime(moment));
+        }
         assert_eq!(row.values()[3], Value::Timestamp(instant));
     } else {
         assert_eq!(
@@ -1357,8 +1418,8 @@ pub async fn a_syntax_error_is_a_database_error(f: &Fixture) {
             .await
             .unwrap_err();
     assert_eq!(database_error(&error).kind(), DatabaseErrorKind::Other);
-    // SQLite and Postgres say "syntax error", MySQL "error in your SQL syntax".
-    assert!(error.to_string().contains("syntax"), "{error}");
+    // SQLite and Postgres say "syntax error", MySQL "error in your SQL syntax", ClickHouse "Syntax error".
+    assert!(error.to_string().to_lowercase().contains("syntax"), "{error}");
 }
 
 pub async fn a_missing_table_is_a_database_error(f: &Fixture) {
@@ -1369,6 +1430,13 @@ pub async fn a_missing_table_is_a_database_error(f: &Fixture) {
 }
 
 pub async fn a_unique_violation_maps_to_its_kind(f: &Fixture) {
+    if !f.profile.enforced_keys {
+        // The second Harry Potter goes in.
+        insert_wizard(&f.db, "Harry", "Potter", 1, 5).await.unwrap();
+        let wizards = f.db.select_from("wizard").select("id").execute().await.unwrap();
+        assert_eq!(wizards.len(), 7);
+        return;
+    }
     let error = insert_wizard(&f.db, "Harry", "Potter", 1, 5).await.unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
@@ -1392,19 +1460,29 @@ pub async fn a_primary_key_violation_maps_to_the_unique_kind(f: &Fixture) {
         .execute_result()
         .await
         .unwrap();
-    let error =
+    let again =
         f.db.insert_into("trunk")
             .values([("id", 1.into())])
             .execute_result()
-            .await
-            .unwrap_err();
+            .await;
+    if !f.profile.enforced_keys {
+        again.unwrap();
+        assert_eq!(f.db.select_from("trunk").select("id").execute().await.unwrap().len(), 2);
+        return;
+    }
+    let error = again.unwrap_err();
     let database = database_error(&error);
     assert_eq!(database.kind(), DatabaseErrorKind::UniqueViolation);
     assert_eq!(database.code(), f.profile.primary_key_violation_code);
 }
 
 pub async fn a_foreign_key_violation_maps_to_its_kind(f: &Fixture) {
-    let error = insert_wizard(&f.db, "Newt", "Scamander", 99, 5).await.unwrap_err();
+    let insert = insert_wizard(&f.db, "Newt", "Scamander", 99, 5).await;
+    if !f.profile.enforced_keys {
+        insert.unwrap();
+        return;
+    }
+    let error = insert.unwrap_err();
     assert_eq!(database_error(&error).kind(), DatabaseErrorKind::ForeignKeyViolation);
 }
 
@@ -1443,8 +1521,8 @@ pub async fn a_second_statement_in_one_query_is_rejected(f: &Fixture) {
     }
 }
 
-/// A database with no upsert (SQL Server) refuses `on conflict`, `on duplicate key update`, and
-/// `ignore`, and a plain insert of a taken name fails.
+/// A database with no upsert (SQL Server, ClickHouse) refuses `on conflict`, `on duplicate key update`, and
+/// `ignore`, and a plain insert of a taken name fails where the database enforces the key.
 async fn upserts_are_refused(f: &Fixture) {
     let insert = || {
         f.db.insert_into("house")
@@ -1464,7 +1542,7 @@ async fn upserts_are_refused(f: &Fixture) {
             .execute()
             .await,
     );
-    assert!(insert().execute().await.is_err());
+    assert_eq!(insert().execute().await.is_err(), f.profile.enforced_keys);
 }
 
 /// The upsert of a database without `on conflict` (MySQL): `on duplicate key update` and `ignore`.

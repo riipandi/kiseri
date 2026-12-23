@@ -168,6 +168,45 @@ pub struct Profile {
     /// A view column is `not null` where its table column is, though it keeps no default (SQL
     /// Server). Read only where `view_columns_keep_shape` is off.
     pub view_columns_keep_nullability: bool,
+    /// Transactions run. Without them starting one fails with `Error::UnsupportedClause` before the
+    /// closure or any SQL runs, and so does a seed, which is one transaction (ClickHouse).
+    pub transactions: bool,
+    /// Unique, primary, and foreign keys are enforced. Without it a primary key takes duplicates and
+    /// the compiler refuses the other two (ClickHouse, where a primary key only sorts the table).
+    pub enforced_keys: bool,
+    /// An `update` and a `delete` report how many rows they changed. ClickHouse says nothing, so the
+    /// results show 0, and the cases read the rows back.
+    pub change_counts: bool,
+    /// A column takes null unless it is `not null`. A ClickHouse column does so only when its type is
+    /// `Nullable(..)`.
+    pub nullable_by_default: bool,
+    /// The database numbers the seed's keys itself. ClickHouse has no auto-increment, so the key has
+    /// a default expression there, whose values only grow.
+    pub auto_increment: bool,
+    /// `insert into .. default values` runs. Without it the server rejects the statement (ClickHouse).
+    pub default_values: bool,
+    /// `explain` takes an `insert`, an `update`, and a `delete`. Without it the server rejects them
+    /// (ClickHouse explains a `select` only). Read only where `explain` is on.
+    pub explain_writes: bool,
+    /// `with .. as not materialized` runs. Without it the server rejects the statement, though it
+    /// takes `as materialized` (ClickHouse). Read only where `materialized_ctes` is on.
+    pub not_materialized_ctes: bool,
+    /// The builder's `create index` runs. ClickHouse needs a `type` the builder does not write, so
+    /// the server rejects the statement.
+    pub create_index: bool,
+    /// A date and time without a zone is stored as an instant and comes back as `Value::Timestamp`,
+    /// in UTC (ClickHouse). Without it the column keeps the civil date and time.
+    pub datetime_is_instant: bool,
+    /// SQL may follow the `values` of an `insert`, a comment included. Without it the server reads
+    /// it as one more row and fails (ClickHouse 26.3; 26.8 takes a comment).
+    pub sql_after_values: bool,
+}
+
+impl Profile {
+    /// What an `update` or a `delete` that changed `rows` rows reports.
+    pub(crate) fn changed(&self, rows: u64) -> u64 {
+        if self.change_counts { rows } else { 0 }
+    }
 }
 
 /// A database made for one case: a `Kiseri` over the seed, and the driver's [`Profile`].

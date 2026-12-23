@@ -65,6 +65,17 @@ impl Harness for Libsql {
             duplicate_key_upserts: false,
             view_columns_keep_nullability: false,
             drop_index_if_exists: true,
+            transactions: true,
+            enforced_keys: true,
+            change_counts: true,
+            nullable_by_default: true,
+            auto_increment: true,
+            default_values: true,
+            explain_writes: true,
+            not_materialized_ctes: true,
+            create_index: true,
+            datetime_is_instant: false,
+            sql_after_values: true,
         }
     }
 

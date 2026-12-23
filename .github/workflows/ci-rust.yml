@@ -451,6 +451,52 @@ jobs:
           cargo test -p kiseri-mssql --all-features --locked -- --include-ignored
           cargo test -p kiseri-cli --all-features --locked --test mssql -- --include-ignored
 
+  clickhouse:
+    name: ClickHouse integration (${{ matrix.clickhouse }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The supported window: the two long-term releases.
+        clickhouse: ["26.3", "26.8"]
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:${{ matrix.clickhouse }}
+        # Throwaway credentials for the service container only. Access management lets the user create
+        # and drop the database of each case.
+        env:
+          CLICKHOUSE_USER: kiseri
+          CLICKHOUSE_PASSWORD: kiseri
+          CLICKHOUSE_DB: kiseri_test
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+        ports:
+          - 8123:8123
+        # By host name, because the server of the first start's setup listens on loopback only.
+        options: >-
+          --hostname clickhouse
+          --ulimit nofile=262144:262144
+          --health-cmd "clickhouse-client --host clickhouse --user kiseri --password kiseri --query 'select 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 20s
+    env:
+      CLICKHOUSE_URL: clickhouse://kiseri:kiseri@127.0.0.1:8123/kiseri_test
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust with the crate and compiler caches
+        uses: ./.github/actions/setup-sdk-rust
+
+      - name: Run the ClickHouse suites, ignored tests included
+        run: cargo test -p kiseri-clickhouse --all-features --locked -- --include-ignored
+
   # The embedded engine needs no service. The sync tests stay ignored here: they need the server of the next job.
   turso:
     name: Turso integration
@@ -546,7 +592,7 @@ jobs:
   result:
     name: Rust result
     if: always()
-    needs: [changes, gate, features, msrv, postgres, pgbouncer, mysql, mariadb, mssql, turso, duckdb, turso-sync, libsql]
+    needs: [changes, gate, features, msrv, postgres, pgbouncer, mysql, mariadb, mssql, clickhouse, turso, duckdb, turso-sync, libsql]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
