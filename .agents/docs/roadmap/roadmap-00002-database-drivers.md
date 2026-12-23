@@ -15,7 +15,7 @@ references: research/neon.md, research/rust-drivers.md, research/sqlx.md, resear
 | --- | --- | --- | --- | --- |
 | DR-7 | Turso | landed (plan-00017; `kiseri-turso`, 5020331 to b525c37; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-8 | libSQL | landed (plan-00017; `kiseri-libsql`, 2bc3dd5 and cec0815; ships in v0.2.0) | this file | 2026-12-18 |
-| DR-1 | Neon | landed (plan-00021; the `neon` feature of `kiseri-postgres`, 10b93d9 to f6aa8b5; ships in v0.8.0) | plan-00021 | 2026-12-23 |
+| DR-1 | Neon | landed (plan-00021; the `neon` feature of `kiseri-postgres`, 10b93d9 to 3f482fe; released in v0.8.0) | plan-00021 | 2026-12-23 |
 | DR-2 | DuckDB | landed (plan-00019; `kiseri-duckdb`, cd69f7b to bbff31a; released in v0.6.0) | plan-00019 | 2026-12-22 |
 | DR-3 | ClickHouse | parked (target v0.9.0; unlock: research done) | this file | 2026-12-23 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
@@ -66,7 +66,7 @@ Landed: `kiseri-libsql` on `libsql =0.10.0` (`remote` only, no `tls`; `with_data
 
 ### DR-1: Neon
 
-- status: landed (plan-00021; 10b93d9 to f6aa8b5; ships in v0.8.0) · updated 2026-12-23
+- status: landed (plan-00021; 10b93d9 to 3f482fe; released in v0.8.0) · updated 2026-12-23
 
 Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guides/rust>. Researched on 2026-12-23 (`research/neon.md`): no new crate. `kiseri-postgres` with `tls` fits the direct endpoint. The pooled endpoint is PgBouncer in transaction mode, where a dropped query can cancel another client's query (issue-00014), migrations leak their lock, and a schema change leaves `select *` failing. Landed as `PostgresDriverBuilder::transaction_pooler`, `Driver::keeps_session` with `MigrationError::NoSession`, and the opt-in `neon` feature with built-in TLS (`architecture.md`, D79, K195 to K197); the live suite passed on both endpoints. One item stays open in issue-00014: a replaced column read under its old name.
 

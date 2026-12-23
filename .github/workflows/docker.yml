@@ -114,7 +114,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=image-${{ matrix.arch }}
-          cache-to: type=gha,scope=image-${{ matrix.arch }},mode=max
+          # A cache that cannot be written (a full or read-only one) must not fail a release.
+          cache-to: type=gha,scope=image-${{ matrix.arch }},mode=max,ignore-error=true
           provenance: mode=max
           sbom: true
 

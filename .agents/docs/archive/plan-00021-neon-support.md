@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:50:11+07:00
+updated: 2026-12-23T15:10:30+07:00
 releases:
     - version: v0.8.0
       scope: kiseri-postgres safe behind a transaction pooler, Neon documented and tested
@@ -33,12 +33,12 @@ phases:
       note: every Rust snippet of the new pages ran, against a local Postgres and PgBouncer in place of the Neon host, and was built once with the URL as printed; the Neon page uses invented hosts; `b8e52af` also made `transaction_pooler = false` leave the choice to the host, so uncommenting the template line does not switch off the protection of a pooled Neon host
     - id: 7
       title: Agent docs sync, ledger close, handover
-      status: done
-      note: this commit; issue-00014 stays live with one item waiting for a tokio-postgres release, so it is not archived
+      status: committed (2c78877)
+      note: ledger closed; issue-00014 stays live with one item waiting for a tokio-postgres release, so it is not archived
     - id: 8
       title: Final validation and release of v0.8.0
-      status: in_progress
-      note: `just hack` found a regression of phase 5 that `just verify` cannot see: in a CLI build without the `postgres` feature, the pooler check reported the missing driver before the `--force` guard ran; the check now returns early in such a build
+      status: done
+      note: released as v0.8.0 on 2026-12-23 (PR #97 at `bfe434e`, release PR #98 at `5685d79`); `just hack` found a regression of phase 5 that `just verify` cannot see: in a CLI build without the `postgres` feature, the pooler check reported the missing driver before the `--force` guard ran; the check now returns early in such a build
 ---
 
 # Ship Neon support in v0.8.0
