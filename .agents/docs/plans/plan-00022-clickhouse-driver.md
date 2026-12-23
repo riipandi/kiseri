@@ -25,7 +25,7 @@ phases:
       note: `tests/driver.rs` (14 tests) passes on 26.3 and 26.8; a plain insert goes through `input(..)` and two default settings were added, which corrects P2 and P3 (D80); a statement is refused above 1,000 parameters
     - id: 5
       title: Conformance and CI on ClickHouse
-      status: in_progress
+      status: committed (96dc8b6)
       note: the 119 cases pass on 26.3 and 26.8 with eleven new `Profile` fields (K216); the suite found three faults of the crate, all fixed: K213, K214, and a build that failed when another crate turns on a feature of `kiseri` this one leaves off, and an alias rule phase 8 documents (K215); `Vec<u8>` reads text (K208); `Seed::run` is refused, so phase 6 needs a decision before the CLI can run seeds
     - id: 6
       title: The CLI on ClickHouse
