@@ -35,5 +35,5 @@ Setiap driver menjalankan conformance suite yang sama, jadi query, transaksi, st
 
 | Rilis | Database |
 | --- | --- |
-| v0.8.0 | [ClickHouse](/guide/drivers/official/clickhouse) |
-| v0.9.0 | [Neon](/guide/drivers/official/neon) |
+| v0.8.0 | [Neon](/guide/drivers/official/neon) |
+| v0.9.0 | [ClickHouse](/guide/drivers/official/clickhouse) |

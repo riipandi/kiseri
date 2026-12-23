@@ -5,7 +5,7 @@ description: "Dukungan Neon yang direncanakan di Kiseri: akan seperti apa, dan s
 
 # Neon (direncanakan)
 
-:::warning Direncanakan untuk v0.9.0
+:::warning Direncanakan untuk v0.8.0
 Belum ada crate atau API, jadi tidak ada yang bisa dipakai di sini.
 :::
 

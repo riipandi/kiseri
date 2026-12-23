@@ -30,7 +30,7 @@ A version below the minimum is unsupported and untested. The builder still write
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, and SQL Server only.** ClickHouse and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, and SQL Server only.** Neon and ClickHouse come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). The DuckDB driver works the same way, and also opens a file once per process: see [DuckDB driver](/guide/drivers/official/duckdb#connection).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).

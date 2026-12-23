@@ -30,8 +30,8 @@ v0.1.0 shipped SQLite and Postgres, v0.2.0 added Turso and libSQL, v0.3.0 added 
 | v0.4.0 | MariaDB |
 | v0.6.0 | DuckDB |
 | v0.7.0 | SQL Server |
-| v0.8.0 | ClickHouse |
-| v0.9.0 | Neon |
+| v0.8.0 | Neon |
+| v0.9.0 | ClickHouse |
 
 v0.5.0 adds no database. MySQL and MariaDB share one crate, `kiseri-mysql`. These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
 

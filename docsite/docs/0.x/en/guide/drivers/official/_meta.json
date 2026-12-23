@@ -41,12 +41,12 @@
   },
   {
     "type": "file",
-    "name": "clickhouse",
-    "label": "ClickHouse"
+    "name": "neon",
+    "label": "Neon"
   },
   {
     "type": "file",
-    "name": "neon",
-    "label": "Neon"
+    "name": "clickhouse",
+    "label": "ClickHouse"
   }
 ]

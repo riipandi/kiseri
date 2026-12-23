@@ -30,8 +30,8 @@ v0.1.0 merilis SQLite dan Postgres, v0.2.0 menambah Turso dan libSQL, v0.3.0 men
 | v0.4.0 | MariaDB |
 | v0.6.0 | DuckDB |
 | v0.7.0 | SQL Server |
-| v0.8.0 | ClickHouse |
-| v0.9.0 | Neon |
+| v0.8.0 | Neon |
+| v0.9.0 | ClickHouse |
 
 v0.5.0 tidak menambah database. MySQL dan MariaDB berbagi satu crate, `kiseri-mysql`. Ini target, bukan janji: tiap driver diriset dulu sebelum dibangun, dan hasil risetnya bisa menggeser jadwalnya.
 

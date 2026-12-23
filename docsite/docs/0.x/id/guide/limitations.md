@@ -30,7 +30,7 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, dan SQL Server.** ClickHouse dan Neon menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, dan SQL Server.** Neon dan ClickHouse menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). Driver DuckDB bekerja sama, dan juga membuka file sekali per proses: lihat [driver DuckDB](/guide/drivers/official/duckdb#connection).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).

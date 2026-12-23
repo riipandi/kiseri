@@ -5,7 +5,7 @@ description: "The planned Neon support in Kiseri: what it will be, and where it 
 
 # Neon (planned)
 
-:::warning Planned for v0.9.0
+:::warning Planned for v0.8.0
 No crate or API exists yet, so nothing here can be used.
 :::
 
