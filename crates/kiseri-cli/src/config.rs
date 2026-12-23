@@ -24,6 +24,7 @@ pub enum Naming {
 #[serde(deny_unknown_fields, default)]
 pub(crate) struct Config {
     pub(crate) database_url: Option<String>,
+    pub(crate) transaction_pooler: bool,
     pub(crate) migrations: MigrationsConfig,
     pub(crate) seeds: SeedsConfig,
     pub(crate) schema: SchemaConfig,
@@ -87,6 +88,10 @@ pub(crate) const TEMPLATE: &str = r#"# Kiseri configuration. Every key is option
 # The database to connect to. Without it Kiseri reads DATABASE_URL from the environment or .env.
 # database_url = "${DATABASE_URL}"
 
+# Set this when that URL goes through a Postgres pooler in transaction mode, such as PgBouncer. Migrations then
+# need the direct URL in --database-url, which this key does not apply to. Neon's pooled hosts need no key.
+# transaction_pooler = false
+
 # [migrations]
 # dir = "migrations"
 # table = "kiseri_migration"
@@ -118,6 +123,7 @@ mod tests {
             .join("\n");
         let config = Config::parse(&live).unwrap();
         assert_eq!(config.database_url.as_deref(), Some("${DATABASE_URL}"));
+        assert!(!config.transaction_pooler);
         assert_eq!(config.migrations.dir.as_deref(), Some("migrations"));
         assert_eq!(config.migrations.table.as_deref(), Some("kiseri_migration"));
         assert_eq!(config.migrations.naming, Naming::Sequential);

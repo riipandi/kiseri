@@ -37,6 +37,8 @@ mysql = ["dep:kiseri-mysql", "kiseri-mysql/driver", "kiseri-mysql/tls", "dep:rus
 postgres = [
     "dep:kiseri-postgres",
     "kiseri-postgres/driver",
+    # A Neon URL gets the pooler setting its host asks for.
+    "kiseri-postgres/neon",
     "kiseri-postgres/tls",
     "dep:rustls",
     "dep:rustls-pki-types",

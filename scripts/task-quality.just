@@ -83,7 +83,28 @@ test-libsql *args: kache
 [group('quality')]
 test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
-    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip against_mysql --skip against_mariadb --skip against_mssql
+    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip pgbouncer:: --skip on_neon:: --skip against_mysql --skip against_mariadb --skip against_mssql
+
+# Skipped: the migration cases, because a transaction pooler cannot hold the migration lock.
+[doc('Postgres tests through PgBouncer in transaction mode: the driver on PGBOUNCER_URL, setup and checks on DATABASE_URL (see .env.example)')]
+[group('quality')]
+test-pgbouncer *args: kache
+    @[ -n "${DATABASE_URL:-}" ] && [ -n "${PGBOUNCER_URL:-}" ] || { echo 'error: set DATABASE_URL and PGBOUNCER_URL (see .env.example)' >&2; exit 1; }
+    cargo test -p kiseri-postgres -p kiseri-cli --all-features --test conformance --test transaction_pooler --test postgres {{ args }} -- pgbouncer:: --include-ignored --skip conformance::migrations::
+
+# The two URLs come from `.env.neon`, or from the file `NEON_ENV_FILE` names. Nothing else in it is read, and nothing prints them.
+[doc('Postgres driver and CLI tests on both endpoints of a real Neon database: DATABASE_URL (pooled) and DATABASE_URL_UNPOOLED in `.env.neon`')]
+[group('quality')]
+test-neon *args: kache
+    #!/usr/bin/env bash
+    set -euo pipefail
+    file="${NEON_ENV_FILE:-.env.neon}"
+    [ -f "$file" ] || { echo "error: $file not found; it holds DATABASE_URL (pooled) and DATABASE_URL_UNPOOLED" >&2; exit 1; }
+    value() { sed -n -E "s/^(export )?$1=[\"']?([^\"']*)[\"']?[[:space:]]*\$/\2/p" "$file" | tail -n 1; }
+    NEON_POOLED_URL="$(value DATABASE_URL)" NEON_DIRECT_URL="$(value DATABASE_URL_UNPOOLED)"
+    [ -n "$NEON_POOLED_URL" ] && [ -n "$NEON_DIRECT_URL" ] || { echo "error: set DATABASE_URL and DATABASE_URL_UNPOOLED in $file" >&2; exit 1; }
+    export NEON_POOLED_URL NEON_DIRECT_URL
+    cargo test -p kiseri-postgres -p kiseri-cli --all-features --test neon {{ args }} -- on_neon:: --include-ignored
 
 [doc('MySQL integration tests against MYSQL_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
 [group('quality')]

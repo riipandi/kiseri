@@ -1,7 +1,8 @@
 //! The shared behavior suite on Postgres: one schema per case, dropped when the case ends.
 //!
 //! It runs once on tokio and once on smol, so both runtimes meet the same contract. Ignored by
-//! default; `just test-pg` runs it with `--include-ignored`.
+//! default; `just test-pg` runs it with `--include-ignored`. The `pgbouncer` module runs it once more
+//! through a pooler in transaction mode, with `just test-pgbouncer`.
 
 #![cfg(all(feature = "driver", any(feature = "runtime-tokio", feature = "runtime-smol")))]
 
@@ -132,4 +133,54 @@ mod smol_runtime {
     }
 
     kiseri_conformance::conformance_tests!(Postgres, #[ignore = "needs DATABASE_URL"]);
+}
+
+/// The suite on tokio, through a PgBouncer in transaction mode. `just test-pgbouncer` leaves out
+/// `conformance::migrations`: the migration lock belongs to a server session, which the pooler
+/// gives to another client between transactions.
+#[cfg(feature = "runtime-tokio")]
+mod pgbouncer {
+    use std::future::Future;
+    use std::time::Duration;
+
+    use kiseri_conformance::{Fixture, Harness, Profile, seed};
+
+    use super::common;
+
+    struct Pooled;
+
+    impl Harness for Pooled {
+        fn profile() -> Profile {
+            Profile {
+                // A temporary table stays on the server connection that made it, and the next
+                // statement of the same client may run on another one.
+                temp_tables: false,
+                ..super::profile()
+            }
+        }
+
+        fn block_on<T>(future: impl Future<Output = T>) -> T {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(future)
+        }
+
+        async fn seeded() -> Fixture {
+            let schema = common::Fixture::with_url(
+                &common::pgbouncer_url(),
+                kiseri_postgres::TokioRuntime::new(),
+                2,
+                Duration::from_secs(1),
+                seed::POSTGRES,
+                |builder| builder.transaction_pooler(true),
+            )
+            .await;
+            let name = schema.schema.clone();
+            Fixture::new(schema.db.clone(), schema.driver.clone(), Self::profile(), schema).in_schema(name)
+        }
+    }
+
+    kiseri_conformance::conformance_tests!(Pooled, #[ignore = "needs PGBOUNCER_URL"]);
 }

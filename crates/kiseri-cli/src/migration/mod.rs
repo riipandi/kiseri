@@ -13,11 +13,12 @@ use kiseri::migration::{
 };
 
 use crate::cli::MigrationCommand;
-use crate::context::Context;
+use crate::context::{Context, open_postgres};
 use crate::database;
 use crate::error::CliError;
 use crate::guard;
 use crate::seed;
+use crate::url::{PostgresAddress, Target};
 
 /// Where the migrations and the seeds come from: the `.sql` files of their folders, or the lists a
 /// user's binary embedded with `kiseri::migrations!` and `kiseri::seeds!`.
@@ -53,6 +54,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             } else {
                 None
             };
+            refuse_a_pooler(context)?;
             let migrator = migrator(context, source, *allow_unordered, *ignore_checksum).await?;
             let applied = migrator.migrate_to_latest().await?;
             nothing_ran(&applied, "nothing to migrate");
@@ -66,6 +68,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             to,
             ignore_checksum,
         } => {
+            refuse_a_pooler(context)?;
             let migrator = migrator(context, source, false, *ignore_checksum).await?;
             if let (None, Some(name)) = (step, to) {
                 // `migrate_to` applies a pending target; a rollback never applies anything.
@@ -88,6 +91,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             Ok(())
         }
         MigrationCommand::Reset { force, ignore_checksum } => {
+            refuse_a_pooler(context)?;
             guard::confirm(&context.target()?, "roll back every migration of the database", *force)?;
             let migrator = migrator(context, source, false, *ignore_checksum).await?;
             nothing_ran(&migrator.reset().await?, "nothing to roll back");
@@ -106,6 +110,8 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             } else {
                 None
             };
+            // The migrator refuses too, but only after the tables are gone.
+            refuse_a_pooler(context)?;
             guard::confirm(&context.target()?, "drop every table and view of the database", *force)?;
             let session = context.open().await?;
             database::drop_everything(&session, context.migration_table()).await?;
@@ -124,6 +130,30 @@ pub(crate) async fn migrate(context: &Context, source: &Source) -> Result<(), Cl
     let migrator = migrator(context, source, false, false).await?;
     nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
     Ok(())
+}
+
+/// Fails when the URL names a transaction pooler, which cannot hold the migration lock. Every command
+/// that migrates calls it before it asks, connects, or drops anything. Only Postgres has such
+/// poolers: `transaction_pooler` in the config names one, and the driver recognizes Neon's by the host.
+pub(crate) fn refuse_a_pooler(context: &Context) -> Result<(), CliError> {
+    // Without the driver there is no pooler to ask about: the command goes on to its own checks, and
+    // opening the database names the missing feature.
+    if !cfg!(feature = "postgres") {
+        return Ok(());
+    }
+    let Target::Postgres(url) = context.target()? else {
+        return Ok(());
+    };
+    if open_postgres(&url, context.config_dir(), context.transaction_pooler())?
+        .driver
+        .keeps_session()
+    {
+        return Ok(());
+    }
+    Err(CliError::Config(format!(
+        "cannot migrate through {}: it is a transaction pooler, which does not keep the session that holds the migration lock; pass the direct connection string of the database in `--database-url` (on Neon, the one without `-pooler` in the host)",
+        PostgresAddress::parse(&url).host_label()
+    )))
 }
 
 /// A migrator over the migration files, wired to print one line per migration as it finishes.

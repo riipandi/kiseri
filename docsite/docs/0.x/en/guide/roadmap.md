@@ -5,7 +5,7 @@ description: The order Kiseri is built in, which steps have landed in the reposi
 
 # Roadmap
 
-The order is the order of work, and each step builds on the one before it. Steps 1 to 6 landed in v0.1.0, the first release. Step 7 landed in v0.2.0, step 8 landed in v0.3.0, step 9 landed in v0.4.0, step 10 landed in v0.6.0, and step 11 landed in v0.7.0.
+The order is the order of work, and each step builds on the one before it. Steps 1 to 6 landed in v0.1.0, the first release. Step 7 landed in v0.2.0, step 8 landed in v0.3.0, step 9 landed in v0.4.0, step 10 landed in v0.6.0, step 11 landed in v0.7.0, and step 12 landed in v0.8.0.
 
 1. **The query tree and the SQL compilers.** Done in v0.1.0. The tree that every builder produces, and the compilers for SQLite and Postgres (each in its driver crate), tested against a reference set of expected SQL for each dialect. See the [query builder](/guide/query-builder).
 2. **Running queries.** Done in v0.1.0. Drivers for SQLite and Postgres, rows and `#[derive(FromRow)]`, transactions with savepoints, streams, and query cancellation. See [running queries](/guide/running-queries), [transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/operations/errors), and [cancellation](/guide/operations/cancellation).
@@ -18,10 +18,11 @@ The order is the order of work, and each step builds on the one before it. Steps
 9. **MariaDB.** Done in v0.4.0. `MariadbDialect` in `kiseri-mysql` runs Kiseri on MariaDB 10.11 and newer, on the same driver and pool as MySQL, with `returning` on insert and delete and `if not exists` on `create index`. `kiseri_mysql::connect` reads the server's flavor and returns the dialect that matches. The compiler refuses what MariaDB cannot run: lateral joins, the JSON operators `->` and `->>`, `for share`, and `returning` on an update. The `kiseri` command reaches MariaDB, reads the flavor from the server, and now speaks TLS to Postgres. `Context::connect` is async. See the [MariaDB driver](/guide/drivers/official/mariadb) and [the `kiseri` command](/guide/cli).
 10. **DuckDB.** Done in v0.6.0. `kiseri-duckdb` runs Kiseri on DuckDB 2.0, an embedded analytical database, on the official `duckdb` crate with a bundled engine, one connection on a thread of its own, and no async runtime. The compiler refuses what DuckDB cannot run: auto-increment and identity columns (a key comes from a sequence), stored generated columns, foreign-key actions that change rows, `insert or abort`, and row locks, and a transaction that asks for a savepoint or an isolation level fails before any SQL. A failed statement aborts a DuckDB transaction, and `commit` returns `TransactionAborted`. The `kiseri` command reaches DuckDB behind an opt-in `duckdb` feature, which release builds leave out. See the [DuckDB driver](/guide/drivers/official/duckdb) and [the `kiseri` command](/guide/cli).
 11. **SQL Server.** Done in v0.7.0. `kiseri-mssql` runs Kiseri on SQL Server 2022 and 2025, on `tiberius` with a pool of its own, TLS on `rustls`, and the migrator's lock taken with `sp_getapplock`. `limit` and `offset` keep one API as `offset .. rows fetch next .. rows only`, and `returning` compiles to `output`, so a table with a trigger rejects it. The compiler refuses what T-SQL has no syntax for: `on conflict` and its relatives, row locks, `lateral` joins, and `create table if not exists`. A dropped query stops with `KILL` from a second connection. The `kiseri` command reaches SQL Server by default, and the release builds carry it. See the [SQL Server driver](/guide/drivers/official/mssql) and [the `kiseri` command](/guide/cli).
+12. **Neon.** Done in v0.8.0. `kiseri-postgres` runs on Neon's direct and pooled endpoints, and its opt-in `neon` feature brings the TLS connector and recognizes both by their host. The driver has a setting for any Postgres pooler in transaction mode: a dropped query ends alone, a query recovers after a schema change, and the migrator refuses the pooler and asks for a direct connection. See [Neon](/guide/drivers/official/neon) and [Behind a transaction pooler](/guide/drivers/official/postgres#transaction-pooler).
 
 ## Database support
 
-v0.1.0 shipped SQLite and Postgres, v0.2.0 added Turso and libSQL, v0.3.0 added MySQL, v0.4.0 added MariaDB, v0.6.0 added DuckDB, and v0.7.0 added SQL Server. More databases follow, one release at a time:
+v0.1.0 shipped SQLite and Postgres, v0.2.0 added Turso and libSQL, v0.3.0 added MySQL, v0.4.0 added MariaDB, v0.6.0 added DuckDB, v0.7.0 added SQL Server, and v0.8.0 added Neon. More databases follow, one release at a time:
 
 | Release | Databases |
 | --- | --- |
@@ -30,8 +31,8 @@ v0.1.0 shipped SQLite and Postgres, v0.2.0 added Turso and libSQL, v0.3.0 added 
 | v0.4.0 | MariaDB |
 | v0.6.0 | DuckDB |
 | v0.7.0 | SQL Server |
-| v0.8.0 | ClickHouse |
-| v0.9.0 | Neon |
+| v0.8.0 | Neon |
+| v0.9.0 | ClickHouse |
 
 v0.5.0 adds no database. MySQL and MariaDB share one crate, `kiseri-mysql`. These are targets, not promises: each driver is researched before it is built, and what the research finds can move it.
 

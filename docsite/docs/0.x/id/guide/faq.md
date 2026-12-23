@@ -74,7 +74,7 @@ SQLite dan DuckDB tidak butuh runtime: koneksinya berjalan di thread sendiri, da
 <details id="when-do-clickhouse-and-other-databases-arrive">
 <summary>Kapan ClickHouse dan database lain tersedia?</summary>
 
-Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, MariaDB di v0.4.0, DuckDB di v0.6.0, dan SQL Server di v0.7.0. ClickHouse dan Neon direncanakan berikutnya. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, MariaDB di v0.4.0, DuckDB di v0.6.0, SQL Server di v0.7.0, dan [Neon](/guide/drivers/official/neon) di v0.8.0. ClickHouse direncanakan berikutnya. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilisnya.
 
 </details>
 

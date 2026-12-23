@@ -38,9 +38,11 @@
 //!
 //! ```no_run
 //! use kiseri::Kiseri;
+//! # #[cfg(feature = "driver")]
 //! use kiseri_mssql::{MssqlDialect, MssqlDriver};
 //!
-//! # fn main() -> kiseri::Result<()> {
+//! # #[cfg(feature = "driver")]
+//! # fn run() -> kiseri::Result<()> {
 //! let driver = MssqlDriver::connect("mssql://harry:password@localhost:1433/hogwarts?trust_server_certificate=true")?;
 //! let db = Kiseri::new(MssqlDialect::new(driver));
 //! # let _ = db;

@@ -27,7 +27,7 @@ use tokio_postgres::{CancelToken, Client as PgClient, Config, Error as PgError, 
 use kiseri::driver::BoxFuture;
 
 use crate::runtime::{Runtime, Socket, TcpOptions};
-use crate::statement_cache::Cache;
+use crate::statement_cache::{Cache, NewTexts};
 
 /// How long a connection sits idle before the next checkout checks it, unless the builder says
 /// otherwise.
@@ -125,7 +125,7 @@ where
 }
 
 /// No TLS: a server that insists on it (`sslmode=require`) is refused, never spoken to in the clear.
-struct Plain;
+pub(crate) struct Plain;
 
 impl Connect for Plain {
     fn connect<'a>(
@@ -223,35 +223,63 @@ enum Address {
 pub(crate) struct PooledClient {
     client: PgClient,
     pub(crate) target: Target,
-    statements: Cache<Statement>,
+    statements: Statements,
+}
+
+/// The statements prepared on one connection.
+pub(crate) struct Statements {
+    cache: Cache<Statement>,
+    /// Behind a transaction pooler, the statements that need another text (see [`NewTexts`]).
+    new_texts: Option<Arc<NewTexts>>,
+}
+
+impl Statements {
+    /// The statement for `sql`, prepared on `client` on the first call and kept for the next ones,
+    /// up to the cache's size.
+    pub(crate) async fn prepare(&self, client: &PgClient, sql: &str) -> Result<Statement, PgError> {
+        if let Some(statement) = self.cache.get(sql) {
+            return Ok(statement);
+        }
+        let new_text = self.new_texts.as_ref().and_then(|texts| texts.get(sql));
+        let statement = client.prepare(new_text.as_deref().unwrap_or(sql)).await?;
+        self.cache.insert(sql, statement.clone());
+        Ok(statement)
+    }
+
+    /// Forgets the statement for `sql`, whose result the schema has changed under it. The next
+    /// `prepare` makes one that fits.
+    pub(crate) fn outdated(&self, sql: &str) {
+        self.cache.remove(sql);
+        if let Some(texts) = &self.new_texts {
+            texts.renew(sql);
+        }
+    }
+
+    pub(crate) fn behind_a_pooler(&self) -> bool {
+        self.new_texts.is_some()
+    }
 }
 
 impl PooledClient {
     /// The statement for `sql`, prepared on the first call and kept for the next ones, up to the
     /// cache's size.
     pub(crate) async fn prepare_cached(&self, sql: &str) -> Result<Statement, PgError> {
-        if let Some(statement) = self.statements.get(sql) {
-            return Ok(statement);
-        }
-        let statement = self.client.prepare(sql).await?;
-        self.statements.insert(sql, statement.clone());
-        Ok(statement)
+        self.statements.prepare(&self.client, sql).await
     }
 
-    /// The raw client and the cache as two borrows, so a `Transaction` can hold the client while
+    /// The raw client and its statements as two borrows, so a `Transaction` can hold the client while
     /// a failed bind still evicts its statement.
-    pub(crate) fn split(&mut self) -> (&mut PgClient, &Cache<Statement>) {
+    pub(crate) fn split(&mut self) -> (&mut PgClient, &Statements) {
         (&mut self.client, &self.statements)
     }
 
-    /// Drops the cached statement for `sql`, which the server no longer accepts.
-    pub(crate) fn forget_statement(&self, sql: &str) {
-        self.statements.remove(sql);
+    pub(crate) fn statements(&self) -> &Statements {
+        &self.statements
     }
 
     /// Drops every cached statement, after a change to the schema.
     pub(crate) fn forget_statements(&self) {
-        self.statements.clear();
+        self.statements.cache.clear();
     }
 }
 
@@ -292,6 +320,8 @@ pub(crate) struct Manager {
     wait_timeout: Option<Duration>,
     statement_cache_size: usize,
     health_check_after: Option<Duration>,
+    /// Set when the server is a transaction pooler: the texts its connections share.
+    new_texts: Option<Arc<NewTexts>>,
     /// How many `create` calls and health checks are running, so a waiter's timer does not cut a
     /// connection short.
     creating: AtomicUsize,
@@ -306,6 +336,7 @@ impl fmt::Debug for Manager {
             .field("wait_timeout", &self.wait_timeout)
             .field("statement_cache_size", &self.statement_cache_size)
             .field("health_check_after", &self.health_check_after)
+            .field("transaction_pooler", &self.is_transaction_pooler())
             .finish_non_exhaustive()
     }
 }
@@ -323,6 +354,7 @@ impl Manager {
             wait_timeout: None,
             statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
             health_check_after: None,
+            new_texts: None,
             creating: AtomicUsize::new(0),
         }
     }
@@ -356,6 +388,18 @@ impl Manager {
     pub(crate) fn statement_cache_size(mut self, size: usize) -> Self {
         self.statement_cache_size = size;
         self
+    }
+
+    /// The server is a pooler that hands a server connection to another client after each
+    /// transaction, so nothing the driver learns about the server process may be kept.
+    #[must_use]
+    pub(crate) fn transaction_pooler(mut self, enabled: bool) -> Self {
+        self.new_texts = enabled.then(Arc::default);
+        self
+    }
+
+    pub(crate) fn is_transaction_pooler(&self) -> bool {
+        self.new_texts.is_some()
     }
 
     /// Negotiates TLS with `connector` on every connection and cancel request.
@@ -440,7 +484,10 @@ impl Manager {
             Some(opened) => opened.map(|(client, target)| PooledClient {
                 client,
                 target,
-                statements: Cache::new(self.statement_cache_size),
+                statements: Statements {
+                    cache: Cache::new(self.statement_cache_size),
+                    new_texts: self.new_texts.clone(),
+                },
             }),
             None => Err(ConnectError::TimedOut),
         }

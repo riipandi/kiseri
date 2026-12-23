@@ -30,11 +30,12 @@ A version below the minimum is unsupported and untested. The builder still write
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, and SQL Server only.** ClickHouse and Neon come later. The [roadmap](/guide/roadmap#database-support) lists the release each targets.
+- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, and SQL Server only.** [Neon](/guide/drivers/official/neon) runs on the Postgres driver, over TCP only. ClickHouse comes later: the [roadmap](/guide/roadmap#database-support) lists its target release.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). The DuckDB driver works the same way, and also opens a file once per process: see [DuckDB driver](/guide/drivers/official/duckdb#connection).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).
 - **Turso and libSQL report no result codes.** `DatabaseError::code()` is `None`, and the kind of a constraint failure is read from the message.
+- **A Postgres pooler in transaction mode cannot migrate.** The migrator needs a direct connection, and session state is lost between transactions. After another session replaces a column, `select *` through the pooler can return the new values under the old name, so name the columns. See [Behind a transaction pooler](/guide/drivers/official/postgres#transaction-pooler).
 - **Some Postgres types do not decode.** A column whose type `Value` cannot hold, such as an array, an interval, or a network address, fails the row with `Error::Decode`. Text does not bind to a `numeric` column. Cast such a column to `text` in the query, or leave it out. See [Decoding values](/guide/drivers/official/postgres#decoding-values), and the [roadmap](/guide/roadmap#not-scheduled-yet) for wider coverage.
 
 ## Query builder

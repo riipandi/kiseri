@@ -12,6 +12,35 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+Kiseri runs on Neon, and the Postgres driver is safe behind a pooler in transaction mode. Nothing breaks: the `neon` feature is off by default, and `Driver::keeps_session` has a default.
+
+**Highlights**
+
+- Connect to Neon's direct and pooled endpoints with the `neon` feature of `kiseri-postgres`, which brings verified TLS: [Neon](/guide/drivers/official/neon).
+- Fix dropped queries that cancelled another client's query behind PgBouncer: set `transaction_pooler(true)` for a pooler in transaction mode: [Behind a transaction pooler](/guide/drivers/official/postgres#transaction-pooler).
+
+<details>
+<summary>All changes (8)</summary>
+
+**Postgres**
+
+- Add `PostgresDriverBuilder::transaction_pooler`, for a server that is a pooler in transaction mode. A dropped query is then cancelled through the pooler, which reaches no other client's query: [Behind a transaction pooler](/guide/drivers/official/postgres#transaction-pooler). ([#97](https://github.com/riipandi/kiseri/pull/97))
+- Recover a query that a schema change broke behind such a pooler, where it kept failing with SQLSTATE `0A000`. ([#97](https://github.com/riipandi/kiseri/pull/97))
+- Add the `neon` feature, off by default. A host under `neon.tech` gets TLS with a checked certificate, and a pooled one gets the pooler setting: [Neon](/guide/drivers/official/neon). ([#97](https://github.com/riipandi/kiseri/pull/97))
+
+**Migrations**
+
+- Refuse to migrate through a transaction pooler with `MigrationError::NoSession`, because the lock did not keep a second migrator out and could stay behind. `status` still runs. ([#97](https://github.com/riipandi/kiseri/pull/97))
+- Add `Driver::keeps_session`, `true` by default, for a driver to say that its connections share sessions: [The driver contracts](/guide/drivers/building/driver). ([#97](https://github.com/riipandi/kiseri/pull/97))
+
+**CLI**
+
+- Refuse a pooled Neon URL in `migration:run`, `migration:rollback`, `migration:reset`, `migration:fresh`, and `database:reset`, before anything is dropped. ([#97](https://github.com/riipandi/kiseri/pull/97))
+- Add `transaction_pooler` to `kiseri.toml`, for a pooler other than Neon's: [Behind a transaction pooler](/guide/cli/configuration#transaction-pooler). ([#97](https://github.com/riipandi/kiseri/pull/97))
+- Use TLS for a host under `neon.tech` even with `sslmode=disable`: [Postgres over TLS](/guide/cli/configuration#postgres-over-tls). ([#97](https://github.com/riipandi/kiseri/pull/97))
+
+</details>
+
 ## v0.7.0
 
 _Dec 22, 2026_

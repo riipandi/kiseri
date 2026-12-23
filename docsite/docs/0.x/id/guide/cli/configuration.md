@@ -15,6 +15,7 @@ Menulis `kiseri.toml` ke working directory (atau direktori `--dir`) dan membuat 
 
 ```toml title="kiseri.toml"
 database_url = "${DATABASE_URL}"
+transaction_pooler = false
 
 [migrations]
 dir = "migrations"
@@ -33,6 +34,7 @@ output = "src/schema.rs"
 | Key | Default | Artinya |
 | --- | --- | --- |
 | `database_url` | tidak ada | Database yang dihubungi. Lihat [URL database](#the-database-url) |
+| `transaction_pooler` | `false` | `database_url` melewati pooler Postgres dalam transaction mode. Lihat [Di belakang transaction pooler](#transaction-pooler) |
 | `[migrations] dir` | `migrations` | Folder file migration |
 | `[migrations] table` | `kiseri_migration` | Tabel yang mencatat migration yang sudah diterapkan. `schema.table` diperbolehkan |
 | `[migrations] naming` | `sequential` | Cara `migration:create` memberi versi pada file: `sequential` atau `timestamp` |
@@ -153,6 +155,23 @@ Server yang sertifikatnya ditandatangani otoritas privat butuh `sslrootcert=<pat
 ```text
 postgres://harry:horcrux@db.hogwarts.test/hogwarts?sslmode=verify-full&sslrootcert=certs/hogwarts-root.pem
 ```
+
+Host di bawah `neon.tech` tidak pernah dihubungi tanpa enkripsi: dengan `sslmode=disable`, perintah tetap memakai TLS dan memeriksa sertifikat seperti `verify-full`. Connection string dari Neon memakai `sslmode=require`, yang tidak memeriksanya, jadi tulis `verify-full` untuk pemeriksaan itu.
+
+### Di belakang transaction pooler {#transaction-pooler}
+
+Pooler dalam transaction mode, seperti PgBouncer dengan `pool_mode = transaction`, tidak bisa memegang lock migration. Perintah mengenali host pooled [Neon](/guide/drivers/official/neon) dari namanya. Untuk pooler lain, tuliskan di `kiseri.toml`:
+
+```toml title="kiseri.toml"
+database_url = "postgres://hermione:crookshanks@db.example.com:6432/hogwarts"
+transaction_pooler = true
+```
+
+```sh
+kiseri --database-url "postgres://hermione:crookshanks@db.example.com:5432/hogwarts" migration:run
+```
+
+`migration:run`, `migration:rollback`, `migration:reset`, `migration:fresh`, dan `database:reset` lalu menolak URL pooled sebelum terhubung. Key ini tidak berlaku untuk `--database-url`, jadi URL direct di sana tetap menjalankan migration.
 
 ### Token auth libSQL
 

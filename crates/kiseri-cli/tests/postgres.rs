@@ -383,3 +383,30 @@ fn sslmode_picks_the_connection_and_a_mode_that_is_not_supported_is_refused() {
         assert!(!refused.stderr.contains(&database.url), "{}", refused.stderr);
     }
 }
+
+// The module name is the filter the recipes use to run or skip these tests.
+mod pgbouncer {
+    use super::{CREATE_WIZARD, Project};
+
+    /// On the database of `PGBOUNCER_URL` itself, and reading only: the pooler keeps its server
+    /// connections open, so a scratch database could not be dropped.
+    #[test]
+    #[ignore = "needs PGBOUNCER_URL (just test-pgbouncer)"]
+    fn queries_and_the_status_work_through_a_pooler() {
+        let url = std::env::var("PGBOUNCER_URL").expect("PGBOUNCER_URL must point at a PgBouncer");
+        let project = Project::with_url("pg_pooler", &url);
+        project.write(
+            "kiseri.toml",
+            &format!("database_url = \"{url}\"\ntransaction_pooler = true\n[migrations]\ntable = \"kiseri_cli_pooler_probe\"\n"),
+        );
+        project.write("migrations/00000001_create_wizard_table.sql", CREATE_WIZARD);
+        for _ in 0..3 {
+            let run = project.kiseri(&["sql", "select 'Hedwig' as owl"]).ok();
+            assert!(run.stdout.contains("Hedwig"), "{}", run.stdout);
+        }
+        let status = project.kiseri(&["migration:status"]).ok();
+        assert!(status.stdout.contains("pending"), "{}", status.stdout);
+        let run = project.kiseri(&["migration:run"]).failed();
+        assert!(run.stderr.contains("transaction pooler"), "{}", run.stderr);
+    }
+}

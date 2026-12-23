@@ -34,6 +34,7 @@ pub struct Context {
     config_dir: PathBuf,
     settings: Settings,
     database_url: Option<String>,
+    transaction_pooler: bool,
     flag_url: Option<String>,
     env_file: Option<PathBuf>,
     env: Env,
@@ -208,6 +209,7 @@ impl Context {
             config_dir,
             settings,
             database_url: config.database_url,
+            transaction_pooler: config.transaction_pooler,
             flag_url: global.database_url.clone(),
             env_file,
             env,
@@ -290,6 +292,13 @@ impl Context {
         self.env_file.as_deref()
     }
 
+    /// Whether `transaction_pooler` in the config names a pooler. It describes the project's own URL,
+    /// so it does not apply to one from `--database-url`: that is how a migration gets past the
+    /// pooler.
+    pub(crate) fn transaction_pooler(&self) -> bool {
+        self.transaction_pooler && self.flag_url.is_none()
+    }
+
     /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
     /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
     /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
@@ -301,7 +310,10 @@ impl Context {
     /// certificate, as libpq does, and `verify-ca` and `verify-full` check it against the bundled
     /// Mozilla roots and the certificates of the PEM file `sslrootcert` names (a relative path resolves
     /// against the config directory; `verify-ca` leaves the host name unchecked); `allow` and any other
-    /// value are refused. A `mysql://` or `mariadb://` URL takes `sslrootcert` too, with `require_ssl=true`.
+    /// value are refused. A host under `neon.tech` is never reached in the clear: with `disable` its
+    /// certificate is checked as with `verify-full`. A Postgres pooler in transaction mode is named by
+    /// `transaction_pooler = true` in the config (not for a URL from `--database-url`), or recognized by
+    /// the host of a pooled Neon URL. A `mysql://` or `mariadb://` URL takes `sslrootcert` too, with `require_ssl=true`.
     /// A `mssql://` URL takes `encrypt` (`true`, `false`, or `strict`), `trust_server_certificate`, and
     /// `application_name`. A libSQL URL takes its auth token from the
     /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`, which
@@ -321,7 +333,7 @@ impl Context {
     /// `connect`, plus a way to run the DDL the schema builders lack.
     pub(crate) async fn open(&self) -> Result<Session, CliError> {
         match self.target()? {
-            Target::Postgres(url) => open_postgres(&url, &self.config_dir),
+            Target::Postgres(url) => open_postgres(&url, &self.config_dir, self.transaction_pooler()),
             Target::Mysql(url) => open_mysql_detected(&url, &self.config_dir).await,
             Target::Mssql(url) => open_mssql(&url),
             Target::SqliteMemory => open_sqlite(None),
@@ -413,11 +425,15 @@ fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {
     }
 }
 
+/// `transaction_pooler` turns on the driver's setting of that name; without it the host decides.
 #[cfg(feature = "postgres")]
-pub(crate) fn open_postgres(url: &str, base: &Path) -> Result<Session, CliError> {
+pub(crate) fn open_postgres(url: &str, base: &Path, transaction_pooler: bool) -> Result<Session, CliError> {
     use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
     let tls = crate::tls::prepare(url, base)?;
     let mut builder = PostgresDriver::builder(&tls.url).runtime(TokioRuntime::new());
+    if transaction_pooler {
+        builder = builder.transaction_pooler(true);
+    }
     if let Some(connector) = crate::tls::connector(tls.mode, tls.roots.as_ref())? {
         builder = builder.tls(connector);
     }
@@ -428,7 +444,7 @@ pub(crate) fn open_postgres(url: &str, base: &Path) -> Result<Session, CliError>
 }
 
 #[cfg(not(feature = "postgres"))]
-pub(crate) fn open_postgres(_: &str, _: &Path) -> Result<Session, CliError> {
+pub(crate) fn open_postgres(_: &str, _: &Path, _: bool) -> Result<Session, CliError> {
     Err(missing_driver("Postgres", "postgres"))
 }
 

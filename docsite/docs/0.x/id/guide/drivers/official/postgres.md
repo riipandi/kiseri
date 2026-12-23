@@ -40,7 +40,8 @@ Dua hal yang perlu diketahui tentang `connect`:
 | `connect_timeout(duration)` | Berapa lama satu percobaan membuka koneksi ke satu host, termasuk pencarian nama, TLS, dan login | 5 detik |
 | `statement_cache_size(n)` | Berapa banyak prepared statement yang disimpan setiap koneksi. `0` mematikan cache | 100 |
 | `health_check_after(duration)` | Berapa lama koneksi menganggur sebelum checkout berikutnya mengujinya dengan query kosong. `None` tidak pernah menguji | 30 detik |
-| `tls(connector)` | Connector TLS. Butuh feature `tls` | Tanpa TLS |
+| `transaction_pooler(bool)` | Apakah server adalah [pooler dalam transaction mode](#transaction-pooler) | Mati, kecuali untuk host pooled [Neon](/guide/drivers/official/neon) dengan feature `neon` |
+| `tls(connector)` | Connector TLS. Butuh feature `tls` | Tanpa TLS, kecuali untuk host [Neon](/guide/drivers/official/neon) dengan feature `neon` |
 
 `build()` mengembalikan `Error::Driver` ketika URL tidak bisa di-parse, runtime belum diatur, atau `max_size` nol.
 
@@ -82,9 +83,38 @@ Conformance suite yang memeriksa perilaku driver berjalan di kedua runtime, jadi
 
 ## Prepared statement {#prepared-statements}
 
-Setiap koneksi di pool menyimpan statement yang disiapkannya, berdasarkan teks SQL, sehingga statement yang dijalankan lagi melewati round trip prepare. Di server lokal, select yang berulang butuh 147 sampai 188 mikrodetik dengan cache dan 296 sampai 310 tanpanya. Ketika cache penuh, statement yang paling lama tidak dipakai ditutup di server, jadi koneksi tidak pernah menyimpan lebih dari `statement_cache_size` statement. Matikan cache dengan `statement_cache_size(0)` ketika proxy tidak mempertahankan statement antar query, seperti PgBouncer dalam transaction mode.
+Setiap koneksi di pool menyimpan statement yang disiapkannya, berdasarkan teks SQL, sehingga statement yang dijalankan lagi melewati round trip prepare. Di server lokal, select yang berulang butuh 147 sampai 188 mikrodetik dengan cache dan 296 sampai 310 tanpanya. Ketika cache penuh, statement yang paling lama tidak dipakai ditutup di server, jadi koneksi tidak pernah menyimpan lebih dari `statement_cache_size` statement. Matikan cache dengan `statement_cache_size(0)` hanya untuk pooler yang tidak melacak prepared statement: PgBouncer sebelum 1.21, atau dengan `max_prepared_statements = 0`.
 
 Perubahan schema bisa membuat server menolak statement yang ada di cache: `select *` pada tabel yang mendapat kolom baru gagal dengan SQLSTATE `0A000` ("cached plan must not change result type"). Driver membuang statement itu dari cache dan, untuk query di luar transaksi, menyiapkannya lagi dan menjalankannya sekali lagi, sehingga pemanggil tidak melihat error. Di dalam transaksi, kegagalan itu menggugurkan transaksi, seperti statement gagal lainnya, dan run berikutnya menyiapkan dari awal. Stream juga mengembalikan error-nya. Statement schema, atau statement raw yang tidak mengembalikan kolom, mengosongkan cache koneksi yang menjalankannya, jadi [migration](/guide/migrations) tidak meninggalkan koneksinya sendiri dengan statement yang usang.
+
+## Di belakang transaction pooler {#transaction-pooler}
+
+PgBouncer dengan `pool_mode = transaction`, dan pooler sejenisnya, menyerahkan koneksi server ke client lain setelah setiap transaksi. Beri tahu driver kalau ia terhubung ke pooler seperti itu:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
+
+let driver = PostgresDriver::builder("postgres://hermione:crookshanks@db.example.com:6432/hogwarts")
+    .runtime(TokioRuntime::new())
+    .transaction_pooler(true)
+    .build()?;
+let db = Kiseri::new(PostgresDialect::new(driver));
+```
+
+Tanpa pengaturan ini, men-drop sebuah query bisa membatalkan atau mengakhiri query client lain, karena driver mengirim sinyal ke proses server yang saat itu sudah melayani client lain. Dengan pengaturan ini:
+
+- **Query yang di-drop** dibatalkan dengan permintaan yang diarahkan pooler ke query itu, lalu koneksi ke pooler ditutup. `KillSession` sama dengan `CancelQuery`, karena session-nya milik pooler.
+- **Migration ditolak.** Setiap operasi `Migrator` selain `status` gagal dengan `MigrationError::NoSession` sebelum terhubung, karena lock migration butuh session sendiri. Jalankan migration lewat koneksi langsung.
+- **Perubahan schema** tidak membuat query terus gagal. Pooler berbagi prepared statement berdasarkan teks SQL, jadi statement yang usang akan terus gagal dengan `0A000`. Driver menyiapkan lagi query itu dengan komentar di akhirnya. Query atau stream di luar transaksi berhasil pada panggilan pertama, dan yang di dalam transaksi gagal satu kali.
+
+:::warning Sebutkan kolom dari tabel yang bisa berubah
+Setelah session lain mengganti sebuah kolom dengan kolom bertipe sama, `select *` bisa mengembalikan nilai kolom baru dengan nama lama. Sebutkan nama kolom di query, maka server menolak kolom yang sudah dihapus.
+:::
+
+State di session tidak bertahan antar transaksi: tabel sementara, `set`, atau advisory lock di session bisa hilang pada statement berikutnya, juga di dalam `Kiseri::connection`. Kerjakan semuanya dalam satu transaksi, atau hubungi database secara langsung.
+
+Host pooled [Neon](/guide/drivers/official/neon) menyalakan pengaturan ini sendiri dengan feature `neon`. Untuk perintah `kiseri`, atur [`transaction_pooler`](/guide/cli/configuration#transaction-pooler) di `kiseri.toml`.
 
 ## Koneksi menganggur dan mati {#idle-and-dead-connections}
 
@@ -167,7 +197,7 @@ Lalu `PostgresDriver::builder(url).runtime(Owlery).build()?`. Driver menyimpan r
 
 ## TLS {#tls}
 
-Aktifkan feature `tls` pada `kiseri-postgres` dan berikan connector ke builder dari crate yang mengimplementasikan `tokio_postgres::tls::MakeTlsConnect` untuk `Socket` milik driver: `postgres-native-tls` dan `tokio-postgres-rustls` keduanya bisa. Feature ini mati secara default karena trait connector berada di balik feature `runtime` milik `tokio-postgres` sendiri, yang mengompilasi modul `net` dan `time` tokio. Ia tidak memulai runtime tokio, tetapi build tanpa TLS menjaga tokio hanya pada trait I/O dan `sync`.
+Untuk database Neon, [feature `neon`](/guide/drivers/official/neon) sudah membawa connector, jadi kamu bisa melewati bagian ini. Untuk server lain, aktifkan feature `tls` pada `kiseri-postgres` dan berikan connector ke builder dari crate yang mengimplementasikan `tokio_postgres::tls::MakeTlsConnect` untuk `Socket` milik driver: `postgres-native-tls` dan `tokio-postgres-rustls` keduanya bisa. Feature ini mati secara default karena trait connector berada di balik feature `runtime` milik `tokio-postgres` sendiri, yang mengompilasi modul `net` dan `time` tokio. Ia tidak memulai runtime tokio, tetapi build tanpa TLS menjaga tokio hanya pada trait I/O dan `sync`.
 
 ```toml
 kiseri-postgres = { version = "0.7", features = ["tls"] }
