@@ -50,11 +50,30 @@ runs:
         cache-targets: false
         save-if: ${{ inputs.save-cache }}
 
-    - name: Let build scripts bypass kache
+    # kache's daemon ignores `KACHE_S3_*` and reads the remote from its config file only. The action
+    # below writes that file unless `KACHE_CONFIG` is set, as it is here, so this step writes the
+    # remote too, with the same defaults. The credentials stay in the environment, which the daemon
+    # does read.
+    - name: Configure kache (build scripts bypass it, and the S3 remote when there is one)
       shell: bash
+      env:
+        READONLY: ${{ inputs.save-cache != 'true' }}
       run: |
         config="$RUNNER_TEMP/kache.toml"
         printf '[cache]\nbypass_crates = ["build_script_build"]\n' > "$config"
+        if [ -n "${KACHE_S3_BUCKET:-}" ]; then
+          # A JSON string is a valid TOML string.
+          jq -nr --arg region "${KACHE_S3_REGION:-us-east-1}" --arg prefix "${KACHE_S3_PREFIX:-artifacts}" '
+            "remote_readonly = \(env.READONLY)",
+            "",
+            "[cache.remote]",
+            "type = \"s3\"",
+            "bucket = \(env.KACHE_S3_BUCKET | tojson)",
+            "region = \($region | tojson)",
+            "prefix = \($prefix | tojson)",
+            (env.KACHE_S3_ENDPOINT // "" | select(. != "") | "endpoint = \(tojson)")
+          ' >> "$config"
+        fi
         echo "KACHE_CONFIG=$config" >> "$GITHUB_ENV"
 
     - name: Detect the kache store (S3 or the GitHub Actions cache)
