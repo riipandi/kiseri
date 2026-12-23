@@ -66,9 +66,13 @@ A mutation returns before it finishes unless `mutations_sync` is set (default 0)
 | --- | --- |
 | `create table` with no engine | `MergeTree`, ordered by the primary key, or by nothing when there is none † |
 | `varchar(n)`, `text`, `integer`, `bigint`, `boolean`, `timestamp`, `double precision`, `decimal(p, s)`, `date` | Accepted; `varchar(n)` is `String` and `timestamp` is `DateTime` (whole seconds) |
-| `uuid`, `json` | Unknown type: the names are case-sensitive (`UUID`, `JSON`) |
+| `uuid`, `json` | `uuid` is an unknown type: the names are case-sensitive (`UUID`). `json` runs on 26.3 and 26.8 |
+| `int2`, `int4`, `int8`, `float4`, `float8`, `timestamptz`, `timetz`, `jsonb`, `serial` | Unknown types (code 50) on 26.3 and 26.8 |
+| `timestamp(3)`, `datetime(3)`, `time(3)` | `DateTime64(3)`, `DateTime64(3)`, `Time64(3)` |
 | Migration table as Kiseri writes it | Runs unchanged |
-| `check` constraint | Runs and is enforced |
+| `check` constraint | Runs and is enforced; a `check` on a column is code 62 |
+| `not null` in `add column`, `modify column`, and `alter column .. type` | Code 62 on 26.3, runs on 26.8. In `create table` it runs on both, after a `default` too |
+| `generated always as` on a column | Code 62; ClickHouse writes `materialized` or `alias` |
 | `unique`, `references`, `foreign key`, a named `primary key` constraint | Code 62 |
 | `alter column .. set default`, `drop default`, `set not null` | Code 62; `modify column` runs |
 | `create index` | Needs `type` (code 80). `type minmax` runs; `drop index "i" on "t"` runs |
