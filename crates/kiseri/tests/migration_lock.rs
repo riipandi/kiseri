@@ -30,19 +30,27 @@ impl Events {
     }
 }
 
-struct FakeDriver(Arc<Events>);
+struct FakeDriver {
+    events: Arc<Events>,
+    keeps_session: bool,
+}
 
 struct FakeConnection(Arc<Events>);
 
 impl Driver for FakeDriver {
     fn acquire_connection(&self) -> BoxFuture<'_, Result<Box<dyn DatabaseConnection>>> {
-        let connection = FakeConnection(Arc::clone(&self.0));
+        self.events.push("connect");
+        let connection = FakeConnection(Arc::clone(&self.events));
         Box::pin(async move { Ok(Box::new(connection) as Box<dyn DatabaseConnection>) })
     }
 
     fn release_connection(&self, connection: Box<dyn DatabaseConnection>) -> BoxFuture<'_, Result<()>> {
         drop(connection);
         Box::pin(async { Ok(()) })
+    }
+
+    fn keeps_session(&self) -> bool {
+        self.keeps_session
     }
 }
 
@@ -142,6 +150,7 @@ struct RecordingDialect {
     events: Arc<Events>,
     lose_at: Option<usize>,
     transactional: bool,
+    keeps_session: bool,
 }
 
 impl Dialect for RecordingDialect {
@@ -162,7 +171,10 @@ impl Dialect for RecordingDialect {
     }
 
     fn create_driver(&self) -> Arc<dyn Driver> {
-        Arc::new(FakeDriver(Arc::clone(&self.events)))
+        Arc::new(FakeDriver {
+            events: Arc::clone(&self.events),
+            keeps_session: self.keeps_session,
+        })
     }
 }
 
@@ -189,6 +201,7 @@ fn migrator(lose_at: Option<usize>, transactional: bool) -> (Migrator, Arc<Event
         events: Arc::clone(&events),
         lose_at,
         transactional,
+        keeps_session: true,
     });
     (Migrator::new(&db, migrations()), events)
 }
@@ -201,6 +214,7 @@ fn the_lock_is_taken_once_renewed_inside_each_migration_and_released_last() {
     assert_eq!(
         seen,
         [
+            "connect",
             "sql select 'lock acquire'",
             // The renewal is the first statement inside each transaction.
             "begin",
@@ -258,4 +272,32 @@ fn an_adapter_that_overrides_nothing_takes_no_lock_and_never_loses_it() {
     assert!(lock.state::<Owner>().is_none());
     block_on(Plain.renew_migration_lock(&db, &lock)).unwrap();
     block_on(Plain.release_migration_lock(&db, lock)).unwrap();
+}
+
+#[test]
+fn a_driver_that_does_not_keep_its_session_is_refused_before_it_connects() {
+    let events = Arc::new(Events::default());
+    let db = Kiseri::new(RecordingDialect {
+        events: Arc::clone(&events),
+        lose_at: None,
+        transactional: true,
+        keeps_session: false,
+    });
+    let migrator = Migrator::new(&db, migrations());
+    for outcome in [
+        block_on(migrator.migrate_to_latest()),
+        block_on(migrator.migrate_up()),
+        block_on(migrator.migrate_down(1)),
+        block_on(migrator.migrate_to("00000001_create_wizard_table")),
+        block_on(migrator.rollback_batch()),
+        block_on(migrator.reset()),
+    ] {
+        assert!(
+            matches!(&outcome, Err(Error::Migration(error)) if matches!(**error, MigrationError::NoSession)),
+            "{outcome:?}"
+        );
+    }
+    assert_eq!(events.take(), Vec::<String>::new());
+    // It takes no lock, so it runs.
+    assert_eq!(block_on(migrator.status()).unwrap().len(), 3);
 }

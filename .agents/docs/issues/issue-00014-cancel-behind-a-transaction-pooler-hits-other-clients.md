@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:02:30+07:00
+updated: 2026-12-23T13:06:04+07:00
 summary: "Behind PgBouncer in transaction mode, a dropped Postgres query can cancel or kill another client's query, the migration lock leaks, and select * keeps failing after a schema change. Three items, planned in plan-00021."
 count: 3
 ---
@@ -20,7 +20,7 @@ Found while researching Neon (`research/neon.md`, "Probes behind PgBouncer"). It
 
 ## The migration lock leaks and does not exclude
 
-- status: open
+- status: resolved (2026-12-23; plan-00021 phase 3: with `transaction_pooler` on, the migrator refuses with `MigrationError::NoSession` before it connects)
   area: kiseri-postgres (`src/dialect/postgres_adapter.rs`), kiseri (`src/migration/migrator.rs`)
   summary: `pg_try_advisory_lock` belongs to the server session, which the pooler shares: two clients held it at once, and it stayed held after both had left. A later migrator then waits up to an hour.
   plan: plan-00021 phase 3

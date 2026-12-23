@@ -140,11 +140,6 @@ impl PostgresDriver {
             backends: Backends::new(pool),
         }
     }
-
-    #[cfg(test)]
-    pub(crate) fn is_transaction_pooler(&self) -> bool {
-        self.backends.pool.manager().is_transaction_pooler()
-    }
 }
 
 impl Driver for PostgresDriver {
@@ -168,6 +163,11 @@ impl Driver for PostgresDriver {
     fn release_connection(&self, connection: Box<dyn DatabaseConnection>) -> BoxFuture<'_, Result<()>> {
         drop(connection);
         Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// False behind a [transaction pooler](PostgresDriverBuilder::transaction_pooler).
+    fn keeps_session(&self) -> bool {
+        !self.backends.pool.manager().is_transaction_pooler()
     }
 }
 

@@ -150,6 +150,10 @@ impl PostgresDriverBuilder {
     /// cancelled with a request the pooler routes to that query, and its connection to the pooler is
     /// closed ([`PostgresDriver`] says how each cancel strategy behaves).
     ///
+    /// A [`Migrator`](kiseri::Migrator) on this driver refuses to run
+    /// ([`MigrationError::NoSession`](kiseri::migration::MigrationError::NoSession)): its lock needs a
+    /// session of its own. Give migrations a driver that connects to the database directly.
+    ///
     /// The setting does not make session state work: a temporary table, a `set`, or a session
     /// advisory lock made outside a transaction may be gone at the next statement, also inside
     /// [`Kiseri::connection`](kiseri::Kiseri::connection). Keep such work in one transaction, or
@@ -250,6 +254,9 @@ fn invalid(message: &str) -> Error {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "runtime-tokio")]
+    use kiseri::driver::Driver;
+
     use super::*;
 
     #[test]
@@ -296,7 +303,7 @@ mod tests {
             if let Some(set) = set {
                 builder = builder.transaction_pooler(set);
             }
-            builder.build().unwrap().is_transaction_pooler()
+            !builder.build().unwrap().keeps_session()
         };
         assert_eq!(pooled(POOLED, None), cfg!(feature = "neon"));
         assert!(!pooled(OTHER, None));
@@ -305,6 +312,6 @@ mod tests {
             assert!(!pooled(url, Some(false)));
         }
         let connected = PostgresDriver::connect(POOLED).unwrap();
-        assert_eq!(connected.is_transaction_pooler(), cfg!(feature = "neon"));
+        assert_eq!(!connected.keeps_session(), cfg!(feature = "neon"));
     }
 }

@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:02:30+07:00
+updated: 2026-12-23T13:06:04+07:00
 releases:
     - version: v0.8.0
       scope: kiseri-postgres safe behind a transaction pooler, Neon documented and tested
@@ -13,12 +13,12 @@ phases:
       note: the temporary-table case runs with `temp_tables` off instead of being skipped, and the migration cases have a module of their own to filter on
     - id: 2
       title: The pooler setting and safe cancellation
-      status: in_progress
+      status: committed (c97e925)
       note: the outdated PgBouncer advice in the `statement_cache_size` rustdoc went here instead of phase 6; the TLS tests cover the handshake, the host name sent, and the refusal of a server without TLS, and leave the certificate check to `rustls` and phase 5
     - id: 3
       title: Refuse migrations through a pooler
-      status: pending
-      note: —
+      status: in_progress
+      note: `status` takes no lock and still runs behind a pooler
     - id: 4
       title: Recover a stale statement behind a pooler
       status: pending
@@ -105,7 +105,7 @@ The owner settled N1 to N6 on 2026-12-23, deleted the `kiseri-neon` crate from c
 2. **The pooler setting and safe cancellation** (`engineer`). `transaction_pooler`, the Neon host rule, and the cancel path. Validation: a test with the probe's sequence (A runs, B takes the server connection, A is dropped) in which B never fails, for `CancelQuery` and `KillSession`; the dropped query ends on the server; unit tests of the host rule (`ep-x-pooler.eu-central-1.aws.neon.tech` yes; the direct host, `neon.tech.example.com`, and another host with `-pooler` no); the cancellation cases pass behind PgBouncer; `just test-pg` unchanged. The `neon` feature lands here with its connector: tests that a Neon host gets it and `rustls` is absent from `cargo tree` without the feature. Undo: revert the commit, since direct mode is not touched. _Commit: `fix(postgres): cancel only the caller's query behind a transaction pooler`._
 3. **Refuse migrations through a pooler** (`engineer`). `Driver::keeps_session`, `MigrationError::NoSession`, and the check in `Migrator`. Validation: every operation that takes the lock fails with `NoSession` and sends no SQL (checked with a test driver); behind PgBouncer no advisory lock is left; the migration cases of the other drivers are unchanged (`just test-sqlite`, `just test-pg`). _Commit: `feat(core): refuse to migrate through a transaction pooler`._
 4. **Recover a stale statement behind a pooler** (`engineer`). N4, for `run` and for the start of a stream. The comment goes on its own line, so SQL that ends in a `--` comment still works. Validation: `select *` after another session's `alter table` succeeds on the first call, from a client that knew the statement and from a new one, with the cache at 100 and at 0; inside a transaction the error returns once and the next run works; direct mode still passes `tests/statement_cache.rs`. `security-review` covers phases 2 to 4. _Commit: `fix(postgres): recover from a changed schema behind a transaction pooler`._
-5. **The CLI on Neon URLs, and the live Neon test** (`executor`). The CLI inherits the host rule; its error for a migration on a pooled URL names the direct URL as the way out and shows no credentials. A live suite, ignored unless both Neon URLs are set, with `just test-neon`: TLS with `verify-full` and `channel_binding=require`, queries, a transaction, a stream, and a cancel on both endpoints, migrations on the direct one and their refusal on the pooled one. Waking a suspended compute is measured by hand. Validation: CLI tests against PgBouncer; `just test-neon` with the two database URLs of the owner's `.env.neon` (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`), whose use the owner allowed for this phase and not before. The recipe reads those two and nothing else in the file. _Commit: `test: check Neon's direct and pooled endpoints`._
+5. **The CLI on Neon URLs, and the live Neon test** (`executor`). The CLI inherits the host rule; its error for a migration on a pooled URL names the direct URL as the way out and shows no credentials. `migration:fresh` drops every table before it asks the migrator (`crates/kiseri-cli/src/migration/mod.rs`, `MigrationCommand::Fresh`), so it has to check `keeps_session` first, or a pooled URL loses its tables and gets the refusal afterwards. A live suite, ignored unless both Neon URLs are set, with `just test-neon`: TLS with `verify-full` and `channel_binding=require`, queries, a transaction, a stream, and a cancel on both endpoints, migrations on the direct one and their refusal on the pooled one. Waking a suspended compute is measured by hand. Validation: CLI tests against PgBouncer; `just test-neon` with the two database URLs of the owner's `.env.neon` (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`), whose use the owner allowed for this phase and not before. The recipe reads those two and nothing else in the file. _Commit: `test: check Neon's direct and pooled endpoints`._
 6. **Docsite and READMEs** (`executor`, with the `clarity` skill), in both languages. The Neon page becomes a guide: the `neon` feature, which endpoint for what, TLS with and without the feature, migrations on the direct URL, suspended computes, limits. The Postgres page gains a section on poolers and loses the advice to set `statement_cache_size(0)` for PgBouncer, as does the rustdoc at `builder.rs:108`. Also the cancellation, migrations, limitations, FAQ, roadmap, driver index, and comparison pages, the release notes under `## Unreleased`, `PRODUCT.md`, and the READMEs. Validation: every Rust snippet runs; `check-locales.mjs` and `just docsite-build` pass. _Commit: `docs(docsite): document Neon and transaction poolers`._
 7. **Agent docs sync, ledger close, handover** (`executor`). D79, K-rows checked against the code, `rust.md`, `crates/AGENTS.md`, `shape.md` (commands, CI), DR-1 to landed, issue-00014 resolved and archived, `index.md`, the handover. Validation: the index matches the tree. _Commit: `docs: record Neon support`._
 8. **Final validation and release of v0.8.0.** The matrix below, then the release through `ship` on the owner's word.

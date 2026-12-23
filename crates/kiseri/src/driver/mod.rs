@@ -146,6 +146,17 @@ pub trait Driver: Send + Sync {
 
     /// Gives the connection back after the executor is done with it.
     fn release_connection(&self, connection: Box<dyn DatabaseConnection>) -> BoxFuture<'_, Result<()>>;
+
+    /// Whether a connection is one database session for as long as it is held, so a session lock or
+    /// a temporary table made by one statement is there for the next. False for a driver behind a
+    /// pooler that moves a connection to another session between transactions; a
+    /// [`Migrator`](crate::Migrator) then refuses to run, because it cannot hold its lock. A driver
+    /// that wraps another one returns what that one does.
+    ///
+    /// Since v0.8.0.
+    fn keeps_session(&self) -> bool {
+        true
+    }
 }
 
 /// One database connection (Kysely's `DatabaseConnection`, with the transaction commands of its

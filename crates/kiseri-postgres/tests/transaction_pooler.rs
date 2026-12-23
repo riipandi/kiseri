@@ -12,6 +12,7 @@ mod common;
 mod pgbouncer {
     use std::time::{Duration, Instant};
 
+    use kiseri::migration::{Migration, MigrationError, MigrationState, Migrator};
     use kiseri::sql::{self, AssertSqlSafe};
     use kiseri::{CancelStrategy, Error, Kiseri, Result, Row};
     use kiseri_postgres::{PostgresDialect, TokioRuntime};
@@ -158,5 +159,33 @@ mod pgbouncer {
             client.query_one("select 1", &[]).await.unwrap();
             clients.push(client);
         }
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PGBOUNCER_URL"]
+    async fn the_migrator_refuses_and_leaves_no_lock() {
+        let fixture = pooled().await;
+        let migration = Migration::sql(
+            "00000001_create_owl_table.sql",
+            "-- +kiseri-up\ncreate table owl (id integer);\n",
+        );
+        let migrator = Migrator::new(&fixture.db, [migration]);
+        let refused = migrator.migrate_to_latest().await;
+        assert!(
+            matches!(&refused, Err(Error::Migration(error)) if matches!(**error, MigrationError::NoSession)),
+            "{refused:?}"
+        );
+        assert_eq!(migrator.status().await.unwrap()[0].state, MigrationState::Pending);
+
+        let control = raw_client(&database_url()).await;
+        let count = |sql: &'static str| {
+            let control = &control;
+            let schema = &fixture.schema;
+            async move { control.query_one(sql, &[schema]).await.unwrap().get::<_, i64>(0) }
+        };
+        let locks = "select count(*) from pg_locks join pg_stat_activity using (pid) where locktype = 'advisory' and application_name = $1";
+        assert_eq!(count(locks).await, 0);
+        let tables = "select count(*) from pg_tables where schemaname = $1 and tablename <> 'house'";
+        assert_eq!(count(tables).await, 0);
     }
 }

@@ -112,6 +112,16 @@ pub enum MigrationError {
     /// Since v0.2.0.
     #[error("another migrator took the migration lock after this run's lease lapsed, so this run stopped")]
     LockLost,
+    /// The driver connects through a pooler that gives the database session to another client
+    /// between transactions, so it cannot hold the migration lock. Nothing was sent to the
+    /// database. Run migrations on a driver that connects to the database directly (on Neon, the
+    /// connection string without `-pooler` in the host).
+    ///
+    /// Since v0.8.0.
+    #[error(
+        "cannot migrate through a transaction pooler, which does not keep the session that holds the migration lock: use a direct connection to the database"
+    )]
+    NoSession,
     /// A migration folder or file could not be read.
     #[error("cannot read `{path}`: {source}")]
     Io {
