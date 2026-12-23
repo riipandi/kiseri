@@ -34,7 +34,7 @@ pub struct Context {
     config_dir: PathBuf,
     settings: Settings,
     database_url: Option<String>,
-    transaction_pooler: Option<bool>,
+    transaction_pooler: bool,
     flag_url: Option<String>,
     env_file: Option<PathBuf>,
     env: Env,
@@ -292,11 +292,11 @@ impl Context {
         self.env_file.as_deref()
     }
 
-    /// What `transaction_pooler` in the config says about the database URL. It describes the project's
-    /// own URL, so it does not apply to one from `--database-url`: that is how a migration gets past
-    /// the pooler.
-    pub(crate) fn transaction_pooler(&self) -> Option<bool> {
-        self.transaction_pooler.filter(|_| self.flag_url.is_none())
+    /// Whether `transaction_pooler` in the config names a pooler. It describes the project's own URL,
+    /// so it does not apply to one from `--database-url`: that is how a migration gets past the
+    /// pooler.
+    pub(crate) fn transaction_pooler(&self) -> bool {
+        self.transaction_pooler && self.flag_url.is_none()
     }
 
     /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
@@ -425,14 +425,14 @@ fn read_dotenv(path: &Path) -> Result<HashMap<String, String>, CliError> {
     }
 }
 
-/// `transaction_pooler` is the driver's setting of that name; `None` leaves it to the host.
+/// `transaction_pooler` turns on the driver's setting of that name; without it the host decides.
 #[cfg(feature = "postgres")]
-pub(crate) fn open_postgres(url: &str, base: &Path, transaction_pooler: Option<bool>) -> Result<Session, CliError> {
+pub(crate) fn open_postgres(url: &str, base: &Path, transaction_pooler: bool) -> Result<Session, CliError> {
     use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
     let tls = crate::tls::prepare(url, base)?;
     let mut builder = PostgresDriver::builder(&tls.url).runtime(TokioRuntime::new());
-    if let Some(enabled) = transaction_pooler {
-        builder = builder.transaction_pooler(enabled);
+    if transaction_pooler {
+        builder = builder.transaction_pooler(true);
     }
     if let Some(connector) = crate::tls::connector(tls.mode, tls.roots.as_ref())? {
         builder = builder.tls(connector);
@@ -444,7 +444,7 @@ pub(crate) fn open_postgres(url: &str, base: &Path, transaction_pooler: Option<b
 }
 
 #[cfg(not(feature = "postgres"))]
-pub(crate) fn open_postgres(_: &str, _: &Path, _: Option<bool>) -> Result<Session, CliError> {
+pub(crate) fn open_postgres(_: &str, _: &Path, _: bool) -> Result<Session, CliError> {
     Err(missing_driver("Postgres", "postgres"))
 }
 

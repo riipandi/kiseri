@@ -86,7 +86,7 @@ async fn create(target: &Target, base: &Path) -> Result<(), CliError> {
         Target::Libsql { .. } => manageable(target, "create"),
         Target::Postgres(url) => {
             let name = database_name(url)?;
-            let admin = open_postgres(&maintenance_url(url), base, None)?;
+            let admin = open_postgres(&maintenance_url(url), base, false)?;
             admin
                 .run(&statement("create database ", vec![identifier(&name)]))
                 .await?;
@@ -130,7 +130,7 @@ async fn drop_database(target: &Target, base: &Path) -> Result<(), CliError> {
                     "refusing to drop `{MAINTENANCE_DATABASE}`: Kiseri connects to it to create and drop databases"
                 )));
             }
-            let admin = open_postgres(&maintenance_url(url), base, None)?;
+            let admin = open_postgres(&maintenance_url(url), base, false)?;
             // The double cast makes the server truncate a name past 63 bytes, as `create database` did.
             let found = admin
                 .run(&statement(
