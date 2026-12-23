@@ -16,7 +16,7 @@ These are the dangerous ones: no error, different rows.
 | `300` into `UInt8` | 44 | Nothing |
 | `sum("n") as "n" .. where "n" > 1` | The alias wins over the column: error 184 | Another alias |
 
-`intersect` and `except` without `distinct` need the same check for duplicates: only single-row inputs were run.
+A bare `intersect` or `except` keeps duplicates (`[1, 1, 2]` intersected with `[1, 1, 3]` gives two rows; run on 26.8 in Phase 2 of plan-00022), so the printer writes `distinct`. With `all`, the results match the standard.
 
 ## Queries
 
@@ -24,7 +24,7 @@ These are the dangerous ones: no error, different rows.
 | --- | --- |
 | Double-quoted identifiers; `""` and `\"` inside them | Run. A backslash escapes inside identifiers and strings, so both must be escaped. An empty identifier is code 62 |
 | `union` with no `all` or `distinct` | Refused on 26.12 (code 558) unless `union_default_mode` is set; with it set to `DISTINCT` it runs †. `union distinct` runs with no setting |
-| CTEs, `with recursive`, column lists, `as materialized` | Run |
+| CTEs, `with recursive`, column lists, `as materialized` | Run. A recursive CTE takes `union all` only (code 1 with `union distinct`) |
 | Windows, `filter (where ..)`, `distinct on`, `count(distinct ..)` | Run |
 | `is distinct from`, `ilike`, `regexp`, `between`, tuple `in`, empty `in ()` | Run |
 | `limit`, `offset` alone, `nulls last` | Run, with parameters |
@@ -54,6 +54,7 @@ These are the dangerous ones: no error, different rows.
 | `alter table "t" update .. where ..` | Runs on any `MergeTree` table †. A key column cannot change (code 420) |
 | `delete from "t" where ..` | Runs †, with a subquery too |
 | `update` or `delete` with no `where` | Code 62; `where true` runs |
+| `with` before an `update` or a `delete`, an alias on the target, `explain alter table` | Code 62 |
 | Affected rows | `written_rows` is right for inserts and 0 for `update` and `delete` |
 | Read after write, one node | 40 rounds of insert, read, delete, read: no stale read |
 
@@ -69,6 +70,7 @@ A mutation returns before it finishes unless `mutations_sync` is set (default 0)
 | Migration table as Kiseri writes it | Runs unchanged |
 | `check` constraint | Runs and is enforced |
 | `unique`, `references`, `foreign key`, a named `primary key` constraint | Code 62 |
+| `alter column .. set default`, `drop default`, `set not null` | Code 62; `modify column` runs |
 | `create index` | Needs `type` (code 80). `type minmax` runs; `drop index "i" on "t"` runs |
 | `alter table` add, drop, rename column, `alter column .. type`, `modify column`, add and drop a check | Run |
 | `alter table .. rename to` | Code 62; `rename table a to b` runs |

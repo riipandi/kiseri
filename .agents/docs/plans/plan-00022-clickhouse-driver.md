@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T16:28:15+07:00
-updated: 2026-12-23T16:39:42+07:00
+updated: 2026-12-23T16:52:18+07:00
 releases:
     - version: v0.9.0
       scope: kiseri-clickhouse (ClickhouseDialect and its driver on the official client), the core hooks ClickHouse needs, ClickHouse in the conformance suite and CI, the CLI on ClickHouse
@@ -13,8 +13,8 @@ phases:
       note: the service came up healthy on 26.3 and 26.8, and its user created and dropped a database on both; it creates `kiseri_dev` too, as the other services do
     - id: 2
       title: Core hooks and refusals for ClickHouse
-      status: pending
-      note: —
+      status: in_progress
+      note: bare `intersect` and `except` keep duplicate rows on 26.8 and `distinct` removes them; every emitted form ran on 26.8; `just verify` and the eight database suites pass; the builder always names a primary key constraint, so a composite key needs raw SQL on ClickHouse
     - id: 3
       title: The kiseri-clickhouse crate and ClickhouseDialect
       status: pending
@@ -77,7 +77,7 @@ Research: `research/clickhouse.md` (client crates, limits, values, cancellation,
 
 ## Approval
 
-The owner approved Phase 1 on 2026-12-23 ("Commit, push, lalu mulai fase 1"), after the plan with its open picks was put to them. That accepts P1 to P16 as recommended. Phases 2 to 10 wait for the owner's next instruction. D80 holds the picks (`architecture.md`).
+The owner approved Phase 1 on 2026-12-23 ("Commit, push, lalu mulai fase 1"), after the plan with its open picks was put to them. That accepts P1 to P16 as recommended. The owner approved Phase 2 on 2026-12-23 ("Go ahead"). Phases 3 to 10 wait for the owner's next instruction. D80 holds the picks (`architecture.md`).
 
 ## Owner picks (2026-12-23)
 

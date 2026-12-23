@@ -150,7 +150,9 @@ pub trait Driver: Send + Sync {
     /// Whether a connection is one database session for as long as it is held, so a session lock or
     /// a temporary table made by one statement is there for the next. False for a driver behind a
     /// pooler that moves a connection to another session between transactions; a
-    /// [`Migrator`](crate::Migrator) then refuses to run, because it cannot hold its lock. A driver
+    /// [`Migrator`](crate::Migrator) then refuses to run, because it cannot hold its lock, unless
+    /// the dialect's lock
+    /// [needs no session](crate::dialect::DialectAdapter::migration_lock_needs_session). A driver
     /// that wraps another one returns what that one does.
     ///
     /// Since v0.8.0.

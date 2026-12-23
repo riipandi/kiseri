@@ -88,6 +88,16 @@ pub trait DialectAdapter: Send + Sync {
         Box::pin(ready(Ok(MigrationLock::none())))
     }
 
+    /// Whether the migration lock lives in a database session, so that a driver whose
+    /// [`keeps_session`](crate::driver::Driver::keeps_session) is false cannot hold it and the
+    /// migrator refuses to run. Say no only for a lock every session sees until the release
+    /// removes it, such as a table (ClickHouse, over HTTP, has no session). The default is `true`.
+    ///
+    /// Since v0.9.0.
+    fn migration_lock_needs_session(&self) -> bool {
+        true
+    }
+
     /// Proves the run still owns the lock, and extends a lease that has one. The migrator calls it
     /// as the first statement of every migration, on the connection the migration runs on, inside
     /// the migration's transaction when it has one, so the check and the migration commit or roll

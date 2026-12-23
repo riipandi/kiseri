@@ -106,6 +106,7 @@ struct RecordingAdapter {
     events: Arc<Events>,
     lose_at: Option<usize>,
     transactional: bool,
+    lock_needs_session: bool,
 }
 
 struct Owner(&'static str);
@@ -113,6 +114,10 @@ struct Owner(&'static str);
 impl DialectAdapter for RecordingAdapter {
     fn supports_transactional_ddl(&self) -> bool {
         self.transactional
+    }
+
+    fn migration_lock_needs_session(&self) -> bool {
+        self.lock_needs_session
     }
 
     fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<MigrationLock>> {
@@ -151,6 +156,7 @@ struct RecordingDialect {
     lose_at: Option<usize>,
     transactional: bool,
     keeps_session: bool,
+    lock_needs_session: bool,
 }
 
 impl Dialect for RecordingDialect {
@@ -163,6 +169,7 @@ impl Dialect for RecordingDialect {
             events: Arc::clone(&self.events),
             lose_at: self.lose_at,
             transactional: self.transactional,
+            lock_needs_session: self.lock_needs_session,
         })
     }
 
@@ -202,6 +209,7 @@ fn migrator(lose_at: Option<usize>, transactional: bool) -> (Migrator, Arc<Event
         lose_at,
         transactional,
         keeps_session: true,
+        lock_needs_session: true,
     });
     (Migrator::new(&db, migrations()), events)
 }
@@ -282,6 +290,7 @@ fn a_driver_that_does_not_keep_its_session_is_refused_before_it_connects() {
         lose_at: None,
         transactional: true,
         keeps_session: false,
+        lock_needs_session: true,
     });
     let migrator = Migrator::new(&db, migrations());
     for outcome in [
@@ -300,4 +309,21 @@ fn a_driver_that_does_not_keep_its_session_is_refused_before_it_connects() {
     assert_eq!(events.take(), Vec::<String>::new());
     // It takes no lock, so it runs.
     assert_eq!(block_on(migrator.status()).unwrap().len(), 3);
+}
+
+#[test]
+fn a_lock_outside_a_session_lets_a_driver_without_one_migrate() {
+    let events = Arc::new(Events::default());
+    let db = Kiseri::new(RecordingDialect {
+        events: Arc::clone(&events),
+        lose_at: None,
+        transactional: false,
+        keeps_session: false,
+        lock_needs_session: false,
+    });
+    let migrator = Migrator::new(&db, migrations());
+    assert_eq!(block_on(migrator.migrate_to_latest()).unwrap().len(), 3);
+    let seen = events.take();
+    assert!(seen.iter().any(|event| event == "sql select 'lock acquire'"), "{seen:?}");
+    assert_eq!(seen.last().unwrap(), "sql select 'lock release'");
 }

@@ -200,6 +200,24 @@ pub enum Clause {
     ///
     /// Since v0.7.0.
     CreateTableIfNotExists,
+    /// A uniqueness rule: `unique` on a column, a unique constraint, and `unique` on an index, in
+    /// `create index` and in an `alter table`.
+    ///
+    /// Since v0.9.0.
+    Unique,
+    /// A foreign key: `references` on a column, and a foreign key constraint.
+    ///
+    /// Since v0.9.0.
+    ForeignKey,
+    /// A name on a primary key constraint, as in `constraint "wizard_pk" primary key ("id")`; one
+    /// without a name is not this clause.
+    ///
+    /// Since v0.9.0.
+    NamedPrimaryKey,
+    /// `create temporary table`.
+    ///
+    /// Since v0.9.0.
+    TemporaryTable,
 }
 
 impl Clause {
@@ -258,6 +276,10 @@ impl Clause {
             Self::Savepoint => "a savepoint",
             Self::IsolationLevel => "an isolation level",
             Self::CreateTableIfNotExists => "`create table if not exists`",
+            Self::Unique => "`unique`",
+            Self::ForeignKey => "a foreign key",
+            Self::NamedPrimaryKey => "a name on a primary key constraint",
+            Self::TemporaryTable => "a temporary table",
         }
     }
 
@@ -294,6 +316,19 @@ pub trait DefaultQueryCompiler {
     /// The placeholder for the parameter just added; `parameter_number` counts from 1.
     fn get_current_parameter_placeholder(&self, parameter_number: usize) -> String {
         format!("${parameter_number}")
+    }
+
+    /// The placeholder for the parameter just added, for a database whose placeholder names the
+    /// type of the value: ClickHouse writes `{p1:Int64}`. `parameter_number` counts from 1. Only
+    /// the type of `value` may shape the result, never its content, because the result is written
+    /// into the SQL as it is. The default is
+    /// [`get_current_parameter_placeholder`](DefaultQueryCompiler::get_current_parameter_placeholder),
+    /// which a dialect without typed placeholders overrides instead.
+    ///
+    /// Since v0.9.0.
+    fn get_typed_parameter_placeholder(&self, parameter_number: usize, value: &Value) -> String {
+        let _ = value;
+        self.get_current_parameter_placeholder(parameter_number)
     }
 
     /// Escapes an identifier by doubling each wrapper character in it.
@@ -537,6 +572,50 @@ pub trait DefaultQueryCompiler {
         "type "
     }
 
+    /// Whether `union`, `intersect`, and `except` without `all` write `distinct`. ClickHouse
+    /// refuses a bare `union`, and keeps duplicates after a bare `intersect` or `except`. The
+    /// default writes the operator alone.
+    ///
+    /// Since v0.9.0.
+    fn set_operations_write_distinct(&self) -> bool {
+        false
+    }
+
+    /// Whether a set operation with an `order by`, a `limit`, or an `offset` is written as
+    /// `select * from (<set operation>) order by .. limit ..`, for a database that gives those
+    /// clauses to the last query of the set operation, as ClickHouse does. A `with` stays in
+    /// front. The `order by` can then name only selected columns, without their table. The default
+    /// writes the clauses after the set operation.
+    ///
+    /// Since v0.9.0.
+    fn wrap_ordered_set_operations(&self) -> bool {
+        false
+    }
+
+    /// Whether an `update` is written as ClickHouse's `alter table <table> update <column> =
+    /// <value>, .. where ..`. The default writes `update <table> set ..`.
+    ///
+    /// Since v0.9.0.
+    fn update_as_alter_table(&self) -> bool {
+        false
+    }
+
+    /// Whether an `update` or a `delete` with no condition writes `where true`, for a database
+    /// that requires a `where`, as ClickHouse does. The default writes nothing.
+    ///
+    /// Since v0.9.0.
+    fn write_where_true(&self) -> bool {
+        false
+    }
+
+    /// Whether `rename_to` in an `alter table` is written as `rename table <table> to <name>`. The
+    /// default writes `alter table <table> rename to <name>`.
+    ///
+    /// Since v0.9.0.
+    fn rename_table_statement(&self) -> bool {
+        false
+    }
+
     /// Writes the `default` keyword of an insert row.
     fn visit_default_insert_value(&self, sql: &mut String) {
         sql.push_str("default");
@@ -591,7 +670,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
 
     fn append_value(&mut self, value: &Value) {
         self.parameters.push(value.clone());
-        let placeholder = self.hooks.get_current_parameter_placeholder(self.parameters.len());
+        let placeholder = self.hooks.get_typed_parameter_placeholder(self.parameters.len(), value);
         self.append(&placeholder);
     }
 
@@ -835,6 +914,12 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.with(n)?;
             self.append(" ");
         }
+        let wrap_set = self.hooks.wrap_ordered_set_operations()
+            && !node.set_operations.is_empty()
+            && (node.order_by.is_some() || node.limit.is_some() || node.offset.is_some());
+        if wrap_set {
+            self.append("select * from (");
+        }
         self.append("select ");
         if !node.distinct_on.is_empty() {
             self.hooks.check_clause(Clause::DistinctOn)?;
@@ -870,6 +955,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         for n in &node.set_operations {
             self.append(" ");
             self.set_operation(n)?;
+        }
+        if wrap_set {
+            self.append(")");
         }
         if let Some(n) = &node.order_by {
             self.append(" order by ");
@@ -1172,7 +1260,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.with(n)?;
             self.append(" ");
         }
-        self.append("update ");
+        let alter = self.hooks.update_as_alter_table();
+        self.append(if alter { "alter table " } else { "update " });
         if node.tables.len() > 1 {
             self.hooks.check_clause(Clause::MultiTableUpdate)?;
         }
@@ -1180,7 +1269,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.list(&node.tables, ", ", |s, t| s.expression(t))?;
             self.append(" ");
         }
-        self.append("set ");
+        self.append(if alter { "update " } else { "set " });
         self.list(&node.updates, ", ", |s, n| {
             s.expression(&n.column)?;
             s.append(" = ");
@@ -1207,6 +1296,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if let Some(n) = &node.where_ {
             self.append(" ");
             self.where_(n)?;
+        } else if self.hooks.write_where_true() {
+            self.append(" where true");
         }
         if !output && let Some(n) = &node.returning {
             self.hooks.check_clause(Clause::UpdateReturning)?;
@@ -1322,6 +1413,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
         if let Some(n) = &node.where_ {
             self.append(" ");
             self.where_(n)?;
+        } else if self.hooks.write_where_true() {
+            self.append(" where true");
         }
         if !output && let Some(n) = &node.returning {
             self.hooks.check_clause(Clause::DeleteReturning)?;
@@ -1359,6 +1452,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" ");
         }
         if node.temporary {
+            self.hooks.check_clause(Clause::TemporaryTable)?;
             self.append("temporary ");
         }
         self.append("table ");
@@ -1420,6 +1514,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.append(" not null");
         }
         if node.unique {
+            self.hooks.check_clause(Clause::Unique)?;
             self.append(" unique");
         }
         if node.nulls_not_distinct {
@@ -1478,6 +1573,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn references(&mut self, node: &ReferencesNode) -> Result<()> {
+        self.hooks.check_clause(Clause::ForeignKey)?;
         self.append("references ");
         self.table(&node.table);
         self.append(" (");
@@ -1513,6 +1609,9 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     fn constraint(&mut self, node: &ConstraintNode) -> Result<()> {
         match node {
             ConstraintNode::PrimaryKey(n) => {
+                if n.name.is_some() {
+                    self.hooks.check_clause(Clause::NamedPrimaryKey)?;
+                }
                 self.constraint_name(n.name.as_ref());
                 self.append("primary key (");
                 self.column_names(&n.columns);
@@ -1521,6 +1620,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 Ok(())
             }
             ConstraintNode::Unique(n) => {
+                self.hooks.check_clause(Clause::Unique)?;
                 self.constraint_name(n.name.as_ref());
                 self.append("unique");
                 if n.nulls_not_distinct {
@@ -1605,6 +1705,16 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     }
 
     fn alter_table(&mut self, node: &AlterTableNode) -> Result<()> {
+        if let Some(rename_to) = &node.rename_to
+            && self.hooks.rename_table_statement()
+        {
+            // Nothing else can stand beside `rename_to` in one `alter table`.
+            self.append("rename table ");
+            self.table(&node.table);
+            self.append(" to ");
+            self.table(rename_to);
+            return Ok(());
+        }
         self.append("alter table ");
         self.table(&node.table);
         self.append(" ");
@@ -1651,6 +1761,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
             self.hooks.check_clause(Clause::AddIndex)?;
             self.append("add ");
             if index.unique {
+                self.hooks.check_clause(Clause::Unique)?;
                 self.append("unique ");
             }
             self.append("index ");
@@ -1727,6 +1838,7 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
     fn create_index(&mut self, node: &CreateIndexNode) -> Result<()> {
         self.append("create ");
         if node.unique {
+            self.hooks.check_clause(Clause::Unique)?;
             self.append("unique ");
         }
         self.append("index ");
@@ -1826,6 +1938,8 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 SetOperator::Union => {}
             }
             self.append("all ");
+        } else if self.hooks.set_operations_write_distinct() {
+            self.append("distinct ");
         }
         if matches!(node.expression, ExpressionNode::Parens(_)) {
             self.hooks.check_clause(Clause::ParenthesizedSetOperand)?;
