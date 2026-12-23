@@ -13,8 +13,8 @@ SQL Server berbicara T-SQL, yang menulis beberapa hal dengan cara lain dari data
 
 ```toml
 [dependencies]
-kiseri = "0.7"
-kiseri-mssql = "0.7"
+kiseri = "0.8"
+kiseri-mssql = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 

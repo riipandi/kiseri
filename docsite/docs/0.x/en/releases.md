@@ -12,6 +12,10 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.8.0
+
+_Dec 23, 2026_
+
 Kiseri runs on Neon, and the Postgres driver is safe behind a pooler in transaction mode. Nothing breaks: the `neon` feature is off by default, and `Driver::keeps_session` has a default.
 
 **Highlights**

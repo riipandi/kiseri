@@ -10,7 +10,7 @@ Kiseri is a SQL query builder for Rust. You build a query with method chains, Ki
 Kiseri is runtime-agnostic and database-agnostic, with two caveats that are true today. `kiseri`, its core, and `kiseri-sqlite` need no async runtime, and the Postgres driver runs on the one you pick: tokio or smol, or any other that implements its `Runtime` trait. Kiseri's own code is Rust and every Kiseri crate forbids `unsafe`, but `kiseri-sqlite` links the C SQLite library through `rusqlite` (its `bundled` feature), and dependencies may use `unsafe` themselves.
 
 :::note Status
-Kiseri v0.7.0 has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server dialects, and drivers that run queries on all of them: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on all eight databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. Below 1.0, a release that changes the API raises the minor number. Pages and features that are not built are marked **Planned**.
+Kiseri v0.8.0 has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server dialects, and drivers that run queries on all of them: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on all eight databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. Below 1.0, a release that changes the API raises the minor number. Pages and features that are not built are marked **Planned**.
 :::
 
 ## Who it is for
