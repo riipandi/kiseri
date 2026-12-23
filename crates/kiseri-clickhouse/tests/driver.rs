@@ -361,10 +361,18 @@ async fn a_stream_yields_every_row_and_an_error_in_the_middle_ends_it() {
     }
     assert_eq!(expected, 250_000);
 
+    // Small blocks of wide rows: the server sends what fills its buffer, so many megabytes are on
+    // their way before it reaches the row that fails.
     let failing = db
         .select_from("system.numbers")
-        .select_expr(|_| [sql::raw("throwIf(number = 200000, 'the Hogwarts Express is late')").as_("n")])
-        .limit(300_000);
+        .select_expr(|_| {
+            [
+                sql::raw("throwIf(number = 40000, 'the Hogwarts Express is late')").as_("n"),
+                sql::raw("repeat('x', 1000)").as_("steam"),
+            ]
+        })
+        .limit(50_000)
+        .modify_end(sql::raw("settings max_block_size = 1000, max_threads = 1"));
     let mut stream = pin!(failing.stream(1000));
     let mut rows = 0;
     let error = loop {
@@ -374,7 +382,7 @@ async fn a_stream_yields_every_row_and_an_error_in_the_middle_ends_it() {
             None => panic!("the stream ended after {rows} rows with no error"),
         }
     };
-    assert!(rows > 0 && rows <= 200_000, "{rows}");
+    assert!(rows > 0 && rows <= 40_000, "{rows}");
     assert_eq!(code(&error), "395");
     assert!(next(&mut stream).await.is_none());
     assert_eq!(code(&failing.execute().await.unwrap_err()), "395");
