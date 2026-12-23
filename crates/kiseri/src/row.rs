@@ -130,7 +130,9 @@ impl RowIndex for &str {
 ///
 /// Integers check their range (`i32` from `I64(3_000_000_000)` fails), and `null` decodes only to
 /// `Option<T>` (as `None`) or to `Value`. A `bool` also reads the integers `0` and `1`, because
-/// SQLite has no boolean storage. Floats and integers do not convert to each other.
+/// SQLite has no boolean storage. Floats and integers do not convert to each other. A `Vec<u8>` also
+/// reads `Text`, as its UTF-8 bytes, because ClickHouse has no type for bytes and a column of them
+/// can come back as text.
 ///
 /// With their features on, `serde_json::Value` and the jiff types also read `Text` (JSON, ISO 8601
 /// dates and times, RFC 3339 timestamps) and `Uuid` also reads 16 `Bytes` or `Text`, because
@@ -239,6 +241,7 @@ impl FromValue for Vec<u8> {
     fn from_value(value: &Value) -> std::result::Result<Self, String> {
         match value {
             Value::Bytes(bytes) => Ok(bytes.clone()),
+            Value::Text(text) => Ok(text.clone().into_bytes()),
             _ => mismatch(value, "bytes"),
         }
     }
@@ -380,7 +383,18 @@ mod tests {
         assert_eq!(bool::from_value(&Value::Bool(false)), Ok(false));
         assert!(bool::from_value(&Value::I64(2)).is_err());
         assert!(f64::from_value(&Value::I64(2)).is_err());
-        assert_eq!(<Vec<u8>>::from_value(&Value::Bytes(vec![1])), Ok(vec![1]));
+    }
+
+    #[test]
+    fn bytes_read_from_bytes_and_from_text() {
+        assert_eq!(<Vec<u8>>::from_value(&Value::Bytes(vec![0, 255])), Ok(vec![0, 255]));
+        assert_eq!(<Vec<u8>>::from_value(&Value::from("Luna")), Ok(b"Luna".to_vec()));
+        assert_eq!(
+            <Vec<u8>>::from_value(&Value::I64(1)),
+            Err("expected bytes, found integer".to_owned())
+        );
+        // Not the other way: bytes that are not text have no `String`.
+        assert!(String::from_value(&Value::Bytes(b"Luna".to_vec())).is_err());
     }
 
     #[cfg(feature = "json")]

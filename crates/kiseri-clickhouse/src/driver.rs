@@ -58,7 +58,8 @@ const KILL_PAUSE: Duration = Duration::from_millis(100);
 /// data, in any number; ClickHouse does not batch it with `async_insert`. Any other statement takes
 /// at most 1,000 parameters, and a parameter at most about 128 KiB; an `insert` with a `default`, an
 /// expression, or bytes counts as one of these. ClickHouse has no type for bytes: a `String` that
-/// is not UTF-8 is read as [`Value::Bytes`](kiseri::Value::Bytes), and one that is as text.
+/// is not UTF-8 is read as [`Value::Bytes`](kiseri::Value::Bytes), and one that is as text. A
+/// `Vec<u8>` reads both.
 ///
 /// `num_affected_rows` is the number of rows an `insert` sent. For an `insert` from a query it is
 /// what the server wrote, which counts the rows of materialized views too. An `update` and a

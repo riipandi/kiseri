@@ -189,6 +189,18 @@ async fn bytes_and_the_ends_of_the_ranges_are_read() {
         .await
         .unwrap();
     assert_eq!(one(&db, "select v from driver_bytes").await, Value::Bytes(bytes));
+    // Bytes that happen to be text come back as text, and still read as bytes.
+    db.insert_into("driver_bytes")
+        .values([("k", Value::I64(2)), ("v", b"Accio".to_vec().into())])
+        .execute()
+        .await
+        .unwrap();
+    let rows = sql::raw("select v from driver_bytes where k = 2")
+        .execute(&db)
+        .await
+        .unwrap();
+    assert_eq!(rows[0].get::<Value>("v").unwrap(), Value::from("Accio"));
+    assert_eq!(rows[0].get::<Vec<u8>>("v").unwrap(), b"Accio");
     run(&db, "drop table driver_bytes").await;
 
     let error = sql::raw("select 18446744073709551615 as big")
