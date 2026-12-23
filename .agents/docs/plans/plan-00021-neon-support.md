@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T12:50:38+07:00
+updated: 2026-12-23T12:57:29+07:00
 releases:
     - version: v0.8.0
       scope: kiseri-postgres safe behind a transaction pooler, Neon documented and tested
@@ -9,8 +9,8 @@ releases:
 phases:
     - id: 1
       title: PgBouncer in compose, a test recipe, and CI
-      status: pending
-      note: —
+      status: in_progress
+      note: the temporary-table case runs with `temp_tables` off instead of being skipped, and the migration cases have a module of their own to filter on
     - id: 2
       title: The pooler setting and safe cancellation
       status: pending
@@ -66,13 +66,13 @@ Research: `research/neon.md`.
 
 ## Approval
 
-The owner settled N1 to N6 on 2026-12-23 and has not started any phase: work waits for the owner's next instruction. N1 differs from what this plan first proposed; the rest are the recommendations.
+The owner settled N1 to N6 on 2026-12-23, deleted the `kiseri-neon` crate from crates.io, and approved phases 1 to 3. Phases 4 to 8 wait for the owner's next instruction. N1 differs from what this plan first proposed; the rest are the recommendations.
 
 ## Owner picks (2026-12-23)
 
 | ID | Question | Pick | Rejected |
 | --- | --- | --- | --- |
-| N1 | Where Neon lives | In `kiseri-postgres` behind a feature `neon`, off by default. It turns on `tls`, the host rule of N2, and a built-in `rustls` connector with the Mozilla roots, so a Neon URL works without the caller writing one. No `kiseri-neon` crate (the one on crates.io is to be deleted, see Decisions) and no `NeonDialect`. | The same without a feature. The feature with the host rule only, leaving the connector to the caller. A driver on `sqlx`, which Neon's Rust guide uses: a large dependency, and 0.9 needs Rust 1.94 against the MSRV of 1.90. A crate on Neon's HTTP endpoint: no interactive transactions, streams, or migrations, and no maintained Rust client. |
+| N1 | Where Neon lives | In `kiseri-postgres` behind a feature `neon`, off by default. It turns on `tls`, the host rule of N2, and a built-in `rustls` connector with the Mozilla roots, so a Neon URL works without the caller writing one. No `kiseri-neon` crate (the owner deleted the placeholder on crates.io, see Decisions) and no `NeonDialect`. | The same without a feature. The feature with the host rule only, leaving the connector to the caller. A driver on `sqlx`, which Neon's Rust guide uses: a large dependency, and 0.9 needs Rust 1.94 against the MSRV of 1.90. A crate on Neon's HTTP endpoint: no interactive transactions, streams, or migrations, and no maintained Rust client. |
 | N2 | How the driver learns about the pooler | A new `PostgresDriverBuilder::transaction_pooler(bool)`, available without the feature. With `neon` on and the method not called, the driver turns it on for a Neon pooled host: the first label ends in `-pooler` and the name ends in `.neon.tech`. `PostgresDriver::connect` follows the same rule. | The setting alone: a Neon user who misses it cancels strangers' queries. Always using the cancel request: every dropped query on a direct connection would cost a reconnect. Detecting any pooler: `tokio-postgres` keeps the process id of the login private, so there is nothing reliable to compare. |
 | N3 | Migrations through a pooler | Refuse before any SQL, with an error that says to use the direct URL. Two public items in the core: `Driver::keeps_session(&self) -> bool`, default `true`, and `MigrationError::NoSession`. | Dropping `-pooler` from the host silently: it connects somewhere the user did not name. A transaction-level lock: Neon ends an idle transaction after 5 minutes by default, and the lock with it. A lock row like libSQL's: a second lock scheme for a setup Neon advises against. |
 | N4 | A statement gone stale behind the pooler | Outside a transaction, prepare once more with a trailing SQL comment that holds a counter, which PgBouncer sees as new text, and keep that statement in the cache under the original SQL. The compiled query and what logging shows stay unchanged. Inside a transaction the error returns, as today, and the next run recovers. | Documenting it only: one `alter table` would break `select *` until the pooler's server connections turn over. An unnamed statement: it needs parameter types a new client cannot learn. |
@@ -86,7 +86,7 @@ The owner settled N1 to N6 on 2026-12-23 and has not started any phase: work wai
 - **The `neon` feature brings TLS.** `tokio-postgres-rustls`, `rustls` (`ring`), and `webpki-roots` become optional dependencies of `kiseri-postgres`; the workspace has them for the CLI already. The connector applies to a `.neon.tech` host when the caller gave none, checks the certificate and the host name, and refuses to go on without TLS, so it is stricter than the `sslmode=require` in Neon's URLs. A connector passed to `tls(..)` wins, and any other host behaves as it does today. The crypto provider is passed in, not installed for the process, as in `crates/kiseri-cli/src/tls.rs`.
 - **Without the feature** a Neon URL behaves like any Postgres URL: the caller brings a connector and, on the pooled endpoint, calls `transaction_pooler(true)`. The docs say so where they show the feature.
 - **The CLI turns `neon` on** with its `postgres` feature and keeps its own connector, which reads `sslmode` and `sslrootcert`.
-- **`kiseri-neon` on crates.io** is a reserved name with no code in this repository. Deleting a published crate cannot be undone and is the owner's to run; no phase does it.
+- **`kiseri-neon` on crates.io** was a reserved name with no code in this repository. The owner deleted it on 2026-12-23.
 - **`connection()` blocks are documented, not refused:** they hold a client connection, and temporary tables and `SET` do not survive between statements. Work that needs them belongs in a transaction or on the direct endpoint.
 - **Defaults stay:** 5 s connect timeout, 30 s health check. The live test measures waking a suspended compute; if it does not fit 5 s, the docs give a value.
 - **Differences with Kysely** get rows from K195, each in the commit that lands it: cancellation behind a pooler, the migrator's refusal, and the statement recovery. D79 records N1 to N6.

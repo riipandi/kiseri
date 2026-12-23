@@ -15,7 +15,7 @@ references: research/neon.md, research/rust-drivers.md, research/sqlx.md, resear
 | --- | --- | --- | --- | --- |
 | DR-7 | Turso | landed (plan-00017; `kiseri-turso`, 5020331 to b525c37; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-8 | libSQL | landed (plan-00017; `kiseri-libsql`, 2bc3dd5 and cec0815; ships in v0.2.0) | this file | 2026-12-18 |
-| DR-1 | Neon | taken (plan-00021; target v0.8.0; awaiting the go-ahead) | plan-00021 | 2026-12-23 |
+| DR-1 | Neon | taken (plan-00021; target v0.8.0; in progress) | plan-00021 | 2026-12-23 |
 | DR-2 | DuckDB | landed (plan-00019; `kiseri-duckdb`, cd69f7b to bbff31a; released in v0.6.0) | plan-00019 | 2026-12-22 |
 | DR-3 | ClickHouse | parked (target v0.9.0; unlock: research done) | this file | 2026-12-23 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |

@@ -13,7 +13,8 @@ mod harness;
 
 pub use harness::{Fixture, Harness, Profile};
 
-/// Generates one `#[test]` per case, inside a `conformance` module, for a [`Harness`] type.
+/// Generates one `#[test]` per case, inside a `conformance` module, for a [`Harness`] type. The cases
+/// that run a `Migrator` are in `conformance::migrations`.
 ///
 /// Attributes after the type (`#[ignore = "needs DATABASE_URL"]`) go on every generated test.
 #[macro_export]
@@ -111,6 +112,12 @@ macro_rules! conformance_tests {
                 the_migration_table_is_left_out_unless_asked,
                 a_renamed_migration_table_is_left_out_instead,
                 introspection_reads_through_a_transaction_and_sees_its_ddl,
+                sql_and_rust_seeds_commit_their_rows,
+                a_failing_seed_rolls_back_all_of_its_changes,
+            ]
+            // Every case here runs a `Migrator`. They sit in a module of their own, so a suite whose
+            // connections cannot hold the migration lock leaves them out with one filter.
+            [
                 the_migration_table_has_the_recorded_columns,
                 migrate_to_latest_runs_every_pending_migration_in_one_batch,
                 a_later_run_is_the_next_batch,
@@ -136,8 +143,6 @@ macro_rules! conformance_tests {
                 the_migration_table_name_is_configurable,
                 migrations_read_from_a_folder_run,
                 two_migrators_at_once_apply_each_migration_once,
-                sql_and_rust_seeds_commit_their_rows,
-                a_failing_seed_rolls_back_all_of_its_changes,
             ]
             // The value types run when the driver crate enables the feature that binds them.
             ["json": [json_round_trips]]
@@ -148,6 +153,7 @@ macro_rules! conformance_tests {
     (
         @each $harness:ty, $attrs:tt,
         [$($case:ident,)*]
+        [$($migration:ident,)*]
         $([$feature:literal : [$($gated:ident),*]])*
     ) => {
         #[allow(missing_docs)]
@@ -155,6 +161,11 @@ macro_rules! conformance_tests {
             use super::*;
             $($crate::conformance_tests!(@one $harness, $attrs, [], $case);)*
             $($($crate::conformance_tests!(@one $harness, $attrs, [#[cfg(feature = $feature)]], $gated);)*)*
+
+            mod migrations {
+                use super::*;
+                $($crate::conformance_tests!(@one $harness, $attrs, [], $migration);)*
+            }
         }
     };
     // One test per call: a repetition cannot expand `$attrs` inside the per-case repetition.

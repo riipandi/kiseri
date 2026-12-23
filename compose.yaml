@@ -38,6 +38,25 @@ services:
       timeout: 5s
       retries: 5
 
+  # In front of `pgsql` in transaction mode, with the settings Neon publishes for its pooled endpoint.
+  pgbouncer:
+    <<: *common
+    image: docker.io/edoburu/pgbouncer:${PGBOUNCER_VERSION:-v1.26.2-p0}
+    hostname: pgbouncer
+    depends_on: { pgsql: { condition: service_healthy } }
+    # Loopback only: the throwaway credentials are in the repository.
+    ports: ["127.0.0.1:${PGBOUNCER_PORT:-6432}:6432"]
+    configs:
+      - { source: pgbouncer_ini, target: /etc/pgbouncer/pgbouncer.ini }
+      - { source: pgbouncer_users, target: /etc/pgbouncer/userlist.txt }
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "6432", "-U", "kiseri", "-d", "kiseri_test"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
   libsql:
     <<: *common
     # The tag is a commit of tursodatabase/libsql (the image has no release tags); a moving `latest` would
@@ -147,6 +166,24 @@ configs:
         psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
           -c "CREATE DATABASE \"$$db\" WITH OWNER = \"$$POSTGRES_USER\" ENCODING = 'UTF8' TEMPLATE = template0;"
       done
+  # Half of Postgres's 100 connections, so the suites that connect directly find room.
+  pgbouncer_ini:
+    content: |
+      [databases]
+      * = host=pgsql port=5432
+      [pgbouncer]
+      listen_addr = 0.0.0.0
+      listen_port = 6432
+      auth_type = scram-sha-256
+      auth_file = /etc/pgbouncer/userlist.txt
+      pool_mode = transaction
+      max_client_conn = 10000
+      default_pool_size = 50
+      max_prepared_statements = 1000
+      query_wait_timeout = 120
+  pgbouncer_users:
+    content: |
+      "kiseri" "kiseri"
   # Runs as root on first start: the dev database, and the rights the suites need to create and drop
   # a database per test run (`database:create`, `database:drop`).
   mysql_multidb:

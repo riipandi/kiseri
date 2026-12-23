@@ -48,6 +48,11 @@ pub(crate) fn database_url() -> String {
     std::env::var("DATABASE_URL").expect("DATABASE_URL must point at the test database (see .env.example)")
 }
 
+/// The test database through a PgBouncer in transaction mode (see `compose.yaml`).
+pub(crate) fn pgbouncer_url() -> String {
+    std::env::var("PGBOUNCER_URL").expect("PGBOUNCER_URL must point at a PgBouncer in front of DATABASE_URL")
+}
+
 /// A plain `tokio-postgres` client for `url`, outside the driver. Its connection runs on the
 /// current tokio runtime, or on a runtime of the test binary's own when the test runs on another
 /// one (the smol harness), so the helpers work under either.
@@ -129,9 +134,21 @@ impl Fixture {
         seed: &[&str],
         configure: impl FnOnce(PostgresDriverBuilder) -> PostgresDriverBuilder,
     ) -> Self {
-        let url = database_url();
+        Self::with_url(&database_url(), runtime, max_size, wait, seed, configure).await
+    }
+
+    /// Like `with_builder`, with the driver connected to `url`; the setup, the checks, and the
+    /// cleanup go straight to `DATABASE_URL`.
+    pub(crate) async fn with_url(
+        url: &str,
+        runtime: impl Runtime,
+        max_size: usize,
+        wait: Duration,
+        seed: &[&str],
+        configure: impl FnOnce(PostgresDriverBuilder) -> PostgresDriverBuilder,
+    ) -> Self {
         let schema = format!("kiseri_pg_{}_{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst));
-        let client = raw_client(&url).await;
+        let client = raw_client(&database_url()).await;
         client
             .batch_execute(&format!(r#"create schema "{schema}"; set search_path to "{schema}""#))
             .await
