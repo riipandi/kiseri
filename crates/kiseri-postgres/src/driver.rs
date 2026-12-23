@@ -1,8 +1,10 @@
 //! The driver, its connections, and the portal stream.
 
 use std::collections::HashMap;
+use std::error::Error as StdError;
 use std::fmt::Write as _;
 use std::future::{Future, poll_fn};
+use std::io;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
@@ -22,7 +24,7 @@ use crate::bind::Param;
 use crate::builder::PostgresDriverBuilder;
 use crate::decode::decode_row;
 use crate::error::map_error;
-use crate::pool::{Client, Manager, Pool, with_timeout};
+use crate::pool::{Client, Manager, Pool, Statements, with_timeout};
 #[cfg(feature = "runtime-tokio")]
 use crate::runtime::TokioRuntime;
 
@@ -480,6 +482,29 @@ fn is_stale(error: &PgError) -> bool {
     error.code() == Some(&SqlState::FEATURE_NOT_SUPPORTED)
 }
 
+/// The statement a stream or a query reads rows of, to be forgotten when they do not fit it.
+#[derive(Clone, Copy)]
+struct Source<'a> {
+    statements: &'a Statements,
+    sql: &'a str,
+}
+
+impl Source<'_> {
+    /// Maps an error met while reading rows. Behind a pooler the statement may have been described
+    /// on one server connection and run on another that planned it after a schema change: the rows
+    /// then have another number of columns, which `tokio-postgres` reports as invalid data. The
+    /// statement has run, so it is not run again here; the next run prepares it afresh.
+    fn read_error(self, error: PgError) -> Error {
+        let misfit = StdError::source(&error)
+            .and_then(|cause| cause.downcast_ref::<io::Error>())
+            .is_some_and(|cause| cause.kind() == io::ErrorKind::InvalidData);
+        if misfit && self.statements.behind_a_pooler() {
+            self.statements.outdated(self.sql);
+        }
+        map_error(error)
+    }
+}
+
 /// Whether running `query` can change what the cached statements of its connection see: a schema
 /// statement, or raw SQL that returns no columns (which may be one).
 fn changes_schema(query: &CompiledQuery, statement: &Statement) -> bool {
@@ -496,29 +521,37 @@ fn changes_schema(query: &CompiledQuery, statement: &Statement) -> bool {
     }
 }
 
-/// Runs `query` on `client`. A stale cached statement fails at the bind, before anything ran, so
-/// outside a transaction it is prepared again and run once more; inside one the transaction is
-/// already aborted by the failure and the error is returned.
-async fn run(client: &Client, query: &CompiledQuery, in_transaction: bool) -> Result<QueryResult> {
-    let mut statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
+async fn start(client: &Client, query: &CompiledQuery) -> std::result::Result<(Statement, RowStream), PgError> {
+    let statement = client.prepare_cached(&query.sql).await?;
     let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
-    let stream = match client.query_raw(&statement, &params).await {
-        Ok(stream) => stream,
+    let stream = client.query_raw(&statement, &params).await?;
+    Ok((statement, stream))
+}
+
+/// Runs `query` on `client`. A stale statement fails at the bind, or behind a pooler already when it
+/// is prepared, before anything ran, so outside a transaction it is prepared again and run once
+/// more; inside one the transaction is already aborted by the failure and the error is returned.
+async fn run(client: &Client, query: &CompiledQuery, in_transaction: bool) -> Result<QueryResult> {
+    let source = Source {
+        statements: client.statements(),
+        sql: &query.sql,
+    };
+    let (statement, stream) = match start(client, query).await {
         Err(error) if is_stale(&error) => {
-            client.forget_statement(&query.sql);
+            source.statements.outdated(source.sql);
             if in_transaction {
                 return Err(map_error(error));
             }
-            statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
-            client.query_raw(&statement, &params).await.map_err(map_error)?
+            start(client, query).await
         }
-        Err(error) => return Err(map_error(error)),
-    };
+        started => started,
+    }
+    .map_err(map_error)?;
     let columns = column_names(&statement);
     let mut stream = pin!(stream);
     let mut rows = Vec::new();
     while let Some(row) = next_row(&mut stream).await {
-        rows.push(decode_row(&row.map_err(map_error)?, &columns)?);
+        rows.push(decode_row(&row.map_err(|error| source.read_error(error))?, &columns)?);
     }
     let num_affected_rows = if counts_as_write(query, &statement) {
         stream.rows_affected()
@@ -554,9 +587,11 @@ enum State<'a> {
         columns: Arc<[String]>,
         chunk_size: usize,
         count_write: bool,
+        source: Source<'a>,
     },
     Reading {
         transaction: Transaction<'a>,
+        source: Source<'a>,
         portal: Portal,
         columns: Arc<[String]>,
         chunk_size: usize,
@@ -602,15 +637,16 @@ impl<'a> Stream for ChunkStream<'a> {
 
 /// One step of the stream: open the portal, read a chunk, or commit.
 async fn advance(state: State<'_>) -> Step<'_> {
-    let (transaction, portal, columns, chunk_size, count_write) = match state {
+    let (transaction, source, portal, columns, chunk_size, count_write) = match state {
         State::Start {
             client,
             query,
             chunk_size,
             in_transaction: true,
         } => match open_rows(client, query).await {
-            Ok((stream, columns, count_write)) => {
+            Ok((stream, source, columns, count_write)) => {
                 return read_rows(State::Rows {
+                    source,
                     stream,
                     columns,
                     chunk_size,
@@ -626,19 +662,22 @@ async fn advance(state: State<'_>) -> Step<'_> {
             chunk_size,
             in_transaction: false,
         } => match open(client, query).await {
-            Ok((transaction, portal, columns, count_write)) => (transaction, portal, columns, chunk_size, count_write),
+            Ok((transaction, source, portal, columns, count_write)) => {
+                (transaction, source, portal, columns, chunk_size, count_write)
+            }
             Err(error) => return Some((Err(error), None)),
         },
         rows @ State::Rows { .. } => return read_rows(rows).await,
         State::Reading {
             transaction,
+            source,
             portal,
             columns,
             chunk_size,
-        } => (transaction, portal, columns, chunk_size, false),
+        } => (transaction, source, portal, columns, chunk_size, false),
         State::Commit(transaction) => return finish(transaction).await,
     };
-    let (rows, affected) = match read_chunk(&transaction, &portal, &columns, chunk_size).await {
+    let (rows, affected) = match read_chunk(&transaction, source, &portal, &columns, chunk_size).await {
         Ok(read) => read,
         Err(error) => return Some((Err(error), None)),
     };
@@ -658,6 +697,7 @@ async fn advance(state: State<'_>) -> Step<'_> {
     } else {
         State::Reading {
             transaction,
+            source,
             portal,
             columns,
             chunk_size,
@@ -670,16 +710,25 @@ async fn advance(state: State<'_>) -> Step<'_> {
     Some((Ok(result), Some(Box::new(next))))
 }
 
-async fn open_rows(client: &Client, query: &CompiledQuery) -> Result<(Pin<Box<RowStream>>, Arc<[String]>, bool)> {
-    let statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
-    let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
-    let stream = client.query_raw(&statement, &params).await.map_err(|error| {
+type OpenRows<'a> = (Pin<Box<RowStream>>, Source<'a>, Arc<[String]>, bool);
+
+async fn open_rows<'a>(client: &'a Client, query: &'a CompiledQuery) -> Result<OpenRows<'a>> {
+    let source = Source {
+        statements: client.statements(),
+        sql: &query.sql,
+    };
+    let (statement, stream) = start(client, query).await.map_err(|error| {
         if is_stale(&error) {
-            client.forget_statement(&query.sql);
+            source.statements.outdated(source.sql);
         }
         map_error(error)
     })?;
-    Ok((Box::pin(stream), column_names(&statement), counts_as_write(query, &statement)))
+    Ok((
+        Box::pin(stream),
+        source,
+        column_names(&statement),
+        counts_as_write(query, &statement),
+    ))
 }
 
 /// Reads up to one chunk from the row stream of a statement inside the caller's transaction.
@@ -689,6 +738,7 @@ async fn read_rows<'a>(state: State<'a>) -> Step<'a> {
         columns,
         chunk_size,
         count_write,
+        source,
     } = state
     else {
         return None;
@@ -701,7 +751,7 @@ async fn read_rows<'a>(state: State<'a>) -> Step<'a> {
                 Ok(row) => rows.push(row),
                 Err(error) => return Some((Err(error), None)),
             },
-            Some(Err(error)) => return Some((Err(map_error(error)), None)),
+            Some(Err(error)) => return Some((Err(source.read_error(error)), None)),
             None => {
                 exhausted = true;
                 break;
@@ -722,6 +772,7 @@ async fn read_rows<'a>(state: State<'a>) -> Step<'a> {
             columns,
             chunk_size,
             count_write: false,
+            source,
         })
     });
     let result = QueryResult {
@@ -738,31 +789,51 @@ async fn finish(transaction: Transaction<'_>) -> Step<'_> {
     }
 }
 
-async fn open<'a>(
-    client: &'a mut Client,
-    query: &CompiledQuery,
-) -> Result<(Transaction<'a>, Portal, Arc<[String]>, bool)> {
+type OpenPortal<'a> = (Transaction<'a>, Source<'a>, Portal, Arc<[String]>, bool);
+
+async fn open<'a>(client: &'a mut Client, query: &'a CompiledQuery) -> Result<OpenPortal<'a>> {
+    let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
+    let (session, statements) = client.split();
+    let source = Source {
+        statements,
+        sql: &query.sql,
+    };
     // Prepared before the `BEGIN`: a statement belongs to the session, and the transaction
     // holds the client until it ends.
-    let statement = client.prepare_cached(&query.sql).await.map_err(map_error)?;
-    let params: Vec<Param<'_>> = query.parameters.iter().map(Param).collect();
-    let (session, cache) = client.split();
+    let mut statement = match statements.prepare(session, source.sql).await {
+        Err(error) if is_stale(&error) && statements.behind_a_pooler() => {
+            statements.outdated(source.sql);
+            statements.prepare(session, source.sql).await
+        }
+        prepared => prepared,
+    }
+    .map_err(map_error)?;
     let transaction = session.transaction().await.map_err(map_error)?;
     let portal = match transaction.bind_raw(&statement, &params).await {
-        Ok(portal) => portal,
-        Err(error) => {
-            if is_stale(&error) {
-                cache.remove(&query.sql);
+        Err(error) if is_stale(&error) => {
+            statements.outdated(source.sql);
+            if !statements.behind_a_pooler() {
+                return Err(map_error(error));
             }
-            return Err(map_error(error));
+            // Nothing ran: the failed bind was the first statement of the transaction. It starts
+            // over on the same `Transaction`, whose borrow of the client lasts as long as the stream.
+            transaction.batch_execute("rollback; begin").await.map_err(map_error)?;
+            statement = statements
+                .prepare(transaction.client(), source.sql)
+                .await
+                .map_err(map_error)?;
+            transaction.bind_raw(&statement, &params).await
         }
-    };
+        bound => bound,
+    }
+    .map_err(map_error)?;
     let count_write = counts_as_write(query, &statement);
-    Ok((transaction, portal, column_names(&statement), count_write))
+    Ok((transaction, source, portal, column_names(&statement), count_write))
 }
 
 async fn read_chunk(
     transaction: &Transaction<'_>,
+    source: Source<'_>,
     portal: &Portal,
     columns: &Arc<[String]>,
     chunk_size: usize,
@@ -775,7 +846,7 @@ async fn read_chunk(
     let mut stream = pin!(stream);
     let mut rows = Vec::new();
     while let Some(row) = next_row(&mut stream).await {
-        rows.push(decode_row(&row.map_err(map_error)?, columns)?);
+        rows.push(decode_row(&row.map_err(|error| source.read_error(error))?, columns)?);
     }
     Ok((rows, stream.rows_affected()))
 }

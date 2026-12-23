@@ -1,6 +1,9 @@
-//! A bounded cache from SQL text to a prepared statement, one per connection.
+//! A bounded cache from SQL text to a prepared statement, one per connection, and the texts a pool
+//! prepares instead of a query's own behind a transaction pooler.
 
 use std::collections::HashMap;
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Keeps at most `capacity` values, dropping the least recently used one to make room. Generic
@@ -81,6 +84,43 @@ impl<V: Clone> Cache<V> {
     }
 }
 
+/// The queries of a pool that need another SQL text behind a transaction pooler.
+///
+/// PgBouncer keeps one server statement per SQL text for all its clients. Once the schema changes
+/// what a statement returns, the server refuses that statement, and preparing the same text again
+/// only finds it again. A comment at the end makes a text PgBouncer has not seen.
+///
+/// The number in the comment is random, not counted: another process on the same pooler would count
+/// through the same texts, and could have used one before the change.
+#[derive(Default)]
+pub(crate) struct NewTexts(Mutex<HashMap<String, u64>>);
+
+/// A forgotten query fails and is renewed once more, so the map is cleared when it grows large.
+const NEW_TEXTS_LIMIT: usize = 1024;
+
+impl NewTexts {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, u64>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The text to prepare for `sql`, if its own no longer works.
+    pub(crate) fn get(&self, sql: &str) -> Option<String> {
+        let number = *self.lock().get(sql)?;
+        // On a line of its own: `sql` may end in a `--` comment.
+        Some(format!("{sql}\n-- {number:016x}"))
+    }
+
+    /// Gives `sql` a text no client of the pooler has used.
+    pub(crate) fn renew(&self, sql: &str) {
+        let number = RandomState::new().build_hasher().finish();
+        let mut texts = self.lock();
+        if texts.len() >= NEW_TEXTS_LIMIT {
+            texts.clear();
+        }
+        texts.insert(sql.to_owned(), number);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,5 +178,29 @@ mod tests {
         assert_eq!(keys(&cache), ["nox"]);
         cache.clear();
         assert!(keys(&cache).is_empty());
+    }
+
+    #[test]
+    fn a_renewed_text_is_new_each_time_and_keeps_the_query_whole() {
+        let texts = NewTexts::default();
+        let sql = "select * from wizard -- all of them";
+        assert_eq!(texts.get(sql), None);
+        texts.renew(sql);
+        let first = texts.get(sql).unwrap();
+        assert!(first.starts_with(&format!("{sql}\n-- ")), "{first}");
+        assert_eq!(texts.get(sql).as_ref(), Some(&first));
+        texts.renew(sql);
+        assert_ne!(texts.get(sql), Some(first));
+        assert_eq!(texts.get("select * from house"), None);
+    }
+
+    #[test]
+    fn the_renewed_texts_are_bounded() {
+        let texts = NewTexts::default();
+        for n in 0..=NEW_TEXTS_LIMIT {
+            texts.renew(&format!("select {n}"));
+        }
+        assert!(texts.lock().len() <= NEW_TEXTS_LIMIT);
+        assert!(texts.get(&format!("select {NEW_TEXTS_LIMIT}")).is_some());
     }
 }

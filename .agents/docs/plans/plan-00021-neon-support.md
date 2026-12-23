@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:06:04+07:00
+updated: 2026-12-23T13:25:25+07:00
 releases:
     - version: v0.8.0
       scope: kiseri-postgres safe behind a transaction pooler, Neon documented and tested
@@ -17,12 +17,12 @@ phases:
       note: the outdated PgBouncer advice in the `statement_cache_size` rustdoc went here instead of phase 6; the TLS tests cover the handshake, the host name sent, and the refusal of a server without TLS, and leave the certificate check to `rustls` and phase 5
     - id: 3
       title: Refuse migrations through a pooler
-      status: in_progress
+      status: committed (db5060d)
       note: `status` takes no lock and still runs behind a pooler
     - id: 4
       title: Recover a stale statement behind a pooler
-      status: pending
-      note: —
+      status: in_progress
+      note: the number in the comment is random instead of counted, because other processes share the pooler's texts, and the pool remembers it, so a failure inside a transaction is recovered by the next one; the security review of phases 2 to 4 found no vulnerability and one data defect, filed in issue-00014 (a replaced column read under the old name)
     - id: 5
       title: The CLI on Neon URLs, and the live Neon test
       status: pending
@@ -66,7 +66,7 @@ Research: `research/neon.md`.
 
 ## Approval
 
-The owner settled N1 to N6 on 2026-12-23, deleted the `kiseri-neon` crate from crates.io, and approved phases 1 to 3. Phases 4 to 8 wait for the owner's next instruction. N1 differs from what this plan first proposed; the rest are the recommendations.
+The owner settled N1 to N6 on 2026-12-23, deleted the `kiseri-neon` crate from crates.io, and approved phases 1 to 5. Phases 6 to 8 wait for the owner's next instruction. N1 differs from what this plan first proposed; the rest are the recommendations.
 
 ## Owner picks (2026-12-23)
 

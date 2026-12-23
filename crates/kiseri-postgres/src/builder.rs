@@ -154,6 +154,16 @@ impl PostgresDriverBuilder {
     /// ([`MigrationError::NoSession`](kiseri::migration::MigrationError::NoSession)): its lock needs a
     /// session of its own. Give migrations a driver that connects to the database directly.
     ///
+    /// The pooler shares prepared statements between its clients by their SQL text, so one that a
+    /// schema change has outdated would keep failing (SQLSTATE `0A000`). The driver prepares such a
+    /// query again with a comment at its end, which makes the text new: a query or a stream outside
+    /// a transaction succeeds on the first call, and one inside a transaction fails once.
+    ///
+    /// Name the columns instead of `select *` where the schema may change under a running program.
+    /// The pooler can run a statement on a server connection that plans it for the new schema
+    /// without a word: rows with another number of columns fail once, but when one column replaced
+    /// another of the same type, its values arrive under the old column's name.
+    ///
     /// The setting does not make session state work: a temporary table, a `set`, or a session
     /// advisory lock made outside a transaction may be gone at the next statement, also inside
     /// [`Kiseri::connection`](kiseri::Kiseri::connection). Keep such work in one transaction, or
