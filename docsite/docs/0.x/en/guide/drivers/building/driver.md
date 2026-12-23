@@ -13,6 +13,7 @@ A driver is two types: one that implements `Driver` and hands out connections, a
 | --- | --- |
 | `acquire_connection()` | Wait for a free connection and return it as a `Box<dyn DatabaseConnection>`. A driver with one connection, or a full pool, fails the wait with `Error::ConnectionBusy` after a timeout of its own: the core has no timer, so no timeout can live there |
 | `release_connection(connection)` | Take the connection back after the executor is done with it |
+| `keeps_session()` | Whether a connection keeps one database session for its whole life. The default is `true`. Return `false` behind a transaction pooler, and the migrator refuses to run, since its lock lives in the session |
 
 A connection can be dropped without a `release_connection` call: a query that the caller cancelled drops its future, and the future owns the connection. So tie availability to the connection value, not only to the release call. In SQLite, holding the connection value holds the single connection, and dropping the value frees it, so a cancelled query never leaves the next caller waiting for ever.
 

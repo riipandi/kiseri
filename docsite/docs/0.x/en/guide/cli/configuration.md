@@ -15,6 +15,7 @@ Writes `kiseri.toml` into the working directory (or the `--dir` directory) and c
 
 ```toml title="kiseri.toml"
 database_url = "${DATABASE_URL}"
+transaction_pooler = false
 
 [migrations]
 dir = "migrations"
@@ -33,6 +34,7 @@ output = "src/schema.rs"
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `database_url` | none | The database to connect to. See [The database URL](#the-database-url) |
+| `transaction_pooler` | `false` | `database_url` goes through a Postgres pooler in transaction mode. See [Behind a transaction pooler](#transaction-pooler) |
 | `[migrations] dir` | `migrations` | The folder of migration files |
 | `[migrations] table` | `kiseri_migration` | The table that records applied migrations. `schema.table` is allowed |
 | `[migrations] naming` | `sequential` | How `migration:create` versions a file: `sequential` or `timestamp` |
@@ -153,6 +155,23 @@ A server whose certificate a private authority signed needs `sslrootcert=<path>`
 ```text
 postgres://harry:horcrux@db.hogwarts.test/hogwarts?sslmode=verify-full&sslrootcert=certs/hogwarts-root.pem
 ```
+
+A host under `neon.tech` is never reached in plain text: with `sslmode=disable` the command still uses TLS and checks the certificate as `verify-full` does. Neon's own connection strings say `sslmode=require`, which does not check it, so write `verify-full` for the check.
+
+### Behind a transaction pooler {#transaction-pooler}
+
+A pooler in transaction mode, such as PgBouncer with `pool_mode = transaction`, cannot hold the migration lock. The command recognizes a pooled [Neon](/guide/drivers/official/neon) host by its name. For any other pooler, say so in `kiseri.toml`:
+
+```toml title="kiseri.toml"
+database_url = "postgres://hermione:crookshanks@db.example.com:6432/hogwarts"
+transaction_pooler = true
+```
+
+```sh
+kiseri --database-url "postgres://hermione:crookshanks@db.example.com:5432/hogwarts" migration:run
+```
+
+`migration:run`, `migration:rollback`, `migration:reset`, `migration:fresh`, and `database:reset` then refuse the pooled URL before they connect. The key does not apply to `--database-url`, so the direct URL there migrates.
 
 ### The libSQL auth token
 

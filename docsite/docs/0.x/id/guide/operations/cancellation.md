@@ -74,6 +74,7 @@ Cara Postgres menjalankan tiap strategi:
 
 - `CancelQuery` dan `KillSession` menjalankan panggilan `pg_*` mereka di koneksi kedua dari pool yang sama. Panggilan sudah terkirim ketika ia kembali, dan koneksi yang dibatalkan ditahan sampai querinya selesai, jadi pembatalan yang terlambat tidak bisa mengenai query milik pemanggil berikutnya.
 - Ketika pool penuh dan tidak punya koneksi yang menganggur, tidak ada koneksi kedua yang bisa dipakai: selalu begitu pada pool berisi satu, dan setiap kali semua koneksi sedang sibuk. Driver lalu mengirim cancel request dengan cara `tokio-postgres`, yang membuka koneksinya sendiri dan tidak mendapat konfirmasi. Koneksi itu memakai TLS connector yang kamu berikan ke builder, dan **tanpa TLS** kalau kamu tidak memberikannya. Karena tidak bisa tahu kapan pembatalan berlaku, koneksinya ditutup alih-alih dipakai ulang. Sisakan satu koneksi cadangan di pool (`max_size` di atas jumlah query yang berjalan bersamaan) kalau itu penting bagimu.
+- Di belakang [transaction pooler](/guide/drivers/official/postgres#transaction-pooler), driver selalu mengirim cancel request itu, juga untuk `KillSession`, lalu menutup koneksinya. Atur `transaction_pooler(true)` untuk server seperti itu: tanpanya, pembatalan bisa mengenai query client lain.
 - Process id backend yang dibutuhkan panggilan itu dibaca sekali per koneksi, sebelum query pertama yang mungkin memerlukannya.
 - Query yang dibatalkan server, siapa pun yang memintanya, mengembalikan `Error::Cancelled` ke pemanggil yang masih menunggu.
 

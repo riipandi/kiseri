@@ -26,6 +26,7 @@ let wizards = db.select_from("wizard").select_all().and_where("house_id", "=", 1
 - A connection pool is built in, and a query waits only a few seconds for a free connection before it fails. See the [Postgres driver guide](https://riipandi.github.io/kiseri/guide/drivers/official/postgres).
 - Values and rows convert by the column type the server reports. A few types, such as arrays and intervals, need a cast to text in the query.
 - Transactions support isolation levels and savepoints, and a transaction you drop is rolled back. See [transactions](https://riipandi.github.io/kiseri/guide/transactions).
+- It runs behind a pooler in transaction mode, such as PgBouncer, with `transaction_pooler(true)`. Migrations need a direct connection. See [behind a transaction pooler](https://riipandi.github.io/kiseri/guide/drivers/official/postgres#transaction-pooler).
 - Large results stream in chunks, and a query you drop is cancelled on the server. See [streaming](https://riipandi.github.io/kiseri/guide/running-queries/streams) and [cancellation](https://riipandi.github.io/kiseri/guide/operations/cancellation).
 
 ## Features
@@ -34,6 +35,7 @@ let wizards = db.select_from("wizard").select_all().and_where("house_id", "=", 1
 - `runtime-tokio` (default): runs the driver on tokio.
 - `runtime-smol`: runs the driver on smol, with no tokio runtime.
 - `tls`: encrypted connections through a connector you supply. Set `sslmode=require` in the URL, because the default sends plain text when the server offers no TLS.
+- `neon`: for a [Neon](https://riipandi.github.io/kiseri/guide/drivers/official/neon) database. Brings verified TLS for hosts under `neon.tech` and the setting its pooled endpoint needs.
 - `json`, `uuid`, `jiff`: store those values as native Postgres types.
 
 ```toml

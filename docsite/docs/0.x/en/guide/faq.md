@@ -74,7 +74,7 @@ SQLite and DuckDB need none: each connection runs on a thread of its own, and an
 <details id="when-do-clickhouse-and-other-databases-arrive">
 <summary>When do ClickHouse and other databases arrive?</summary>
 
-Turso and libSQL arrived in v0.2.0, MySQL in v0.3.0, MariaDB in v0.4.0, DuckDB in v0.6.0, and SQL Server in v0.7.0. Neon and then ClickHouse are planned next. The [roadmap](/guide/roadmap#database-support) lists the release each one targets.
+Turso and libSQL arrived in v0.2.0, MySQL in v0.3.0, MariaDB in v0.4.0, DuckDB in v0.6.0, SQL Server in v0.7.0, and [Neon](/guide/drivers/official/neon) in v0.8.0. ClickHouse is planned next. The [roadmap](/guide/roadmap#database-support) lists the release it targets.
 
 </details>
 

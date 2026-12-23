@@ -50,6 +50,8 @@ error: migration error: migration `00000001_create_house_table` was applied with
 
 Di Postgres, migrator kedua yang mulai ketika yang lain memegang lock migration akan menunggunya, dan menyerah setelah satu jam dengan `waited 3600s for the migration lock and gave up: another migrator holds it` (`MigrationError::LockTimeout`) sebelum menyentuh database. Di MySQL lock-nya adalah `get_lock`, yang di-poll dengan cara yang sama, dan migration tidak atomik: lihat [Database yang tidak bisa me-rollback DDL](/guide/migrations#databases-that-cannot-roll-back-ddl). SQLite punya satu koneksi dan tidak mengambil lock.
 
+Pooler Postgres dalam transaction mode tidak bisa memegang lock ini, jadi perintah yang menjalankan migration menolaknya sebelum terhubung atau menghapus apa pun. Berikan URL direct lewat `--database-url`: lihat [Di belakang transaction pooler](/guide/cli/configuration#transaction-pooler).
+
 ## migration:rollback {#migrationrollback}
 
 `kiseri migration:rollback [--step <N> | --to <NAME>] [--ignore-checksum]` membatalkan migration dari yang terbaru, menjalankan bagian down masing-masing.

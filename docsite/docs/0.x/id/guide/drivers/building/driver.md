@@ -13,6 +13,7 @@ Driver terdiri dari dua tipe: satu yang mengimplementasikan `Driver` dan membagi
 | --- | --- |
 | `acquire_connection()` | Menunggu koneksi bebas dan mengembalikannya sebagai `Box<dyn DatabaseConnection>`. Driver dengan satu koneksi, atau pool yang penuh, menggagalkan penantian dengan `Error::ConnectionBusy` setelah timeout miliknya sendiri: core tidak punya timer, jadi timeout tidak bisa berada di sana |
 | `release_connection(connection)` | Menerima koneksi kembali setelah executor selesai memakainya |
+| `keeps_session()` | Apakah sebuah koneksi memegang satu session database seumur hidupnya. Defaultnya `true`. Kembalikan `false` di belakang transaction pooler, dan migrator menolak berjalan, karena lock-nya ada di session |
 
 Koneksi bisa di-drop tanpa panggilan `release_connection`: query yang dibatalkan pemanggil men-drop future-nya, dan future itu memiliki koneksinya. Jadi kaitkan ketersediaan dengan nilai koneksi, bukan hanya dengan panggilan release. Di SQLite, memegang nilai koneksi berarti memegang koneksi tunggalnya, dan men-drop nilai itu membebaskannya, sehingga query yang dibatalkan tidak pernah membuat pemanggil berikutnya menunggu selamanya.
 

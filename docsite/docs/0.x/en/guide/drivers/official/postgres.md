@@ -40,7 +40,8 @@ Two things to know about `connect`:
 | `connect_timeout(duration)` | How long one attempt to open a connection to one host takes, name lookup, TLS, and login included | 5 seconds |
 | `statement_cache_size(n)` | How many prepared statements each connection keeps. `0` turns the cache off | 100 |
 | `health_check_after(duration)` | How long a connection sits idle before the next checkout tests it with an empty query. `None` never tests | 30 seconds |
-| `tls(connector)` | The TLS connector. Needs the `tls` feature | No TLS |
+| `transaction_pooler(bool)` | Whether the server is a [pooler in transaction mode](#transaction-pooler) | Off, except for a pooled [Neon](/guide/drivers/official/neon) host with the `neon` feature |
+| `tls(connector)` | The TLS connector. Needs the `tls` feature | No TLS, except for a [Neon](/guide/drivers/official/neon) host with the `neon` feature |
 
 `build()` returns `Error::Driver` when the URL does not parse, no runtime was set, or `max_size` is zero.
 
@@ -82,9 +83,38 @@ The conformance suite that checks the driver's behavior runs on both runtimes, s
 
 ## Prepared statements
 
-Each pooled connection keeps the statements it prepared, by SQL text, so a statement that runs again skips the prepare round trip. On a local server a repeated select took 147 to 188 microseconds with the cache and 296 to 310 without it. When the cache is full, the statement used least recently is closed on the server, so a connection never holds more than `statement_cache_size` of them. Turn the cache off with `statement_cache_size(0)` when a proxy does not keep statements across queries, as PgBouncer in transaction mode does not.
+Each pooled connection keeps the statements it prepared, by SQL text, so a statement that runs again skips the prepare round trip. On a local server a repeated select took 147 to 188 microseconds with the cache and 296 to 310 without it. When the cache is full, the statement used least recently is closed on the server, so a connection never holds more than `statement_cache_size` of them. Turn the cache off with `statement_cache_size(0)` only for a pooler that does not track prepared statements: PgBouncer before 1.21, or with `max_prepared_statements = 0`.
 
 A schema change can make the server refuse a cached statement: `select *` on a table that gained a column fails with SQLSTATE `0A000` ("cached plan must not change result type"). The driver drops that statement from the cache and, for a query outside a transaction, prepares it again and runs it once more, so the caller sees no error. Inside a transaction the failure aborts the transaction, as any failed statement does, and the next run prepares afresh. A stream returns the error too. A schema statement, or a raw statement that returns no columns, clears the cache of the connection that ran it, so a [migration](/guide/migrations) does not leave its own connection with stale statements.
+
+## Behind a transaction pooler {#transaction-pooler}
+
+PgBouncer with `pool_mode = transaction`, and poolers like it, give a server connection to another client after each transaction. Tell the driver when it connects to one:
+
+```rust
+use kiseri::Kiseri;
+use kiseri_postgres::{PostgresDialect, PostgresDriver, TokioRuntime};
+
+let driver = PostgresDriver::builder("postgres://hermione:crookshanks@db.example.com:6432/hogwarts")
+    .runtime(TokioRuntime::new())
+    .transaction_pooler(true)
+    .build()?;
+let db = Kiseri::new(PostgresDialect::new(driver));
+```
+
+Without the setting, dropping a query can cancel or end the query of another client, because the driver would signal a server process that serves someone else by then. With it:
+
+- **A dropped query** is cancelled with a request that the pooler routes to that query, and the connection to the pooler is closed. `KillSession` does the same as `CancelQuery`, since the session belongs to the pooler.
+- **Migrations are refused.** Every `Migrator` operation except `status` fails with `MigrationError::NoSession` before it connects, because the migration lock needs a session of its own. Run migrations on a direct connection.
+- **A schema change** does not leave a query broken. The pooler shares prepared statements by their SQL text, so an outdated one would keep failing with `0A000`. The driver prepares the query again with a comment at its end. A query or a stream outside a transaction succeeds on the first call, and one inside a transaction fails once.
+
+:::warning Name the columns of a table that may change
+After another session replaces a column with one of the same type, `select *` can return the new column's values under the old name. Name the columns in the query, and the server refuses a dropped one.
+:::
+
+Session state does not survive between transactions: a temporary table, a `set`, or a session advisory lock may be gone at the next statement, also inside `Kiseri::connection`. Keep such work in one transaction, or connect to the database directly.
+
+A pooled [Neon](/guide/drivers/official/neon) host turns the setting on by itself with the `neon` feature. For the `kiseri` command, set [`transaction_pooler`](/guide/cli/configuration#transaction-pooler) in `kiseri.toml`.
 
 ## Idle and dead connections
 
@@ -167,7 +197,7 @@ Then `PostgresDriver::builder(url).runtime(Owlery).build()?`. The driver holds t
 
 ## TLS
 
-Turn on the `tls` feature of `kiseri-postgres` and give the builder a connector from a crate that implements `tokio_postgres::tls::MakeTlsConnect` for the driver's `Socket`: `postgres-native-tls` and `tokio-postgres-rustls` both do. The feature is off by default because the connector trait lives behind `tokio-postgres`'s own `runtime` feature, which compiles tokio's `net` and `time` modules. It starts no tokio runtime, but a build without TLS keeps tokio to its I/O traits and `sync`.
+For a Neon database, the [`neon` feature](/guide/drivers/official/neon) brings a connector, and you can skip this section. For any other server, turn on the `tls` feature of `kiseri-postgres` and give the builder a connector from a crate that implements `tokio_postgres::tls::MakeTlsConnect` for the driver's `Socket`: `postgres-native-tls` and `tokio-postgres-rustls` both do. The feature is off by default because the connector trait lives behind `tokio-postgres`'s own `runtime` feature, which compiles tokio's `net` and `time` modules. It starts no tokio runtime, but a build without TLS keeps tokio to its I/O traits and `sync`.
 
 ```toml
 kiseri-postgres = { version = "0.7", features = ["tls"] }

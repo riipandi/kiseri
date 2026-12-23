@@ -74,6 +74,7 @@ How Postgres carries each strategy out:
 
 - `CancelQuery` and `KillSession` run their `pg_*` call on a second connection from the same pool. The call has been delivered when it returns, and the cancelled connection is held until its query is over, so a late cancel cannot hit the next caller's query.
 - When the pool is full and has no idle connection, there is no second connection to use: always the case for a pool of one, and whenever every connection is busy. The driver then sends a cancel request the `tokio-postgres` way instead, which opens a connection of its own and gets no acknowledgement. That connection uses the TLS connector you gave the builder, and has **no TLS** when you gave none. Because it cannot say when the cancel took effect, the connection is closed rather than reused. Leave a spare connection in the pool (a `max_size` above the number of queries you run at once) if that matters to you.
+- Behind a [transaction pooler](/guide/drivers/official/postgres#transaction-pooler) the driver always sends that cancel request, for `KillSession` too, and closes the connection. Set `transaction_pooler(true)` for such a server: without it, a cancel can hit another client's query.
 - The backend process id that the call needs is read once per connection, before the first query that may need it.
 - A query that the server cancels, whoever asked, returns `Error::Cancelled` to a caller that is still waiting.
 

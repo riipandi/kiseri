@@ -50,6 +50,8 @@ error: migration error: migration `00000001_create_house_table` was applied with
 
 On Postgres, a second migrator that starts while another holds the migration lock waits for it, and gives up after an hour with `waited 3600s for the migration lock and gave up: another migrator holds it` (`MigrationError::LockTimeout`) before it touches the database. On MySQL the lock is `get_lock`, polled the same way, and a migration is not atomic: see [Databases that cannot roll back DDL](/guide/migrations#databases-that-cannot-roll-back-ddl). SQLite has one connection and takes no lock.
 
+A Postgres pooler in transaction mode cannot hold the lock, so the commands that migrate refuse one before they connect or drop anything. Pass the direct URL in `--database-url`: see [Behind a transaction pooler](/guide/cli/configuration#transaction-pooler).
+
 ## migration:rollback
 
 `kiseri migration:rollback [--step <N> | --to <NAME>] [--ignore-checksum]` undoes migrations newest first, running each down section.

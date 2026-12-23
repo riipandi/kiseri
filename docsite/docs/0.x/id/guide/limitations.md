@@ -30,11 +30,12 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, dan SQL Server.** Neon dan ClickHouse menyusul. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilis masing-masing.
+- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, dan SQL Server.** [Neon](/guide/drivers/official/neon) berjalan di driver Postgres, lewat TCP saja. ClickHouse menyusul: [roadmap](/guide/roadmap#database-support) mencantumkan target rilisnya.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). Driver DuckDB bekerja sama, dan juga membuka file sekali per proses: lihat [driver DuckDB](/guide/drivers/official/duckdb#connection).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).
 - **Turso dan libSQL tidak melaporkan result code.** `DatabaseError::code()` bernilai `None`, dan kind kegagalan constraint dibaca dari pesan.
+- **Migration tidak bisa lewat pooler Postgres dalam transaction mode.** Migrator butuh koneksi langsung, dan state di session hilang antar transaksi. Setelah session lain mengganti sebuah kolom, `select *` lewat pooler bisa mengembalikan nilai baru dengan nama lama, jadi sebutkan nama kolomnya. Lihat [Di belakang transaction pooler](/guide/drivers/official/postgres#transaction-pooler).
 - **Beberapa type Postgres tidak bisa di-decode.** Kolom dengan type yang tidak bisa dipegang `Value`, seperti array, interval, atau alamat jaringan, membuat row gagal dengan `Error::Decode`. Teks tidak bisa di-bind ke kolom `numeric`. Cast kolom seperti itu ke `text` di query, atau jangan sertakan. Lihat [Men-decode nilai](/guide/drivers/official/postgres#decoding-values), dan [roadmap](/guide/roadmap#not-scheduled-yet) untuk cakupan yang lebih luas.
 
 ## Query builder {#query-builder}
