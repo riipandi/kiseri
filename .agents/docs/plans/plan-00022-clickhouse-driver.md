@@ -1,7 +1,7 @@
 ---
 status: awaiting-approval
 created: 2026-12-23T16:28:15+07:00
-updated: 2026-12-23T16:28:15+07:00
+updated: 2026-12-23T16:37:22+07:00
 releases:
     - version: v0.9.0
       scope: kiseri-clickhouse (ClickhouseDialect and its driver on the official client), the core hooks ClickHouse needs, ClickHouse in the conformance suite and CI, the CLI on ClickHouse
@@ -75,14 +75,16 @@ It ships as one release, v0.9.0, on `feat/clickhouse-driver`. The boundary: no b
 
 Research: `research/clickhouse.md` (client crates, limits, values, cancellation, errors, lock candidates, versions) and `research/clickhouse-dialect.md` (every probed form). Kysely has no ClickHouse dialect, so each choice below is Kiseri's own and gets a K-row from K198.
 
-## Owner picks (asked 2026-12-23)
+## Owner picks (2026-12-23)
 
-| ID | Question | Recommendation |
+The owner took the recommendation on all four.
+
+| ID | Question | Pick |
 | --- | --- | --- |
-| U1 | Client and dependency | `clickhouse =0.15.3`, `default-features = false`, features `rustls-tls-ring` and `rustls-tls-webpki-roots`, in a new crate `kiseri-clickhouse`. Six new crates in the lock, no `aws-lc`. Alternatives: `klickhouse` (native TCP, community, not probed), or our own client on `hyper` 1. |
-| U2 | `update` | Compile to `alter table "t" update .. where ..`, sent with `mutations_sync` so the call returns when the change is applied. It runs on every `MergeTree` table, rewrites data parts, and cannot change a key column. Alternatives: the native `update`, which fails with code 48 unless the table was created with two settings, or refusing `update_table`. |
-| U3 | A column with no `not_null()` | Leave it as ClickHouse reads it: not nullable, and a null insert fails. Nullable columns are written `sql::raw("Nullable(String)")`. Alternative: make them nullable as on the other databases, through `data_type_default_nullable`. |
-| U4 | Migration lock | `create table` as a mutex, dropped at the end of the run. If the process dies, the table stays and the next run fails with an error that names the table to drop. Alternative: no lock and a warning in the docs. |
+| U1 | Client and dependency | `clickhouse =0.15.3`, `default-features = false`, features `rustls-tls-ring` and `rustls-tls-webpki-roots`, in a new crate `kiseri-clickhouse`. Six new crates in the lock, no `aws-lc`. This approves the crate and the dependency. Rejected: `klickhouse` (native TCP, community, not probed), or our own client on `hyper` 1. |
+| U2 | `update` | Compile to `alter table "t" update .. where ..`, sent with `mutations_sync` so the call returns when the change is applied. It runs on every `MergeTree` table, rewrites data parts, and cannot change a key column. Rejected: the native `update`, which fails with code 48 unless the table was created with two settings, or refusing `update_table`. |
+| U3 | A column with no `not_null()` | Leave it as ClickHouse reads it: not nullable, and a null insert fails. Nullable columns are written `sql::raw("Nullable(String)")`. Rejected: make them nullable as on the other databases, through `data_type_default_nullable`. |
+| U4 | Migration lock | `create table` as a mutex, dropped at the end of the run. If the process dies, the table stays and the next run fails with an error that names the table to drop. Rejected: no lock and a warning in the docs. |
 
 ## Open picks (the owner's approval of this plan accepts them unless changed)
 
