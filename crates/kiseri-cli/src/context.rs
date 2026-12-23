@@ -301,7 +301,8 @@ impl Context {
     /// certificate, as libpq does, and `verify-ca` and `verify-full` check it against the bundled
     /// Mozilla roots and the certificates of the PEM file `sslrootcert` names (a relative path resolves
     /// against the config directory; `verify-ca` leaves the host name unchecked); `allow` and any other
-    /// value are refused. A `mysql://` or `mariadb://` URL takes `sslrootcert` too, with `require_ssl=true`.
+    /// value are refused. A host under `neon.tech` is never reached in the clear: with `disable` its
+    /// certificate is checked as with `verify-full`. A `mysql://` or `mariadb://` URL takes `sslrootcert` too, with `require_ssl=true`.
     /// A `mssql://` URL takes `encrypt` (`true`, `false`, or `strict`), `trust_server_certificate`, and
     /// `application_name`. A libSQL URL takes its auth token from the
     /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`, which

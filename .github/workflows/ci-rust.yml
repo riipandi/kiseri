@@ -277,7 +277,7 @@ jobs:
       # `--all-features` turns on both runtimes, so the conformance suite runs on tokio and on smol.
       - name: Run the Postgres and CLI suites, ignored tests included
         run: |
-          cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored --skip pgbouncer:: --skip against_mysql --skip against_mariadb --skip against_mssql
+          cargo test -p kiseri-postgres -p kiseri-cli --all-features --locked -- --include-ignored --skip pgbouncer:: --skip on_neon:: --skip against_mysql --skip against_mariadb --skip against_mssql
 
   # The services are `compose.yaml`'s, because a service container cannot take PgBouncer's config files.
   # `--wait` returns when their health checks pass.

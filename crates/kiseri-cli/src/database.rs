@@ -53,6 +53,7 @@ pub(crate) async fn execute(command: &DatabaseCommand, context: &Context, source
         DatabaseCommand::Reset { force } => {
             let target = context.target()?;
             manageable(&target, "reset")?;
+            migration::refuse_a_pooler(context)?;
             guard::confirm(&target, "drop, create, and migrate the database", *force)?;
             drop_database(&target, context.config_dir()).await?;
             create(&target, context.config_dir()).await?;

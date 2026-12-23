@@ -37,7 +37,7 @@ pub(crate) enum Engine {
 pub(crate) struct Session {
     pub(crate) db: Kiseri,
     pub(crate) engine: Engine,
-    driver: Arc<dyn Driver>,
+    pub(crate) driver: Arc<dyn Driver>,
     compiler: Arc<dyn QueryCompiler>,
 }
 

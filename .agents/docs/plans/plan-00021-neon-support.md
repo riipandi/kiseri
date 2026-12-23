@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:25:25+07:00
+updated: 2026-12-23T13:32:24+07:00
 releases:
     - version: v0.8.0
       scope: kiseri-postgres safe behind a transaction pooler, Neon documented and tested
@@ -21,12 +21,12 @@ phases:
       note: `status` takes no lock and still runs behind a pooler
     - id: 4
       title: Recover a stale statement behind a pooler
-      status: in_progress
+      status: committed (066f812)
       note: the number in the comment is random instead of counted, because other processes share the pooler's texts, and the pool remembers it, so a failure inside a transaction is recovered by the next one; the security review of phases 2 to 4 found no vulnerability and one data defect, filed in issue-00014 (a replaced column read under the old name)
     - id: 5
       title: The CLI on Neon URLs, and the live Neon test
-      status: pending
-      note: —
+      status: in_progress
+      note: the live suite passed on both endpoints of the owner's database (Postgres 18.7), and it also shows that a certificate for another name is refused; `database:reset` dropped the database before the refusal as `migration:fresh` did, so every migrating command now checks the URL before it asks or connects; a suspended compute answered `kiseri sql` in 4.3 s, against 0.6 s when awake (one measurement); the CLI cannot be told about a pooler other than Neon's, filed in issue-00014
     - id: 6
       title: Docsite and READMEs
       status: pending

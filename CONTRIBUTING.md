@@ -108,6 +108,7 @@ just test-turso-sync                                      # Turso sync, against 
 just test-libsql                                          # libSQL, needs `just compose-up`
 just test-pg                                              # Postgres, needs DATABASE_URL
 just test-pgbouncer                                       # Postgres behind PgBouncer, needs DATABASE_URL and PGBOUNCER_URL
+just test-neon                                            # Postgres on Neon, needs both URLs of a Neon database in .env.neon
 just test-mysql                                           # MySQL, needs MYSQL_URL
 just test-mariadb                                         # MariaDB, needs MARIADB_URL
 just test-mssql                                           # SQL Server, needs MSSQL_URL
