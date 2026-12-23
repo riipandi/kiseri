@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T12:41:09+07:00
+updated: 2026-12-23T13:02:30+07:00
 summary: "Behind PgBouncer in transaction mode, a dropped Postgres query can cancel or kill another client's query, the migration lock leaks, and select * keeps failing after a schema change. Three items, planned in plan-00021."
 count: 3
 ---
@@ -12,7 +12,7 @@ Found while researching Neon (`research/neon.md`, "Probes behind PgBouncer"). It
 
 ## A dropped query cancels another client's query
 
-- status: open
+- status: resolved (2026-12-23; plan-00021 phase 2: `PostgresDriverBuilder::transaction_pooler`, checked by `tests/transaction_pooler.rs`; a caller behind a pooler other than Neon's has to turn it on)
   area: kiseri-postgres (`src/driver.rs`, `before_query`, `signal_backend`)
   summary: the driver keeps the `pg_backend_pid()` it read once and signals that process later, when it may serve another client. The other client's query failed in 8 of 8 rounds with `CancelQuery` and 7 of 8 with `KillSession`; 0 of 16 directly.
   plan: plan-00021 phase 2

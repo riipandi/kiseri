@@ -125,7 +125,7 @@ where
 }
 
 /// No TLS: a server that insists on it (`sslmode=require`) is refused, never spoken to in the clear.
-struct Plain;
+pub(crate) struct Plain;
 
 impl Connect for Plain {
     fn connect<'a>(
@@ -292,6 +292,7 @@ pub(crate) struct Manager {
     wait_timeout: Option<Duration>,
     statement_cache_size: usize,
     health_check_after: Option<Duration>,
+    transaction_pooler: bool,
     /// How many `create` calls and health checks are running, so a waiter's timer does not cut a
     /// connection short.
     creating: AtomicUsize,
@@ -306,6 +307,7 @@ impl fmt::Debug for Manager {
             .field("wait_timeout", &self.wait_timeout)
             .field("statement_cache_size", &self.statement_cache_size)
             .field("health_check_after", &self.health_check_after)
+            .field("transaction_pooler", &self.transaction_pooler)
             .finish_non_exhaustive()
     }
 }
@@ -323,6 +325,7 @@ impl Manager {
             wait_timeout: None,
             statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
             health_check_after: None,
+            transaction_pooler: false,
             creating: AtomicUsize::new(0),
         }
     }
@@ -356,6 +359,18 @@ impl Manager {
     pub(crate) fn statement_cache_size(mut self, size: usize) -> Self {
         self.statement_cache_size = size;
         self
+    }
+
+    /// The server is a pooler that hands a server connection to another client after each
+    /// transaction, so nothing the driver learns about the server process may be kept.
+    #[must_use]
+    pub(crate) fn transaction_pooler(mut self, enabled: bool) -> Self {
+        self.transaction_pooler = enabled;
+        self
+    }
+
+    pub(crate) fn is_transaction_pooler(&self) -> bool {
+        self.transaction_pooler
     }
 
     /// Negotiates TLS with `connector` on every connection and cancel request.

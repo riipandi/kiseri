@@ -174,7 +174,7 @@ mod pgbouncer {
                 2,
                 Duration::from_secs(1),
                 seed::POSTGRES,
-                |builder| builder,
+                |builder| builder.transaction_pooler(true),
             )
             .await;
             let name = schema.schema.clone();

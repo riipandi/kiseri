@@ -85,14 +85,12 @@ test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
     cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip pgbouncer:: --skip against_mysql --skip against_mariadb --skip against_mssql
 
-# Skipped: the migration cases, because a transaction pooler cannot hold the migration lock. The other
-# four are known failures: a dropped query's cancel reaches whichever client the pooler gave the server
-# process to.
+# Skipped: the migration cases, because a transaction pooler cannot hold the migration lock.
 [doc('Postgres tests through PgBouncer in transaction mode: the driver on PGBOUNCER_URL, setup and checks on DATABASE_URL (see .env.example)')]
 [group('quality')]
 test-pgbouncer *args: kache
     @[ -n "${DATABASE_URL:-}" ] && [ -n "${PGBOUNCER_URL:-}" ] || { echo 'error: set DATABASE_URL and PGBOUNCER_URL (see .env.example)' >&2; exit 1; }
-    cargo test -p kiseri-postgres --all-features --test conformance --test transaction_pooler {{ args }} -- pgbouncer:: --include-ignored --skip conformance::migrations:: --skip a_dropped_chunk_stream_leaves_its_connection_usable --skip a_dropped_long_query_is_interrupted --skip a_dropped_long_stream_is_interrupted --skip ignore_query_lets_the_statement_finish
+    cargo test -p kiseri-postgres --all-features --test conformance --test transaction_pooler {{ args }} -- pgbouncer:: --include-ignored --skip conformance::migrations::
 
 [doc('MySQL integration tests against MYSQL_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
 [group('quality')]

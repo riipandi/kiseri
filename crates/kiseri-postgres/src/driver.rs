@@ -55,6 +55,13 @@ const CLEANUP_DEADLINE: Duration = Duration::from_millis(500);
 ///   pool.
 /// - `IgnoreQuery` waits for the query to finish before the connection goes back to the pool.
 ///
+/// Behind a pooler in transaction mode
+/// ([`transaction_pooler`](PostgresDriverBuilder::transaction_pooler)) the process id is never read,
+/// because the process may serve another client a moment later. `CancelQuery` and `KillSession` both
+/// send the cancel request, which the pooler routes to the query of this connection only, and close
+/// the connection to the pooler. `KillSession` cannot end the server's session there: the pooler
+/// owns it.
+///
 /// An error the server reports for a cancelled query (SQLSTATE `57014`), whoever asked for it, is
 /// [`Error::Cancelled`].
 ///
@@ -132,6 +139,11 @@ impl PostgresDriver {
         Self {
             backends: Backends::new(pool),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_transaction_pooler(&self) -> bool {
+        self.backends.pool.manager().is_transaction_pooler()
     }
 }
 
@@ -272,8 +284,9 @@ async fn abort(client: Held, backends: Arc<Backends>, strategy: CancelStrategy, 
         }
         return settle(client, settle_sql).await;
     }
-    // No control connection: a cancel request says nothing about when it takes effect, so the
-    // connection cannot be trusted to be free of it afterwards.
+    // No control connection, or no process id (a transaction pooler): a cancel request names this
+    // connection, so it reaches no other client, but it says nothing about when it takes effect, so
+    // the connection cannot be trusted to be free of it afterwards.
     let _ = backends
         .pool
         .manager()
@@ -392,7 +405,12 @@ impl DatabaseConnection for PostgresConnection {
 
     fn before_query(&mut self, strategy: CancelStrategy) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
-            if strategy != CancelStrategy::IgnoreQuery && self.backend_pid.is_none() {
+            // Behind a transaction pooler the process serves another client after this statement, and
+            // signalling it later would cancel that client's query.
+            if strategy != CancelStrategy::IgnoreQuery
+                && self.backend_pid.is_none()
+                && !self.backends.pool.manager().is_transaction_pooler()
+            {
                 let row = self
                     .client()?
                     .query_one("select pg_backend_pid()", &[])

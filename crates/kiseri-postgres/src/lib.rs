@@ -29,6 +29,10 @@
 //! native Postgres types (`json` and `jsonb`, `uuid`, `date`, `time`, `timestamp`, and
 //! `timestamptz`).
 //!
+//! The feature `neon` connects to [Neon](https://neon.com) with TLS built in, and knows its pooled
+//! endpoint. Behind any other pooler in transaction mode, such as PgBouncer, call
+//! `PostgresDriverBuilder::transaction_pooler`.
+//!
 //! Since v0.1.0.
 
 // docs.rs builds with `--cfg docsrs` on nightly, which labels each item with the feature it needs.
@@ -45,6 +49,8 @@ mod dialect;
 mod driver;
 #[cfg(feature = "driver")]
 mod error;
+#[cfg(feature = "neon")]
+mod neon;
 #[cfg(feature = "driver")]
 mod pool;
 #[cfg(feature = "driver")]

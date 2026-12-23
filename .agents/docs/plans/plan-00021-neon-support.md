@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T12:57:29+07:00
+updated: 2026-12-23T13:02:30+07:00
 releases:
     - version: v0.8.0
       scope: kiseri-postgres safe behind a transaction pooler, Neon documented and tested
@@ -9,12 +9,12 @@ releases:
 phases:
     - id: 1
       title: PgBouncer in compose, a test recipe, and CI
-      status: in_progress
+      status: committed (10b93d9)
       note: the temporary-table case runs with `temp_tables` off instead of being skipped, and the migration cases have a module of their own to filter on
     - id: 2
       title: The pooler setting and safe cancellation
-      status: pending
-      note: —
+      status: in_progress
+      note: the outdated PgBouncer advice in the `statement_cache_size` rustdoc went here instead of phase 6; the TLS tests cover the handshake, the host name sent, and the refusal of a server without TLS, and leave the certificate check to `rustls` and phase 5
     - id: 3
       title: Refuse migrations through a pooler
       status: pending

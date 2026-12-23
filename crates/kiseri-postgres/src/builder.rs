@@ -24,7 +24,8 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 /// [`PostgresDriver::connect`] instead. Everything else has a default: the pool size `deadpool`
 /// picks (two connections per logical CPU), five seconds for a query to wait for a free connection, five
 /// seconds for a connection to open, a cache of 100 prepared statements per connection, a health
-/// check of a connection that sat idle for 30 seconds, and no TLS.
+/// check of a connection that sat idle for 30 seconds, and no TLS. With the `neon` feature, a host
+/// under `neon.tech` gets TLS and the pooler setting its endpoint needs.
 ///
 /// Since v0.1.0.
 #[must_use]
@@ -35,6 +36,7 @@ pub struct PostgresDriverBuilder {
     connect_timeout: Duration,
     statement_cache_size: usize,
     health_check_after: Option<Duration>,
+    transaction_pooler: Option<bool>,
     tls: Option<Box<dyn Connect>>,
     runtime: Option<Arc<dyn Runtime>>,
 }
@@ -48,6 +50,7 @@ impl fmt::Debug for PostgresDriverBuilder {
             .field("connect_timeout", &self.connect_timeout)
             .field("statement_cache_size", &self.statement_cache_size)
             .field("health_check_after", &self.health_check_after)
+            .field("transaction_pooler", &self.transaction_pooler)
             .field("tls", &self.tls.is_some())
             .field("runtime", &self.runtime)
             .finish_non_exhaustive()
@@ -63,6 +66,7 @@ impl PostgresDriverBuilder {
             connect_timeout: DEFAULT_TIMEOUT,
             statement_cache_size: DEFAULT_STATEMENT_CACHE_SIZE,
             health_check_after: Some(DEFAULT_HEALTH_CHECK_AFTER),
+            transaction_pooler: None,
             tls: None,
             runtime: None,
         }
@@ -104,8 +108,8 @@ impl PostgresDriverBuilder {
     /// How many prepared statements each connection keeps, by SQL text. A statement that runs
     /// again skips the prepare round trip; when the cache is full, the least recently used
     /// statement is closed on the server. The default is 100. `0` turns the cache off, so every
-    /// run prepares its statement first, which a proxy that does not keep statements across
-    /// queries (PgBouncer in transaction mode) needs.
+    /// run prepares its statement first, which a pooler that does not track prepared statements
+    /// needs (PgBouncer before 1.21, or with `max_prepared_statements = 0`).
     ///
     /// A statement the server rejects because the schema changed under it (SQLSTATE `0A000`) is
     /// dropped from the cache. A query outside a transaction is then prepared again and run once
@@ -137,6 +141,29 @@ impl PostgresDriverBuilder {
         self
     }
 
+    /// Whether the server is a pooler in transaction mode, such as PgBouncer with
+    /// `pool_mode = transaction`, which gives a server connection to another client after each
+    /// transaction. Set it for every such pooler: without it, dropping a query can cancel or end
+    /// the query of another client.
+    ///
+    /// With it, the driver keeps nothing that belongs to the server's session: a dropped query is
+    /// cancelled with a request the pooler routes to that query, and its connection to the pooler is
+    /// closed ([`PostgresDriver`] says how each cancel strategy behaves).
+    ///
+    /// The setting does not make session state work: a temporary table, a `set`, or a session
+    /// advisory lock made outside a transaction may be gone at the next statement, also inside
+    /// [`Kiseri::connection`](kiseri::Kiseri::connection). Keep such work in one transaction, or
+    /// connect to the database directly.
+    ///
+    /// Off by default. With the `neon` feature it is on by itself for Neon's pooled endpoints
+    /// (`ep-..-pooler.<region>.<cloud>.neon.tech`), and a call to this method wins over that.
+    ///
+    /// Since v0.8.0.
+    pub fn transaction_pooler(mut self, enabled: bool) -> Self {
+        self.transaction_pooler = Some(enabled);
+        self
+    }
+
     /// Secures every connection, and the cancel requests sent for a dropped query, with
     /// `connector`: a `MakeTlsConnect` from a crate such as `postgres-native-tls` or
     /// `tokio-postgres-rustls`. Whether TLS is used, and how strictly, follows the `sslmode` of
@@ -145,7 +172,10 @@ impl PostgresDriverBuilder {
     ///
     /// The connector is asked for a TLS session with the `host` name of the connection string,
     /// also when `hostaddr` gives the address to dial, so a certificate is checked against the
-    /// name. Without this call the connection is in the clear.
+    /// name. Without this call the connection is in the clear, except to a host under `neon.tech`
+    /// with the `neon` feature: that one is always encrypted, and the server's certificate is
+    /// checked against the Mozilla roots and the host name, whatever the `sslmode` says. A connector
+    /// given here replaces the built-in one.
     ///
     /// Needs the `tls` feature.
     ///
@@ -188,14 +218,21 @@ impl PostgresDriverBuilder {
         if self.max_size == Some(0) {
             return Err(invalid("max_size must be at least 1"));
         }
+        #[cfg(feature = "neon")]
+        let (pooled, neon) = (crate::neon::names_a_pooler(&config), crate::neon::names_neon(&config));
+        #[cfg(not(feature = "neon"))]
+        let pooled = false;
         let manager = Manager::new(config, runtime)
             .connect_timeout(Some(self.connect_timeout))
             .wait_timeout(Some(self.wait_timeout))
             .statement_cache_size(self.statement_cache_size)
-            .health_check_after(self.health_check_after);
+            .health_check_after(self.health_check_after)
+            .transaction_pooler(self.transaction_pooler.unwrap_or(pooled));
         #[cfg(feature = "tls")]
         let manager = match self.tls {
             Some(tls) => manager.connector(tls),
+            #[cfg(feature = "neon")]
+            None if neon => manager.connector(Box::new(crate::neon::NeonTls::new()?)),
             None => manager,
         };
         let mut pool = Pool::builder(manager);
@@ -247,5 +284,27 @@ mod tests {
             matches!(&error, Error::Driver(inner) if inner.to_string().contains("max_size")),
             "{error:?}"
         );
+    }
+
+    #[cfg(feature = "runtime-tokio")]
+    #[test]
+    fn the_pooler_setting_follows_the_host_unless_it_is_set() {
+        const POOLED: &str = "postgres://hermione@ep-owl-pooler.eu-central-1.aws.neon.tech/hogwarts";
+        const OTHER: &str = "postgres://hermione@db-pooler.example.com/hogwarts";
+        let pooled = |url: &str, set: Option<bool>| {
+            let mut builder = PostgresDriver::builder(url).runtime(crate::TokioRuntime::new());
+            if let Some(set) = set {
+                builder = builder.transaction_pooler(set);
+            }
+            builder.build().unwrap().is_transaction_pooler()
+        };
+        assert_eq!(pooled(POOLED, None), cfg!(feature = "neon"));
+        assert!(!pooled(OTHER, None));
+        for url in [POOLED, OTHER] {
+            assert!(pooled(url, Some(true)));
+            assert!(!pooled(url, Some(false)));
+        }
+        let connected = PostgresDriver::connect(POOLED).unwrap();
+        assert_eq!(connected.is_transaction_pooler(), cfg!(feature = "neon"));
     }
 }
