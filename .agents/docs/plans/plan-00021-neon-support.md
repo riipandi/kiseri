@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:32:24+07:00
+updated: 2026-12-23T13:50:11+07:00
 releases:
     - version: v0.8.0
       scope: kiseri-postgres safe behind a transaction pooler, Neon documented and tested
@@ -29,12 +29,12 @@ phases:
       note: the live suite passed on both endpoints of the owner's database (Postgres 18.7), and it also shows that a certificate for another name is refused; `database:reset` dropped the database before the refusal as `migration:fresh` did, so every migrating command now checks the URL before it asks or connects; a suspended compute answered `kiseri sql` in 4.3 s, against 0.6 s when awake (one measurement); `transaction_pooler` in `kiseri.toml` names any other pooler (owner, 2026-12-23), and the replaced column of issue-00014 stays documented until tokio-postgres fixes `query_typed` (owner, 2026-12-23)
     - id: 6
       title: Docsite and READMEs
-      status: pending
-      note: —
+      status: committed (f6aa8b5)
+      note: every Rust snippet of the new pages ran, against a local Postgres and PgBouncer in place of the Neon host, and was built once with the URL as printed; the Neon page uses invented hosts; `b8e52af` also made `transaction_pooler = false` leave the choice to the host, so uncommenting the template line does not switch off the protection of a pooled Neon host
     - id: 7
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: done
+      note: this commit; issue-00014 stays live with one item waiting for a tokio-postgres release, so it is not archived
     - id: 8
       title: Final validation and release of v0.8.0
       status: pending

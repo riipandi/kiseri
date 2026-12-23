@@ -1,8 +1,8 @@
 ---
-status: open
+status: considering
 created: 2026-12-23T12:41:09+07:00
-updated: 2026-12-23T13:43:07+07:00
-summary: "Behind PgBouncer in transaction mode, a dropped Postgres query can cancel or kill another client's query, the migration lock leaks, and select * keeps failing after a schema change. Three items, planned in plan-00021 and resolved, and a fourth found in its phase 4: rows read under the wrong column name. A fifth, found in its phase 5: the CLI migrates through a pooler it cannot recognize."
+updated: 2026-12-23T13:50:11+07:00
+summary: "Behind PgBouncer in transaction mode, a dropped Postgres query can cancel or kill another client's query, the migration lock leaks, and select * keeps failing after a schema change. Resolved in plan-00021, as is the CLI migrating through a pooler it cannot recognize. One item is left: a column that another session replaced can be read under its old name, until tokio-postgres fixes query_typed."
 count: 5
 ---
 
