@@ -1,7 +1,7 @@
 ---
 status: living
 created: 2026-12-16T20:04:00+07:00
-updated: 2026-12-23T12:39:46+07:00
+updated: 2026-12-23T12:50:38+07:00
 references: research/neon.md, research/rust-drivers.md, research/sqlx.md, research/kysely.md, archive/roadmap-00001-port-phases.md
 ---
 
@@ -15,7 +15,7 @@ references: research/neon.md, research/rust-drivers.md, research/sqlx.md, resear
 | --- | --- | --- | --- | --- |
 | DR-7 | Turso | landed (plan-00017; `kiseri-turso`, 5020331 to b525c37; ships in v0.2.0) | this file | 2026-12-18 |
 | DR-8 | libSQL | landed (plan-00017; `kiseri-libsql`, 2bc3dd5 and cec0815; ships in v0.2.0) | this file | 2026-12-18 |
-| DR-1 | Neon | taken (plan-00021; target v0.8.0; awaiting approval) | plan-00021 | 2026-12-23 |
+| DR-1 | Neon | taken (plan-00021; target v0.8.0; awaiting the go-ahead) | plan-00021 | 2026-12-23 |
 | DR-2 | DuckDB | landed (plan-00019; `kiseri-duckdb`, cd69f7b to bbff31a; released in v0.6.0) | plan-00019 | 2026-12-22 |
 | DR-3 | ClickHouse | parked (target v0.9.0; unlock: research done) | this file | 2026-12-23 |
 | DR-4 | MariaDB | landed (plan-00018 phases 16 to 20; ships in v0.4.0) | this file | 2026-12-21 |
@@ -33,7 +33,7 @@ Owner decision, 2026-12-17; moved on 2026-12-20 (plan-00018, D76 R4) and on 2026
 | v0.4.0 | MariaDB (DR-4; `MariadbDialect` in `kiseri-mysql`) |
 | v0.6.0 | DuckDB (DR-2) |
 | v0.7.0 | MSSQL (DR-6) |
-| v0.8.0 | Neon (DR-1; no new crate proposed, plan-00021 N1) |
+| v0.8.0 | Neon (DR-1; the `neon` feature of `kiseri-postgres`, plan-00021 N1) |
 | v0.9.0 | ClickHouse (DR-3) |
 
 v0.3.1 (a fix) and v0.5.0 (multi-table writes, `explain`, and `modify_end`) add no database. A target is the release an entry aims for; research still comes first, and a finding can move it.
@@ -68,7 +68,7 @@ Landed: `kiseri-libsql` on `libsql =0.10.0` (`remote` only, no `tls`; `with_data
 
 - status: taken (plan-00021; target v0.8.0) · updated 2026-12-23
 
-Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guides/rust>. Researched on 2026-12-23 (`research/neon.md`): no new crate. `kiseri-postgres` with `tls` fits the direct endpoint. The pooled endpoint is PgBouncer in transaction mode, where a dropped query can cancel another client's query (issue-00014), migrations leak their lock, and a schema change leaves `select *` failing. plan-00021 fixes these and waits for the owner's approval.
+Neon is a hosted Postgres; the owner's reference is <https://neon.com/docs/guides/rust>. Researched on 2026-12-23 (`research/neon.md`): no new crate. `kiseri-postgres` with `tls` fits the direct endpoint. The pooled endpoint is PgBouncer in transaction mode, where a dropped query can cancel another client's query (issue-00014), migrations leak their lock, and a schema change leaves `select *` failing. plan-00021 fixes these and adds an opt-in `neon` feature to `kiseri-postgres`; the owner settled its picks on 2026-12-23 and starts its phases.
 
 ## Embedded and analytical
 
