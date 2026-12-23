@@ -7,13 +7,13 @@ description: How Kiseri compares with SeaQuery, a query builder that builds SQL 
 
 SeaQuery is a released query builder that makes an AST and runs nothing, and it is the base of SeaORM. This page sets it next to Kiseri, row by row, and says where each is the better choice. The [overview](/guide/comparison/) covers the other options.
 
-Kiseri's column describes v0.7.0, checked against the repository on 2026-12-18. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in v0.7.0.
+Kiseri's column describes v0.8.0, checked against the repository on 2026-12-18. A cell marked "Planned" does not exist yet; every other Kiseri cell exists in v0.8.0.
 
 Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's README, its rustdoc on docs.rs, or its source at that release (see [Sources](#sources)). Anything not confirmed there is left out, not guessed. Versions move, so check the project's own docs before you decide.
 
 ## Writing queries
 
-| | Kiseri 0.7.0 | SeaQuery |
+| | Kiseri 0.8.0 | SeaQuery |
 | --- | --- | --- |
 | Approach | Query builder that makes a tree, compiled per dialect and run by a driver. It should feel familiar if you know Kysely | Query builder that makes an AST. The base of SeaORM |
 | How a query is written | Method chains with string table and column names | Method chains with `Expr`, and strings or `Iden` types for names |
@@ -25,7 +25,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 
 ## Running queries
 
-| | Kiseri 0.7.0 | SeaQuery |
+| | Kiseri 0.8.0 | SeaQuery |
 | --- | --- | --- |
 | Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server run today, more on the [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server under SeaORM X |
 | Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, MariaDB, and SQL Server drivers run on tokio only | None: it builds SQL and parameters and runs nothing |
@@ -34,12 +34,12 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 
 ## Migrations and tooling
 
-| | Kiseri 0.7.0 | SeaQuery |
+| | Kiseri 0.8.0 | SeaQuery |
 | --- | --- | --- |
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | Not in SeaQuery. SeaORM's `sea-orm-migration` writes migrations in Rust, with `up` and `down` |
 | Rollback | The last batch, the last N, or back to a named migration | `migrate down`, or `-n` for the last N, from `sea-orm-cli` |
 | CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | None in SeaQuery. `sea-orm-cli` runs migrations and generates entities |
-| Maturity | v0.7.0. The tree, the dialects, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server drivers, the schema builders, the migrator, and the CLI are in it | 1.0.2, published 2026-08-12 |
+| Maturity | v0.8.0. The tree, the dialects, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server drivers, the schema builders, the migrator, and the CLI are in it | 1.0.2, published 2026-08-12 |
 
 ## When SeaQuery is the better choice
 

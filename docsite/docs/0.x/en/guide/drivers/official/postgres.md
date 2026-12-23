@@ -200,7 +200,7 @@ Then `PostgresDriver::builder(url).runtime(Owlery).build()?`. The driver holds t
 For a Neon database, the [`neon` feature](/guide/drivers/official/neon) brings a connector, and you can skip this section. For any other server, turn on the `tls` feature of `kiseri-postgres` and give the builder a connector from a crate that implements `tokio_postgres::tls::MakeTlsConnect` for the driver's `Socket`: `postgres-native-tls` and `tokio-postgres-rustls` both do. The feature is off by default because the connector trait lives behind `tokio-postgres`'s own `runtime` feature, which compiles tokio's `net` and `time` modules. It starts no tokio runtime, but a build without TLS keeps tokio to its I/O traits and `sync`.
 
 ```toml
-kiseri-postgres = { version = "0.7", features = ["tls"] }
+kiseri-postgres = { version = "0.8", features = ["tls"] }
 postgres-native-tls = "0.6"
 native-tls = "0.2"
 ```

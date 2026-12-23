@@ -41,7 +41,7 @@ The connection string is a `mssql://` URL or an ADO string. A certificate the sy
 
 ```toml
 # The dialect alone, for compile-only use:
-kiseri-mssql = { version = "0.7", default-features = false }
+kiseri-mssql = { version = "0.8", default-features = false }
 ```
 
 ## Learn more

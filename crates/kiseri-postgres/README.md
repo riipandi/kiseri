@@ -2,7 +2,7 @@
 
 Run [Kiseri](https://crates.io/crates/kiseri) on PostgreSQL. It brings the Postgres dialect and a driver built on [`tokio-postgres`](https://crates.io/crates/tokio-postgres) with a connection pool of its own. The driver runs on the async runtime you pick: tokio (the default), smol, or your own.
 
-> **Status:** v0.7.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server databases, but it has not been proven in production yet.
+> **Status:** v0.8.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server databases, but it has not been proven in production yet.
 
 ## Install
 
@@ -40,9 +40,9 @@ let wizards = db.select_from("wizard").select_all().and_where("house_id", "=", 1
 
 ```toml
 # The dialect alone, for compile-only use:
-kiseri-postgres = { version = "0.7", default-features = false }
+kiseri-postgres = { version = "0.8", default-features = false }
 # The driver on smol, with no tokio runtime:
-kiseri-postgres = { version = "0.7", default-features = false, features = ["runtime-smol"] }
+kiseri-postgres = { version = "0.8", default-features = false, features = ["runtime-smol"] }
 ```
 
 ## Learn more

@@ -13,8 +13,8 @@ The same crate and driver run MariaDB, with a dialect of its own: see [MariaDB](
 
 ```toml
 [dependencies]
-kiseri = "0.7"
-kiseri-mysql = "0.7"
+kiseri = "0.8"
+kiseri-mysql = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -80,7 +80,7 @@ Two settings are fixed: a connection takes at most 5 seconds to open, and a conn
 Turn on the `tls` feature of `kiseri-mysql` and ask for TLS in the URL. It supports TLS 1.2 and 1.3, through `rustls` on `ring` with the certificates of `webpki-roots`, so no OpenSSL is needed:
 
 ```toml
-kiseri-mysql = { version = "0.7", features = ["tls"] }
+kiseri-mysql = { version = "0.8", features = ["tls"] }
 ```
 
 The URL decides how strict the check is:

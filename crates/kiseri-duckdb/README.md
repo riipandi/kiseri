@@ -45,7 +45,7 @@ let gryffindor = db
 
 ```toml
 # The dialect alone, for compile-only use:
-kiseri-duckdb = { version = "0.7", default-features = false }
+kiseri-duckdb = { version = "0.8", default-features = false }
 ```
 
 ## Learn more
