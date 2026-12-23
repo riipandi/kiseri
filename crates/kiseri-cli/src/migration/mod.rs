@@ -136,6 +136,11 @@ pub(crate) async fn migrate(context: &Context, source: &Source) -> Result<(), Cl
 /// that migrates calls it before it asks, connects, or drops anything. Only Postgres has such
 /// poolers: `transaction_pooler` in the config names one, and the driver recognizes Neon's by the host.
 pub(crate) fn refuse_a_pooler(context: &Context) -> Result<(), CliError> {
+    // Without the driver there is no pooler to ask about: the command goes on to its own checks, and
+    // opening the database names the missing feature.
+    if !cfg!(feature = "postgres") {
+        return Ok(());
+    }
     let Target::Postgres(url) = context.target()? else {
         return Ok(());
     };

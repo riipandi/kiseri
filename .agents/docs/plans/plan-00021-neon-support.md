@@ -37,8 +37,8 @@ phases:
       note: this commit; issue-00014 stays live with one item waiting for a tokio-postgres release, so it is not archived
     - id: 8
       title: Final validation and release of v0.8.0
-      status: pending
-      note: —
+      status: in_progress
+      note: `just hack` found a regression of phase 5 that `just verify` cannot see: in a CLI build without the `postgres` feature, the pooler check reported the missing driver before the `--force` guard ran; the check now returns early in such a build
 ---
 
 # Ship Neon support in v0.8.0
