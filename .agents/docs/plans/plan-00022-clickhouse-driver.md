@@ -21,7 +21,7 @@ phases:
       note: every statement `tests/compile.rs` expects, and the introspector's, ran on 26.3 and 26.8; `migration_lock_needs_session` moves to phase 4 with the lock itself; the README and the license copies stay in phase 7; `not null` in an `alter table` fails on 26.3 and phase 8 documents it
     - id: 4
       title: The ClickHouse driver
-      status: in_progress
+      status: committed (ef1a4c0)
       note: `tests/driver.rs` (14 tests) passes on 26.3 and 26.8; a plain insert goes through `input(..)` and two default settings were added, which corrects P2 and P3 (D80); a statement is refused above 1,000 parameters
     - id: 5
       title: Conformance and CI on ClickHouse
