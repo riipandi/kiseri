@@ -13,8 +13,8 @@ Crate dan driver yang sama menjalankan MariaDB, dengan dialect sendiri: lihat [M
 
 ```toml
 [dependencies]
-kiseri = "0.8"
-kiseri-mysql = "0.8"
+kiseri = "0.9"
+kiseri-mysql = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -80,7 +80,7 @@ Dua pengaturan tidak bisa diubah: koneksi butuh paling lama 5 detik untuk terbuk
 Aktifkan feature `tls` di `kiseri-mysql`, lalu minta TLS lewat URL. Ia mendukung TLS 1.2 dan 1.3, lewat `rustls` di atas `ring` dengan sertifikat `webpki-roots`, jadi OpenSSL tidak dibutuhkan:
 
 ```toml
-kiseri-mysql = { version = "0.8", features = ["tls"] }
+kiseri-mysql = { version = "0.9", features = ["tls"] }
 ```
 
 URL menentukan seberapa ketat pemeriksaannya:

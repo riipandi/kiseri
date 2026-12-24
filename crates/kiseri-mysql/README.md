@@ -38,7 +38,7 @@ let wizards = db.select_from("wizard").select_all().and_where("house_id", "=", 1
 
 ```toml
 # The dialect alone, for compile-only use:
-kiseri-mysql = { version = "0.8", default-features = false }
+kiseri-mysql = { version = "0.9", default-features = false }
 ```
 
 ## Learn more

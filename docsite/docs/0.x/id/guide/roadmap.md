@@ -5,7 +5,7 @@ description: Urutan pembangunan Kiseri, langkah mana yang sudah masuk repositori
 
 # Roadmap
 
-Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah sebelumnya. Langkah 1 sampai 6 dirilis di v0.1.0, rilis pertama. Langkah 7 dirilis di v0.2.0, langkah 8 dirilis di v0.3.0, langkah 9 dirilis di v0.4.0, langkah 10 dirilis di v0.6.0, langkah 11 dirilis di v0.7.0, dan langkah 12 dirilis di v0.8.0.
+Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah sebelumnya. Langkah 1 sampai 6 dirilis di v0.1.0, rilis pertama. Langkah 7 dirilis di v0.2.0, langkah 8 dirilis di v0.3.0, langkah 9 dirilis di v0.4.0, langkah 10 dirilis di v0.6.0, langkah 11 dirilis di v0.7.0, langkah 12 dirilis di v0.8.0, dan langkah 13 dirilis di v0.9.0.
 
 1. **Query tree dan compiler SQL.** Selesai di v0.1.0. Tree yang dihasilkan setiap builder, dan compiler untuk SQLite dan Postgres (masing-masing di crate drivernya), diuji terhadap kumpulan SQL yang diharapkan untuk tiap dialect. Lihat [query builder](/guide/query-builder).
 2. **Menjalankan query.** Selesai di v0.1.0. Driver untuk SQLite dan Postgres, row dan `#[derive(FromRow)]`, transaksi dengan savepoint, stream, dan pembatalan query. Lihat [menjalankan query](/guide/running-queries), [transaksi](/guide/transactions), [driver](/guide/drivers), [error](/guide/operations/errors), dan [pembatalan](/guide/operations/cancellation).

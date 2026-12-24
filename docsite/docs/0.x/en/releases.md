@@ -12,6 +12,20 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+## v0.9.0
+
+_Dec 24, 2026_
+
+Kiseri runs on ClickHouse, with a dialect, a driver over HTTP, and the `kiseri` command. Nothing else needs a change in your code.
+
+**Highlights**
+
+- Connect with `ClickhouseDriver::connect(url)` and use the same query builder: [ClickHouse driver](/guide/drivers/official/clickhouse).
+- Insert any number of rows in one statement: [Insert many rows](/guide/drivers/official/clickhouse#inserts).
+- Run migrations and seeds on ClickHouse from the release binary: [The `kiseri` command](/guide/cli).
+- Learn at compile time what ClickHouse cannot run, such as `returning` and foreign keys: [What ClickHouse cannot run](/guide/drivers/official/clickhouse#limits).
+- Write a dialect for a database without transactions or sessions: [Write a dialect](/guide/drivers/building/dialect).
+
 **Drivers**
 
 - Add `kiseri-clickhouse`, which runs Kiseri on ClickHouse 26.3 and 26.8 over HTTP: `ClickhouseDialect` and `ClickhouseDriver`. An `update` compiles to `alter table .. update`, an `insert` sends any number of rows as data, and a dropped query is stopped on the server. ClickHouse has no transactions, so starting one is an error: [ClickHouse driver](/guide/drivers/official/clickhouse). ([#100](https://github.com/riipandi/kiseri/pull/100))
@@ -19,7 +33,7 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 **Queries**
 
-- Read a text column into a `Vec<u8>`, as its UTF-8 bytes; it failed with `Error::Decode` before: [What a column converts to](/guide/running-queries/rows#what-a-column-converts-to). ([#100](https://github.com/riipandi/kiseri/pull/100))
+- Change `Vec<u8>` to read a text column too, as its UTF-8 bytes; it failed with `Error::Decode` before: [What a column converts to](/guide/running-queries/rows#what-a-column-converts-to). ([#100](https://github.com/riipandi/kiseri/pull/100))
 
 **Migrations**
 

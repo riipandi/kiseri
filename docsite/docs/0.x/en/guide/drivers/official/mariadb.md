@@ -13,8 +13,8 @@ Most of what the [MySQL driver](/guide/drivers/official/mysql) page says holds f
 
 ```toml
 [dependencies]
-kiseri = "0.8"
-kiseri-mysql = "0.8"
+kiseri = "0.9"
+kiseri-mysql = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 

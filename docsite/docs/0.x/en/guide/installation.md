@@ -5,7 +5,7 @@ description: Install the Kiseri command, see which crates make up the library, a
 
 # Installation
 
-Kiseri v0.8.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse compilers, and drivers that run queries on all of them. [Below](#add-the-library) is how to add it to a project.
+Kiseri v0.9.0 is on crates.io. The `kiseri` command runs migrations, seeds, database commands, and one-off queries, and the library has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse compilers, and drivers that run queries on all of them. [Below](#add-the-library) is how to add it to a project.
 
 ## The CLI
 
@@ -67,16 +67,16 @@ Or write the dependencies in `Cargo.toml` and pick the features you need:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.8", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-sqlite = { version = "0.8", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.9", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-sqlite = { version = "0.9", features = ["json", "uuid", "jiff"] }
 ```
 
 For Postgres, swap the driver. It runs on tokio by default (`runtime-tokio`), so add tokio for your `main`. The SQLite driver runs on a thread of its own and needs no async runtime:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = { version = "0.8", features = ["macros", "json", "uuid", "jiff"] }
-kiseri-postgres = { version = "0.8", features = ["json", "uuid", "jiff"] }
+kiseri = { version = "0.9", features = ["macros", "json", "uuid", "jiff"] }
+kiseri-postgres = { version = "0.9", features = ["json", "uuid", "jiff"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -84,14 +84,14 @@ For Turso, add `kiseri-turso`; it needs no async runtime. For libSQL, add `kiser
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.8"
-kiseri-turso = "0.8"
+kiseri = "0.9"
+kiseri-turso = "0.9"
 ```
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.8"
-kiseri-libsql = "0.8"
+kiseri = "0.9"
+kiseri-libsql = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -99,8 +99,8 @@ For MySQL or MariaDB, add `kiseri-mysql` and tokio, because `mysql_async` panics
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.8"
-kiseri-mysql = "0.8"
+kiseri = "0.9"
+kiseri-mysql = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -108,16 +108,16 @@ For DuckDB, add `kiseri-duckdb`. It needs no async runtime, but it compiles Duck
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.8"
-kiseri-duckdb = "0.8"
+kiseri = "0.9"
+kiseri-duckdb = "0.9"
 ```
 
 For SQL Server, add `kiseri-mssql` and tokio, because `tiberius` runs on tokio. Its TLS compiles a C library (`aws-lc-sys`), so the build needs a C compiler:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.8"
-kiseri-mssql = "0.8"
+kiseri = "0.9"
+kiseri-mssql = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -125,12 +125,12 @@ For ClickHouse, add `kiseri-clickhouse` and tokio:
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.8"
-kiseri-clickhouse = "0.8"
+kiseri = "0.9"
+kiseri-clickhouse = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.8"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
+Kiseri needs Rust 1.90 or later. Below 1.0, a release that changes the API raises the minor number, so `"0.9"` takes patch releases only: read the [release notes](/releases) before you move to the next minor.
 
 The pages describe the `main` branch, which can be ahead of the release you use. To try what is on `main`, clone the repository next to your project (`git clone https://github.com/riipandi/kiseri`, Git 2.29 or later) and depend on it by path, for example `kiseri = { path = "../kiseri/crates/kiseri" }`. A `git = "..."` dependency does not work: the repository uses Git's SHA-256 object format, and Cargo can fetch only SHA-1 repositories.
 

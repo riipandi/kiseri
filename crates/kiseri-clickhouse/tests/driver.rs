@@ -398,12 +398,12 @@ async fn errors_have_their_code_and_no_row_values() {
     run(&db, "drop table if exists driver_check").await;
     run(
         &db,
-        "create table driver_check (age Int64, constraint of_age check age >= 17) engine = MergeTree order by age",
+        "create table driver_check (name String, constraint short_name check length(name) < 5) engine = MergeTree order by name",
     )
     .await;
     let error = db
         .insert_into("driver_check")
-        .values([("age", Value::I64(16))])
+        .values([("name", "Voldemort".into())])
         .execute()
         .await
         .unwrap_err();
@@ -411,8 +411,9 @@ async fn errors_have_their_code_and_no_row_values() {
         panic!("{error:?}")
     };
     assert_eq!(error.kind(), DatabaseErrorKind::CheckViolation);
-    assert_eq!((error.constraint(), error.table()), (Some("of_age"), Some("driver_check")));
-    assert!(!format!("{error} {error:?}").contains("16"), "{error}");
+    assert_eq!((error.constraint(), error.table()), (Some("short_name"), Some("driver_check")));
+    // Not a number: the message holds the table's random UUID, which can contain its digits.
+    assert!(!format!("{error} {error:?}").contains("Voldemort"), "{error}");
     run(&db, "drop table driver_check").await;
 
     let error = db

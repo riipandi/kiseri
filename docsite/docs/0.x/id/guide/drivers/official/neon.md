@@ -11,8 +11,8 @@ Neon adalah Postgres yang di-hosting, jadi Kiseri tidak punya crate khusus untuk
 
 ```toml title="Cargo.toml"
 [dependencies]
-kiseri = "0.8"
-kiseri-postgres = { version = "0.8", features = ["neon"] }
+kiseri = "0.9"
+kiseri-postgres = { version = "0.9", features = ["neon"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 

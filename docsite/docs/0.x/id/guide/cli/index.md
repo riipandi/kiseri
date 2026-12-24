@@ -31,7 +31,7 @@ kiseri --version
 ```
 
 ```text
-kiseri 0.8.0
+kiseri 0.9.0
 ```
 
 Binary sebuah rilis membawa tujuh driver: ClickHouse, SQL Server, MySQL dan MariaDB (satu driver), Postgres, SQLite, Turso, dan libSQL lewat `http://`. DuckDB adalah yang kedelapan, di balik feature `duckdb` yang dilewatkan rilis: bangun sendiri dengan `--features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)). Untuk membangun satu dengan driver tunggal, lihat [Cargo feature](/guide/cli/embedding#cargo-features).

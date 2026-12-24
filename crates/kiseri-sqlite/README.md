@@ -2,7 +2,7 @@
 
 Run [Kiseri](https://crates.io/crates/kiseri) on SQLite, in a file or in memory. It brings the SQLite dialect and a driver built on [`rusqlite`](https://crates.io/crates/rusqlite) with a bundled SQLite, and it needs no async runtime.
 
-> **Status:** v0.8.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server databases, but it has not been proven in production yet.
+> **Status:** v0.9.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse databases, but it has not been proven in production yet.
 
 ## Install
 
@@ -41,7 +41,7 @@ let gryffindor = db
 
 ```toml
 # The dialect alone, for compile-only use:
-kiseri-sqlite = { version = "0.8", default-features = false }
+kiseri-sqlite = { version = "0.9", default-features = false }
 ```
 
 ## Learn more
