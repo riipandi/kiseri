@@ -352,6 +352,10 @@ async fn settle(f: &Fixture) {
 /// Long enough for a statement to reach the database and start.
 const STARTED: Duration = Duration::from_millis(200);
 
+/// The wait for a slow statement to end on its own. Its cost depends on the server's host, and a
+/// passing case never waits this long, so the limit only has to end a run that would hang.
+const FINISHED: Duration = Duration::from_secs(60);
+
 pub async fn a_dropped_long_query_is_interrupted(f: &Fixture) {
     for strategy in [
         None,
@@ -433,7 +437,7 @@ pub async fn ignore_query_lets_the_statement_finish(f: &Fixture) {
             Ok(_) | Err(Error::ConnectionBusy) => {}
             Err(error) => panic!("{error:?}"),
         }
-        assert!(started.elapsed() < Duration::from_secs(10), "the statement never finished");
+        assert!(started.elapsed() < FINISHED, "the statement never finished");
         poll_for(std::future::pending::<()>(), Duration::from_millis(50)).await;
     }
 }
