@@ -13,8 +13,8 @@ DuckDB membaca SQL yang ditulis Kiseri secara default, dengan `"` di sekitar ide
 
 ```toml
 [dependencies]
-kiseri = "0.8"
-kiseri-duckdb = "0.8"
+kiseri = "0.9"
+kiseri-duckdb = "0.9"
 ```
 
 Crate ini punya feature berikut:

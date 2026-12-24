@@ -5,7 +5,7 @@ description: The order Kiseri is built in, which steps have landed in the reposi
 
 # Roadmap
 
-The order is the order of work, and each step builds on the one before it. Steps 1 to 6 landed in v0.1.0, the first release. Step 7 landed in v0.2.0, step 8 landed in v0.3.0, step 9 landed in v0.4.0, step 10 landed in v0.6.0, step 11 landed in v0.7.0, and step 12 landed in v0.8.0.
+The order is the order of work, and each step builds on the one before it. Steps 1 to 6 landed in v0.1.0, the first release. Step 7 landed in v0.2.0, step 8 landed in v0.3.0, step 9 landed in v0.4.0, step 10 landed in v0.6.0, step 11 landed in v0.7.0, step 12 landed in v0.8.0, and step 13 landed in v0.9.0.
 
 1. **The query tree and the SQL compilers.** Done in v0.1.0. The tree that every builder produces, and the compilers for SQLite and Postgres (each in its driver crate), tested against a reference set of expected SQL for each dialect. See the [query builder](/guide/query-builder).
 2. **Running queries.** Done in v0.1.0. Drivers for SQLite and Postgres, rows and `#[derive(FromRow)]`, transactions with savepoints, streams, and query cancellation. See [running queries](/guide/running-queries), [transactions](/guide/transactions), [drivers](/guide/drivers), [errors](/guide/operations/errors), and [cancellation](/guide/operations/cancellation).

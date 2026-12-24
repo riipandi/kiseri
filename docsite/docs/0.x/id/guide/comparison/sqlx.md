@@ -7,13 +7,13 @@ description: Perbandingan Kiseri dengan SQLx, toolkit untuk SQL tulis tangan yan
 
 SQLx adalah toolkit yang sudah dirilis untuk SQL tulis tangan, opsional diperiksa oleh macro, dan menyertakan driver serta pool sendiri. Halaman ini menyandingkannya dengan Kiseri, baris demi baris, dan menyebut di mana masing-masing menjadi pilihan yang lebih baik. [Ikhtisar](/guide/comparison/) membahas pilihan lainnya.
 
-Kolom Kiseri menggambarkan v0.8.0, dicek terhadap repositori pada 2026-12-18. Sel bertanda "Direncanakan" belum ada; setiap sel Kiseri lainnya sudah ada di v0.8.0.
+Kolom Kiseri menggambarkan v0.9.0, dicek terhadap repositori pada 2026-12-18. Sel bertanda "Direncanakan" belum ada; setiap sel Kiseri lainnya sudah ada di v0.9.0.
 
 Dicek terhadap SQLx 0.9.1 pada 2026-12-12. Setiap sel berasal dari README proyek, rustdoc-nya di docs.rs, atau source-nya pada rilis itu (lihat [Sumber](#sources)). Apa pun yang tidak bisa dipastikan di sana dibuang, bukan ditebak. Versi terus bergerak, jadi cek dokumentasi proyeknya sendiri sebelum memutuskan.
 
 ## Menulis query
 
-| | Kiseri 0.8.0 | SQLx |
+| | Kiseri 0.9.0 | SQLx |
 | --- | --- | --- |
 | Pendekatan | Query builder yang membuat tree, dikompilasi per dialect dan dijalankan oleh driver. Terasa familiar kalau kamu mengenal Kysely | SQL tulis tangan, opsional diperiksa oleh macro. `QueryBuilder`-nya menambahkan teks dan meng-bind nilai |
 | Cara query ditulis | Method chain dengan nama tabel dan kolom berupa string | String SQL, nilai di-bind dengan `bind` |
@@ -24,7 +24,7 @@ Dicek terhadap SQLx 0.9.1 pada 2026-12-12. Setiap sel berasal dari README proyek
 
 ## Menjalankan query
 
-| | Kiseri 0.8.0 | SQLx |
+| | Kiseri 0.9.0 | SQLx |
 | --- | --- | --- |
 | Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse sudah jalan | PostgreSQL, MySQL, MariaDB, SQLite |
 | Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, MariaDB, SQL Server, dan ClickHouse hanya berjalan di tokio | Async. tokio atau async-std, dipilih lewat feature |
@@ -33,12 +33,12 @@ Dicek terhadap SQLx 0.9.1 pada 2026-12-12. Setiap sel berasal dari README proyek
 
 ## Migration dan tooling
 
-| | Kiseri 0.8.0 | SQLx |
+| | Kiseri 0.9.0 | SQLx |
 | --- | --- | --- |
 | Migration | File SQL dan kode Rust. Satu file memuat kedua arah. Setiap migration berjalan di transaksinya sendiri, dengan checksum | File SQL, ditanamkan dengan `migrate!`. Yang bisa dibalik berupa pasangan `.up.sql` dan `.down.sql` |
 | Rollback | Batch terakhir, N terakhir, atau sampai migration tertentu | `sqlx migrate revert`, untuk migration yang bisa dibalik |
 | CLI | `kiseri`: migration, seed, perintah database, dan query sekali jalan. Lihat [perintah `kiseri`](/guide/cli) | `sqlx-cli`: `database create`, `migrate`, dan `prepare` untuk cache query offline |
-| Kematangan | v0.8.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse, schema builder, migrator, dan CLI ada di dalamnya | 0.9.1, terbit 2026-11-18. Belum 1.0 |
+| Kematangan | v0.9.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse, schema builder, migrator, dan CLI ada di dalamnya | 0.9.1, terbit 2026-11-18. Belum 1.0 |
 
 ## Kapan SQLx lebih baik
 
