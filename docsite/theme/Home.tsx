@@ -1,4 +1,4 @@
-import { useLang } from '@rspress/core/runtime';
+import { useLang, withBase } from '@rspress/core/runtime';
 import { Link } from '@rspress/core/theme-original';
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { copy as en } from './home-text/en';
@@ -427,6 +427,24 @@ export function Home() {
         <div className="k-hero__demo">
           <Demo />
         </div>
+      </section>
+
+      <section className="k-section k-wrap" aria-labelledby="k-video-title">
+        <h2 id="k-video-title" className="k-section__title">
+          {t.video.title}
+        </h2>
+        <p className="k-section__lead">{t.video.lead}</p>
+        <video
+          className="k-video"
+          controls
+          playsInline
+          preload="none"
+          width={1920}
+          height={1080}
+          poster={withBase('/kiseri-explainer.webp')}
+          src={withBase('/kiseri-explainer.mp4')}
+          aria-label={t.video.label}
+        />
       </section>
 
       <section className="k-run k-wrap" aria-labelledby="k-run-title">

@@ -32,6 +32,12 @@ export const copy = {
     sqlLabel: 'Compiled {{dialect}} SQL',
     parameters: 'Parameters',
   },
+  // The captions are part of the picture, so the page adds no caption track.
+  video: {
+    title: 'See it in three minutes',
+    lead: 'From a chain of methods to the SQL it becomes, then transactions, migrations, and what Kiseri does not do yet. Captions are on screen, so it works without sound.',
+    label: 'Kiseri explainer video, 3 minutes',
+  },
   run: {
     title: 'Run the same chain',
     lead: 'Point the same builder at a driver and it runs.',
