@@ -68,7 +68,7 @@ async fn main() -> ExitCode {
 
 ## Cargo features
 
-`kiseri-cli` has eight features. `mssql`, `mysql`, `postgres`, and `sqlite` are on by default; `turso`, `libsql`, `duckdb`, and `clickhouse` are off:
+`kiseri-cli` has eight features. `clickhouse`, `mssql`, `mysql`, `postgres`, and `sqlite` are on by default; `turso`, `libsql`, and `duckdb` are off:
 
 | Feature | Adds |
 | --- | --- |
@@ -87,4 +87,4 @@ A build with one feature left out does not compile that driver, and a URL for it
 error: this URL needs the SQLite driver, which this build leaves out; enable the `sqlite` feature of kiseri-cli
 ```
 
-To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has six of them: it leaves out `duckdb` and `clickhouse`.
+To keep one driver in your own binary, depend on `kiseri-cli` with `default-features = false, features = ["sqlite"]`. The `kiseri` binary of a release has seven of them: it leaves out `duckdb`.

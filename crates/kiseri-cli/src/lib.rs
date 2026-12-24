@@ -2,8 +2,8 @@
 //! and [`execute`], so a program can embed Kiseri's commands beside its own.
 //!
 //! Configuration comes from the nearest `kiseri.toml` and a `.env` beside it; the database URL from
-//! `--database-url`, the config, or `DATABASE_URL`. The `mssql`, `mysql`, `postgres`, and `sqlite` Cargo
-//! features choose which drivers the build contains, and are on by default; `clickhouse`, `duckdb`,
+//! `--database-url`, the config, or `DATABASE_URL`. The `clickhouse`, `mssql`, `mysql`, `postgres`, and
+//! `sqlite` Cargo features choose which drivers the build contains, and are on by default; `duckdb`,
 //! `libsql`, and `turso` are off.
 //!
 //! Since v0.1.0.

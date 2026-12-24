@@ -34,7 +34,7 @@ kiseri --version
 kiseri 0.8.0
 ```
 
-The binary of a release carries six drivers: SQL Server, MySQL and MariaDB (one driver), Postgres, SQLite, Turso, and libSQL over `http://`. DuckDB is a seventh, behind the `duckdb` feature that a release leaves out: build your own with `--features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)). ClickHouse is an eighth, behind the `clickhouse` feature, which a release leaves out too. To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
+The binary of a release carries seven drivers: ClickHouse, SQL Server, MySQL and MariaDB (one driver), Postgres, SQLite, Turso, and libSQL over `http://`. DuckDB is an eighth, behind the `duckdb` feature that a release leaves out: build your own with `--features duckdb` ([DuckDB](/guide/drivers/official/duckdb#cli)). To build one with a single driver, see [Cargo features](/guide/cli/embedding#cargo-features).
 
 ## A first run
 

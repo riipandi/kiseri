@@ -1,6 +1,7 @@
 [package]
 name = "kiseri-clickhouse"
-description = "ClickHouse dialect for the Kiseri SQL query builder"
+description = "ClickHouse dialect and driver for the Kiseri SQL query builder"
+readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

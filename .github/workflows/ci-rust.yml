@@ -184,6 +184,12 @@ jobs:
           cargo +1.90.0 check -p kiseri-mssql --locked
           cargo +1.90.0 check -p kiseri-mssql --no-default-features --locked
 
+      # The dialect alone pulls in no client.
+      - name: Check kiseri-clickhouse with and without its driver
+        run: |
+          cargo +1.90.0 check -p kiseri-clickhouse --locked
+          cargo +1.90.0 check -p kiseri-clickhouse --no-default-features --locked
+
   # Compares each crate's public API with its last release on crates.io. It reports and never blocks:
   # below 1.0 a breaking change raises the minor number, so a finding is a note for the release notes,
   # not a failure. `continue-on-error` keeps the run green; the report is in the job summary.

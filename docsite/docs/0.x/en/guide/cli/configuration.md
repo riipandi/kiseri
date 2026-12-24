@@ -92,8 +92,8 @@ The scheme picks the driver:
 | `mariadb://user:password@host:3306/dbname` | The same as `mysql://`. The scheme changes nothing but the name you write |
 | `mssql://user:password@host:1433/dbname` | SQL Server. Encrypted by default; add `?trust_server_certificate=true` for a server with a self-signed certificate: see [SQL Server over TLS](#sql-server-over-tls) |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres. Add `?sslmode=require` to encrypt the link: see [Postgres over TLS](#postgres-over-tls) |
-| `clickhouse://user:password@host:8123/dbname` | ClickHouse over plain HTTP. Needs the `clickhouse` feature, which is off by default. The URL takes no parameters. The password is not encrypted, so the command warns when the host is not local |
-| `clickhouses://user:password@host:8443/dbname` | ClickHouse over TLS. The certificate is checked against the bundled `webpki-roots` certificates, not your system's store. Needs the `clickhouse` feature |
+| `clickhouse://user:password@host:8123/dbname` | ClickHouse over plain HTTP. The URL takes no parameters. The password is not encrypted, so the command warns when the host is not local |
+| `clickhouses://user:password@host:8443/dbname` | ClickHouse over TLS. The certificate is checked against the bundled `webpki-roots` certificates, not your system's store |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | A SQLite file. A relative path is relative to the config directory |
 | `sqlite:///var/lib/hogwarts.db` | A SQLite file at an absolute path |
 | `sqlite::memory:` | An in-memory SQLite database |

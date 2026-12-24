@@ -92,8 +92,8 @@ Skema memilih driver:
 | `mariadb://user:password@host:3306/dbname` | Sama dengan `mysql://`. Skemanya hanya mengubah nama yang kamu tulis |
 | `mssql://user:password@host:1433/dbname` | SQL Server. Terenkripsi secara default; tambahkan `?trust_server_certificate=true` untuk server dengan sertifikat self-signed: lihat [SQL Server lewat TLS](#sql-server-over-tls) |
 | `postgres://user:password@host:5432/dbname`, `postgresql://...` | Postgres. Tambahkan `?sslmode=require` untuk mengenkripsi koneksi: lihat [Postgres lewat TLS](#postgres-over-tls) |
-| `clickhouse://user:password@host:8123/dbname` | ClickHouse lewat HTTP biasa. Butuh feature `clickhouse`, yang mati secara default. URL-nya tidak menerima parameter. Password tidak dienkripsi, jadi perintah memberi peringatan kalau host-nya bukan lokal |
-| `clickhouses://user:password@host:8443/dbname` | ClickHouse lewat TLS. Sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan, bukan store milik sistem. Butuh feature `clickhouse` |
+| `clickhouse://user:password@host:8123/dbname` | ClickHouse lewat HTTP biasa. URL-nya tidak menerima parameter. Password tidak dienkripsi, jadi perintah memberi peringatan kalau host-nya bukan lokal |
+| `clickhouses://user:password@host:8443/dbname` | ClickHouse lewat TLS. Sertifikat diperiksa terhadap sertifikat `webpki-roots` yang disertakan, bukan store milik sistem |
 | `sqlite:hogwarts.db`, `sqlite://hogwarts.db` | File SQLite. Path relatif dihitung dari direktori config |
 | `sqlite:///var/lib/hogwarts.db` | File SQLite di path absolut |
 | `sqlite::memory:` | Database SQLite in-memory |
