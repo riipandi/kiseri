@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-23T16:28:15+07:00
-updated: 2026-12-23T18:30:00+07:00
+updated: 2026-12-24T16:06:30+07:00
 releases:
     - version: v0.9.0
       scope: kiseri-clickhouse (ClickhouseDialect and its driver on the official client), the core hooks ClickHouse needs, ClickHouse in the conformance suite and CI, the CLI on ClickHouse
@@ -26,11 +26,11 @@ phases:
     - id: 5
       title: Conformance and CI on ClickHouse
       status: committed (96dc8b6)
-      note: the 119 cases pass on 26.3 and 26.8 with eleven new `Profile` fields (K216); the suite found three faults of the crate, all fixed: K213, K214, and a build that failed when another crate turns on a feature of `kiseri` this one leaves off, and an alias rule phase 8 documents (K215); `Vec<u8>` reads text (K208); `Seed::run` is refused, so phase 6 needs a decision before the CLI can run seeds
+      note: the 119 cases pass on 26.3 and 26.8 with eleven new `Profile` fields (K216); the suite found three faults of the crate, all fixed: K213, K214, and a build that failed when another crate turns on a feature of `kiseri` this one leaves off, and an alias rule phase 8 documents (K215); `Vec<u8>` reads text (K208); `Seed::run` was refused until phase 6
     - id: 6
       title: The CLI on ClickHouse
-      status: pending
-      note: —
+      status: committed (306b86a)
+      note: seeds run without a transaction (K218); five CLI tests pass on 26.3 and 26.8; the `clickhouse` feature is off by default until phase 7 decides P14; `security-review` found nothing; the CLI pages of the docsite are done, so phase 8 has the rest
     - id: 7
       title: Packaging and the release builds
       status: pending
@@ -77,7 +77,7 @@ Research: `research/clickhouse.md` (client crates, limits, values, cancellation,
 
 ## Approval
 
-The owner approved Phase 1 on 2026-12-23 ("Commit, push, lalu mulai fase 1"), after the plan with its open picks was put to them. That accepts P1 to P16 as recommended. The owner approved Phase 2 on 2026-12-23 ("Go ahead"). The owner approved Phase 3 on 2026-12-23 ("Go ahead"). The owner approved Phase 4 on 2026-12-23 ("Go ahead"). The owner approved Phase 5 on 2026-12-23 ("Lanjut fase 5"), and with it that `Vec<u8>` reads text on every driver. Phases 6 to 10 wait for the owner's next instruction. D80 holds the picks (`architecture.md`).
+The owner approved Phase 1 on 2026-12-23 ("Commit, push, lalu mulai fase 1"), after the plan with its open picks was put to them. That accepts P1 to P16 as recommended. The owner approved Phase 2 on 2026-12-23 ("Go ahead"). The owner approved Phase 3 on 2026-12-23 ("Go ahead"). The owner approved Phase 4 on 2026-12-23 ("Go ahead"). The owner approved Phase 5 on 2026-12-23 ("Lanjut fase 5"), and with it that `Vec<u8>` reads text on every driver. The owner approved Phase 6 on 2026-12-23 ("Lanjut fase 6"), and with it that a seed runs without a transaction on ClickHouse (K218, a new `DialectAdapter::supports_transactions`) and that a select alias that hides a column stays as ClickHouse reads it (K215), which Phase 8 documents. Phases 7 to 10 wait for the owner's next instruction. D80 holds the picks (`architecture.md`).
 
 ## Owner picks (2026-12-23)
 
