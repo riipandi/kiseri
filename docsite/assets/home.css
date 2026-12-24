@@ -753,6 +753,21 @@
   vertical-align: middle;
 }
 
+/* The explainer video, in the same frame as the code panels. The width follows the window's height too, so
+   the whole picture and its controls fit under the header. */
+.k-video {
+  display: block;
+  width: 100%;
+  max-width: calc((100svh - 140px) * 16 / 9);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-top: 40px;
+  border: var(--k-b) solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: #0b0f14;
+  box-shadow: var(--k-off) var(--k-off) 0 0 var(--k-shadow-panel);
+}
+
 /* Features: one slab per idea, three columns wide, each in its own frame. */
 .k-features {
   display: grid;

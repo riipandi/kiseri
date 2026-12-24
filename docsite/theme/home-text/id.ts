@@ -32,6 +32,12 @@ export const copy = {
     sqlLabel: 'SQL {{dialect}} hasil kompilasi',
     parameters: 'Parameter',
   },
+  // Teksnya menyatu dengan gambar, jadi halaman ini tidak menambah track caption.
+  video: {
+    title: 'Kenali Kiseri dalam tiga menit',
+    lead: 'Dari rantai method sampai SQL yang dihasilkannya, lalu transaksi, migration, dan hal yang belum bisa dilakukan Kiseri. Narasinya berbahasa Inggris dengan teks di layar, jadi tetap bisa diikuti tanpa suara.',
+    label: 'Video penjelasan Kiseri, 3 menit',
+  },
   run: {
     title: 'Jalankan rantai yang sama',
     lead: 'Arahkan builder yang sama ke sebuah driver, dan query-nya jalan.',

@@ -14,6 +14,17 @@ npm run render
 
 The audio in `public/` is not in git. Build it once before the first preview.
 
+## Update the homepage
+
+The docsite homepage plays a smaller copy at 30 fps. After a new render, run these from this folder and commit both files:
+
+```sh
+ffmpeg -y -i out/kiseri-explainer.mp4 -vf "hqdn3d=3:3:6:6,fps=30" -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart ../docs/public/kiseri-explainer.mp4
+ffmpeg -y -ss 67.1 -i out/kiseri-explainer.mp4 -frames:v 1 -vf scale=1600:-1 -c:v libwebp -quality 82 ../docs/public/kiseri-explainer.webp
+```
+
+Each new copy adds about 11 MB to the repository's history, so replace it only for a release worth showing.
+
 ## Rebuild the inputs
 
 | Change | Run |
