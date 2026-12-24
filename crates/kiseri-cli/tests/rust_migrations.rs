@@ -7,6 +7,8 @@
 
 mod common;
 
+use std::fs::File;
+use std::io::{Read, Seek, Write};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
@@ -14,35 +16,66 @@ use std::sync::OnceLock;
 use common::{CREATE_WIZARD, Project, run};
 
 /// The built `migrate` binary of the `example-cli-migrate-runner` package. That package is not a
-/// dependency of `kiseri-cli`, so cargo does not build it for a test run: build it here and ask
-/// cargo where the binary went; a build that is up to date returns at once.
+/// dependency of `kiseri-cli`, so cargo does not build it for a test run: build it here, once per run.
+/// On macOS cargo replaces the binary on every build, an up-to-date one too, and the system kills a
+/// process that starts during the replacement, so no build may run while another test uses the file.
+/// nextest runs each test in its own process: the first one builds and leaves the path for the rest.
 fn migrate_example() -> &'static PathBuf {
     static BUILT: OnceLock<PathBuf> = OnceLock::new();
     BUILT.get_or_init(|| {
-        let mut build = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-        build.args([
-            "build",
-            "--quiet",
-            "-p",
-            "example-cli-migrate-runner",
-            "--bin",
-            "migrate",
-            "--message-format=json",
-        ]);
-        if !cfg!(debug_assertions) {
-            build.arg("--release");
+        // `cargo test` sets no run ID and runs every test of this file in one process.
+        let Ok(run_id) = std::env::var("NEXTEST_RUN_ID") else {
+            return build_migrate_example();
+        };
+        let mut record = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(concat!(env!("CARGO_TARGET_TMPDIR"), "/migrate-runner"))
+            .unwrap();
+        // Closing the file releases the lock.
+        record.lock().unwrap();
+        let mut text = String::new();
+        record.read_to_string(&mut text).unwrap();
+        if let Some((id, path)) = text.split_once('\n')
+            && id == run_id
+        {
+            return PathBuf::from(path);
         }
-        let output = build.output().unwrap();
-        assert!(output.status.success(), "cargo build -p example-cli-migrate-runner failed");
-        String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .filter(|line| line.contains(r#""reason":"compiler-artifact""#) && line.contains(r#""name":"migrate""#))
-            .find_map(|line| {
-                let rest = line.split(r#""executable":""#).nth(1)?;
-                Some(PathBuf::from(rest.split('"').next()?))
-            })
-            .expect("cargo reported no executable for the migrate runner")
+        let path = build_migrate_example();
+        record.set_len(0).unwrap();
+        record.rewind().unwrap();
+        write!(record, "{run_id}\n{}", path.display()).unwrap();
+        path
     })
+}
+
+/// Builds the `migrate` binary and asks cargo where it went.
+fn build_migrate_example() -> PathBuf {
+    let mut build = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    build.args([
+        "build",
+        "--quiet",
+        "-p",
+        "example-cli-migrate-runner",
+        "--bin",
+        "migrate",
+        "--message-format=json",
+    ]);
+    if !cfg!(debug_assertions) {
+        build.arg("--release");
+    }
+    let output = build.output().unwrap();
+    assert!(output.status.success(), "cargo build -p example-cli-migrate-runner failed");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| line.contains(r#""reason":"compiler-artifact""#) && line.contains(r#""name":"migrate""#))
+        .find_map(|line| {
+            let rest = line.split(r#""executable":""#).nth(1)?;
+            Some(PathBuf::from(rest.split('"').next()?))
+        })
+        .expect("cargo reported no executable for the migrate runner")
 }
 
 /// A project whose migrations folder holds Rust files and whose runner is the `migrate` example.
