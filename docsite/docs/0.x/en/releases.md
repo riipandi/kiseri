@@ -16,6 +16,10 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 - Read a text column into a `Vec<u8>`, as its UTF-8 bytes; it failed with `Error::Decode` before: [What a column converts to](/guide/running-queries/rows#what-a-column-converts-to). ([#100](https://github.com/riipandi/kiseri/pull/100))
 
+**Migrations**
+
+- Add `DialectAdapter::supports_transactions`, `true` by default. Where it is `false` (ClickHouse), a `Seed` runs without a transaction, and one that fails keeps the rows it already wrote. ([#100](https://github.com/riipandi/kiseri/pull/100))
+
 ## v0.8.0
 
 _Dec 23, 2026_

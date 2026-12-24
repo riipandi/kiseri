@@ -53,6 +53,10 @@ async fn unlock(db: &QueryCreator) -> Result<()> {
 }
 
 impl DialectAdapter for ClickhouseAdapter {
+    fn supports_transactions(&self) -> bool {
+        false
+    }
+
     fn supports_savepoints(&self) -> bool {
         false
     }

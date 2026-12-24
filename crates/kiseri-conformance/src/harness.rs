@@ -169,7 +169,7 @@ pub struct Profile {
     /// Server). Read only where `view_columns_keep_shape` is off.
     pub view_columns_keep_nullability: bool,
     /// Transactions run. Without them starting one fails with `Error::UnsupportedClause` before the
-    /// closure or any SQL runs, and so does a seed, which is one transaction (ClickHouse).
+    /// closure or any SQL runs, and a seed runs without one (ClickHouse).
     pub transactions: bool,
     /// Unique, primary, and foreign keys are enforced. Without it a primary key takes duplicates and
     /// the compiler refuses the other two (ClickHouse, where a primary key only sorts the table).

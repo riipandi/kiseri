@@ -23,6 +23,15 @@ pub trait DialectAdapter: Send + Sync {
         false
     }
 
+    /// Whether the database has transactions. When it has none (ClickHouse), a
+    /// [`Seed`](crate::migration::Seed) runs without one, so a seed that fails keeps the rows it
+    /// already wrote; starting a transaction yourself fails in the driver. The default is `true`.
+    ///
+    /// Since v0.9.0.
+    fn supports_transactions(&self) -> bool {
+        true
+    }
+
     /// Whether a transaction can take savepoints. When it cannot, `savepoint`,
     /// `rollback_to_savepoint`, and `release_savepoint` fail with
     /// [`Error::UnsupportedClause`](crate::Error::UnsupportedClause) before any SQL is sent: on

@@ -101,6 +101,7 @@ Uji compiler dengan cara yang sama seperti compiler resmi diuji: bangun query di
 | --- | --- | --- |
 | `supports_returning()` | `false` | Database menerima `returning` pada insert, update, dan delete |
 | `supports_transactional_ddl()` | `false` | DDL berjalan di dalam transaksi dan di-rollback bersamanya |
+| `supports_transactions()` | `true` | Database tidak punya transaksi. [Seed](/guide/cli/seeds) lalu berjalan tanpa transaksi, dan row yang sudah ditulis seed yang gagal tetap ada. Menolak transaksi yang dimulai pemanggil tetap tugas driver-mu |
 | `supports_savepoints()` | `true` | Database tidak punya savepoint. `savepoint`, `rollback_to_savepoint`, dan `release_savepoint` lalu gagal dengan `Error::UnsupportedClause` sebelum ada SQL, yang penting ketika bahkan parse error membatalkan transaksi yang terbuka, seperti di DuckDB |
 | `supports_isolation_levels()` | `true` | Database tidak punya isolation level. Transaksi yang mengaturnya lalu gagal dengan `Error::UnsupportedClause` sebelum dimulai. Access mode tidak terpengaruh |
 | `supports_create_if_not_exists()` | `true` | `create table if not exists` tidak berjalan, seperti di SQL Server. Migrator lalu mencari tabelnya lebih dulu dan membuatnya tanpa klausa itu, dan builder yang meminta `if_not_exists` ditolak dengan `Clause::CreateTableIfNotExists` |

@@ -101,6 +101,7 @@ Test the compiler the way the official ones are tested: build a query on `compil
 | --- | --- | --- |
 | `supports_returning()` | `false` | The database accepts `returning` on insert, update, and delete |
 | `supports_transactional_ddl()` | `false` | DDL runs inside a transaction and rolls back with it |
+| `supports_transactions()` | `true` | The database has no transactions. A [seed](/guide/cli/seeds) then runs without one, and one that fails keeps the rows it already wrote. Starting a transaction is still for your driver to refuse |
 | `supports_savepoints()` | `true` | The database has no savepoints. `savepoint`, `rollback_to_savepoint`, and `release_savepoint` then fail with `Error::UnsupportedClause` before any SQL, which matters when even a parse error aborts the open transaction, as on DuckDB |
 | `supports_isolation_levels()` | `true` | The database has no isolation levels. A transaction that sets one then fails with `Error::UnsupportedClause` before it begins. An access mode is not affected |
 | `supports_create_if_not_exists()` | `true` | `create table if not exists` does not run, as on SQL Server. The migrator then looks for its table first and creates it without the clause, and a builder that asks for `if_not_exists` is refused with `Clause::CreateTableIfNotExists` |
