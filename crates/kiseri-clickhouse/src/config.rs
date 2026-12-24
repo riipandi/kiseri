@@ -47,6 +47,9 @@ pub(crate) fn parse(input: &str) -> Result<Target, String> {
         return Err("the URL has a password and no user name".to_owned());
     }
     let (host, port) = host_and_port(host_port)?;
+    if path.contains('/') {
+        return Err("the URL's path is more than a database name; write a `/` in the name as `%2F`".to_owned());
+    }
     let database = decode(path)?;
     Ok(Target {
         address: format!("{http}://{host}:{}/", port.unwrap_or(default_port)),
@@ -159,6 +162,7 @@ mod tests {
             "clickhouse://harry@localhost/db?password=crookshanks",
             "clickhouse://harry@localhost/db#crookshanks",
             "clickhouse://:crookshanks@localhost/db",
+            "clickhouse://harry:crookshanks@localhost/db/owls",
         ] {
             let error = parse(bad).err().unwrap_or_else(|| panic!("{bad} must be refused"));
             assert!(!error.contains("crookshanks"), "{bad}: {error}");

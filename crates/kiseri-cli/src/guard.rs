@@ -6,7 +6,7 @@ use crate::error::CliError;
 use crate::url::{LibsqlAddress, MysqlAddress, PostgresAddress, Target};
 
 /// Lets `action` run against `target`: at once for a local database (a SQLite, Turso, or DuckDB file, memory,
-/// a Unix socket, `localhost`, `127.0.0.1`, `::1`; a MySQL or SQL Server URL has no socket form) or with `force`; otherwise the user must type the
+/// a Unix socket, `localhost`, `127.0.0.1`, `::1`; a MySQL, SQL Server, or ClickHouse URL has no socket form) or with `force`; otherwise the user must type the
 /// database name (for a libSQL server, its host). A stdin that is not a terminal cannot answer, so without `force` it fails
 /// before the command connects.
 pub(crate) fn confirm(target: &Target, action: &str, force: bool) -> Result<(), CliError> {
@@ -28,7 +28,7 @@ fn confirm_with(
             let address = PostgresAddress::parse(url);
             (address.host_label(), address.database.clone(), address.is_local())
         }
-        Target::Mysql(url) | Target::Mssql(url) => {
+        Target::Mysql(url) | Target::Mssql(url) | Target::Clickhouse(url) => {
             let address = MysqlAddress::parse(url);
             (address.host_label(), address.database.clone(), address.is_local())
         }
@@ -177,6 +177,22 @@ mod tests {
             "mssql://sa:horcrux@[::1]:1433/hogwarts",
         ] {
             assert!(ask(&Target::Mssql(local.to_owned()), false, false, "").0.is_ok());
+        }
+    }
+
+    #[test]
+    fn a_remote_clickhouse_database_is_confirmed_by_name_and_a_local_one_is_not() {
+        let target = Target::Clickhouse("clickhouses://harry:horcrux@db.example.com:8443/hogwarts".to_owned());
+        let (result, _) = ask(&target, false, false, "");
+        let message = result.unwrap_err().to_string();
+        assert!(message.contains("db.example.com") && !message.contains("horcrux"), "{message}");
+        let (result, shown) = ask(&target, false, true, "hogwarts\n");
+        assert!(result.is_ok() && shown.contains("`hogwarts` on db.example.com"), "{shown}");
+        for local in [
+            "clickhouse://harry:horcrux@localhost/hogwarts",
+            "clickhouse://harry:horcrux@[::1]:8123/hogwarts",
+        ] {
+            assert!(ask(&Target::Clickhouse(local.to_owned()), false, false, "").0.is_ok());
         }
     }
 

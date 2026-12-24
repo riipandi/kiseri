@@ -2335,6 +2335,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "kiseri",
+ "kiseri-clickhouse",
  "kiseri-duckdb",
  "kiseri-libsql",
  "kiseri-mssql",

@@ -15,13 +15,13 @@ description: "Write and run seed files with seed:create and seed:run, and how a 
 
 A seed has no markers: the whole file is the script. Statements are split as in a migration's up section, so `-- +kiseri-statement-begin` and `-- +kiseri-statement-end` keep a function body in one statement. The `-- +kiseri-up`, `-- +kiseri-down`, and `-- +kiseri-no-transaction` markers are an error in a seed.
 
-Each seed runs in its own transaction. The first failing statement (or, for a Rust seed, the first error) rolls that seed back and stops the run; seeds before it stay applied.
+Each seed runs in its own transaction. The first failing statement (or, for a Rust seed, the first error) rolls that seed back and stops the run; seeds before it stay applied. ClickHouse has no transactions, so there a failing seed stops the run and keeps the rows it already wrote.
 
 ```text
 seeded  sort_houses  (0 ms)
 ```
 
-On a failure, stderr gets `failed  <name>  (rolled back)` and then the `error:` line. Without any seed files the command prints `no seeds to run`.
+On a failure, stderr gets `failed  <name>  (rolled back)` and then the `error:` line; on ClickHouse the words in parentheses are `not rolled back: the rows it wrote stay`. Without any seed files the command prints `no seeds to run`.
 
 Every seed is read and split before the first one runs, so a file that does not parse stops the command with nothing changed. `--only` takes the file name with or without `.sql` or `.rs`, and fails when no seed has that name. Nothing records that a seed ran, so write each one to be safe to run again.
 

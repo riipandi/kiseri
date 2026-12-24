@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::CliError;
 
-const SCHEMES: &str = "mssql://, mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
+const SCHEMES: &str = "clickhouse://, clickhouses://, mssql://, mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, \
 turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://";
 
 /// The query parameter that carries a libSQL auth token, as libSQL clients write it.
@@ -51,6 +51,7 @@ pub(crate) enum Target {
     Postgres(String),
     Mysql(String),
     Mssql(String),
+    Clickhouse(String),
     SqliteMemory,
     SqliteFile(PathBuf),
     TursoMemory,
@@ -112,6 +113,12 @@ impl Target {
             }
             Some(scheme) if scheme.eq_ignore_ascii_case("mssql") && url.contains("://") => {
                 Ok(Self::Mssql(url.to_owned()))
+            }
+            Some(scheme)
+                if (scheme.eq_ignore_ascii_case("clickhouse") || scheme.eq_ignore_ascii_case("clickhouses"))
+                    && url.contains("://") =>
+            {
+                Ok(Self::Clickhouse(url.to_owned()))
             }
             Some("http" | "https" | "libsql") if url.contains("://") => libsql_target(url),
             Some("postgres" | "postgresql") if url.contains("://") => Ok(Self::Postgres(url.to_owned())),
@@ -326,14 +333,15 @@ impl PostgresAddress {
     }
 }
 
-/// The parts of a MySQL or SQL Server URL the guard and the `database:` commands read: where it
+/// The parts of a MySQL, SQL Server, or ClickHouse URL the guard and the `database:` commands read: where it
 /// connects and which database it names. It never keeps the password.
 ///
 /// It reads the URL the way the `url` crate does, because that is the parser `mysql_async` connects
 /// with: the credentials end at the last `@` of the authority (a password may hold an `@`), the
 /// database is the first path segment, and the host is kept as written, so a percent-encoded or
 /// shortened spelling of `localhost` counts as remote. MySQL has no `host` or `hostaddr` parameter
-/// to read, and a URL with no host is no URL for the driver. A SQL Server URL has the same shape.
+/// to read, and a URL with no host is no URL for the driver. A SQL Server or ClickHouse URL has the same
+/// shape.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct MysqlAddress {
     host: Option<String>,
@@ -387,13 +395,36 @@ pub(crate) fn mysql_maintenance_url(url: &str) -> String {
 /// The URL of the `master` database on the same server, where `create database` and `drop database`
 /// run: the path becomes `/master`, and the credentials, host, port, and query stay as written.
 pub(crate) fn mssql_maintenance_url(url: &str) -> String {
+    with_database(url, "master")
+}
+
+/// The URL of the `system` database on the same server, which every ClickHouse server has and
+/// which nothing can drop: `create database` and `drop database` run there.
+pub(crate) fn clickhouse_maintenance_url(url: &str) -> String {
+    with_database(url, "system")
+}
+
+/// The host a `clickhouse://` URL sends its password to unencrypted, when that host is not local: the
+/// driver sends the login with each request, and the scheme is plain HTTP.
+#[cfg_attr(not(feature = "clickhouse"), allow(dead_code))]
+pub(crate) fn clear_text_password_host(url: &str) -> Option<String> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    let authority = &rest[..rest.find('/').unwrap_or(rest.len())];
+    let (login, _) = authority.rsplit_once('@')?;
+    let address = MysqlAddress::parse(url);
+    (scheme.eq_ignore_ascii_case("clickhouse") && login.contains(':') && !address.is_local())
+        .then(|| address.host_label())
+}
+
+/// `url` with its path replaced by `/<database>`; everything else stays as written.
+fn with_database(url: &str, database: &str) -> String {
     let url = url.trim();
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };
     let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
     let after_path = tail.find(['?', '#']).map_or("", |at| &tail[at..]);
-    format!("{scheme}://{authority}/master{after_path}")
+    format!("{scheme}://{authority}/{database}{after_path}")
 }
 
 fn is_loopback(address: &str) -> bool {
@@ -675,6 +706,45 @@ mod tests {
         }
         assert!(message("sqlserver://harry:SECRETPW@localhost/hogwarts").contains("mssql://"));
         assert!(!message("sqlserver://harry:SECRETPW@localhost/hogwarts").contains("SECRETPW"));
+    }
+
+    #[test]
+    fn the_clickhouse_schemes_open_clickhouse_and_hide_the_password() {
+        for url in [
+            "clickhouse://harry:wand@localhost/hogwarts",
+            "clickhouses://harry:wand@db.example.com:9443/hogwarts",
+            "ClickHouse://harry:wand@localhost/hogwarts",
+        ] {
+            assert_eq!(Target::parse(url, &base()).unwrap(), Target::Clickhouse(url.to_owned()));
+        }
+        assert_eq!(
+            mask_url("clickhouses://harry:w/a@nd@localhost:8443/hogwarts"),
+            "clickhouses://harry:***@localhost:8443/hogwarts"
+        );
+        assert_eq!(
+            mask_url("clickhouse://harry@localhost/hogwarts?password=SECRETPW"),
+            "clickhouse://harry@localhost/hogwarts?password=***"
+        );
+        assert_eq!(
+            clickhouse_maintenance_url("clickhouse://harry:pa%2Fss@db.example.com:8123/hogwarts"),
+            "clickhouse://harry:pa%2Fss@db.example.com:8123/system"
+        );
+        assert_eq!(
+            clickhouse_maintenance_url("clickhouse://harry@localhost"),
+            "clickhouse://harry@localhost/system"
+        );
+    }
+
+    #[test]
+    fn a_password_in_clear_text_to_a_remote_clickhouse_is_noticed() {
+        let host = |url| clear_text_password_host(url);
+        assert_eq!(
+            host("ClickHouse://harry:wand@db.example.com:8123/hogwarts").as_deref(),
+            Some("db.example.com")
+        );
+        assert_eq!(host("clickhouses://harry:wand@db.example.com/hogwarts"), None);
+        assert_eq!(host("clickhouse://harry:wand@localhost/hogwarts"), None);
+        assert_eq!(host("clickhouse://harry@db.example.com/hogwarts"), None);
     }
 
     #[test]

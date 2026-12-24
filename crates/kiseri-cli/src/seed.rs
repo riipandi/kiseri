@@ -1,31 +1,32 @@
 //! The `seed:` commands. A seed is a `.sql` file of statements or, in a binary that embeds them,
-//! a Rust function; each runs in a transaction of its own, the files run in name order, and nothing
-//! records that they ran, so a seed is written to be safe to run again.
+//! a Rust function; each runs in a transaction of its own (ClickHouse has none), the files run in name
+//! order, and nothing records that they ran, so a seed is written to be safe to run again.
 
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 use std::time::Instant;
 
+use kiseri::Error;
 use kiseri::migration::{MigrationError, Seed};
-use kiseri::{Error, Kiseri};
 
 use crate::cli::SeedCommand;
 use crate::context::Context;
 use crate::error::CliError;
 use crate::migration::Source;
 use crate::migration::create::{validate_name, write_new};
+use crate::session::{Engine, Session};
 
-const TEMPLATE: &str = "-- Statements run in one transaction, in file name order, every time `kiseri seed:run` runs.\n-- Write them to be safe to run again.\n";
+const TEMPLATE: &str = "-- Statements run in one transaction (ClickHouse has none), in file name order, every time `kiseri seed:run` runs.\n-- Write them to be safe to run again.\n";
 
-const RUST_TEMPLATE: &str = "// Runs in one transaction, in file name order, every time `kiseri seed:run` runs.\n// Write it to be safe to run again.\n\nuse kiseri::{QueryCreator, Result};\n\npub async fn seed(db: &QueryCreator) -> Result<()> {\n    let _ = db;\n    Ok(())\n}\n";
+const RUST_TEMPLATE: &str = "// Runs in one transaction (ClickHouse has none), in file name order, every time `kiseri seed:run` runs.\n// Write it to be safe to run again.\n\nuse kiseri::{QueryCreator, Result};\n\npub async fn seed(db: &QueryCreator) -> Result<()> {\n    let _ = db;\n    Ok(())\n}\n";
 
 pub(crate) async fn execute(command: &SeedCommand, context: &Context, source: &Source) -> Result<(), CliError> {
     match command {
         SeedCommand::Create { name, rust } => create(context, name, *rust),
         SeedCommand::Run { only } => {
             let seeds = load(context, source, only.as_deref())?;
-            apply(&context.connect().await?, &seeds).await
+            apply(&context.open().await?, &seeds).await
         }
     }
 }
@@ -112,16 +113,21 @@ fn invalid(error: Error, dir: &Path) -> CliError {
 }
 
 /// Runs each seed in its own transaction, in order, and stops at the first failure with that seed
-/// rolled back; the seeds before it stay.
-pub(crate) async fn apply(db: &Kiseri, seeds: &[Seed]) -> Result<(), CliError> {
+/// rolled back; the seeds before it stay. ClickHouse has no transaction to roll back, and the message
+/// says so.
+pub(crate) async fn apply(session: &Session, seeds: &[Seed]) -> Result<(), CliError> {
     if seeds.is_empty() {
         let _ = writeln!(io::stdout(), "no seeds to run");
         return Ok(());
     }
     for seed in seeds {
         let started = Instant::now();
-        if let Err(error) = seed.run(db).await {
-            let _ = writeln!(io::stderr(), "failed  {}  (rolled back)", seed.name());
+        if let Err(error) = seed.run(&session.db).await {
+            let outcome = match session.engine {
+                Engine::Clickhouse => "not rolled back: the rows it wrote stay",
+                _ => "rolled back",
+            };
+            let _ = writeln!(io::stderr(), "failed  {}  ({outcome})", seed.name());
             return Err(CliError::Database(error));
         }
         let _ = writeln!(io::stdout(), "seeded  {}  ({} ms)", seed.name(), started.elapsed().as_millis());
@@ -193,6 +199,7 @@ mod tests {
         assert_eq!(names(&seeds), ["a_sort_houses"]);
         #[cfg(feature = "sqlite")]
         {
+            use kiseri::Kiseri;
             use kiseri_sqlite::{SqliteDialect, SqliteDriver};
             let db = Kiseri::new(SqliteDialect::new(SqliteDriver::in_memory().unwrap()));
             let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();

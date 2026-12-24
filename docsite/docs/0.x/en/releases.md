@@ -20,6 +20,10 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 - Add `DialectAdapter::supports_transactions`, `true` by default. Where it is `false` (ClickHouse), a `Seed` runs without a transaction, and one that fails keeps the rows it already wrote. ([#100](https://github.com/riipandi/kiseri/pull/100))
 
+**CLI**
+
+- Connect to ClickHouse with `clickhouse://` and `clickhouses://` URLs, behind the `clickhouse` feature, which is off by default: [Configuration](/guide/cli/configuration). ([#100](https://github.com/riipandi/kiseri/pull/100))
+
 ## v0.8.0
 
 _Dec 23, 2026_

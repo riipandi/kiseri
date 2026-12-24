@@ -83,7 +83,7 @@ test-libsql *args: kache
 [group('quality')]
 test-pg *args: kache
     @[ -n "${DATABASE_URL:-}" ] || { echo 'error: set DATABASE_URL (see .env.example)' >&2; exit 1; }
-    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip pgbouncer:: --skip on_neon:: --skip against_mysql --skip against_mariadb --skip against_mssql
+    cargo test -p kiseri-postgres -p kiseri-cli --all-features {{ args }} -- --include-ignored --skip pgbouncer:: --skip on_neon:: --skip against_mysql --skip against_mariadb --skip against_mssql --skip against_clickhouse
 
 # Skipped: the migration cases, because a transaction pooler cannot hold the migration lock.
 [doc('Postgres tests through PgBouncer in transaction mode: the driver on PGBOUNCER_URL, setup and checks on DATABASE_URL (see .env.example)')]
@@ -127,11 +127,12 @@ test-mssql *args: kache
     cargo test -p kiseri-mssql --all-features {{ args }} -- --include-ignored
     cargo test -p kiseri-cli --all-features --test mssql {{ args }} -- --include-ignored
 
-[doc('ClickHouse integration tests against CLICKHOUSE_URL (see .env.example; the user may create and drop databases): the conformance suite and the driver tests')]
+[doc('ClickHouse integration tests against CLICKHOUSE_URL (see .env.example; the user may create and drop databases): the conformance suite, the driver tests, and the CLI')]
 [group('quality')]
 test-clickhouse *args: kache
     @[ -n "${CLICKHOUSE_URL:-}" ] || { echo 'error: set CLICKHOUSE_URL (see .env.example)' >&2; exit 1; }
     cargo test -p kiseri-clickhouse --all-features {{ args }} -- --include-ignored
+    cargo test -p kiseri-cli --all-features --test clickhouse {{ args }} -- --include-ignored
 
 [doc('Time the driver hot paths: SQLite parameter sizes, a repeated Postgres statement (needs DATABASE_URL)')]
 [group('quality')]
