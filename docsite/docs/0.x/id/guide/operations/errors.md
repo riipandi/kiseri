@@ -82,7 +82,7 @@ the transaction was aborted
 | Method | Mengembalikan |
 | --- | --- |
 | `message()` | Pesan yang diberikan database |
-| `code()` | Kode database: SQLSTATE di Postgres, nomor error di MySQL, extended result code di SQLite, nomor error di SQL Server, dan tidak ada di DuckDB |
+| `code()` | Kode database: SQLSTATE di Postgres, nomor error di MySQL, extended result code di SQLite, nomor error di SQL Server dan ClickHouse, dan tidak ada di DuckDB |
 | `constraint()` | Nama constraint yang gagal, ketika database melaporkannya |
 | `table()` | Tabel yang terkait dengan error, ketika database melaporkannya |
 | `kind()` | `DatabaseErrorKind` untuk dicocokkan |
@@ -143,6 +143,7 @@ Apa yang diisi setiap driver berbeda:
 - **DuckDB** tidak melaporkan code, constraint, atau tabel sendiri: driver membaca jenis error dari teks pesan, dan tabel dari kegagalan `not null` atau `check`. Key yang dikutip pesan key duplikat atau foreign key diganti dengan `(key hidden)`. Lihat [error DuckDB](/guide/drivers/official/duckdb#errors).
 - **MySQL** melaporkan nomor error sebagai kode (`"1062"` untuk duplicate entry, nomor yang ditampilkan tool MySQL), karena SQLSTATE dipakai bersama oleh banyak error. `as_any()` di-downcast ke `kiseri_mysql::MysqlError`, yang `sql_state()`-nya memberikannya. Server tidak mengirim field untuk constraint dan tabel, jadi keduanya dibaca dari pesan. Pesan duplicate entry menyebut nilai yang bertabrakan, sehingga `MysqlError` membuang nilai itu dari apa yang dicetak dan dikembalikannya. MariaDB melaporkan dengan cara yang sama, kecuali check yang gagal adalah error 4025 dan duplicate key tidak menyebut tabel. Lihat [Driver MySQL](/guide/drivers/official/mysql#errors) dan [Driver MariaDB](/guide/drivers/official/mariadb#errors).
 - **SQL Server** melaporkan nomor error sebagai kode (`"2627"` untuk duplicate key, nomor yang ditampilkan tool SQL Server). `as_any()` di-downcast ke `kiseri_mssql::MssqlError`, yang `state()` dan `class()`-nya memberi state dan tingkat keparahan. Error 547 adalah foreign key sekaligus kegagalan check, jadi kind dibaca dari kata di pesan, dan constraint serta tabel juga dibaca dari pesan. Pesan duplicate key menyebut nilai yang bentrok, jadi `MssqlError` memotong kalimat itu. Lihat [driver SQL Server](/guide/drivers/official/mssql#errors).
+- **ClickHouse** melaporkan nomor error-nya sebagai kode (`"60"` untuk tabel yang tidak ada). `as_any()` di-downcast ke `kiseri_clickhouse::ClickhouseError`. Ia tidak punya constraint unik maupun foreign key, jadi kedua kind itu tidak pernah muncul. Pesan check yang gagal mencetak row-nya, dan driver memotong bagian itu. Lihat [driver ClickHouse](/guide/drivers/official/clickhouse#errors).
 - **Postgres** mengambil kode, constraint, dan tabel dari error response server. `as_any()` di-downcast ke `kiseri_postgres::PostgresError`, dan `db_error()`-nya memberi field server lainnya: detail, hint, kolom, dan schema. Teks error itu sendiri (`Display` dan `Debug`) tidak menyertakan detail dan hint, karena untuk pelanggaran unique atau foreign key, detail menyebut nilai row (`Key (name)=(Gryffindor) already exists`). Pesannya sendiri masih bisa mengutip nilai yang gagal di-parse server, jadi perlakukan teks error database sebagai data sensitif ketika kamu mencatatnya atau mengembalikannya ke klien.
 
 ```rust
@@ -176,4 +177,4 @@ duplicate key value violates unique constraint "house_name_key"
 Some("Key (name)=(Gryffindor) already exists.")
 ```
 
-Query yang dibatalkan Postgres (SQLSTATE `57014`) adalah `Error::Cancelled`, bukan `Error::Database`, siapa pun yang meminta pembatalan. Statement yang dihentikan MySQL (error 1317, dari `KILL QUERY`, atau 3024, dari `max_execution_time`) juga `Error::Cancelled`, begitu pula statement yang dihentikan SQL Server (error 596).
+Query yang dibatalkan Postgres (SQLSTATE `57014`) adalah `Error::Cancelled`, bukan `Error::Database`, siapa pun yang meminta pembatalan. Statement yang dihentikan MySQL (error 1317, dari `KILL QUERY`, atau 3024, dari `max_execution_time`) juga `Error::Cancelled`, begitu pula statement yang dihentikan SQL Server (error 596) atau dibatalkan ClickHouse (error 394).

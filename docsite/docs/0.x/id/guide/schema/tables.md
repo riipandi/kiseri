@@ -198,6 +198,10 @@ SQLite dan Postgres menolak `modify_column` dan `unsigned` dengan `UnsupportedCl
 
 T-SQL tidak punya type kolom `text`, `boolean`, atau `uuid`, jadi compiler memetakan nama yang portabel saat menulis kolom: `boolean` menjadi `bit`, `uuid` menjadi `uniqueidentifier`, `text` dan `json` menjadi `nvarchar(max)`, `timestamp` menjadi `datetime2`, dan `timestamptz` menjadi `datetimeoffset`. `nvarchar(n)`, `nvarchar(max)`, `varchar(max)`, `bit`, `uniqueidentifier`, `datetime2`, dan `datetimeoffset` ada di daftar type. `generated_always_as_identity()`, `generated_by_default_as_identity()`, `unsigned()`, dan `stored()` pada generated column mengembalikan `Error::UnsupportedClause`; kolom identity ditulis `sql::raw("int identity")`. `if_not_exists()` pada `create_table` dan `create_index` juga ditolak. `alter_table` menulis `add [col] type` dan `alter column [col] type`, tanpa `column` dan tanpa kata kunci `type`. Lihat [SQL Server](/guide/drivers/official/mssql#schema).
 
+## Kolom ClickHouse {#clickhouse-columns}
+
+Kolom ClickHouse tidak menerima null kecuali type-nya `Nullable(..)`, seperti `sql::raw("Nullable(String)")`, dan primary key-nya tidak unik. Compiler menulis `uuid`, `json`, dan `timestamp` sebagai `UUID`, `JSON`, dan `DateTime64(6)`. `unique()`, `references()`, `auto_increment()`, kolom identity, dan `stored()` mengembalikan `Error::UnsupportedClause`. Engine ditulis di `modify_end`: lihat [Membuat tabel](/guide/drivers/official/clickhouse#tables).
+
 ## Kolom DuckDB {#duckdb-columns}
 
 DuckDB tidak punya kolom auto-increment. `auto_increment()`, `generated_always_as_identity()`, `generated_by_default_as_identity()`, dan `stored()` pada generated column mengembalikan `Error::UnsupportedClause` dari `compile()` di DuckDB, dan dialect lain menulisnya seperti sebelumnya. Generated column di sana bersifat virtual: `generated_always_as(expr)` berjalan. Key datang dari sequence yang dibuat dengan SQL mentah dan kolom yang default-nya `nextval`: lihat [Key dari sequence](/guide/drivers/official/duckdb#sequence-key).

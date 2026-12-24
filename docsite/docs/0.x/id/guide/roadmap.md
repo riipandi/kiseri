@@ -19,10 +19,11 @@ Urutannya adalah urutan pengerjaan, dan setiap langkah dibangun di atas langkah 
 10. **DuckDB.** Selesai di v0.6.0. `kiseri-duckdb` menjalankan Kiseri di DuckDB 2.0, database analitik embedded, di atas crate resmi `duckdb` dengan engine bawaan, satu koneksi di thread sendiri, dan tanpa async runtime. Compiler menolak apa yang tidak bisa dijalankan DuckDB: kolom auto-increment dan identity (key datang dari sequence), generated column yang stored, foreign-key action yang mengubah baris, `insert or abort`, dan row lock, dan transaksi yang meminta savepoint atau isolation level gagal sebelum ada SQL. Statement yang gagal membatalkan transaksi DuckDB, dan `commit` mengembalikan `TransactionAborted`. Perintah `kiseri` menjangkau DuckDB lewat feature `duckdb` yang opt-in, yang dilewatkan build rilis. Lihat [driver DuckDB](/guide/drivers/official/duckdb) dan [perintah `kiseri`](/guide/cli).
 11. **SQL Server.** Selesai di v0.7.0. `kiseri-mssql` menjalankan Kiseri di SQL Server 2022 dan 2025, di atas `tiberius` dengan pool sendiri, TLS di `rustls`, dan lock migrator yang diambil dengan `sp_getapplock`. `limit` dan `offset` tetap satu API sebagai `offset .. rows fetch next .. rows only`, dan `returning` dikompilasi menjadi `output`, jadi tabel yang punya trigger menolaknya. Compiler menolak apa yang tidak punya sintaks di T-SQL: `on conflict` beserta kerabatnya, row lock, join `lateral`, dan `create table if not exists`. Query yang di-drop dihentikan dengan `KILL` dari koneksi kedua. Perintah `kiseri` menjangkau SQL Server secara default, dan build rilis membawanya. Lihat [driver SQL Server](/guide/drivers/official/mssql) dan [perintah `kiseri`](/guide/cli).
 12. **Neon.** Selesai di v0.8.0. `kiseri-postgres` berjalan di endpoint direct dan pooled milik Neon, dan feature opsional `neon` membawa connector TLS serta mengenali keduanya dari host-nya. Driver punya pengaturan untuk pooler Postgres mana pun dalam transaction mode: query yang di-drop berakhir sendirian, query pulih setelah perubahan schema, dan migrator menolak pooler serta meminta koneksi langsung. Lihat [Neon](/guide/drivers/official/neon) dan [Di belakang transaction pooler](/guide/drivers/official/postgres#transaction-pooler).
+13. **ClickHouse.** Selesai di v0.9.0. `kiseri-clickhouse` menjalankan Kiseri di ClickHouse 26.3 dan 26.8, di atas client resmi `clickhouse` lewat HTTP. `update` dikompilasi menjadi `alter table .. update`, `insert` mengirim barisnya sebagai data berapa pun jumlahnya, dan driver mengirim setting yang menjaga null tetap null. ClickHouse tidak punya transaksi, jadi memulainya adalah error, dan lock migrator berupa tabel. Compiler menolak apa yang tidak punya sintaks di ClickHouse: `returning`, bentuk upsert, constraint unik, dan foreign key. Perintah `kiseri` menjangkau ClickHouse secara default. Lihat [driver ClickHouse](/guide/drivers/official/clickhouse).
 
 ## Dukungan database {#database-support}
 
-v0.1.0 merilis SQLite dan Postgres, v0.2.0 menambah Turso dan libSQL, v0.3.0 menambah MySQL, v0.4.0 menambah MariaDB, v0.6.0 menambah DuckDB, v0.7.0 menambah SQL Server, dan v0.8.0 menambah Neon. Database lain menyusul, satu rilis demi satu rilis:
+v0.1.0 merilis SQLite dan Postgres, v0.2.0 menambah Turso dan libSQL, v0.3.0 menambah MySQL, v0.4.0 menambah MariaDB, v0.6.0 menambah DuckDB, v0.7.0 menambah SQL Server, v0.8.0 menambah Neon, dan v0.9.0 menambah ClickHouse. Belum ada database lain yang dijadwalkan.
 
 | Rilis | Database |
 | --- | --- |
@@ -34,7 +35,7 @@ v0.1.0 merilis SQLite dan Postgres, v0.2.0 menambah Turso dan libSQL, v0.3.0 men
 | v0.8.0 | Neon |
 | v0.9.0 | ClickHouse |
 
-v0.5.0 tidak menambah database. MySQL dan MariaDB berbagi satu crate, `kiseri-mysql`. Ini target, bukan janji: tiap driver diriset dulu sebelum dibangun, dan hasil risetnya bisa menggeser jadwalnya.
+v0.5.0 tidak menambah database. MySQL dan MariaDB berbagi satu crate, `kiseri-mysql`.
 
 ## Belum dijadwalkan {#not-scheduled-yet}
 

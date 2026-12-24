@@ -35,6 +35,8 @@ On MySQL a table's `schema` is the database the connection uses, and `get_schema
 
 On SQL Server the introspector reads `sys.schemas`, `sys.objects`, `sys.columns`, and `sys.types`. It leaves out `sys`, `INFORMATION_SCHEMA`, `guest`, and the `db_*` roles, an identity column is auto-incrementing with no default value, and `has_default_value` means a default constraint.
 
+On ClickHouse a schema is a database, and `get_tables()` reads the current one. A type is ClickHouse's full text, such as `Nullable(String)`. The `.inner` tables behind a materialized view and the migrator's lock table are left out.
+
 On DuckDB the introspector reads `duckdb_columns()`, so a type comes back upper case (`INTEGER`, `DECIMAL(10,2)`), a column whose default calls `nextval(..)` is auto-incrementing with no default value, and the migrator's table is hidden whatever the case of its name.
 
 `get_tables()` leaves out the migrator's own table (`kiseri_migration`) and SQLite's internal `sqlite_` tables. `get_tables_with(DatabaseMetadataOptions { with_internal_tables: true, ..Default::default() })` includes the migrator's table; the `sqlite_` tables stay out either way. The call runs through whichever handle you call it on, so `trx.introspection()` sees the uncommitted changes of a transaction.

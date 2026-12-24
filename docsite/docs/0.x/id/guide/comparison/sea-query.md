@@ -27,9 +27,9 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 
 | | Kiseri 0.8.0 | SeaQuery |
 | --- | --- | --- |
-| Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, MariaDB, dan SQL Server hanya berjalan di tokio | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, `kiseri-mysql` di atas `mysql_async` (MySQL dan MariaDB), `kiseri-mssql` di atas `tiberius`, dan `kiseri-duckdb` di atas `duckdb`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite, Postgres, MySQL, SQL Server, dan DuckDB menyimpan driver di balik feature `driver` yang aktif secara default | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
+| Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse sudah jalan | MySQL, Postgres, SQLite. SQL Server lewat SeaORM X |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, MariaDB, SQL Server, dan ClickHouse hanya berjalan di tokio | Tidak ada: hanya membangun SQL dan parameter dan tidak menjalankan apa pun |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, `kiseri-mysql` di atas `mysql_async` (MySQL dan MariaDB), `kiseri-mssql` di atas `tiberius`, `kiseri-duckdb` di atas `duckdb`, dan `kiseri-clickhouse` di atas `clickhouse`. Crate SQLite, Postgres, MySQL, SQL Server, DuckDB, dan ClickHouse menyimpan driver di balik feature `driver` yang aktif secara default | Bawa sendiri. Terintegrasi dengan SQLx, `postgres`, dan `rusqlite` |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Tidak ada di SeaQuery. SeaORM memetakan row ke entity |
 
 ## Migration dan tooling
@@ -39,7 +39,7 @@ Dicek terhadap SeaQuery 1.0.2 pada 2026-12-12. Setiap sel berasal dari README pr
 | Migration | File SQL dan kode Rust. Satu file memuat kedua arah. Setiap migration berjalan di transaksinya sendiri, dengan checksum | Tidak ada di SeaQuery. `sea-orm-migration` milik SeaORM menulis migration dalam Rust, dengan `up` dan `down` |
 | Rollback | Batch terakhir, N terakhir, atau sampai migration tertentu | `migrate down`, atau `-n` untuk N terakhir, dari `sea-orm-cli` |
 | CLI | `kiseri`: migration, seed, perintah database, dan query sekali jalan. Lihat [perintah `kiseri`](/guide/cli) | Tidak ada di SeaQuery. `sea-orm-cli` menjalankan migration dan menghasilkan entity |
-| Kematangan | v0.8.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server, schema builder, migrator, dan CLI ada di dalamnya | 1.0.2, terbit 2026-08-12 |
+| Kematangan | v0.8.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse, schema builder, migrator, dan CLI ada di dalamnya | 1.0.2, terbit 2026-08-12 |
 
 ## Kapan SeaQuery lebih baik
 

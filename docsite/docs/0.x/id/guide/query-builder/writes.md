@@ -5,7 +5,7 @@ description: Tulis row dengan insert, update, dan delete, selesaikan konflik den
 
 # Insert, update, delete, dan merge
 
-Statement write pada [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, dan `merge_into`, serta method tulis yang hanya dijalankan MySQL. SQL Server juga tidak punya `returning` dan `on conflict`: ia menulis `returning` sebagai `output` dan menolak bentuk upsert (lihat [SQL Server](/guide/drivers/official/mssql#output)). Setiap snippet memakai `compile_only()`, jadi menampilkan SQL tanpa database.
+Statement write pada [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, dan `merge_into`, serta method tulis yang hanya dijalankan MySQL. SQL Server juga tidak punya `returning` dan `on conflict`: ia menulis `returning` sebagai `output` dan menolak bentuk upsert (lihat [SQL Server](/guide/drivers/official/mssql#output)). ClickHouse tidak punya keduanya, dan menulis update sebagai `alter table .. update` (lihat [ClickHouse](/guide/drivers/official/clickhouse#mutations)). Setiap snippet memakai `compile_only()`, jadi menampilkan SQL tanpa database.
 
 ## Insert, update, dan delete
 

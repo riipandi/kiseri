@@ -10,28 +10,28 @@ Kiseri is a SQL query builder for Rust. You build a query with method chains, Ki
 Kiseri is runtime-agnostic and database-agnostic, with two caveats that are true today. `kiseri`, its core, and `kiseri-sqlite` need no async runtime, and the Postgres driver runs on the one you pick: tokio or smol, or any other that implements its `Runtime` trait. Kiseri's own code is Rust and every Kiseri crate forbids `unsafe`, but `kiseri-sqlite` links the C SQLite library through `rusqlite` (its `bundled` feature), and dependencies may use `unsafe` themselves.
 
 :::note Status
-Kiseri v0.8.0 has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server dialects, and drivers that run queries on all of them: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on all eight databases too, and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. Below 1.0, a release that changes the API raises the minor number. Pages and features that are not built are marked **Planned**.
+Kiseri v0.8.0 has the query builder, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse dialects, and drivers that run queries on all of them: queries run in transactions, stream their rows, decode into your structs, and cancel when their future is dropped. Schema builders, schema introspection, and migrations run on all nine databases too, ClickHouse [without transactions](/guide/drivers/official/clickhouse#transactions), and the `kiseri` command runs migrations, seeds, and one-off queries from a terminal. Below 1.0, a release that changes the API raises the minor number. Pages and features that are not built are marked **Planned**.
 :::
 
 ## Who it is for
 
 - Rust developers who want to write SQL-shaped queries without string concatenation and without an ORM.
 - Teams that already know [Kysely](https://github.com/kysely-org/kysely): the builder should feel familiar to them, in a Rust service.
-- Projects that run on more than one database (SQLite or Postgres today, with more on the [roadmap](/guide/roadmap#database-support)) and need one query to compile for each.
+- Projects that run on more than one database (see the [official drivers](/guide/drivers/official)) and need one query to compile for each.
 
 ## Principles
 
 - **Familiar names.** Builder methods keep the names you know from SQL and from Kysely, in snake_case: `select_from`, `inner_join`, `on_conflict`. A deliberate difference has a reason, and the reason is written down.
 - **SQL stays visible.** Every query can be compiled and inspected without a database. There are no implicit queries, lazy loading, or identity maps.
 - **Safe by construction.** Values are always bound as parameters and identifiers are always quoted. Raw SQL is available, and its name says so.
-- **Dialects are plugins, not forks.** One query tree compiles to every dialect: SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server. Adding a driver never means copying the compiler.
+- **Dialects are plugins, not forks.** One query tree compiles to every dialect: SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse. Adding a driver never means copying the compiler.
 - **Untyped works, typed is opt-in.** The dynamic builder is complete on its own. The typed layer, `#[derive(Table)]` structs that you write or generate from the schema, checks a filter's value type and builds the same queries. See [Typed queries](/guide/typed-queries).
 
 ## What it will not do
 
 - It is not an ORM: no relations, change tracking, or model lifecycles.
 - It does not check handwritten SQL strings at compile time.
-- It does not support databases beyond SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server yet. The [roadmap](/guide/roadmap#database-support) sets the release each next one targets.
+- It does not support databases beyond SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse.
 
 ## Acknowledgements
 

@@ -27,9 +27,9 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 
 | | Kiseri 0.8.0 | SeaQuery |
 | --- | --- | --- |
-| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server run today, more on the [roadmap](/guide/roadmap#database-support) | MySQL, Postgres, SQLite. SQL Server under SeaORM X |
-| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, MariaDB, and SQL Server drivers run on tokio only | None: it builds SQL and parameters and runs nothing |
-| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), `kiseri-mssql` on `tiberius`, and `kiseri-duckdb` on `duckdb`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, MySQL, SQL Server, and DuckDB crates keep the driver behind a default `driver` feature | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
+| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse run today | MySQL, Postgres, SQLite. SQL Server under SeaORM X |
+| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, MariaDB, SQL Server, and ClickHouse drivers run on tokio only | None: it builds SQL and parameters and runs nothing |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), `kiseri-mssql` on `tiberius`, `kiseri-duckdb` on `duckdb`, and `kiseri-clickhouse` on `clickhouse`. The SQLite, Postgres, MySQL, SQL Server, DuckDB, and ClickHouse crates keep the driver behind a default `driver` feature | Bring your own. It integrates with SQLx, `postgres`, and `rusqlite` |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | Not in SeaQuery. SeaORM maps rows to entities |
 
 ## Migrations and tooling
@@ -39,7 +39,7 @@ Checked against SeaQuery 1.0.2 on 2026-12-12. Each cell comes from the project's
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | Not in SeaQuery. SeaORM's `sea-orm-migration` writes migrations in Rust, with `up` and `down` |
 | Rollback | The last batch, the last N, or back to a named migration | `migrate down`, or `-n` for the last N, from `sea-orm-cli` |
 | CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | None in SeaQuery. `sea-orm-cli` runs migrations and generates entities |
-| Maturity | v0.8.0. The tree, the dialects, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server drivers, the schema builders, the migrator, and the CLI are in it | 1.0.2, published 2026-08-12 |
+| Maturity | v0.8.0. The tree, the dialects, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse drivers, the schema builders, the migrator, and the CLI are in it | 1.0.2, published 2026-08-12 |
 
 ## When SeaQuery is the better choice
 

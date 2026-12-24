@@ -119,4 +119,4 @@ println!("{}", result.unwrap_err());
 database error: ERROR: cannot execute INSERT in a read-only transaction
 ```
 
-SQLite mengabaikan kedua pengaturan, jadi transaksi read-only di SQLite tetap menerima write. MySQL menerapkan keduanya, seperti Postgres. DuckDB menerapkan access mode dan menolak isolation level: lihat [transaksi DuckDB](/guide/drivers/official/duckdb#transactions). SQL Server menerapkan isolation level dan mengabaikan access mode, karena ia tidak punya transaksi read only: lihat [transaksi SQL Server](/guide/drivers/official/mssql#transactions).
+SQLite mengabaikan kedua pengaturan, jadi transaksi read-only di SQLite tetap menerima write. MySQL menerapkan keduanya, seperti Postgres. DuckDB menerapkan access mode dan menolak isolation level: lihat [transaksi DuckDB](/guide/drivers/official/duckdb#transactions). SQL Server menerapkan isolation level dan mengabaikan access mode, karena ia tidak punya transaksi read only: lihat [transaksi SQL Server](/guide/drivers/official/mssql#transactions). ClickHouse tidak punya transaksi, jadi memulainya gagal di sana: lihat [ClickHouse](/guide/drivers/official/clickhouse#transactions).

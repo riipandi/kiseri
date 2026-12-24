@@ -38,6 +38,7 @@ Type ini ada di balik feature `jiff`, yang mati secara default. `chrono` dan `ti
 | SQLite | Tidak ada: driver membawa SQLite 3.55.0 | 3.55.0 |
 | DuckDB | 2.0: driver membawa DuckDB 2.0.1 | 2.0.1 |
 | SQL Server | 2022 | 2022 dan 2025 |
+| ClickHouse | 26.3 | 26.3 dan 26.8 |
 
 `rusqlite` membangun SQLite ke dalam binary-mu, jadi SQLite di sistem tidak berpengaruh. [Batasan](/guide/limitations#supported-database-versions) memuat detail untuk tiap database.
 
@@ -67,21 +68,21 @@ Tidak untuk SQL yang ditulis tangan. [Lapisan bertype](/guide/typed-queries) yan
 <details id="which-async-runtime-do-i-need">
 <summary>Async runtime apa yang saya butuhkan?</summary>
 
-SQLite dan DuckDB tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor apa pun bisa dipakai. Postgres berjalan di tokio secara default, atau smol, atau runtime apa pun yang mengimplementasikan trait `Runtime`. Driver libSQL, MySQL, dan SQL Server hanya berjalan di tokio. Lihat [driver resmi](/guide/drivers/official).
+SQLite dan DuckDB tidak butuh runtime: koneksinya berjalan di thread sendiri, dan executor apa pun bisa dipakai. Postgres berjalan di tokio secara default, atau smol, atau runtime apa pun yang mengimplementasikan trait `Runtime`. Driver libSQL, MySQL, SQL Server, dan ClickHouse hanya berjalan di tokio. Lihat [driver resmi](/guide/drivers/official).
 
 </details>
 
-<details id="when-do-clickhouse-and-other-databases-arrive">
-<summary>Kapan ClickHouse dan database lain tersedia?</summary>
+<details id="which-release-added-which-database">
+<summary>Database mana hadir di rilis mana?</summary>
 
-Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, MariaDB di v0.4.0, DuckDB di v0.6.0, SQL Server di v0.7.0, dan [Neon](/guide/drivers/official/neon) di v0.8.0. ClickHouse direncanakan berikutnya. [Roadmap](/guide/roadmap#database-support) mencantumkan target rilisnya.
+Turso dan libSQL sudah hadir di v0.2.0, MySQL di v0.3.0, MariaDB di v0.4.0, DuckDB di v0.6.0, SQL Server di v0.7.0, [Neon](/guide/drivers/official/neon) di v0.8.0, dan [ClickHouse](/guide/drivers/official/clickhouse) di v0.9.0. Belum ada database lain yang dijadwalkan.
 
 </details>
 
 <details id="is-kiseri-released">
 <summary>Apakah Kiseri sudah dirilis?</summary>
 
-Sudah. v0.8.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
+Sudah. v0.8.0 adalah rilis terbaru, dan ada di crates.io ([instalasi](/guide/installation)). Kiseri masih di tahap awal dan aktif dikembangkan: sudah bisa dipakai, dan test-nya berjalan di database SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse sungguhan, tetapi belum teruji di production. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor.
 
 </details>
 

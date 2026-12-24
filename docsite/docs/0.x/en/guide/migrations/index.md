@@ -32,7 +32,7 @@ The name without its extension (`00000001_create_house_table`) is what the datab
 
 ## Transactions
 
-Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite, Postgres, SQL Server, and DuckDB, which all roll DDL back. On DuckDB the sequence behind a key is a schema object of its own, so a migration that creates one needs a `down` that drops it: see [DuckDB](/guide/drivers/official/duckdb#migrations). MySQL and MariaDB do not: see [Databases that cannot roll back DDL](#databases-that-cannot-roll-back-ddl).
+Each migration runs in its own transaction, and the row that records it is written in that same transaction. A migration that fails leaves no changes and no row, and the migrations before it keep theirs. This holds on SQLite, Postgres, SQL Server, and DuckDB, which all roll DDL back. On DuckDB the sequence behind a key is a schema object of its own, so a migration that creates one needs a `down` that drops it: see [DuckDB](/guide/drivers/official/duckdb#migrations). MySQL, MariaDB, and ClickHouse do not: see [Databases that cannot roll back DDL](#databases-that-cannot-roll-back-ddl).
 
 A statement that Postgres refuses inside a transaction has its own marker: see [Statements that cannot run in a transaction](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction). A Rust migration does the same with `pub const TRANSACTION: bool = false;`.
 
@@ -51,6 +51,8 @@ To recover from a migration that failed halfway:
 3. Fix the migration and run it again. Its checksum was never recorded, so editing the file is allowed.
 
 To avoid the recovery, put one DDL statement in each migration, and write `create table if not exists` and `drop table if exists` so that running a migration again is harmless. A `down` section that fails halfway has the same problem, and its row stays.
+
+ClickHouse has no transactions at all, so the same holds there. Its migration lock is a table that a killed run leaves behind: see [ClickHouse](/guide/drivers/official/clickhouse#migrations).
 
 ## Where to go next
 

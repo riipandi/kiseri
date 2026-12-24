@@ -32,7 +32,7 @@ Nama tanpa ekstensinya (`00000001_create_house_table`) adalah yang dicatat datab
 
 ## Transaksi
 
-Setiap migration berjalan di transaksinya sendiri, dan row yang mencatatnya ditulis di transaksi yang sama. Migration yang gagal tidak meninggalkan perubahan maupun row, dan migration sebelumnya tetap utuh. Ini berlaku di SQLite, Postgres, SQL Server, dan DuckDB, yang sama-sama me-rollback DDL. Di DuckDB sequence di balik sebuah key adalah objek schema tersendiri, jadi migration yang membuatnya butuh `down` yang menghapusnya: lihat [DuckDB](/guide/drivers/official/duckdb#migrations). MySQL dan MariaDB tidak: lihat [Database yang tidak bisa me-rollback DDL](#databases-that-cannot-roll-back-ddl).
+Setiap migration berjalan di transaksinya sendiri, dan row yang mencatatnya ditulis di transaksi yang sama. Migration yang gagal tidak meninggalkan perubahan maupun row, dan migration sebelumnya tetap utuh. Ini berlaku di SQLite, Postgres, SQL Server, dan DuckDB, yang sama-sama me-rollback DDL. Di DuckDB sequence di balik sebuah key adalah objek schema tersendiri, jadi migration yang membuatnya butuh `down` yang menghapusnya: lihat [DuckDB](/guide/drivers/official/duckdb#migrations). MySQL, MariaDB, dan ClickHouse tidak: lihat [Database yang tidak bisa me-rollback DDL](#databases-that-cannot-roll-back-ddl).
 
 Statement yang ditolak Postgres di dalam transaksi punya marker sendiri: lihat [Statement yang tidak bisa berjalan dalam transaksi](/guide/migrations/sql#statements-that-cannot-run-in-a-transaction). Migration Rust melakukan hal yang sama dengan `pub const TRANSACTION: bool = false;`.
 
@@ -51,6 +51,8 @@ Untuk memulihkan migration yang gagal di tengah jalan:
 3. Perbaiki migration-nya dan jalankan lagi. Checksum-nya belum pernah dicatat, jadi mengedit file diperbolehkan.
 
 Supaya tidak perlu memulihkan, taruh satu statement DDL di setiap migration, dan tulis `create table if not exists` serta `drop table if exists` agar menjalankan migration lagi tidak berbahaya. Bagian `down` yang gagal di tengah jalan punya masalah yang sama, dan row-nya tetap ada.
+
+ClickHouse tidak punya transaksi sama sekali, jadi hal yang sama berlaku di sana. Lock migrasinya berupa tabel yang tertinggal kalau run dimatikan paksa: lihat [ClickHouse](/guide/drivers/official/clickhouse#migrations).
 
 ## Selanjutnya
 
