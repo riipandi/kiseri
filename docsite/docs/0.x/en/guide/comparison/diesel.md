@@ -26,9 +26,9 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 
 | | Kiseri 0.8.0 | Diesel |
 | --- | --- | --- |
-| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server run today, more on the [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
-| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, MariaDB, and SQL Server drivers run on tokio only | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
-| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), `kiseri-mssql` on `tiberius`, and `kiseri-duckdb` on `duckdb`, more on the [roadmap](/guide/roadmap#database-support). The SQLite, Postgres, MySQL, SQL Server, and DuckDB crates keep the driver behind a default `driver` feature | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
+| Databases | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse run today | PostgreSQL, MySQL, SQLite, MariaDB |
+| Async and runtime | Async. The core needs no runtime. The SQLite, Turso, and DuckDB drivers run on a thread of their own and need none; the Postgres driver takes a `Runtime` you choose: tokio (default), smol, or your own; the libSQL, MySQL, MariaDB, SQL Server, and ClickHouse drivers run on tokio only | `diesel` is synchronous. `diesel-async`, in the Diesel repository, adds async connections |
+| Drivers | Included as separate crates, each with its dialect and its driver: `kiseri-sqlite` on `rusqlite`, `kiseri-postgres` on `tokio-postgres` with a pool of its own, `kiseri-turso` on `turso`, `kiseri-libsql` on `libsql`, `kiseri-mysql` on `mysql_async` (MySQL and MariaDB), `kiseri-mssql` on `tiberius`, `kiseri-duckdb` on `duckdb`, and `kiseri-clickhouse` on `clickhouse`. The SQLite, Postgres, MySQL, SQL Server, DuckDB, and ClickHouse crates keep the driver behind a default `driver` feature | Included. They wrap the C libraries `libpq`, `libmysqlclient`, and `libsqlite3`, which can be bundled |
 | Typed results | `row.get::<T>` per column, and `#[derive(FromRow)]` with `execute_as` and `stream_as` | `Queryable`, `Selectable`, and `QueryableByName` derives |
 
 ## Migrations and tooling
@@ -38,7 +38,7 @@ Checked against Diesel 2.4.1 on 2026-12-12. Each cell comes from the project's R
 | Migrations | SQL files and Rust code. One file holds both directions. Each migration runs in its own transaction, with checksums | `diesel_migrations`: a folder per migration with `up.sql` and `down.sql`, or Rust code. Each runs in its own transaction by default |
 | Rollback | The last batch, the last N, or back to a named migration | `diesel migration revert` runs the most recent `down.sql`. `redo` reverts and reapplies it |
 | CLI | `kiseri`: migrations, seeds, database commands, and one-off queries. See [the `kiseri` command](/guide/cli) | `diesel_cli`: `setup`, `migration`, `database`, and `print-schema` |
-| Maturity | v0.8.0. The tree, the dialects, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server drivers, the schema builders, the migrator, and the CLI are in it | 2.4.1, published 2026-12-04 |
+| Maturity | v0.8.0. The tree, the dialects, the SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse drivers, the schema builders, the migrator, and the CLI are in it | 2.4.1, published 2026-12-04 |
 
 ## When Diesel is the better choice
 

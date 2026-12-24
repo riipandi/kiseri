@@ -136,7 +136,7 @@ pub async fn typed_inserts_and_updates_through_the_structs(f: &Fixture) {
             .execute_result()
             .await
             .unwrap();
-    assert_eq!(updated.num_updated_rows, 1);
+    assert_eq!(updated.num_updated_rows, f.profile.changed(1));
     let after =
         f.db.select_from(Wizard::TABLE)
             .select_all()
@@ -177,5 +177,13 @@ pub async fn typed_inserts_and_updates_through_the_structs(f: &Fixture) {
             .execute_result()
             .await
             .unwrap();
-    assert_eq!(deleted.num_deleted_rows, 1);
+    assert_eq!(deleted.num_deleted_rows, f.profile.changed(1));
+    let cho =
+        f.db.select_from(Wizard::TABLE)
+            .select(Wizard::ID)
+            .and_where(Wizard::FIRST_NAME, "=", "Cho")
+            .execute()
+            .await
+            .unwrap();
+    assert!(cho.is_empty());
 }

@@ -59,7 +59,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             let applied = migrator.migrate_to_latest().await?;
             nothing_ran(&applied, "nothing to migrate");
             match seeds {
-                Some(seeds) => seed::apply(&context.connect().await?, &seeds).await,
+                Some(seeds) => seed::apply(&context.open().await?, &seeds).await,
                 None => Ok(()),
             }
         }
@@ -118,7 +118,7 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             let migrator = build(context, &session.db, migrations, false, false);
             nothing_ran(&migrator.migrate_to_latest().await?, "nothing to migrate");
             match seeds {
-                Some(seeds) => seed::apply(&session.db, &seeds).await,
+                Some(seeds) => seed::apply(&session, &seeds).await,
                 None => Ok(()),
             }
         }

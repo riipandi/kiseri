@@ -31,6 +31,7 @@ Every hook has a default, and the defaults write Postgres-style SQL:
 | --- | --- | --- |
 | `get_left_identifier_wrapper`, `get_right_identifier_wrapper` | The characters around an identifier | `"` and `"` |
 | `get_current_parameter_placeholder(n)` | The placeholder for parameter `n`, counted from 1 | `$1`, `$2`, ... |
+| `get_typed_parameter_placeholder(n, value)` | The placeholder for parameter `n` when it must name the type of the value, as ClickHouse's `{p1:Int64}` does. Use only the type of `value`, never its content: the result goes into the SQL as it is | Calls `get_current_parameter_placeholder(n)` |
 | `sanitize_identifier(identifier)` | An identifier with each wrapper character doubled | Doubles the wrapper characters |
 | `sanitize_string_literal(value)` | Text for a single-quoted literal | Doubles each `'` |
 | `sanitize_json_path_member(value)` | A member name for the `'$."name"'` path of `ArrowPath` and `ArrowTextPath` | Doubles `'`, and puts a backslash before `"` and `\` |
@@ -49,7 +50,12 @@ Every hook has a default, and the defaults write Postgres-style SQL:
 | `get_merge_terminator()` | The text that ends a `merge` | Nothing. T-SQL needs `;` |
 | `get_column_data_type(data_type)` | The type a column definition or `alter column` writes for a listed data type | The name as given. SQL Server maps `boolean`, `uuid`, `text`, `json`, `timestamp`, and `timestamptz`; `cast` keeps `get_cast_data_type` |
 | `get_add_column_keyword()`, `add_columns_share_keyword()`, `get_alter_column_type_keyword()` | The `add column` keyword (once for columns added in a row, or on each), and the `type` keyword after `alter column "c"` | `add column`, repeated, and `type`. T-SQL writes `add` once and no `type`. Each string ends in a space, because the name follows it |
-| `check_clause(clause)` | Whether the database can run a `Clause` (a lateral join, `between symmetric`, `using` in a delete, `within group`, a table wildcard argument, `intersect all`, `except all`, a parenthesized set operand, `returning` on an insert, an update, or a delete, `on conflict`, a full join, `filter (where ..)`, `materialized`) | Accepts every clause |
+| `set_operations_write_distinct()` | Whether `union`, `intersect`, and `except` without `all` write `distinct` | `false`. ClickHouse refuses a bare `union` and keeps duplicates after a bare `intersect` |
+| `wrap_ordered_set_operations()` | Whether a set operation with an `order by`, `limit`, or `offset` is written as `select * from (..) order by ..` | `false`. ClickHouse gives a trailing `limit` to the last query only |
+| `update_as_alter_table()` | Whether an update is written as `alter table <table> update <column> = <value>` | `false`: `update <table> set ..` |
+| `write_where_true()` | Whether an update or a delete with no condition ends in `where true` | `false`: nothing |
+| `rename_table_statement()` | Whether `rename_to` writes `rename table <table> to <name>` | `false`: `alter table <table> rename to <name>` |
+| `check_clause(clause)` | Whether the database can run a `Clause` (`unique`, a foreign key, a temporary table, a lateral join, `between symmetric`, `using` in a delete, `within group`, a table wildcard argument, `intersect all`, `except all`, a parenthesized set operand, `returning` on an insert, an update, or a delete, `on conflict`, a full join, `filter (where ..)`, `materialized`) | Accepts every clause |
 
 Two hooks protect against SQL injection, and an override must keep their contract. `sanitize_identifier` must return text that is one identifier between the wrappers whatever the input holds. `sanitize_string_literal` must return text that cannot end the literal early under any setting of the server. Postgres writes a text literal as `E'...'` with `\` and `'` doubled, so that it reads the same whatever `standard_conforming_strings` is set to. The SQLite compiler overrides the placeholder (`?`), the auto-increment keyword (`autoincrement`), and the default insert value (SQLite has no `default` there, so it writes `null`):
 
@@ -95,6 +101,7 @@ Test the compiler the way the official ones are tested: build a query on `compil
 | --- | --- | --- |
 | `supports_returning()` | `false` | The database accepts `returning` on insert, update, and delete |
 | `supports_transactional_ddl()` | `false` | DDL runs inside a transaction and rolls back with it |
+| `supports_transactions()` | `true` | The database has no transactions. A [seed](/guide/cli/seeds) then runs without one, and one that fails keeps the rows it already wrote. Starting a transaction is still for your driver to refuse |
 | `supports_savepoints()` | `true` | The database has no savepoints. `savepoint`, `rollback_to_savepoint`, and `release_savepoint` then fail with `Error::UnsupportedClause` before any SQL, which matters when even a parse error aborts the open transaction, as on DuckDB |
 | `supports_isolation_levels()` | `true` | The database has no isolation levels. A transaction that sets one then fails with `Error::UnsupportedClause` before it begins. An access mode is not affected |
 | `supports_create_if_not_exists()` | `true` | `create table if not exists` does not run, as on SQL Server. The migrator then looks for its table first and creates it without the clause, and a builder that asks for `if_not_exists` is refused with `Clause::CreateTableIfNotExists` |
@@ -103,6 +110,7 @@ Test the compiler the way the official ones are tested: build a query on `compil
 | `acquire_migration_lock(db)` | No lock | Two migrators could run on one database at once, as on a pool. Take a lock on the connection the migrator holds, and return a `MigrationLock` that holds your own state (an owner id, say), or `MigrationLock::none()` |
 | `renew_migration_lock(db, lock)` | Does nothing | Your lock can lapse. The migrator calls it as the first statement of every migration, inside the migration's transaction. Extend the lease, and fail with `MigrationError::LockLost` when another run owns the lock now |
 | `release_migration_lock(db, lock)` | No lock | You took one. Free only the lock `lock` names |
+| `migration_lock_needs_session()` | `true` | Your lock is visible to every session until you release it, such as a table. The migrator then runs on a driver whose `keeps_session()` is `false` |
 
 The SQLite adapter overrides the first two and leaves the lock alone, because the migrator already holds SQLite's single connection. The Postgres adapter also takes a session-level advisory lock for the migrator.
 

@@ -83,6 +83,7 @@ the query returned no row
 - `null` hanya terbaca sebagai `Option<T>` (menjadi `None`) atau sebagai `Value`. Tipe lain gagal.
 - `bool` juga membaca integer `0` dan `1`, karena SQLite menyimpan boolean sebagai integer.
 - Float dan integer tidak saling dikonversi.
+- `Vec<u8>` juga membaca teks, sebagai byte UTF-8-nya. `String` tidak membaca byte.
 - JSON, tanggal, waktu, timestamp, dan UUID juga terbaca dari teks atau byte yang dipakai SQLite untuk menyimpannya ([lihat driver SQLite](/guide/drivers/official/sqlite#how-sqlite-stores-values)).
 
 Kolom yang tidak ada di row adalah `Error::ColumnNotFound`. Nilai yang tidak cocok dengan tipenya adalah `Error::Decode`, dan pesannya menyebut kolom beserta kedua tipe, tidak pernah nilainya:

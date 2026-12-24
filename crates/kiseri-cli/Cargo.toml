@@ -25,7 +25,8 @@ path = "src/lib.rs"
 # Each driver is a feature so an embedder compiles only the database it uses; a URL whose driver is
 # compiled out fails and names the feature.
 [features]
-default = ["mssql", "mysql", "postgres", "sqlite"]
+default = ["clickhouse", "mssql", "mysql", "postgres", "sqlite"]
+clickhouse = ["dep:kiseri-clickhouse", "kiseri-clickhouse/driver"]
 # Off by default, as `turso` and `libsql`: the bundled DuckDB engine adds minutes to the build and tens of
 # megabytes to the binary, so the release archives and the container image leave it out.
 duckdb = ["dep:kiseri-duckdb", "kiseri-duckdb/driver"]
@@ -54,6 +55,7 @@ clap_complete.workspace = true
 # The `json`, `uuid`, and `jiff` value types are always on: `kiseri sql` prints them, and a Postgres
 # `timestamptz`, `uuid`, or `jsonb` column fails to decode without them.
 kiseri = { workspace = true, features = ["json", "uuid", "jiff"] }
+kiseri-clickhouse = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-duckdb = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-libsql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }
 kiseri-mssql = { workspace = true, optional = true, features = ["json", "uuid", "jiff"] }

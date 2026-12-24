@@ -282,3 +282,58 @@ pub const DUCKDB: &[&str] = &[
         (2, 'Disarming Charm', 'Expelliarmus'),
         (3, 'Killing Curse', null)",
 ];
+
+/// ClickHouse: the same tables in the connection's database. There is no auto-increment, so a key
+/// takes a default that grows with the clock and is larger than the seed's ids. No key is enforced,
+/// so none is declared beyond the sort order. A column takes null only when its type says so, and
+/// the `check` lets a null pass itself, because ClickHouse fails one that is null.
+pub const CLICKHOUSE: &[&str] = &[
+    "create table house (
+        id Int64 default generateSnowflakeID(),
+        name String,
+        founder Nullable(String)
+    ) engine = MergeTree order by id",
+    "create table wizard (
+        id Int64 default generateSnowflakeID(),
+        first_name String,
+        last_name String,
+        house_id Nullable(Int64),
+        year Nullable(Int32),
+        constraint wizard_year_is_positive check year is null or year > 0
+    ) engine = MergeTree order by id",
+    "create table spell (
+        id Int64 default generateSnowflakeID(),
+        name String,
+        incantation Nullable(String)
+    ) engine = MergeTree order by id",
+    "create table artifact (
+        id Int64 default generateSnowflakeID(),
+        label Nullable(String),
+        count Nullable(Int64),
+        weight Nullable(Float64),
+        flag Nullable(Bool),
+        payload Nullable(String),
+        doc JSON,
+        uid Nullable(UUID),
+        day Nullable(Date32),
+        at_time Nullable(Time64(6)),
+        moment Nullable(DateTime64(6, 'UTC')),
+        instant Nullable(DateTime64(6, 'UTC'))
+    ) engine = MergeTree order by id",
+    "insert into house (id, name, founder) values
+        (1, 'Gryffindor', 'Godric Gryffindor'),
+        (2, 'Slytherin', 'Salazar Slytherin'),
+        (3, 'Hufflepuff', 'Helga Hufflepuff'),
+        (4, 'Ravenclaw', 'Rowena Ravenclaw')",
+    "insert into wizard (id, first_name, last_name, house_id, year) values
+        (1, 'Harry', 'Potter', 1, 5),
+        (2, 'Hermione', 'Granger', 1, 5),
+        (3, 'Draco', 'Malfoy', 2, 5),
+        (4, 'Luna', 'Lovegood', 4, 4),
+        (5, 'Cedric', 'Diggory', 3, 6),
+        (6, 'Albus', 'Dumbledore', 1, null)",
+    "insert into spell (id, name, incantation) values
+        (1, 'Patronus Charm', 'Expecto Patronum'),
+        (2, 'Disarming Charm', 'Expelliarmus'),
+        (3, 'Killing Curse', null)",
+];

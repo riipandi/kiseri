@@ -11,8 +11,8 @@ Di Rust, men-drop sebuah future adalah cara membatalkannya: `tokio::time::timeou
 
 | Strategi | Yang dilakukan |
 | --- | --- |
-| `CancelQuery` (default) | Meminta database menghentikan query: `pg_cancel_backend` di Postgres, `KILL QUERY` di MySQL, `KILL` di SQL Server (ia tidak punya `KILL QUERY`), `sqlite3_interrupt` di SQLite dan `interrupt` di DuckDB. Koneksi dipertahankan. Pembatalan bersifat upaya terbaik, jadi sebuah write masih bisa ter-commit |
-| `KillSession` | Mengakhiri sesi database tempat query berjalan, beserta transaksi dan lock-nya: `pg_terminate_backend` di Postgres, `KILL` di MySQL dan SQL Server. Koneksi tidak kembali ke pool. SQLite dan DuckDB tidak punya sesi yang bisa dimatikan, jadi perilakunya sama dengan `CancelQuery` |
+| `CancelQuery` (default) | Meminta database menghentikan query: `pg_cancel_backend` di Postgres, `KILL QUERY` di MySQL, `KILL` di SQL Server (ia tidak punya `KILL QUERY`), `sqlite3_interrupt` di SQLite dan `interrupt` di DuckDB, `kill query` di ClickHouse. Koneksi dipertahankan. Pembatalan bersifat upaya terbaik, jadi sebuah write masih bisa ter-commit |
+| `KillSession` | Mengakhiri sesi database tempat query berjalan, beserta transaksi dan lock-nya: `pg_terminate_backend` di Postgres, `KILL` di MySQL dan SQL Server. Koneksi tidak kembali ke pool. SQLite, DuckDB, dan ClickHouse tidak punya sesi yang bisa dimatikan, jadi perilakunya sama dengan `CancelQuery` |
 | `IgnoreQuery` | Berhenti menunggu dan membiarkan query selesai di server. Koneksi tidak dipakai ulang sampai query itu selesai |
 
 ## Memilih strategi
@@ -98,6 +98,10 @@ Bagian ini berlaku juga untuk MariaDB: keduanya memakai satu driver.
 - `IgnoreQuery` menunggu statement berakhir, me-rollback transaksi yang terbuka, mengembalikan isolation level ke read committed, dan mengembalikan koneksi ke pool.
 - `KILL` butuh izin `ALTER ANY CONNECTION`, yang dimiliki anggota `sysadmin` dan `processadmin`. Tanpa izin itu `KILL` gagal, koneksi tetap ditutup, dan server menghentikan statement saat ia berikutnya menulis ke socket yang tertutup.
 - Statement yang dihentikan server (error 596) adalah `Error::Cancelled` bagi pemanggil yang masih menunggu, siapa pun yang memintanya.
+
+## ClickHouse {#clickhouse}
+
+Setiap statement adalah request HTTP dengan id sendiri, dan tidak ada session yang perlu dipertahankan. `CancelQuery` dan `KillSession` sama-sama menutup request dan mengirim `kill query` untuk id itu. `IgnoreQuery` membiarkan statement selesai. `update` yang sudah mulai adalah mutation, yang diselesaikan server sendiri apa pun pilihanmu.
 
 ## SQLite
 

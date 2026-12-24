@@ -83,6 +83,7 @@ the query returned no row
 - `null` reads only as `Option<T>` (as `None`) or as `Value`. Any other type fails.
 - `bool` also reads the integers `0` and `1`, because SQLite stores booleans as integers.
 - Floats and integers do not convert to each other.
+- `Vec<u8>` also reads text, as its UTF-8 bytes. A `String` does not read bytes.
 - JSON, dates, times, timestamps, and UUIDs also read from the text or bytes that SQLite stores them as ([see the SQLite driver](/guide/drivers/official/sqlite#how-sqlite-stores-values)).
 
 A column that is not in the row is `Error::ColumnNotFound`. A value that does not fit the type is `Error::Decode`, and its message names the column and the two types, never the value:

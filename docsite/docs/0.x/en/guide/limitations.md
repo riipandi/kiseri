@@ -25,12 +25,13 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 | MariaDB | 10.11 | 10.11, 11.4, and 11.8 | MariaDB 10.6 reached end of life on 6 July 2026. See [MariaDB](/guide/drivers/official/mariadb#supported-versions) |
 | DuckDB | 2.0 | `duckdb` 1.20001.0, an exact pin that bundles DuckDB 2.0.1 | The crate's version encodes the engine's, so the pin is the engine. DuckDB 2.0 is a long-term support release. See [DuckDB](/guide/drivers/official/duckdb#supported-versions) |
 | SQL Server | 2022 | 2022 and 2025, in Linux containers | 2019 has no `is distinct from`, `greatest`, `least`, or `json_object`, and its mainstream support ended in February 2025. See [SQL Server](/guide/drivers/official/mssql#supported-versions) |
+| ClickHouse | 26.3 | 26.3 and 26.8, the long-term support releases | Older servers, ClickHouse Cloud, and clusters are untested. See [ClickHouse](/guide/drivers/official/clickhouse#supported-versions) |
 
 A version below the minimum is unsupported and untested. The builder still writes the same SQL, and an older server refuses what it does not know when the query runs.
 
 ## Databases
 
-- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, and SQL Server only.** [Neon](/guide/drivers/official/neon) runs on the Postgres driver, over TCP only. ClickHouse comes later: the [roadmap](/guide/roadmap#database-support) lists its target release.
+- **SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, SQL Server, and ClickHouse only.** [Neon](/guide/drivers/official/neon) runs on the Postgres driver, over TCP only.
 - **One SQLite connection.** The SQLite driver keeps one connection on its own thread. A second caller waits for it and gets `Error::ConnectionBusy` after the acquire timeout. See [SQLite driver](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). The DuckDB driver works the same way, and also opens a file once per process: see [DuckDB driver](/guide/drivers/official/duckdb#connection).
 - **Turso is a beta engine.** `kiseri-turso` pins `turso` to an exact pre-release, so a Turso release can change behavior without a Kiseri release. Its encryption and sync are experimental upstream too, and the sync tests run against a local server, never Turso Cloud. See [Turso driver](/guide/drivers/official/turso#known-limits).
 - **libSQL has no TLS built in.** `kiseri-libsql` opens `http://` URLs. For `https://` or Turso Cloud, you pass in a connector of your own with `LibsqlDriver::with_database`. See [libSQL driver](/guide/drivers/official/libsql#tls-and-turso-cloud).
@@ -113,6 +114,18 @@ A version below the minimum is unsupported and untested. The builder still write
 - **`encrypt=strict` is not tested** against a server that forces TDS 8.
 - **A migration lock is per database.** Two migration tables in one database share one lock.
 
+## ClickHouse driver {#clickhouse-driver}
+
+- **No transactions.** Starting one is an error. A migration or a seed that fails keeps what it already did. See [No transactions](/guide/drivers/official/clickhouse#transactions).
+- **ClickHouse cannot run some clauses, and the compiler says so.** `returning`, every upsert form, `merge_into`, `unique`, foreign keys, auto-increment and identity columns, row locks, `lateral` joins, and JSON paths return `Error::UnsupportedClause` from `compile()`. See [What ClickHouse cannot run](/guide/drivers/official/clickhouse#limits).
+- **An update or a delete reports no count,** and `insert_id` is always `None`.
+- **A primary key is not unique,** and a column takes no null unless its type is `Nullable(..)`.
+- **A statement takes at most 1,000 parameters.** An `insert` of plain values has no such limit.
+- **A killed migration leaves its lock,** the table `kiseri_migration_lock`, which you drop by hand. See [Migrations and their lock](/guide/drivers/official/clickhouse#migrations).
+- **Engines, `final`, `prewhere`, and `array join` have no builder.** Write them as raw SQL.
+- **The driver runs on tokio only,** over HTTP, and TLS trusts the bundled Mozilla roots only.
+- **ClickHouse Cloud, clusters, and replicated tables are untested,** and so is `clickhouses://` against a real TLS server.
+
 ## Migrations and the CLI
 
 - **The CLI runs on tokio.** The library does not need it, the `kiseri` binary does.
@@ -122,4 +135,4 @@ A version below the minimum is unsupported and untested. The builder still write
 - **The CLI's Postgres default does not check the certificate.** With no `sslmode`, the CLI uses `prefer`: TLS when the server offers it, plain text when it does not, and no certificate check either way. `sslmode=require` also skips the check, and `verify-ca` and `verify-full` are the strict modes. `allow` is refused. See [Postgres over TLS](/guide/cli/configuration#postgres-over-tls).
 - **The runner is untested on Windows.** It has run on macOS and Linux only.
 - **libSQL over TLS is not accepted.** The CLI reaches a libSQL server over `http://` and refuses `libsql://` and `https://` URLs, because it carries no TLS connector yet. Turso files and `http://` servers work. See [Known limits](/guide/cli#known-limits).
-- **`schema:generate` maps SQLite and Postgres only.** Every MySQL, MariaDB, DuckDB, and SQL Server column becomes `kiseri::Value`. It writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).
+- **`schema:generate` maps SQLite and Postgres only.** Every MySQL, MariaDB, DuckDB, SQL Server, and ClickHouse column becomes `kiseri::Value`. It writes the `json`, `uuid`, and `jiff` types whatever your features are, so the file needs the features its header lists. A Postgres enum, array, or `interval` column becomes `kiseri::Value`, which a row cannot hold yet, and a computed column is written as a column with a default. See [Schema commands](/guide/cli/schema).

@@ -13,6 +13,8 @@ Ada tiga cara menjalankan query di satu koneksi:
 | [`start_transaction`](/guide/transactions/manual) | Kamu menentukan sendiri kapan commit atau rollback, atau butuh savepoint, isolation level, atau access mode |
 | [`connection`](/guide/transactions/connection) | Query berbagi state sesi, tetapi tidak butuh transaksi |
 
+ClickHouse tidak punya transaksi, jadi memulainya gagal di sana: lihat [ClickHouse](/guide/drivers/official/clickhouse#transactions).
+
 Snippet di bagian ini berjalan di dalam `async fn` yang mengembalikan `kiseri::Result<()>`. Snippet memakai tabel berikut di SQLite, dan `run_statement` adalah helper dari [Menjalankan query](/guide/running-queries#a-schema-to-run-against):
 
 ```rust

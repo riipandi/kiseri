@@ -5,7 +5,7 @@ description: Write rows with insert, update, and delete, resolve conflicts with 
 
 # Insert, update, delete, and merge
 
-The write statements of the [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, and `merge_into`, and the write methods that only MySQL runs. SQL Server has no `returning` and no `on conflict` either: it writes `returning` as `output` and refuses the upsert forms (see [SQL Server](/guide/drivers/official/mssql#output)). Each snippet uses `compile_only()`, so it shows the SQL without a database.
+The write statements of the [query builder](/guide/query-builder): `insert_into`, `update_table`, `delete_from`, `on_conflict`, and `merge_into`, and the write methods that only MySQL runs. SQL Server has no `returning` and no `on conflict` either: it writes `returning` as `output` and refuses the upsert forms (see [SQL Server](/guide/drivers/official/mssql#output)). ClickHouse has neither, and writes an update as `alter table .. update` (see [ClickHouse](/guide/drivers/official/clickhouse#mutations)). Each snippet uses `compile_only()`, so it shows the SQL without a database.
 
 ## Insert, update, and delete
 

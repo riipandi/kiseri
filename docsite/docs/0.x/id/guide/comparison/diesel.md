@@ -26,9 +26,9 @@ Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proy
 
 | | Kiseri 0.8.0 | Diesel |
 | --- | --- | --- |
-| Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server sudah jalan, lainnya di [roadmap](/guide/roadmap#database-support) | PostgreSQL, MySQL, SQLite, MariaDB |
-| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, MariaDB, dan SQL Server hanya berjalan di tokio | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
-| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, `kiseri-mysql` di atas `mysql_async` (MySQL dan MariaDB), `kiseri-mssql` di atas `tiberius`, dan `kiseri-duckdb` di atas `duckdb`, lainnya di [roadmap](/guide/roadmap#database-support). Crate SQLite, Postgres, MySQL, SQL Server, dan DuckDB menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
+| Database | SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse sudah jalan | PostgreSQL, MySQL, SQLite, MariaDB |
+| Async dan runtime | Async. Core tidak butuh runtime. Driver SQLite, Turso, dan DuckDB berjalan di thread sendiri dan tidak butuh runtime; driver Postgres memakai `Runtime` pilihanmu: tokio (default), smol, atau buatanmu sendiri; driver libSQL, MySQL, MariaDB, SQL Server, dan ClickHouse hanya berjalan di tokio | `diesel` sinkron. `diesel-async`, di repositori Diesel, menambahkan koneksi async |
+| Driver | Disertakan sebagai crate terpisah, masing-masing dengan dialect dan drivernya: `kiseri-sqlite` di atas `rusqlite`, `kiseri-postgres` di atas `tokio-postgres` dengan pool sendiri, `kiseri-turso` di atas `turso`, `kiseri-libsql` di atas `libsql`, `kiseri-mysql` di atas `mysql_async` (MySQL dan MariaDB), `kiseri-mssql` di atas `tiberius`, `kiseri-duckdb` di atas `duckdb`, dan `kiseri-clickhouse` di atas `clickhouse`. Crate SQLite, Postgres, MySQL, SQL Server, DuckDB, dan ClickHouse menyimpan driver di balik feature `driver` yang aktif secara default | Disertakan. Membungkus library C `libpq`, `libmysqlclient`, dan `libsqlite3`, yang bisa dibundel |
 | Hasil bertipe | `row.get::<T>` per kolom, dan `#[derive(FromRow)]` dengan `execute_as` dan `stream_as` | Derive `Queryable`, `Selectable`, dan `QueryableByName` |
 
 ## Migration dan tooling
@@ -38,7 +38,7 @@ Dicek terhadap Diesel 2.4.1 pada 2026-12-12. Setiap sel berasal dari README proy
 | Migration | File SQL dan kode Rust. Satu file memuat kedua arah. Setiap migration berjalan di transaksinya sendiri, dengan checksum | `diesel_migrations`: satu folder per migration dengan `up.sql` dan `down.sql`, atau kode Rust. Masing-masing berjalan di transaksinya sendiri secara default |
 | Rollback | Batch terakhir, N terakhir, atau sampai migration tertentu | `diesel migration revert` menjalankan `down.sql` terbaru. `redo` membalik lalu menerapkannya lagi |
 | CLI | `kiseri`: migration, seed, perintah database, dan query sekali jalan. Lihat [perintah `kiseri`](/guide/cli) | `diesel_cli`: `setup`, `migration`, `database`, dan `print-schema` |
-| Kematangan | v0.8.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, dan SQL Server, schema builder, migrator, dan CLI ada di dalamnya | 2.4.1, terbit 2026-12-04 |
+| Kematangan | v0.8.0. Tree, dialect, driver SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse, schema builder, migrator, dan CLI ada di dalamnya | 2.4.1, terbit 2026-12-04 |
 
 ## Kapan Diesel lebih baik
 

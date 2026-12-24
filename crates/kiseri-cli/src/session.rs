@@ -23,6 +23,8 @@ pub(crate) enum Engine {
     Mysql,
     #[cfg_attr(not(feature = "mssql"), allow(dead_code))]
     Mssql,
+    #[cfg_attr(not(feature = "clickhouse"), allow(dead_code))]
+    Clickhouse,
     // Turso and libSQL speak SQLite's dialect, so they run as `Sqlite`.
     #[cfg_attr(
         not(any(feature = "sqlite", feature = "turso", feature = "libsql")),
@@ -44,6 +46,7 @@ pub(crate) struct Session {
 impl Session {
     #[cfg_attr(
         not(any(
+            feature = "clickhouse",
             feature = "mssql",
             feature = "mysql",
             feature = "postgres",

@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json
 
 # The databases the integration suites run against: `just compose-up`, then `just test-pg` (and
-# the libSQL, MySQL, MariaDB, and SQL Server suites). SQLite and Turso are embedded and need no service. The credentials match
+# the libSQL, MySQL, MariaDB, and SQL Server suites; ClickHouse has no suite yet). SQLite and Turso are
+# embedded and need no service. The credentials match
 # `.env.example` and CI's service container; they are throwaway test values.
 
 name: kiseri
@@ -154,6 +155,29 @@ services:
       timeout: 10s
       retries: 20
 
+  clickhouse:
+    <<: *common
+    image: docker.io/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.8}
+    hostname: clickhouse
+    # Loopback only: the throwaway credentials are in the repository. The driver speaks HTTP, so the native port stays closed.
+    ports: ["127.0.0.1:${CLICKHOUSE_PORT:-8123}:8123"]
+    volumes: ["clickhouse_data:/var/lib/clickhouse:rw"]
+    environment:
+      CLICKHOUSE_DB: kiseri_test
+      CLICKHOUSE_USER: kiseri
+      CLICKHOUSE_PASSWORD: kiseri
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    configs: [{ source: clickhouse_multidb, target: /docker-entrypoint-initdb.d/multidb.sql }]
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }
+    mem_limit: 2g
+    healthcheck:
+      # By host name, because the server of the first start's setup listens on loopback only.
+      test: ["CMD-SHELL", "clickhouse-client --host clickhouse --user kiseri --password kiseri --query 'select 1'"]
+      start_period: 40s
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
 configs:
   pgsql_multidb:
     content: |
@@ -192,6 +216,10 @@ configs:
       GRANT ALL PRIVILEGES ON *.* TO 'kiseri'@'%';
       FLUSH PRIVILEGES;
 
+  clickhouse_multidb:
+    content: |
+      CREATE DATABASE IF NOT EXISTS kiseri_dev;
+
   # Run by the mssql healthcheck as SA. `kiseri`/`kiseri` matches the other services (the policy check is off for
   # this throwaway login). A binary UTF-8 collation makes comparisons case-sensitive and byte-ordered, as the MySQL
   # services' `utf8mb4_bin`; read committed snapshot keeps readers from waiting behind a writer, as on Postgres.
@@ -220,6 +248,7 @@ volumes:
   mysql_data:
   mariadb_data:
   mssql_data:
+  clickhouse_data:
 
 networks:
   intranet:

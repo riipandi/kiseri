@@ -25,12 +25,13 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 | MariaDB | 10.11 | 10.11, 11.4, dan 11.8 | MariaDB 10.6 mencapai end of life pada 6 Juli 2026. Lihat [MariaDB](/guide/drivers/official/mariadb#supported-versions) |
 | DuckDB | 2.0 | `duckdb` 1.20001.0, pin persis yang membawa DuckDB 2.0.1 | Nomor versi crate menyandikan versi engine, jadi pin itu adalah engine-nya. DuckDB 2.0 adalah rilis long-term support. Lihat [DuckDB](/guide/drivers/official/duckdb#supported-versions) |
 | SQL Server | 2022 | 2022 dan 2025, di container Linux | 2019 tidak punya `is distinct from`, `greatest`, `least`, atau `json_object`, dan mainstream support-nya berakhir pada Februari 2025. Lihat [SQL Server](/guide/drivers/official/mssql#supported-versions) |
+| ClickHouse | 26.3 | 26.3 dan 26.8, rilis long-term support | Server yang lebih lama, ClickHouse Cloud, dan cluster belum diuji. Lihat [ClickHouse](/guide/drivers/official/clickhouse#supported-versions) |
 
 Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL yang sama, dan server yang lebih lama menolak apa yang tidak dikenalnya ketika query dijalankan.
 
 ## Database
 
-- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, dan SQL Server.** [Neon](/guide/drivers/official/neon) berjalan di driver Postgres, lewat TCP saja. ClickHouse menyusul: [roadmap](/guide/roadmap#database-support) mencantumkan target rilisnya.
+- **Hanya SQLite, PostgreSQL, Turso, libSQL, MySQL, MariaDB, DuckDB, SQL Server, dan ClickHouse.** [Neon](/guide/drivers/official/neon) berjalan di driver Postgres, lewat TCP saja.
 - **Satu koneksi SQLite.** Driver SQLite menjaga satu koneksi di thread-nya sendiri. Pemanggil kedua menunggunya dan mendapat `Error::ConnectionBusy` setelah timeout acquire. Lihat [driver SQLite](/guide/drivers/official/sqlite#one-connection-on-its-own-thread). Driver DuckDB bekerja sama, dan juga membuka file sekali per proses: lihat [driver DuckDB](/guide/drivers/official/duckdb#connection).
 - **Turso adalah engine beta.** `kiseri-turso` mematok `turso` ke pre-release yang persis, jadi rilis Turso bisa mengubah perilaku tanpa rilis Kiseri. Enkripsi dan sync-nya juga eksperimental di upstream, dan tes sync berjalan pada server lokal, tidak pernah pada Turso Cloud. Lihat [driver Turso](/guide/drivers/official/turso#known-limits).
 - **libSQL tidak punya TLS bawaan.** `kiseri-libsql` membuka URL `http://`. Untuk `https://` atau Turso Cloud, kamu memberikan konektor sendiri lewat `LibsqlDriver::with_database`. Lihat [driver libSQL](/guide/drivers/official/libsql#tls-and-turso-cloud).
@@ -113,6 +114,18 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **`encrypt=strict` tidak diuji** terhadap server yang memaksa TDS 8.
 - **Lock migration berlaku per database.** Dua tabel migration di satu database berbagi satu lock.
 
+## Driver ClickHouse {#clickhouse-driver}
+
+- **Tanpa transaksi.** Memulai transaksi adalah error. Migration atau seed yang gagal menyimpan apa yang sudah dikerjakannya. Lihat [Tanpa transaksi](/guide/drivers/official/clickhouse#transactions).
+- **ClickHouse tidak bisa menjalankan beberapa klausa, dan compiler memberitahukannya.** `returning`, semua bentuk upsert, `merge_into`, `unique`, foreign key, kolom auto-increment dan identity, row lock, join `lateral`, dan path JSON mengembalikan `Error::UnsupportedClause` dari `compile()`. Lihat [Yang tidak bisa dijalankan ClickHouse](/guide/drivers/official/clickhouse#limits).
+- **Update dan delete tidak melaporkan jumlah,** dan `insert_id` selalu `None`.
+- **Primary key tidak unik,** dan kolom tidak menerima null kecuali type-nya `Nullable(..)`.
+- **Satu statement menerima paling banyak 1.000 parameter.** `insert` berisi nilai biasa tidak punya batas itu.
+- **Migration yang dimatikan paksa meninggalkan lock-nya,** tabel `kiseri_migration_lock`, yang kamu hapus sendiri. Lihat [Migrasi dan lock-nya](/guide/drivers/official/clickhouse#migrations).
+- **Engine, `final`, `prewhere`, dan `array join` tidak punya builder.** Tulis dengan raw SQL.
+- **Driver hanya berjalan di tokio,** lewat HTTP, dan TLS hanya memercayai root Mozilla yang dibundel.
+- **ClickHouse Cloud, cluster, dan replicated table belum diuji,** begitu juga `clickhouses://` ke server TLS sungguhan.
+
 ## Migration dan CLI
 
 - **CLI berjalan di tokio.** Library tidak membutuhkannya, binary `kiseri` membutuhkannya.
@@ -122,4 +135,4 @@ Versi di bawah minimum tidak didukung dan tidak diuji. Builder tetap menulis SQL
 - **Default Postgres di CLI tidak memeriksa sertifikat.** Tanpa `sslmode`, CLI memakai `prefer`: TLS kalau server menawarkannya, teks biasa kalau tidak, dan sertifikat tidak diperiksa dalam kedua kasus. `sslmode=require` juga melewati pemeriksaan, dan `verify-ca` serta `verify-full` adalah mode yang ketat. `allow` ditolak. Lihat [Postgres lewat TLS](/guide/cli/configuration#postgres-over-tls).
 - **Runner belum diuji di Windows.** Ia baru dijalankan di macOS dan Linux.
 - **libSQL lewat TLS tidak diterima.** CLI menjangkau server libSQL lewat `http://` dan menolak URL `libsql://` dan `https://`, karena belum membawa konektor TLS. File Turso dan server `http://` berfungsi. Lihat [Batasan yang diketahui](/guide/cli#known-limits).
-- **`schema:generate` hanya memetakan SQLite dan Postgres.** Setiap kolom MySQL, MariaDB, DuckDB, dan SQL Server menjadi `kiseri::Value`. Perintah ini menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).
+- **`schema:generate` hanya memetakan SQLite dan Postgres.** Setiap kolom MySQL, MariaDB, DuckDB, SQL Server, dan ClickHouse menjadi `kiseri::Value`. Perintah ini menulis type `json`, `uuid`, dan `jiff` apa pun feature-mu, jadi file butuh feature yang didaftar header-nya. Kolom enum, array, atau `interval` Postgres menjadi `kiseri::Value`, yang belum bisa dipegang sebuah row, dan kolom yang dihitung ditulis sebagai kolom dengan default. Lihat [Perintah schema](/guide/cli/schema).

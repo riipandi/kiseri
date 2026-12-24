@@ -15,13 +15,13 @@ description: "Tulis dan jalankan file seed dengan seed:create dan seed:run, sert
 
 Seed tidak punya marker: seluruh file adalah skripnya. Statement dipecah seperti pada bagian up sebuah migration, jadi `-- +kiseri-statement-begin` dan `-- +kiseri-statement-end` menjaga isi function tetap dalam satu statement. Marker `-- +kiseri-up`, `-- +kiseri-down`, dan `-- +kiseri-no-transaction` adalah error di dalam seed.
 
-Setiap seed berjalan di transaksinya sendiri. Statement pertama yang gagal (atau, untuk seed Rust, error pertama) me-rollback seed itu dan menghentikan run; seed sebelumnya tetap diterapkan.
+Setiap seed berjalan di transaksinya sendiri. Statement pertama yang gagal (atau, untuk seed Rust, error pertama) me-rollback seed itu dan menghentikan run; seed sebelumnya tetap diterapkan. ClickHouse tidak punya transaksi, jadi di sana seed yang gagal menghentikan run dan row yang sudah ditulisnya tetap ada.
 
 ```text
 seeded  sort_houses  (0 ms)
 ```
 
-Kalau gagal, stderr mendapat `failed  <name>  (rolled back)` lalu baris `error:`. Tanpa file seed, perintah mencetak `no seeds to run`.
+Kalau gagal, stderr mendapat `failed  <name>  (rolled back)` lalu baris `error:`; di ClickHouse isi kurungnya `not rolled back: the rows it wrote stay`. Tanpa file seed, perintah mencetak `no seeds to run`.
 
 Setiap seed dibaca dan dipecah sebelum yang pertama berjalan, jadi file yang tidak bisa di-parse menghentikan perintah tanpa mengubah apa pun. `--only` menerima nama file dengan atau tanpa `.sql` atau `.rs`, dan gagal kalau tidak ada seed dengan nama itu. Tidak ada yang mencatat bahwa seed sudah berjalan, jadi tulis setiap seed supaya aman dijalankan lagi.
 

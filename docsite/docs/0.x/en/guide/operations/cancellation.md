@@ -11,8 +11,8 @@ A `CancelStrategy` says what Kiseri does about it. It applies when the future of
 
 | Strategy | What it does |
 | --- | --- |
-| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `KILL QUERY` on MySQL, `KILL` on SQL Server (it has no `KILL QUERY`), `sqlite3_interrupt` on SQLite and `interrupt` on DuckDB. The connection is kept. Cancellation is best effort, so a write may still commit |
-| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres, `KILL` on MySQL and SQL Server. The connection does not return to the pool. SQLite and DuckDB have no session to kill, so they behave like `CancelQuery` |
+| `CancelQuery` (the default) | Asks the database to stop the query: `pg_cancel_backend` on Postgres, `KILL QUERY` on MySQL, `KILL` on SQL Server (it has no `KILL QUERY`), `sqlite3_interrupt` on SQLite and `interrupt` on DuckDB, `kill query` on ClickHouse. The connection is kept. Cancellation is best effort, so a write may still commit |
+| `KillSession` | Ends the database session the query runs in, with its transaction and locks: `pg_terminate_backend` on Postgres, `KILL` on MySQL and SQL Server. The connection does not return to the pool. SQLite, DuckDB, and ClickHouse have no session to kill, so they behave like `CancelQuery` |
 | `IgnoreQuery` | Stops waiting and lets the query finish on the server. The connection is not reused until it has finished |
 
 ## Choosing a strategy
@@ -98,6 +98,10 @@ This section covers MariaDB too: the two share one driver.
 - `IgnoreQuery` waits for the statement to end, rolls back an open transaction, puts the isolation level back to read committed, and returns the connection to the pool.
 - `KILL` needs the `ALTER ANY CONNECTION` permission, which `sysadmin` and `processadmin` members have. Without it the `KILL` fails, the connection is closed anyway, and the server stops the statement when it next writes to the closed socket.
 - A statement that the server kills (error 596) is `Error::Cancelled` to a caller that is still waiting, whoever asked.
+
+## ClickHouse {#clickhouse}
+
+Each statement is an HTTP request with an id of its own, and there is no session to keep. `CancelQuery` and `KillSession` both close the request and send `kill query` for that id. `IgnoreQuery` lets the statement finish. An `update` that has started is a mutation, which the server finishes on its own whichever you choose.
 
 ## SQLite
 

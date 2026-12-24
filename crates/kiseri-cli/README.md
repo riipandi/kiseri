@@ -2,7 +2,7 @@
 
 The `kiseri` command for [Kiseri](https://crates.io/crates/kiseri): run migrations and seeds, create or drop a database, and try a query from your terminal.
 
-> **Status:** v0.8.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, and SQL Server databases, but it has not been proven in production yet.
+> **Status:** v0.8.0, in early and active development. It is usable, and its tests run against real SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, and ClickHouse databases, but it has not been proven in production yet.
 
 ## Install
 
@@ -28,8 +28,8 @@ Commands are grouped as `<group>:<verb>`.
 
 ## What to know
 
-- The database address comes from a flag, the config file, or the environment, in that order. It works on SQLite, Postgres, MySQL, MariaDB, and SQL Server (`mssql://`), and with features on Turso files, libSQL servers over plain HTTP, and DuckDB files (the `duckdb` feature, left out of the release builds).
-- Commands that destroy data ask you to confirm before they touch a remote Postgres, MySQL, MariaDB, or SQL Server server.
+- The database address comes from a flag, the config file, or the environment, in that order. It works on SQLite, Postgres, MySQL, MariaDB, SQL Server (`mssql://`), and ClickHouse (`clickhouse://` and `clickhouses://`), and with features on Turso files, libSQL servers over plain HTTP, and DuckDB files; the release builds leave out the `duckdb` feature.
+- Commands that destroy data ask you to confirm before they touch a remote Postgres, MySQL, MariaDB, SQL Server, or ClickHouse server.
 - The command speaks TLS to Postgres, MySQL, and MariaDB; a SQL Server URL takes `encrypt` and `trust_server_certificate`. For Postgres the URL's `sslmode` decides: `prefer` is the default, and only `verify-ca` and `verify-full` check the certificate. `sslrootcert=<path>` adds the root certificate of a private authority.
 - Rust migrations run through your own small binary, which can also take these commands as a library.
 

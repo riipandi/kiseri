@@ -198,6 +198,10 @@ SQLite and Postgres refuse `modify_column` and `unsigned` with `UnsupportedClaus
 
 T-SQL has no `text`, `boolean`, or `uuid` column type, so the compiler maps a portable name when it writes a column: `boolean` to `bit`, `uuid` to `uniqueidentifier`, `text` and `json` to `nvarchar(max)`, `timestamp` to `datetime2`, and `timestamptz` to `datetimeoffset`. `nvarchar(n)`, `nvarchar(max)`, `varchar(max)`, `bit`, `uniqueidentifier`, `datetime2`, and `datetimeoffset` are on the list of types. `generated_always_as_identity()`, `generated_by_default_as_identity()`, `unsigned()`, and `stored()` on a generated column return `Error::UnsupportedClause`; an identity column is `sql::raw("int identity")`. `if_not_exists()` on `create_table` and `create_index` is refused too. `alter_table` writes `add [col] type` and `alter column [col] type`, with no `column` and no `type` keyword. See [SQL Server](/guide/drivers/official/mssql#schema).
 
+## ClickHouse columns {#clickhouse-columns}
+
+A ClickHouse column takes no null unless its type is `Nullable(..)`, as in `sql::raw("Nullable(String)")`, and a primary key is not unique. The compiler writes `uuid`, `json`, and `timestamp` as `UUID`, `JSON`, and `DateTime64(6)`. `unique()`, `references()`, `auto_increment()`, the identity columns, and `stored()` return `Error::UnsupportedClause`. The engine goes in `modify_end`: see [Create a table](/guide/drivers/official/clickhouse#tables).
+
 ## DuckDB columns {#duckdb-columns}
 
 DuckDB has no auto-increment column. `auto_increment()`, `generated_always_as_identity()`, `generated_by_default_as_identity()`, and `stored()` on a generated column return `Error::UnsupportedClause` from `compile()` on DuckDB, and the other dialects write them as before. A generated column is virtual there: `generated_always_as(expr)` runs. A key comes from a sequence you create with raw SQL and a column that defaults to `nextval`: see [Keys from a sequence](/guide/drivers/official/duckdb#sequence-key).

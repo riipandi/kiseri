@@ -8,13 +8,14 @@ use std::path::Path;
 use kiseri::introspection::{DatabaseMetadataOptions, TableMetadata};
 
 use crate::cli::DatabaseCommand;
-use crate::context::{Context, open_duckdb, open_mssql, open_mysql, open_postgres};
+use crate::context::{Context, open_clickhouse, open_duckdb, open_mssql, open_mysql, open_postgres};
 use crate::error::CliError;
 use crate::guard;
 use crate::migration::{self, Source};
 use crate::session::{Engine, Session, identifier, statement, table, text, word};
 use crate::url::{
-    MysqlAddress, PostgresAddress, Target, maintenance_url, mssql_maintenance_url, mysql_maintenance_url,
+    MysqlAddress, PostgresAddress, Target, clickhouse_maintenance_url, maintenance_url, mssql_maintenance_url,
+    mysql_maintenance_url,
 };
 
 /// The database every Postgres server has, where `create database` and `drop database` run.
@@ -26,6 +27,15 @@ const MYSQL_SYSTEM_DATABASES: [&str; 4] = ["mysql", "information_schema", "perfo
 
 /// The databases every SQL Server instance has for itself.
 const MSSQL_SYSTEM_DATABASES: [&str; 4] = ["master", "model", "msdb", "tempdb"];
+
+/// The databases a ClickHouse server has for itself, and `default`, which a connection that names no
+/// database starts in.
+const CLICKHOUSE_SYSTEM_DATABASES: [&str; 3] = ["default", "information_schema", "system"];
+
+/// Ends each `drop` on ClickHouse. `sync` waits until the data is gone, so a replicated table can be
+/// made again under the same path. The setting lets objects that depend on each other (a dictionary
+/// and the table it reads) go in any order, since all of them go.
+const CLICKHOUSE_DROP: &str = " sync settings check_table_dependencies = 0";
 
 /// SQLite keeps these beside the database file.
 const SQLITE_SIDE_FILES: [&str; 3] = ["-wal", "-shm", "-journal"];
@@ -105,6 +115,14 @@ async fn create(target: &Target, base: &Path) -> Result<(), CliError> {
         Target::Mssql(url) => {
             let name = mysql_database_name(url)?;
             let admin = open_mssql(&mssql_maintenance_url(url))?;
+            admin
+                .run(&statement("create database ", vec![identifier(&name)]))
+                .await?;
+            say(&format!("created database {name}"));
+            Ok(())
+        }
+        Target::Clickhouse(url) => {
+            let (name, admin) = clickhouse_admin(url)?;
             admin
                 .run(&statement("create database ", vec![identifier(&name)]))
                 .await?;
@@ -210,7 +228,39 @@ async fn drop_database(target: &Target, base: &Path) -> Result<(), CliError> {
             say(&format!("dropped database {name}"));
             Ok(())
         }
+        Target::Clickhouse(url) => {
+            let (name, admin) = clickhouse_admin(url)?;
+            if CLICKHOUSE_SYSTEM_DATABASES
+                .iter()
+                .any(|system| name.eq_ignore_ascii_case(system))
+            {
+                return Err(CliError::Invalid(format!(
+                    "refusing to drop `{name}`: it is one of the server's own databases"
+                )));
+            }
+            let found = admin
+                .run(&statement("select 1 from system.databases where name = ", vec![text(&name)]))
+                .await?;
+            if found.rows.is_empty() {
+                say(&format!("nothing to drop: database {name} does not exist"));
+                return Ok(());
+            }
+            // `if exists` stays: another session may drop the database after the check.
+            admin
+                .run(&statement("drop database if exists ", vec![identifier(&name), word(" sync")]))
+                .await?;
+            say(&format!("dropped database {name}"));
+            Ok(())
+        }
     }
+}
+
+/// The database a ClickHouse URL names, and a session on the `system` database of its server. The
+/// driver reads the whole URL first, so one it refuses is refused here too, before its path is
+/// replaced.
+fn clickhouse_admin(url: &str) -> Result<(String, Session), CliError> {
+    open_clickhouse(url)?;
+    Ok((mysql_database_name(url)?, open_clickhouse(&clickhouse_maintenance_url(url))?))
 }
 
 fn database_name(url: &str) -> Result<String, CliError> {
@@ -357,6 +407,7 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
         },
         Engine::Mysql => drop_mysql_objects(session, &objects).await,
         Engine::Mssql => drop_mssql_objects(session, &objects).await,
+        Engine::Clickhouse => drop_clickhouse_objects(session, &objects).await,
         Engine::Sqlite => {
             let enabled = foreign_keys_enabled(session).await?;
             session.run(&statement("pragma foreign_keys = off", Vec::new())).await?;
@@ -378,15 +429,17 @@ pub(crate) async fn drop_everything(session: &Session, migration_table: &str) ->
     session
         .run(&statement(
             "drop table if exists ",
-            vec![table(schema, name), word(cascade(session.engine))],
+            vec![table(schema, name), word(drop_suffix(session.engine))],
         ))
         .await?;
     Ok(())
 }
 
-fn cascade(engine: Engine) -> &'static str {
+/// What follows the name in a `drop table`.
+fn drop_suffix(engine: Engine) -> &'static str {
     match engine {
         Engine::Postgres => " cascade",
+        Engine::Clickhouse => CLICKHOUSE_DROP,
         Engine::Sqlite | Engine::Mysql | Engine::Mssql | Engine::Duckdb => "",
     }
 }
@@ -400,6 +453,7 @@ async fn in_current_schema(session: &Session, found: Vec<TableMetadata>) -> Resu
         Engine::Duckdb => "select current_schema()",
         Engine::Mysql => "select database()",
         Engine::Mssql => "select schema_name()",
+        Engine::Clickhouse => "select currentDatabase()",
     };
     let rows = session.run(&statement(current_schema, Vec::new())).await?.rows;
     let current: Option<String> = match rows.first() {
@@ -538,6 +592,42 @@ async fn drop_mssql_objects(session: &Session, objects: &[TableMetadata]) -> Res
             .await?;
     }
     drop_objects(session, objects, false).await
+}
+
+/// Drops the dictionaries of the current database, which `drop table` refuses, then the views, then
+/// the tables. A materialized view takes the `.inner` table that holds its rows with it.
+async fn drop_clickhouse_objects(session: &Session, objects: &[TableMetadata]) -> Result<(), CliError> {
+    let rows = session
+        .run(&statement(
+            "select name from system.dictionaries where database = currentDatabase() order by name",
+            Vec::new(),
+        ))
+        .await?
+        .rows;
+    let mut dictionaries: Vec<String> = Vec::new();
+    for row in rows {
+        dictionaries.push(row.get(0)?);
+    }
+    let (views, tables): (Vec<_>, Vec<_>) = objects
+        .iter()
+        .filter(|object| !dictionaries.contains(&object.name))
+        .partition(|object| object.is_view);
+    let named = |group: Vec<&TableMetadata>| group.into_iter().map(|object| object.name.clone()).collect::<Vec<_>>();
+    for (sql, names) in [
+        ("drop dictionary if exists ", dictionaries),
+        ("drop view if exists ", named(views)),
+        ("drop table if exists ", named(tables)),
+    ] {
+        for name in names {
+            session
+                .run(&statement(sql, vec![identifier(&name), word(CLICKHOUSE_DROP)]))
+                .await?;
+            if !name.starts_with(".inner") {
+                say(&format!("dropped  {name}"));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn say(line: &str) {

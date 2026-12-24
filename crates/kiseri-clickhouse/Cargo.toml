@@ -1,0 +1,51 @@
+[package]
+name = "kiseri-clickhouse"
+description = "ClickHouse dialect and driver for the Kiseri SQL query builder"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["sql", "query-builder", "clickhouse", "database"]
+categories.workspace = true
+
+# docs.rs builds every feature, so the optional items are documented, each labelled with its feature.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+clickhouse = { workspace = true, optional = true }
+futures-core = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
+kiseri.workspace = true
+serde_json = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["rt", "time", "sync"] }
+uuid = { workspace = true, optional = true }
+
+[dev-dependencies]
+futures-core.workspace = true
+jiff.workspace = true
+# The shared behavior suite, run by `tests/conformance.rs`.
+kiseri-conformance.workspace = true
+serde_json.workspace = true
+# The integration tests (`#[tokio::test]`).
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "sync"] }
+uuid.workspace = true
+
+[features]
+default = ["driver"]
+# `ClickhouseDriver` and the client it wraps (`clickhouse`, over HTTP, on tokio). Without it the crate
+# is the dialect alone (compiler, adapter, introspector) and pulls in no database client.
+driver = ["dep:clickhouse", "dep:tokio", "dep:futures-core"]
+# Each forwards to the core feature of the same name and, with `driver`, adds the matching `Value`
+# conversions.
+json = ["kiseri/json", "dep:serde_json"]
+uuid = ["kiseri/uuid", "dep:uuid"]
+jiff = ["kiseri/jiff", "dep:jiff"]
+
+[lints]
+workspace = true

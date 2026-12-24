@@ -54,7 +54,9 @@ type FailedHook = Arc<dyn Fn(&MigrationInfo, &Error) + Send + Sync>;
 ///
 /// The lock needs a database session of its own, so on a driver behind a transaction pooler
 /// ([`Driver::keeps_session`](crate::driver::Driver::keeps_session) is false) every operation but
-/// [`status`](Self::status) fails with [`MigrationError::NoSession`] and sends nothing.
+/// [`status`](Self::status) fails with [`MigrationError::NoSession`] and sends nothing, unless the
+/// dialect's lock lives outside a session
+/// ([`migration_lock_needs_session`](crate::dialect::DialectAdapter::migration_lock_needs_session)).
 ///
 /// ```no_run
 /// use kiseri::Kiseri;
@@ -270,7 +272,8 @@ impl Migrator {
 
     async fn run(&self, operation: Operation) -> Result<Vec<MigrationResult>> {
         let migrations = sort_and_check(self.migrations.clone())?;
-        if !self.db.context.driver.keeps_session() {
+        let context = &self.db.context;
+        if context.adapter.migration_lock_needs_session() && !context.driver.keeps_session() {
             return Err(MigrationError::NoSession.into());
         }
         let (creator, pinned) = self.pin().await?;

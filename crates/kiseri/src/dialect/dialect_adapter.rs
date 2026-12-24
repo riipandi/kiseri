@@ -23,6 +23,15 @@ pub trait DialectAdapter: Send + Sync {
         false
     }
 
+    /// Whether the database has transactions. When it has none (ClickHouse), a
+    /// [`Seed`](crate::migration::Seed) runs without one, so a seed that fails keeps the rows it
+    /// already wrote; starting a transaction yourself fails in the driver. The default is `true`.
+    ///
+    /// Since v0.9.0.
+    fn supports_transactions(&self) -> bool {
+        true
+    }
+
     /// Whether a transaction can take savepoints. When it cannot, `savepoint`,
     /// `rollback_to_savepoint`, and `release_savepoint` fail with
     /// [`Error::UnsupportedClause`](crate::Error::UnsupportedClause) before any SQL is sent: on
@@ -86,6 +95,16 @@ pub trait DialectAdapter: Send + Sync {
     fn acquire_migration_lock<'a>(&'a self, db: &'a QueryCreator) -> BoxFuture<'a, Result<MigrationLock>> {
         let _ = db;
         Box::pin(ready(Ok(MigrationLock::none())))
+    }
+
+    /// Whether the migration lock lives in a database session, so that a driver whose
+    /// [`keeps_session`](crate::driver::Driver::keeps_session) is false cannot hold it and the
+    /// migrator refuses to run. Say no only for a lock every session sees until the release
+    /// removes it, such as a table (ClickHouse, over HTTP, has no session). The default is `true`.
+    ///
+    /// Since v0.9.0.
+    fn migration_lock_needs_session(&self) -> bool {
+        true
     }
 
     /// Proves the run still owns the lock, and extends a lease that has one. The migrator calls it

@@ -302,7 +302,7 @@ impl Context {
     /// Opens the database. The URL is the first of: `--database-url`; `database_url` in the config
     /// (after `${VAR}` expansion); `DATABASE_URL` in the environment; `DATABASE_URL` in the `.env`
     /// beside the config. With `--env-file`, the file takes the place of the `.env` and is read before
-    /// the environment. The scheme picks the driver (`mssql://`, `mysql://`, `mariadb://`, `postgres://`, `postgresql://`,
+    /// the environment. The scheme picks the driver (`clickhouse://`, `clickhouses://`, `mssql://`, `mysql://`, `mariadb://`, `postgres://`, `postgresql://`,
     /// `sqlite:<path>`, `sqlite://<path>`, `sqlite::memory:`, `turso:<path>`, `turso://<path>`,
     /// `turso::memory:`, `duckdb:<path>`, `duckdb://<path>`, `duckdb::memory:`, `http://`, `https://`,
     /// `libsql://`); a relative SQLite, Turso, or DuckDB path resolves against the config directory. A Postgres URL's `sslmode` picks the TLS: `disable`
@@ -315,7 +315,8 @@ impl Context {
     /// `transaction_pooler = true` in the config (not for a URL from `--database-url`), or recognized by
     /// the host of a pooled Neon URL. A `mysql://` or `mariadb://` URL takes `sslrootcert` too, with `require_ssl=true`.
     /// A `mssql://` URL takes `encrypt` (`true`, `false`, or `strict`), `trust_server_certificate`, and
-    /// `application_name`. A libSQL URL takes its auth token from the
+    /// `application_name`. A `clickhouse://` URL is plain HTTP and a `clickhouses://` URL is TLS, checked
+    /// against the bundled Mozilla roots; neither takes parameters. A libSQL URL takes its auth token from the
     /// `authToken` query parameter, else from `TURSO_AUTH_TOKEN` in the environment or `.env`, which
     /// goes only to a local host (any other `http://` host is refused). A
     /// driver this build compiled out fails and names its Cargo feature. Nothing printed from here
@@ -336,6 +337,7 @@ impl Context {
             Target::Postgres(url) => open_postgres(&url, &self.config_dir, self.transaction_pooler()),
             Target::Mysql(url) => open_mysql_detected(&url, &self.config_dir).await,
             Target::Mssql(url) => open_mssql(&url),
+            Target::Clickhouse(url) => open_clickhouse(&url),
             Target::SqliteMemory => open_sqlite(None),
             Target::SqliteFile(path) => open_sqlite(Some(&path)),
             Target::TursoMemory => open_turso(None),
@@ -514,6 +516,32 @@ pub(crate) fn open_mssql(_: &str) -> Result<Session, CliError> {
     Err(missing_driver("SQL Server", "mssql"))
 }
 
+/// Opens ClickHouse. Nothing connects before the first statement, so a wrong host or password fails
+/// there. The driver builds inside the runtime that runs the command.
+#[cfg(feature = "clickhouse")]
+pub(crate) fn open_clickhouse(url: &str) -> Result<Session, CliError> {
+    use kiseri_clickhouse::{ClickhouseDialect, ClickhouseDriver};
+    let driver = ClickhouseDriver::connect(url)?;
+    if let Some(host) = crate::url::clear_text_password_host(url) {
+        // `database:reset` opens the server three times; one warning is enough.
+        static WARNED: std::sync::Once = std::sync::Once::new();
+        WARNED.call_once(|| {
+            let _ = io::Write::write_fmt(
+                &mut io::stderr(),
+                format_args!(
+                    "warning: the password travels in clear text to {host}, because the URL is `clickhouse://`; use `clickhouses://` for TLS\n"
+                ),
+            );
+        });
+    }
+    Ok(Session::new(ClickhouseDialect::new(driver), crate::session::Engine::Clickhouse))
+}
+
+#[cfg(not(feature = "clickhouse"))]
+pub(crate) fn open_clickhouse(_: &str) -> Result<Session, CliError> {
+    Err(missing_driver("ClickHouse", "clickhouse"))
+}
+
 #[cfg(feature = "sqlite")]
 fn open_sqlite(path: Option<&Path>) -> Result<Session, CliError> {
     use kiseri_sqlite::{SqliteDialect, SqliteDriver};
@@ -638,6 +666,7 @@ fn open_libsql(_: &str, _: Option<&str>) -> Result<Session, CliError> {
 }
 
 #[cfg(any(
+    not(feature = "clickhouse"),
     not(feature = "mssql"),
     not(feature = "mysql"),
     not(feature = "postgres"),

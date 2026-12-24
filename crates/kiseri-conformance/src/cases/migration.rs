@@ -44,8 +44,13 @@ fn broom(f: &Fixture) -> Migration {
     sql_file(
         "00000002_create_broom_table.sql",
         &format!(
-            "create table broom (id integer primary key, name {} not null, owl_id integer references owl (id));",
-            f.profile.text_type
+            "create table broom (id integer primary key, name {} not null, owl_id integer{});",
+            f.profile.text_type,
+            if f.profile.enforced_keys {
+                " references owl (id)"
+            } else {
+                ""
+            }
         ),
         "drop table broom;",
     )
@@ -515,7 +520,7 @@ fn drop_owl(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
     Box::pin(async move { db.schema().drop_table("owl").execute().await })
 }
 
-/// Creates `broom`, then breaks the seed's unique house name.
+/// Creates `broom`, then fails on a table that does not exist.
 fn fail_after_create(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
     Box::pin(async move {
         db.schema()
@@ -523,8 +528,8 @@ fn fail_after_create(db: &QueryCreator) -> BoxFuture<'_, Result<()>> {
             .add_column("id", "integer")
             .execute()
             .await?;
-        db.insert_into("house")
-            .values([("name", "Gryffindor".into())])
+        db.insert_into("spell_book")
+            .values([("name", "Lumos".into())])
             .execute()
             .await?;
         Ok(())
@@ -688,8 +693,14 @@ pub async fn a_failing_seed_rolls_back_all_of_its_changes(f: &Fixture) {
         Seed::rust("paint_then_fail.rs", paint_then_fail).run(&f.db).await,
         Err(Error::Database(_))
     ));
-    // Neither seed left a row, and the connection is free for the next query.
-    assert_eq!(portraits(f).await, ["The Fat Lady"]);
+    // The connection is free for the next query. Neither seed left a row, unless there was no
+    // transaction to roll back: then each keeps what it wrote before the failure.
+    let expected: &[&str] = if f.profile.transactions {
+        &["The Fat Lady"]
+    } else {
+        &["Violet", "The Fat Lady", "Sir Cadogan"]
+    };
+    assert_eq!(portraits(f).await, expected);
 
     let broken = Seed::sql("broken.sql", "insert into portrait (id, name) values (1, 'Violet')\n");
     assert!(matches!(broken.validate(), Err(Error::Migration(_))));

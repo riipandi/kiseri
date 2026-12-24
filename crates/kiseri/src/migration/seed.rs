@@ -1,4 +1,4 @@
-//! A seed as a value: a name and what it runs, in a transaction of its own.
+//! A seed as a value: a name and what it runs, in a transaction of its own where the database has them.
 
 use std::fmt;
 
@@ -24,7 +24,7 @@ enum Kind {
 }
 
 /// One seed: initial or sample rows, written as a SQL file or as Rust code, and run in a
-/// transaction of its own.
+/// transaction of its own (without one on ClickHouse, which has none).
 ///
 /// A seed has a name, the file name without its extension, and no version: seeds of one folder
 /// run in file name order, and nothing records that a seed ran, so a seed is written to be safe
@@ -151,16 +151,28 @@ impl Seed {
     /// runs its function, and the transaction commits when they all succeed. The first failure
     /// rolls the seed back and is returned as it is.
     ///
+    /// On a database without transactions
+    /// ([`supports_transactions`](crate::dialect::DialectAdapter::supports_transactions) is false:
+    /// ClickHouse) the seed runs without one, on one connection: a failure still stops it and is
+    /// returned, and the rows written before it stay.
+    ///
     /// Since v0.1.0.
     pub async fn run(&self, db: &Kiseri) -> Result<()> {
+        if let Kind::Invalid(error) = &self.kind {
+            return Err(error.clone().into());
+        }
+        if db.context.adapter.supports_transactions() {
+            db.transaction().execute(async |trx| self.run_on(trx).await).await
+        } else {
+            db.connection(async |conn| self.run_on(conn).await).await
+        }
+    }
+
+    async fn run_on(&self, db: &QueryCreator) -> Result<()> {
         match &self.kind {
             Kind::Invalid(error) => Err(error.clone().into()),
-            Kind::Sql(statements) => {
-                db.transaction()
-                    .execute(async |trx| run_sql(trx, statements).await)
-                    .await
-            }
-            Kind::Rust(seed) => db.transaction().execute(async |trx| seed(trx).await).await,
+            Kind::Sql(statements) => run_sql(db, statements).await,
+            Kind::Rust(seed) => seed(db).await,
         }
     }
 }

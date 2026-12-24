@@ -13,6 +13,8 @@ There are three ways to run queries on one connection:
 | [`start_transaction`](/guide/transactions/manual) | You decide when to commit or roll back, or you need savepoints, an isolation level, or an access mode |
 | [`connection`](/guide/transactions/connection) | The queries share session state, but need no transaction |
 
+ClickHouse has no transactions, so starting one fails there: see [ClickHouse](/guide/drivers/official/clickhouse#transactions).
+
 The snippets in this section run inside an `async fn` that returns `kiseri::Result<()>`. They use these tables on SQLite, and `run_statement` is the helper from [Running queries](/guide/running-queries#a-schema-to-run-against):
 
 ```rust

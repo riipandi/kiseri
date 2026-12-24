@@ -27,6 +27,8 @@ async-io = "2.6.0"
 async-net = "2.0.0"
 clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
 clap_complete = "4.6.12"
+# An exact pin: a minor release of the client may raise its Rust version past ours. No default features: they compress with C code. `rustls-tls-ring` keeps `aws-lc-rs` out, and the Mozilla roots check the certificate.
+clickhouse = { version = "=0.15.3", default-features = false, features = ["rustls-tls-ring", "rustls-tls-webpki-roots"] }
 # An exact pin: the crate's version encodes the engine's (`1.20001.0` is DuckDB 2.0.1), so a minor bump changes the engine. `bundled` builds the C++ engine, `json` links the JSON extension in, and no default features: they download a prebuilt library.
 duckdb = { version = "=1.20001.0", default-features = false, features = ["bundled", "json"] }
 deadpool = { version = "0.13.1", default-features = false, features = ["managed"] }
@@ -36,6 +38,7 @@ hyper = { version = "0.14.32", default-features = false, features = ["client", "
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 kiseri = { version = "0.8.0", path = "crates/kiseri" }
 kiseri-cli = { version = "0.8.0", path = "crates/kiseri-cli" }
+kiseri-clickhouse = { version = "0.8.0", path = "crates/kiseri-clickhouse" }
 kiseri-conformance = { path = "crates/kiseri-conformance" }
 kiseri-duckdb = { version = "0.8.0", path = "crates/kiseri-duckdb" }
 kiseri-libsql = { version = "0.8.0", path = "crates/kiseri-libsql" }

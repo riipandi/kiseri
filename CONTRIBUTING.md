@@ -38,6 +38,8 @@ just test-pg
 
 `just test-mssql` runs the SQL Server driver suite, the conformance suite, and the CLI tests against the `mssql` service (SQL Server 2022 on 127.0.0.1:1433, `MSSQL_PORT` changes it; the image is amd64 and takes about 2 GB). Set `MSSQL_URL` from `.env.example`; its login must be allowed to create and drop databases and to `KILL` a session, as `compose.yaml`'s `kiseri` login is. To run 2025, start the service with `MSSQL_VERSION=2025-latest`; CI runs 2022 and 2025.
 
+`just test-clickhouse` runs the ClickHouse driver suite and the conformance suite against the `clickhouse` service (ClickHouse 26.8 on 127.0.0.1:8123, `CLICKHOUSE_PORT` changes it). Set `CLICKHOUSE_URL` from `.env.example`; its user must be allowed to create and drop databases, as `compose.yaml`'s `kiseri` user is. The run takes about a minute, because one test waits that long for the migration lock. CI runs 26.3 and 26.8.
+
 SQLite, Turso, and DuckDB are embedded, so `just test`, `just test-sqlite`, `just test-turso`, and `just test-duckdb` need nothing else.
 
 ### The website
@@ -112,6 +114,7 @@ just test-neon                                            # Postgres on Neon, ne
 just test-mysql                                           # MySQL, needs MYSQL_URL
 just test-mariadb                                         # MariaDB, needs MARIADB_URL
 just test-mssql                                           # SQL Server, needs MSSQL_URL
+just test-clickhouse                                      # ClickHouse, needs CLICKHOUSE_URL
 cargo test -p kiseri-sqlite --all-features --test conformance
 cargo test -p kiseri-turso --all-features --test conformance --test conformance_file
 cargo test -p kiseri-postgres --all-features --test conformance -- --include-ignored

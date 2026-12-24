@@ -43,7 +43,10 @@ pub async fn introspection_lists_tables_views_and_columns(f: &Fixture) {
 
     assert_eq!(
         shape(by_name("broom")),
-        [("name", false, false, true), ("price", true, false, false)]
+        [
+            ("name", false, false, true),
+            ("price", f.profile.nullable_by_default, false, false)
+        ]
     );
     // A view reads as nullable with no default, except where the database keeps the table's shape
     // or, as SQL Server does, the nullability alone.
@@ -57,10 +60,12 @@ pub async fn introspection_lists_tables_views_and_columns(f: &Fixture) {
         shape(by_name("house"))[1..],
         [("name", false, false, false), ("founder", true, false, false)]
     );
-    // A key column that the database fills in is auto-incrementing and has no default expression;
+    // A key column that the database fills in is auto-incrementing and has no default expression,
+    // except where a default expression is what fills it;
     // whether it reads as nullable differs between databases, so it is left out.
     let wizard = shape(by_name("wizard"));
-    assert_eq!((wizard[0].0, wizard[0].2, wizard[0].3), ("id", true, false));
+    let auto = f.profile.auto_increment;
+    assert_eq!((wizard[0].0, wizard[0].2, wizard[0].3), ("id", auto, !auto));
     assert_eq!(
         wizard[1..],
         [
@@ -129,6 +134,9 @@ pub async fn a_renamed_migration_table_is_left_out_instead(f: &Fixture) {
 }
 
 pub async fn introspection_reads_through_a_transaction_and_sees_its_ddl(f: &Fixture) {
+    if super::refuses_transactions(f).await {
+        return;
+    }
     let seen =
         f.db.transaction()
             .execute(async |trx| {

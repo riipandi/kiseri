@@ -12,6 +12,23 @@ Below 1.0, a release that changes the API raises the minor number, a fix raises 
 
 ## Unreleased
 
+**Drivers**
+
+- Add `kiseri-clickhouse`, which runs Kiseri on ClickHouse 26.3 and 26.8 over HTTP: `ClickhouseDialect` and `ClickhouseDriver`. An `update` compiles to `alter table .. update`, an `insert` sends any number of rows as data, and a dropped query is stopped on the server. ClickHouse has no transactions, so starting one is an error: [ClickHouse driver](/guide/drivers/official/clickhouse). ([#100](https://github.com/riipandi/kiseri/pull/100))
+- Add hooks to `DefaultQueryCompiler` for a dialect of your own, each off by default: `get_typed_parameter_placeholder`, `update_as_alter_table`, `write_where_true`, `rename_table_statement`, `set_operations_write_distinct`, and `wrap_ordered_set_operations`. `Clause` gains `Unique`, `ForeignKey`, `NamedPrimaryKey`, and `TemporaryTable` to refuse: [Write a dialect](/guide/drivers/building/dialect). ([#100](https://github.com/riipandi/kiseri/pull/100))
+
+**Queries**
+
+- Read a text column into a `Vec<u8>`, as its UTF-8 bytes; it failed with `Error::Decode` before: [What a column converts to](/guide/running-queries/rows#what-a-column-converts-to). ([#100](https://github.com/riipandi/kiseri/pull/100))
+
+**Migrations**
+
+- Add `DialectAdapter::supports_transactions`, `true` by default. Where it is `false` (ClickHouse), a `Seed` runs without a transaction, and one that fails keeps the rows it already wrote. Add `DialectAdapter::migration_lock_needs_session`, `true` by default, for a lock that lives outside a session. ([#100](https://github.com/riipandi/kiseri/pull/100))
+
+**CLI**
+
+- Connect to ClickHouse with `clickhouse://` and `clickhouses://` URLs, in the release binary too: [Configuration](/guide/cli/configuration). ([#100](https://github.com/riipandi/kiseri/pull/100))
+
 ## v0.8.0
 
 _Dec 23, 2026_
