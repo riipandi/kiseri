@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-23T16:28:15+07:00
-updated: 2026-12-24T22:22:26+07:00
+updated: 2026-12-24T23:16:25+07:00
 releases:
     - version: v0.9.0
       scope: kiseri-clickhouse (ClickhouseDialect and its driver on the official client), the core hooks ClickHouse needs, ClickHouse in the conformance suite and CI, the CLI on ClickHouse
@@ -41,12 +41,12 @@ phases:
       note: the six Rust snippets of the page ran on 26.3 and 26.8 and are the same in both languages; site build and `check-locales.mjs` pass
     - id: 9
       title: Agent docs sync, ledger close, and handover
-      status: done
+      status: committed (d746719)
       note: DR-3 landed, handover-00023 written, handover-00022 archived
     - id: 10
       title: Final validation and release of v0.9.0
-      status: pending
-      note: —
+      status: done
+      note: released as v0.9.0 on 2026-12-24 (PR #100 at `6991e13`, release PR #101 at `f44ab43`); CI found a flaky driver test on 26.8, which looked for the digits `16` in a message that holds the table's random UUID (`ee130d6`)
 ---
 
 # Ship ClickHouse in v0.9.0
