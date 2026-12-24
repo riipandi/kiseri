@@ -1,0 +1,341 @@
+{
+  "duration": 180,
+  "scenes": {
+    "problem": [0.0, 20.0],
+    "intro": [20.0, 32.0],
+    "how": [32, 67],
+    "dialects": [67, 97],
+    "run": [97, 124.5],
+    "cli": [124.5, 152],
+    "limits": [152, 169.5],
+    "end": [169.5, 180]
+  },
+  "lines": {
+    "choice": [1.0, 5.613],
+    "strings": [6.951, 13.093],
+    "orm": [14.431, 19.2],
+    "meet": [21.6, 23.143],
+    "promise": [24.643, 29.984],
+    "chain": [32.8, 36.929],
+    "tree": [38.429, 41.579],
+    "walk": [43.079, 46.188],
+    "value": [47.688, 54.105],
+    "quoted": [55.605, 58.468],
+    "compile": [59.968, 65.944],
+    "keep": [67.6, 70.748],
+    "postgres": [71.704, 73.984],
+    "sqlite": [74.94, 76.948],
+    "mysql": [77.904, 80.344],
+    "mssql": [81.301, 83.636],
+    "spellings": [84.593, 88.14],
+    "nine": [89.097, 96.2],
+    "driver": [97.6, 100.407],
+    "transaction": [101.907, 107.873],
+    "commit": [109.373, 111.941],
+    "rollback": [113.441, 115.522],
+    "decode": [117.022, 121.849],
+    "session": [125.1, 129.477],
+    "create": [130.544, 135.258],
+    "migrate": [136.325, 140.268],
+    "checksum": [141.335, 146.657],
+    "ask": [147.724, 151.2],
+    "notorm": [152.5, 157.144],
+    "early": [158.006, 161.388],
+    "production": [162.25, 164.449],
+    "honest": [165.311, 168.7],
+    "asked": [170.5, 174.57],
+    "github": [175.888, 179.2]
+  },
+  "captions": [
+    {
+      "start": 1.0,
+      "end": 3.58,
+      "text": "Every Rust service that talks to a database"
+    },
+    {
+      "start": 3.58,
+      "end": 5.613,
+      "text": "has to choose how it writes SQL."
+    },
+    {
+      "start": 6.951,
+      "end": 8.554,
+      "text": "You can glue strings together."
+    },
+    {
+      "start": 8.874,
+      "end": 11.245,
+      "text": "Then one stray quote breaks the query,"
+    },
+    {
+      "start": 11.245,
+      "end": 13.093,
+      "text": "or opens the door to injection."
+    },
+    {
+      "start": 14.431,
+      "end": 16.626,
+      "text": "Or you can reach for an ORM,"
+    },
+    {
+      "start": 16.626,
+      "end": 19.2,
+      "text": "and the SQL it sends can slip out of sight."
+    },
+    {
+      "start": 21.6,
+      "end": 23.143,
+      "text": "Kiseri takes another path."
+    },
+    {
+      "start": 24.643,
+      "end": 26.361,
+      "text": "It's a query builder for Rust."
+    },
+    {
+      "start": 26.681,
+      "end": 29.984,
+      "text": "You build the SQL, and you run exactly what you built."
+    },
+    {
+      "start": 32.8,
+      "end": 34.472,
+      "text": "You write a chain of methods"
+    },
+    {
+      "start": 34.472,
+      "end": 36.929,
+      "text": "that reads like the SQL you already know."
+    },
+    {
+      "start": 38.429,
+      "end": 41.579,
+      "text": "Under the hood, each call adds a node to a query tree."
+    },
+    {
+      "start": 43.079,
+      "end": 46.188,
+      "text": "Then a dialect walks that tree, and writes the SQL."
+    },
+    {
+      "start": 47.688,
+      "end": 48.905,
+      "text": "Look at Gryffindor."
+    },
+    {
+      "start": 49.225,
+      "end": 51.186,
+      "text": "The value never enters the text."
+    },
+    {
+      "start": 51.506,
+      "end": 54.105,
+      "text": "It travels beside it, as a bound parameter."
+    },
+    {
+      "start": 55.605,
+      "end": 58.468,
+      "text": "And every table and column name is quoted for you."
+    },
+    {
+      "start": 59.968,
+      "end": 61.73,
+      "text": "None of this needs a database."
+    },
+    {
+      "start": 62.05,
+      "end": 63.231,
+      "text": "Call compile,"
+    },
+    {
+      "start": 63.231,
+      "end": 65.944,
+      "text": "and you can read the SQL before anything runs."
+    },
+    {
+      "start": 67.6,
+      "end": 70.748,
+      "text": "Now keep the same chain, and change only the dialect."
+    },
+    {
+      "start": 71.704,
+      "end": 73.984,
+      "text": "Postgres gets a numbered placeholder."
+    },
+    {
+      "start": 74.94,
+      "end": 76.948,
+      "text": "SQLite gets a question mark."
+    },
+    {
+      "start": 77.904,
+      "end": 80.344,
+      "text": "MySQL quotes its names with backticks."
+    },
+    {
+      "start": 81.301,
+      "end": 83.636,
+      "text": "And SQL Server gets square brackets."
+    },
+    {
+      "start": 84.593,
+      "end": 85.547,
+      "text": "One chain,"
+    },
+    {
+      "start": 85.547,
+      "end": 88.14,
+      "text": "and every database gets the spelling it expects."
+    },
+    {
+      "start": 89.097,
+      "end": 90.687,
+      "text": "Your Rust code stays put,"
+    },
+    {
+      "start": 90.687,
+      "end": 93.716,
+      "text": "and Kiseri runs on nine databases,"
+    },
+    {
+      "start": 93.716,
+      "end": 96.2,
+      "text": "from SQLite all the way to ClickHouse."
+    },
+    {
+      "start": 97.6,
+      "end": 100.407,
+      "text": "Add a driver, and the same builder runs the query."
+    },
+    {
+      "start": 101.907,
+      "end": 105.665,
+      "text": "This transaction inserts a wizard, takes the new ID,"
+    },
+    {
+      "start": 105.665,
+      "end": 107.873,
+      "text": "and uses it to give that wizard an owl."
+    },
+    {
+      "start": 109.373,
+      "end": 111.941,
+      "text": "Return OK, and both rows are committed."
+    },
+    {
+      "start": 113.441,
+      "end": 115.522,
+      "text": "Return an error, and nothing is kept."
+    },
+    {
+      "start": 117.022,
+      "end": 118.66,
+      "text": "And when you read rows back,"
+    },
+    {
+      "start": 118.66,
+      "end": 120.732,
+      "text": "they decode straight into your Rust structs,"
+    },
+    {
+      "start": 120.732,
+      "end": 121.849,
+      "text": "with one derive."
+    },
+    {
+      "start": 125.1,
+      "end": 126.745,
+      "text": "There's a command-line tool too."
+    },
+    {
+      "start": 127.065,
+      "end": 129.477,
+      "text": "This is a real session, on SQLite."
+    },
+    {
+      "start": 130.544,
+      "end": 134.034,
+      "text": "Create a migration, and you get a plain SQL file,"
+    },
+    {
+      "start": 134.034,
+      "end": 135.258,
+      "text": "with an up and a down."
+    },
+    {
+      "start": 136.325,
+      "end": 137.807,
+      "text": "Run it, check its status,"
+    },
+    {
+      "start": 137.807,
+      "end": 140.268,
+      "text": "and you know exactly where your schema stands."
+    },
+    {
+      "start": 141.335,
+      "end": 144.01,
+      "text": "Kiseri records the batch and a checksum,"
+    },
+    {
+      "start": 144.01,
+      "end": 146.657,
+      "text": "so it can tell when a file changed after it ran."
+    },
+    {
+      "start": 147.724,
+      "end": 149.992,
+      "text": "And you can ask the database a question,"
+    },
+    {
+      "start": 149.992,
+      "end": 151.2,
+      "text": "right from your terminal."
+    },
+    {
+      "start": 152.5,
+      "end": 153.716,
+      "text": "A few things to know."
+    },
+    {
+      "start": 154.036,
+      "end": 157.144,
+      "text": "Kiseri is not an ORM, and it won't become one."
+    },
+    {
+      "start": 158.006,
+      "end": 161.388,
+      "text": "It's below version one, so the API can still change."
+    },
+    {
+      "start": 162.25,
+      "end": 164.449,
+      "text": "And it hasn't been proven in production yet."
+    },
+    {
+      "start": 165.311,
+      "end": 168.7,
+      "text": "The documentation keeps an open list of what's missing."
+    },
+    {
+      "start": 170.5,
+      "end": 171.236,
+      "text": "Kiseri."
+    },
+    {
+      "start": 171.556,
+      "end": 174.57,
+      "text": "The SQL you get is the SQL you asked for."
+    },
+    {
+      "start": 175.888,
+      "end": 177.103,
+      "text": "It's open source."
+    },
+    {
+      "start": 177.423,
+      "end": 179.2,
+      "text": "Come and take a look on GitHub."
+    }
+  ]
+}

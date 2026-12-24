@@ -1,0 +1,43 @@
+{
+  "snippets": {
+    "query": "let query = db\n    .select_from(\"wizard as w\")\n    .inner_join(\"house as h\", \"h.id\", \"w.house_id\")\n    .select([\"w.first_name\", \"h.name as house\"])\n    .and_where(\"h.name\", \"=\", \"Gryffindor\")\n    .order_by(\"w.first_name\")\n    .compile()?;",
+    "struct": "#[derive(Debug, FromRow)]\nstruct Wizard {\n    id: i64,\n    name: String,\n}",
+    "concat": "let name = \"Zonko's\";\nlet sql = format!(\n    \"select * from shop where name = '{name}'\"\n);",
+    "transaction": "let id = db.transaction().execute(async |trx| {\n    let wizard = trx.insert_into(\"wizard\")\n        .values([(\"name\", \"Harry Potter\".into())])\n        .returning(\"id\")\n        .execute_take_first_or_throw().await?;\n    let id: i64 = wizard.get(\"id\")?;\n    trx.insert_into(\"owl\")\n        .values([(\"name\", \"Hedwig\".into()), (\"wizard_id\", id.into())])\n        .execute_result().await?;\n    Ok::<_, Error>(id)\n})\n.await?;",
+    "driver": "let driver = SqliteDriver::in_memory()?;\nlet db = Kiseri::new(SqliteDialect::new(driver));",
+    "decode": "let wizards = db\n    .select_from(\"wizard\")\n    .select([\"id\", \"name\"])\n    .execute_as::<Wizard>()\n    .await?;"
+  },
+  "decoded": "Wizard { id: 1, name: \"Harry Potter\" }",
+  "gluedError": "database error: near \"s\": syntax error (code 1)",
+  "rollbackError": "database error: UNIQUE constraint failed: owl.name (code 2067)",
+  "sql": {
+    "clickhouse": {
+      "parameters": "[Text(\"Gryffindor\")]",
+      "sql": "select \"w\".\"first_name\", \"h\".\"name\" as \"house\" from \"wizard\" as \"w\" inner join \"house\" as \"h\" on \"h\".\"id\" = \"w\".\"house_id\" where \"h\".\"name\" = {p1:String} order by \"w\".\"first_name\""
+    },
+    "duckdb": {
+      "parameters": "[Text(\"Gryffindor\")]",
+      "sql": "select \"w\".\"first_name\", \"h\".\"name\" as \"house\" from \"wizard\" as \"w\" inner join \"house\" as \"h\" on \"h\".\"id\" = \"w\".\"house_id\" where \"h\".\"name\" = $1 order by \"w\".\"first_name\""
+    },
+    "mariadb": {
+      "parameters": "[Text(\"Gryffindor\")]",
+      "sql": "select `w`.`first_name`, `h`.`name` as `house` from `wizard` as `w` inner join `house` as `h` on `h`.`id` = `w`.`house_id` where `h`.`name` = ? order by `w`.`first_name`"
+    },
+    "mssql": {
+      "parameters": "[Text(\"Gryffindor\")]",
+      "sql": "select [w].[first_name], [h].[name] as [house] from [wizard] as [w] inner join [house] as [h] on [h].[id] = [w].[house_id] where [h].[name] = @P1 order by [w].[first_name]"
+    },
+    "mysql": {
+      "parameters": "[Text(\"Gryffindor\")]",
+      "sql": "select `w`.`first_name`, `h`.`name` as `house` from `wizard` as `w` inner join `house` as `h` on `h`.`id` = `w`.`house_id` where `h`.`name` = ? order by `w`.`first_name`"
+    },
+    "postgres": {
+      "parameters": "[Text(\"Gryffindor\")]",
+      "sql": "select \"w\".\"first_name\", \"h\".\"name\" as \"house\" from \"wizard\" as \"w\" inner join \"house\" as \"h\" on \"h\".\"id\" = \"w\".\"house_id\" where \"h\".\"name\" = $1 order by \"w\".\"first_name\""
+    },
+    "sqlite": {
+      "parameters": "[Text(\"Gryffindor\")]",
+      "sql": "select \"w\".\"first_name\", \"h\".\"name\" as \"house\" from \"wizard\" as \"w\" inner join \"house\" as \"h\" on \"h\".\"id\" = \"w\".\"house_id\" where \"h\".\"name\" = ? order by \"w\".\"first_name\""
+    }
+  }
+}
