@@ -1,24 +1,24 @@
 ---
-status: awaiting-approval
+status: done
 created: 2026-12-25T00:34:10+07:00
-updated: 2026-12-25T00:34:10+07:00
+updated: 2026-12-25T00:42:19+07:00
 phases:
     - id: 1
       title: Build the example runner once per test run
-      status: pending
-      note: executor
+      status: committed (b7db365)
+      note: five runs after a change passed 16 of 16, and the binary was replaced exactly once in each; `cargo test` passes too
     - id: 2
       title: Give the IgnoreQuery case a 60 second deadline
-      status: pending
-      note: executor
+      status: committed (5a6437d)
+      note: the case passed on SQL Server 2022 and SQLite
     - id: 3
       title: Agent docs sync, ledger close, handover
-      status: pending
-      note: executor
+      status: committed
+      note: the docs commit of this branch; docsite and README n/a
     - id: 4
       title: Final validation
-      status: pending
-      note: tester
+      status: done
+      note: `just verify` on macOS and the CI of pull request 103
 ---
 
 # Stop two false failures of the test suite
@@ -46,6 +46,10 @@ Two tests fail although the code they test is right: the `kiseri-cli` runner tes
 - **F2 (2026-12-25): the deadline becomes 60 s for every driver.** The case returns as soon as the rows change, so a passing run takes as long as before. The cost: a driver that really loses the statement is reported after 60 s instead of 10.
   Rejected: a deadline in `Profile`. Ten profiles would carry a number that only one needs.
   Rejected: `waitfor delay` in SQL Server's `slow_number`. It is a statement, T-SQL does not take it inside an expression or a function, and the case needs an expression.
+
+## Approval
+
+The owner approved phases 1 to 4 and the merge on 2026-12-25. The main thread ran them, because each was a few tool calls.
 
 ## Execution rules
 
