@@ -1,0 +1,33 @@
+{
+  "version": "kiseri 0.9.0",
+  "session": [
+    {
+      "command": "kiseri migration:create create_wizard_table",
+      "events": [[0.0061, "created /tmp/hogwarts/migrations/00000001_create_wizard_table.sql\n"]]
+    },
+    {
+      "command": "cat migrations/00000001_create_wizard_table.sql",
+      "events": [[0.0048, "-- +kiseri-up\ncreate table wizard (\n    id integer primary key\n);\n\n-- +kiseri-down\ndrop table wizard;\n"]]
+    },
+    {
+      "command": "kiseri migration:run",
+      "events": [[0.0135, "migrated  00000001_create_wizard_table  (0 ms)\n"]]
+    },
+    {
+      "command": "kiseri migration:status",
+      "events": [[0.0132, "name                          state    batch  applied at\n00000001_create_wizard_table  applied  1      2026-12-24 17:28:28\n"]]
+    },
+    {
+      "command": "echo '-- edited later' >> migrations/00000001_create_wizard_table.sql",
+      "events": []
+    },
+    {
+      "command": "kiseri migration:status",
+      "events": [[0.0116, "name                          state    batch  applied at\n00000001_create_wizard_table  changed  1      2026-12-24 17:28:28\n"]]
+    },
+    {
+      "command": "kiseri sql \"select name, batch, executed_at from kiseri_migration\"",
+      "events": [[0.0111, "name                          batch  executed_at\n----------------------------  -----  -------------------\n00000001_create_wizard_table  1      2026-12-24 17:28:28\n(1 row)\n"]]
+    }
+  ]
+}

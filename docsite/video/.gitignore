@@ -1,0 +1,16 @@
+node_modules
+dist
+.DS_Store
+.env
+
+# Ignore the output video from Git but not videos you import into src/.
+out
+
+# Built by scripts/narrate.py and scripts/score.py
+public/*.wav
+public/grain.png
+
+# Agent skills; `npx remotion skills add` installs them
+.agents
+.claude
+skills-lock.json

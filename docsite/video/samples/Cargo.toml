@@ -1,0 +1,18 @@
+[package]
+name = "video-samples"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+kiseri = { path = "../../../crates/kiseri", features = ["macros"] }
+kiseri-clickhouse = { path = "../../../crates/kiseri-clickhouse", default-features = false }
+kiseri-duckdb = { path = "../../../crates/kiseri-duckdb", default-features = false }
+kiseri-mssql = { path = "../../../crates/kiseri-mssql", default-features = false }
+kiseri-mysql = { path = "../../../crates/kiseri-mysql", default-features = false }
+kiseri-postgres = { path = "../../../crates/kiseri-postgres", default-features = false }
+kiseri-sqlite = { path = "../../../crates/kiseri-sqlite" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }

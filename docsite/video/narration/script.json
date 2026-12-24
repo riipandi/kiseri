@@ -1,0 +1,206 @@
+{
+  "voice": "af_heart",
+  "speed": 0.94,
+  "scenes": [
+    {
+      "id": "problem",
+      "start": 0.0,
+      "end": 20.0,
+      "lines": [
+        {
+          "id": "choice",
+          "text": "Every Rust service that talks to a database has to choose how it writes SQL.",
+          "at": 1.0
+        },
+        {
+          "id": "strings",
+          "text": "You can glue strings together. Then one stray quote breaks the query, or opens the door to injection."
+        },
+        {
+          "id": "orm",
+          "text": "Or you can reach for an ORM, and the SQL it sends can slip out of sight."
+        }
+      ]
+    },
+    {
+      "id": "intro",
+      "start": 20.0,
+      "end": 32.0,
+      "lines": [
+        {
+          "id": "meet",
+          "text": "Kiseri takes another path.",
+          "at": 1.6
+        },
+        {
+          "id": "promise",
+          "text": "It's a query builder for Rust. You build the SQL, and you run exactly what you built."
+        }
+      ]
+    },
+    {
+      "id": "how",
+      "start": 32,
+      "end": 67,
+      "lines": [
+        {
+          "id": "chain",
+          "text": "You write a chain of methods that reads like the SQL you already know.",
+          "at": 0.8
+        },
+        {
+          "id": "tree",
+          "text": "Under the hood, each call adds a node to a query tree."
+        },
+        {
+          "id": "walk",
+          "text": "Then a dialect walks that tree, and writes the SQL."
+        },
+        {
+          "id": "value",
+          "text": "Look at Gryffindor. The value never enters the text. It travels beside it, as a bound parameter."
+        },
+        {
+          "id": "quoted",
+          "text": "And every table and column name is quoted for you."
+        },
+        {
+          "id": "compile",
+          "text": "None of this needs a database. Call compile, and you can read the SQL before anything runs."
+        }
+      ]
+    },
+    {
+      "id": "dialects",
+      "start": 67,
+      "end": 97,
+      "lines": [
+        {
+          "id": "keep",
+          "text": "Now keep the same chain, and change only the dialect.",
+          "at": 0.6
+        },
+        {
+          "id": "postgres",
+          "text": "Postgres gets a numbered placeholder."
+        },
+        {
+          "id": "sqlite",
+          "text": "SQLite gets a question mark."
+        },
+        {
+          "id": "mysql",
+          "text": "MySQL quotes its names with backticks."
+        },
+        {
+          "id": "mssql",
+          "text": "And SQL Server gets square brackets."
+        },
+        {
+          "id": "spellings",
+          "text": "One chain, and every database gets the spelling it expects."
+        },
+        {
+          "id": "nine",
+          "text": "Your Rust code stays put, and Kiseri runs on nine databases, from SQLite all the way to ClickHouse."
+        }
+      ]
+    },
+    {
+      "id": "run",
+      "start": 97,
+      "end": 124.5,
+      "lines": [
+        {
+          "id": "driver",
+          "text": "Add a driver, and the same builder runs the query.",
+          "at": 0.6
+        },
+        {
+          "id": "transaction",
+          "text": "This transaction inserts a wizard, takes the new ID, and uses it to give that wizard an owl."
+        },
+        {
+          "id": "commit",
+          "text": "Return OK, and both rows are committed."
+        },
+        {
+          "id": "rollback",
+          "text": "Return an error, and nothing is kept."
+        },
+        {
+          "id": "decode",
+          "text": "And when you read rows back, they decode straight into your Rust structs, with one derive."
+        }
+      ]
+    },
+    {
+      "id": "cli",
+      "start": 124.5,
+      "end": 152,
+      "lines": [
+        {
+          "id": "session",
+          "text": "There's a command-line tool too. This is a real session, on SQLite.",
+          "at": 0.6
+        },
+        {
+          "id": "create",
+          "text": "Create a migration, and you get a plain SQL file, with an up and a down."
+        },
+        {
+          "id": "migrate",
+          "text": "Run it, check its status, and you know exactly where your schema stands."
+        },
+        {
+          "id": "checksum",
+          "text": "Kiseri records the batch and a checksum, so it can tell when a file changed after it ran."
+        },
+        {
+          "id": "ask",
+          "text": "And you can ask the database a question, right from your terminal."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "start": 152,
+      "end": 169.5,
+      "lines": [
+        {
+          "id": "notorm",
+          "text": "A few things to know. Kiseri is not an ORM, and it won't become one.",
+          "at": 0.5
+        },
+        {
+          "id": "early",
+          "text": "It's below version one, so the API can still change."
+        },
+        {
+          "id": "production",
+          "text": "And it hasn't been proven in production yet."
+        },
+        {
+          "id": "honest",
+          "text": "The documentation keeps an open list of what's missing."
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "start": 169.5,
+      "end": 180,
+      "lines": [
+        {
+          "id": "asked",
+          "text": "Kiseri. The SQL you get is the SQL you asked for.",
+          "at": 1.0
+        },
+        {
+          "id": "github",
+          "text": "It's open source. Come and take a look on GitHub."
+        }
+      ]
+    }
+  ]
+}
