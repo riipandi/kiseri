@@ -91,7 +91,7 @@ Run this after the merge, on the updated default branch. Unless the owner said `
 
 If only CI or agent files (`.agents/`, `.claude/`, `AGENTS.md`) changed, there is no release: say "no release: <reason>" and stop. If code changed but `## Unreleased` is empty, stop and ask: the release notes are missing an entry, or the change is internal and needs none.
 
-The bump (`references/release.md`, "Version"): before 1.0, any entry that starts with Add, Change, Remove, or Deprecate is a minor bump; only Fix entries make a patch. The owner's `patch|minor|major` argument wins.
+The bump (`references/release.md`, "Version"): before 1.0, any entry that starts with Add, Change, or Remove is a minor bump; only Fix entries make a patch. The owner's `patch|minor|major` argument wins.
 
 ## 10. Release
 

@@ -8,7 +8,7 @@ sidebar: false
 
 What changed in each release, newest first, grouped by area.
 
-Below 1.0, a release that changes the API raises the minor number, a fix raises the patch number, and a breaking change starts with **Breaking**. One page covers every crate; they share one version.
+There is no backward compatibility before 1.0. A release that changes the API raises the minor number, a fix raises the patch number, and a breaking change starts with **Breaking**. One page covers every crate; they share one version.
 
 ## Unreleased
 
