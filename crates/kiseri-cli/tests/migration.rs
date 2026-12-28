@@ -447,6 +447,16 @@ fn reset_asks_a_remote_database_for_confirmation_and_stops_without_a_terminal() 
 }
 
 #[test]
+fn rollback_asks_a_remote_database_for_confirmation_and_stops_without_a_terminal() {
+    let project = Project::with_url("guard-rollback", "sqlite:hogwarts.db");
+    let url = "postgres://harry:horcrux@0.0.0.0:1/hogwarts";
+    let run = project.kiseri(&["--database-url", url, "migration:rollback"]).failed();
+    assert!(run.stderr.contains("--force"), "{}", run.stderr);
+    assert!(run.stderr.contains("0.0.0.0"), "{}", run.stderr);
+    assert!(!run.stderr.contains("horcrux") && !run.stdout.contains("horcrux"));
+}
+
+#[test]
 fn force_passes_the_guard_and_the_command_goes_on_to_connect() {
     let project = Project::sqlite("guard-force");
     let url = "postgres://harry:horcrux@0.0.0.0:1/hogwarts";
@@ -458,5 +468,14 @@ fn force_passes_the_guard_and_the_command_goes_on_to_connect() {
         !run.stderr.contains("refusing") && !run.stderr.contains("horcrux"),
         "{}",
         run.stderr
+    );
+    let rollback = project
+        .kiseri(&["--database-url", url, "migration:rollback", "--force"])
+        .failed();
+    assert!(rollback.stderr.starts_with("error: "), "{}", rollback.stderr);
+    assert!(
+        !rollback.stderr.contains("refusing") && !rollback.stderr.contains("horcrux"),
+        "{}",
+        rollback.stderr
     );
 }

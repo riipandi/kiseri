@@ -67,8 +67,10 @@ pub(crate) async fn execute(command: &MigrationCommand, context: &Context, sourc
             step,
             to,
             ignore_checksum,
+            force,
         } => {
             refuse_a_pooler(context)?;
+            guard::confirm(&context.target()?, "roll back migrations of the database", *force)?;
             let migrator = migrator(context, source, false, *ignore_checksum).await?;
             if let (None, Some(name)) = (step, to) {
                 // `migrate_to` applies a pending target; a rollback never applies anything.
