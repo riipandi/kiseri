@@ -5,7 +5,7 @@ description: Pasang perintah Kiseri, lihat crate apa saja yang membentuk library
 
 # Instalasi
 
-Kiseri v0.9.0 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
+Kiseri v0.9.1 ada di crates.io. Perintah `kiseri` menjalankan migration, seed, perintah database, dan query sekali jalan, sedangkan library-nya punya query builder, compiler SQLite, Postgres, MySQL, MariaDB, Turso, libSQL, DuckDB, SQL Server, dan ClickHouse, serta driver yang menjalankan query di semuanya. [Di bawah](#add-the-library) dijelaskan cara menambahkannya ke proyek.
 
 ## CLI
 
