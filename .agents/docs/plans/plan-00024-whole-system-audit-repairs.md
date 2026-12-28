@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:50:52+07:00
+updated: 2026-12-29T03:57:16+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -9,8 +9,8 @@ phases:
       note: text-protocol compiled SQL that is not exactly one allowed control statement is refused before `query_drop`; `just test-mysql` and `just test-mariadb` passed
     - id: 2
       title: Keep URL parameter values out of MySQL and CLI errors
-      status: pending
-      note: —
+      status: committed (dc048e1)
+      note: MySQL URL parse errors name the parameter and omit the value; the CLI `sslmode` error names the allowed modes and omits the rejected value; `cargo nextest run -p kiseri-mysql -p kiseri-cli` passed; live CLI stderr for `require_ssl=SECRETPW`, `verify_identity=SECRETPW`, and `sslmode=SECRETPW` did not contain the marker
     - id: 3
       title: Write DDL values as immediates
       status: pending

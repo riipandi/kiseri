@@ -1,8 +1,8 @@
 ---
 status: open
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:50:52+07:00
-summary: "The whole-system audit on f8437d5 found ten open items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. Known ledger issues are not re-filed."
+updated: 2026-12-29T03:57:16+07:00
+summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, and F-10 are resolved. Known ledger issues are not re-filed."
 count: 10
 ---
 
@@ -22,11 +22,12 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## MySQL URL parse error prints a query-parameter value
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 2, `dc048e1`)
   area: kiseri-mysql/error
   summary: `map_error` (`crates/kiseri-mysql/src/error.rs:185`) wraps `mysql_async` `Invalid value `{value}' for connection URL parameter `{param}'`. Live CLI 2026-12-29: `require_ssl`, `verify_identity`, and a `mariadb://` URL printed the probe marker. K139 says the connection string never appears in an error.
+  resolution: `map_error` (`crates/kiseri-mysql/src/error.rs:193`) maps `InvalidParamValue` to `Error::Driver` that names the parameter and omits the value. `MysqlDriverBuilder::build` (`crates/kiseri-mysql/src/builder.rs:115`) uses `map_error`, so a parse error never wraps the `mysql_async` text. Tests: `a_bad_url_parameter_names_the_parameter_and_omits_the_value` in `error.rs` and `builder.rs`; CLI `a_mysql_url_parameter_error_never_shows_the_value`. Live CLI 2026-12-29: `require_ssl=SECRETPW`, `verify_identity=SECRETPW`, and a `mariadb://` URL printed the parameter name and not the marker.
   plan: plan-00024 phase 2
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-02, medium, verified.
 
 ## Several DDL builders bind parameters
@@ -94,9 +95,10 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## CLI `sslmode` error prints the unsupported value
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 2, `dc048e1`)
   area: kiseri-cli/tls
   summary: `tls.rs:92` writes `sslmode {other:?}`. Live CLI 2026-12-29: `sslmode=SECRETPW` printed the marker. The test at `tls.rs:298` hides the userinfo password, not the `sslmode` value.
+  resolution: the refused `sslmode` message (`crates/kiseri-cli/src/tls.rs:91`) names the allowed modes and omits the rejected value. `allow_and_unknown_values_are_refused_without_the_url` covers `sslmode=SECRETPW`. Live CLI 2026-12-29: `sslmode=SECRETPW` printed the allowed modes and not the marker.
   plan: plan-00024 phase 2
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-10, low, verified.

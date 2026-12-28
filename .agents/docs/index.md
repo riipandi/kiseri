@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-29T03:50:52+07:00
+updated: 2026-12-29T03:57:16+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -57,8 +57,8 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00024-whole-system-audit-repairs.md` | in-progress (2026-12-29): phase 1 landed (`e0e2af2`, text-protocol second statement refused); phases 2-8 wait for a go-ahead that names them. |
-| `issues/issue-00015-whole-system-audit-findings.md` | open (2026-12-29): F-01 resolved in plan-00024 phase 1; nine findings remain; D6 approved; known ledger issues are not re-filed. |
+| `plans/plan-00024-whole-system-audit-repairs.md` | in-progress (2026-12-29): phases 1-2 landed (`e0e2af2`, text-protocol second statement refused; `dc048e1`, URL parameter values omitted from errors); phases 3-8 wait. |
+| `issues/issue-00015-whole-system-audit-findings.md` | open (2026-12-29): F-01, F-02, and F-10 resolved in plan-00024; seven findings remain; D6 approved; known ledger issues are not re-filed. |
 | `audit/audit-00001-whole-system.md` | approved (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info. |
 | `archive/plan-00023-flaky-test-harness.md` | done (2026-12-25, PR #103, no release): two false test failures, issue-00008 (the example runner is built once per nextest run) and issue-00013 (a 60 s deadline); test code only. |
 | `archive/plan-00021-neon-support.md` | done (2026-12-23; v0.8.0 released, PR #97 and #98; picks N1 to N6 recorded as D79): Neon in v0.8.0 on `feat/neon-support`, in `kiseri-postgres` behind an opt-in `neon` feature with built-in TLS: a transaction-pooler mode with safe cancellation, migrations refused through a pooler, stale-statement recovery, PgBouncer in CI, a live Neon suite. |
