@@ -7,7 +7,7 @@ Always-on rules. Detail lives in `.agents/docs/` (map: `index.md`); `crates/AGEN
 ## Working rules
 
 - Verify behavior in the tree before documenting, testing, or building on it; a declared module, a file, or a doc entry is not proof. A claim in a plan or doc is a hypothesis until the tree confirms it.
-- Early-stage project: no backward compatibility, no legacy shims; a replaced name or shape is removed.
+- No backward compatibility before 1.0: a replaced name or shape is removed in the same change, with no alias, shim, deprecation period, or fallback to the old behavior. A breaking change raises the minor number and gets a `Breaking:` entry in the release notes (`rules.md`, "Compatibility before 1.0").
 - Do not add, remove, or rename a top-level directory or a crate unless asked; extend an existing crate or module.
 - No new dependency without the owner's approval (`rules.md`, "Dependencies").
 - The public API is the product. A new or changed `pub` item, a renamed builder method, or a change to the SQL a builder emits is an ask-first decision unless a plan already settles it.

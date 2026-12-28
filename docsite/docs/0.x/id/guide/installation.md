@@ -130,7 +130,7 @@ kiseri-clickhouse = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Kiseri butuh Rust 1.90 atau lebih baru. Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi `"0.9"` hanya mengambil rilis patch: baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
+Kiseri butuh Rust 1.90 atau lebih baru. Sebelum 1.0 tidak ada backward compatibility: rilis yang mengubah API menaikkan nomor minor, dan API lama langsung dihapus, bukan dijadikan deprecated. `"0.9"` hanya mengambil rilis patch, jadi baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya.
 
 Halaman menjelaskan branch `main`, yang bisa lebih maju dari rilis yang kamu pakai. Untuk mencoba isi `main`, clone repositori di sebelah proyekmu (`git clone https://github.com/riipandi/kiseri`, Git 2.29 atau lebih baru) dan bergantung padanya lewat path, misalnya `kiseri = { path = "../kiseri/crates/kiseri" }`. Dependency `git = "..."` tidak bisa dipakai: repositori ini memakai format objek SHA-256 milik Git, sedangkan Cargo hanya bisa mengambil repositori SHA-1.
 

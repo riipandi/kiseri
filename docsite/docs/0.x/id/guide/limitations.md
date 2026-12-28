@@ -9,7 +9,7 @@ Halaman ini mendaftar apa yang belum bisa dilakukan Kiseri saat ini, supaya kamu
 
 ## Status rilis
 
-- **Kiseri belum 1.0.** Di bawah 1.0, rilis yang mengubah API menaikkan nomor minor, jadi baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya. [Instalasi](/guide/installation#add-the-library) menunjukkan cara menambahkannya.
+- **Kiseri belum 1.0.** Sebelum 1.0 tidak ada backward compatibility: rilis minor bisa mengganti nama atau menghapus bagian API, tanpa alias deprecated untuk masa peralihan. Rilis patch tidak merusak kodemu. Baca [catatan rilis](/releases) sebelum pindah ke minor berikutnya. [Instalasi](/guide/installation#add-the-library) menunjukkan cara menambahkannya.
 - **Dependency `git` tidak jalan.** Repositori memakai object ID SHA-256, dan Cargo hanya bisa mengambil repositori SHA-1, jadi untuk mencoba `main` kamu bergantung pada sebuah clone lewat path.
 - **Rust 1.90 atau lebih baru** diperlukan.
 

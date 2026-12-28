@@ -9,7 +9,7 @@ This page lists what Kiseri cannot do today, so you can decide before you depend
 
 ## Release status
 
-- **Kiseri is below 1.0.** Below 1.0, a release that changes the API raises the minor number, so read the [release notes](/releases) before you move to the next minor. [Installation](/guide/installation#add-the-library) shows how to add it.
+- **Kiseri is below 1.0.** There is no backward compatibility before 1.0: a minor release can rename or remove part of the API, with no deprecated alias to ease the move. Patch releases do not break your code. Read the [release notes](/releases) before you move to the next minor. [Installation](/guide/installation#add-the-library) shows how to add it.
 - **A `git` dependency does not work.** The repository uses SHA-256 object IDs, and Cargo can fetch only SHA-1 repositories, so to try `main` you depend on a clone by path.
 - **Rust 1.90 or later** is required.
 

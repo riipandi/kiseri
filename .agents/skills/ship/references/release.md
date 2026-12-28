@@ -8,11 +8,11 @@ The version lives in the root `Cargo.toml` (`[workspace.package] version`), the 
 
 | `## Unreleased` holds | Bump | Example |
 | --- | --- | --- |
-| Any entry that starts with Add, Change, Remove, or Deprecate | minor | 0.2.0 → 0.3.0 |
+| Any entry that starts with Add, Change, or Remove | minor | 0.2.0 → 0.3.0 |
 | Only entries that start with Fix | patch | 0.3.0 → 0.3.1 |
 | A breaking change after 1.0 | major | 1.4.2 → 2.0.0 |
 
-Before 1.0 a breaking change is a minor bump, marked `Breaking:` at the start of its entry. The owner's `patch`, `minor`, or `major` wins. The tag is `vX.Y.Z`.
+Before 1.0 Kiseri keeps no backward compatibility: a breaking change needs no deprecation release, is a minor bump, and is marked `Breaking:` at the start of its entry. The owner's `patch`, `minor`, or `major` wins, but a `patch` over a `Breaking:` entry is a question to ask first. The tag is `vX.Y.Z`.
 
 ## No release when
 

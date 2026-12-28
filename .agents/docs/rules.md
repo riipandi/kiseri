@@ -31,7 +31,7 @@ The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `arch
 - **Order.** `## Unreleased` comes first, then the releases from newest to oldest. A release heading is `## vX.Y.Z`, followed by the date in italics on its own line (`_Dec 20, 2026_`). The release workflow reads the section under the tag's heading as the GitHub Release body, so nothing that belongs to a release goes outside its section.
 - **Summary.** Each release opens with one or two plain sentences on what changed for a user, then `Highlights`: three to six one-line bullets, each naming something a user can now do and linking to its guide page. `Unreleased` gets its summary when it is cut.
 - **Areas, not types.** Entries are grouped by area, in this order, and an area with no entry is left out: General, Query builder, Schema and migrations, CLI, SQLite, Postgres, Turso/libSQL. An area label is a bold line (`**CLI**`), not a heading: Rspress 2.2.0 lists h3 and h4 headings in the page outline, and the outline must list versions only.
-- **One line per entry.** An entry starts with a verb in the imperative: Add, Change, Fix, Remove, Deprecate. It names one change in the user's terms and ends with the pull request (`([#42](https://github.com/riipandi/kiseri/pull/42))`) when there is one. It names an API item in backticks but does not list a whole API surface; it links to the guide page instead. It never names internals (a file, a private type, a plan, an issue, a decision ID).
+- **One line per entry.** An entry starts with a verb in the imperative: Add, Change, Fix, Remove. It names one change in the user's terms and ends with the pull request (`([#42](https://github.com/riipandi/kiseri/pull/42))`) when there is one. It names an API item in backticks but does not list a whole API surface; it links to the guide page instead. It never names internals (a file, a private type, a plan, an issue, a decision ID).
 - **Breaking changes.** An entry that breaks existing code starts with `Breaking:` and then says what to change, for example `Breaking: rename `where_` to `and_where`.` It stays in its area group.
 - **Length.** A release with more than about fifteen entries wraps its areas in `<details><summary>All changes (N)</summary>`, so the summary and highlights stay on screen; keep N equal to the number of entries.
 - **Links.** A link to a guide page is a site path (`/guide/drivers`), which the docsite resolves for the version; the release workflow turns it into an absolute URL for the GitHub Release.
@@ -66,8 +66,16 @@ The docsite is English (default) and Indonesian (D73). The owner's picks of 2026
   - Tests: `insta` for SQL snapshots.
   - CI tools, not Cargo dependencies: `cargo-semver-checks`, installed by the `Public API changes` jobs of `ci-rust.yml` through `taiki-e/install-action` (owner, 2026-12-20; they report and never block).
   - Docsite (dev dependencies, pinned exactly): `@fontsource-variable/geom` and `@fontsource-variable/jetbrains-mono`, the self-hosted fonts (owner, 2026-12-12).
-- No backward compatibility (early-stage project): a replaced name or shape is removed, not aliased.
 - Supply chain: `cargo deny check` (advisories, bans, licenses, sources; `deny.toml`) is part of `just verify`. `.github/dependabot.yml` opens one weekly pull request for cargo and one for GitHub Actions, minor and patch grouped, after a three-day cooldown.
+
+## Compatibility before 1.0
+
+Kiseri keeps no backward compatibility before 1.0 (owner, 2026-12-29).
+
+- A replaced name or shape is removed in the change that replaces it: no alias, no `#[deprecated]` item, no shim, no fallback to the old behavior. This covers the Rust API, the emitted SQL, and the CLI's commands, flags, and config keys.
+- Do not keep a worse design, or ask about keeping one, because existing code uses it. The ask-first rules of `AGENTS.md` still hold for what the new shape is.
+- A breaking change is a minor bump and never part of a patch release, because `"0.x"` in a user's `Cargo.toml` takes patches without asking. Its entry in the release notes starts with `Breaking:` and says what to change ("Release notes").
+- Human docs state the policy where a user decides whether to depend on Kiseri: `README.md`, and the installation, limitations, and FAQ pages of the docsite.
 
 ## Comments and names
 
