@@ -1,8 +1,8 @@
 ---
 status: open
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:02:09+07:00
-summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, F-03, F-04, F-06, and F-10 are resolved. Known ledger issues are not re-filed."
+updated: 2026-12-29T04:09:15+07:00
+summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, F-03, F-04, F-05, F-06, and F-10 are resolved. Known ledger issues are not re-filed."
 count: 10
 ---
 
@@ -52,11 +52,12 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## `migrations!` and `seeds!` follow `..`, absolute paths, and symlinks
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 5, `4b46160`)
   area: kiseri-macros/migrations
   summary: `migrations.rs:42` joins `CARGO_MANIFEST_DIR` with the caller folder; `:115` keeps `is_file()` entries, which follow a symlink. Runtime `read_sql_dir` (`source.rs:36`) does the same.
+  resolution: `confined_crate_dir` (`crates/kiseri-macros/src/migrations.rs:45`) refuses a folder that leaves the crate after normalization and a symlink; `seeds!` uses the same check. `read_sql_dir` (`crates/kiseri/src/migration/source.rs:27`) refuses a symlink folder or file with `MigrationError::Symlink`. The CLI `confine_to_project` (`crates/kiseri-cli/src/context.rs:415`) refuses a `migrations.dir` or `seeds.dir` that leaves the project. Tests cover `../outside`, a symlink folder, and a symlink file.
   plan: plan-00024 phase 5
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-05, low, verified by reading; no live embed of an outside file.
 
 ## `migration:rollback` has no remote confirmation

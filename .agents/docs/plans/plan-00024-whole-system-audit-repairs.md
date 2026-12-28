@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:02:09+07:00
+updated: 2026-12-29T04:09:15+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -21,8 +21,8 @@ phases:
       note: `mask_query` splits on `&` and `#` and hides a `password=` value after a fragment; `migration:rollback` takes `--force` and `guard::confirm`; `cargo nextest run -p kiseri-cli` passed; live rollback against `0.0.0.0` asked for `--force` without `--force` and connected with it; live CLI stderr for `#password=SECRETPW` did not contain the marker
     - id: 5
       title: Confine migrations! and seeds! folders
-      status: pending
-      note: —
+      status: committed (4b46160)
+      note: `migrations!` and `seeds!` refuse a folder that leaves the crate after normalization and refuse a symlink folder or file; `read_sql_dir` refuses a symlink; the CLI refuses a `migrations.dir` or `seeds.dir` that leaves the project; `cargo nextest run -p kiseri-macros -p kiseri --lib -p kiseri-cli` and `-p kiseri-sqlite --test migrations_macro --test seeds_macro` passed; the `../outside` compile_fail doctest passed
     - id: 6
       title: Hygiene, JSON array locations, and stale records
       status: pending
