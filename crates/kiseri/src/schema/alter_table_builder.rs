@@ -531,6 +531,7 @@ impl AlterTableColumnAlteringBuilder {
 
 impl AlterTableAddIndexBuilder {
     fn index(&mut self) -> &mut AddIndexNode {
+        // INVARIANT: `add_index` sets the node before this builder exists, and nothing clears it.
         self.node.add_index.as_mut().expect("add_index sets the node")
     }
 

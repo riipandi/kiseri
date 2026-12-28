@@ -2123,6 +2123,11 @@ impl<C: DefaultQueryCompiler + ?Sized> Printer<'_, C> {
                 for leg in &path.path_legs {
                     match leg.kind {
                         JsonPathLegKind::ArrayLocation => {
+                            if !is_json_array_location(&leg.value) {
+                                return Err(Error::InvalidJsonArrayLocation {
+                                    value: leg.value.clone(),
+                                });
+                            }
                             self.append("[");
                             let value = self.hooks.sanitize_string_literal(&leg.value);
                             self.append(&value);
@@ -2285,6 +2290,16 @@ fn table_name(node: &ExpressionNode) -> String {
         ExpressionNode::Alias(a) => table_name(&a.node),
         _ => String::new(),
     }
+}
+
+/// An integer (`0`, `-1`) or SQLite's from-end form (`#-1`).
+fn is_json_array_location(value: &str) -> bool {
+    let digits = if let Some(rest) = value.strip_prefix("#-") {
+        rest
+    } else {
+        value.strip_prefix('-').unwrap_or(value)
+    };
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// `name` or `schema.name`, each part letters, digits, and underscores, not starting with a digit.

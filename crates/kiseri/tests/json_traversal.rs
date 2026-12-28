@@ -382,3 +382,85 @@ fn a_traversal_with_no_step_is_the_column() {
         expected(r#"select "profile"->>'$' as "x" from "wizard_metadata""#, params![]),
     );
 }
+
+#[test]
+fn a_hand_built_array_location_must_be_an_integer_or_from_end() {
+    use kiseri::operation_node::{
+        AliasNode, ColumnNode, ExpressionNode, FromNode, IdentifierNode, JsonPathLegKind, JsonPathLegNode,
+        JsonPathNode, JsonReferenceNode, JsonTraversal, Op, OperatorNode, ReferenceColumn, ReferenceNode, RootNode,
+        SchemableIdentifierNode, SelectQueryNode, SelectionNode, SelectionNodeChild, TableNode,
+    };
+    use kiseri::{QueryCompiler, QueryId};
+    use kiseri_sqlite::SqliteQueryCompiler;
+
+    let ident = |name: &str| IdentifierNode { name: name.into() };
+    let table = |name: &str| TableNode {
+        table: SchemableIdentifierNode {
+            schema: None,
+            identifier: ident(name),
+        },
+    };
+    let compile = |value: &str| {
+        let root = RootNode::Select(Box::new(SelectQueryNode {
+            with: None,
+            from: Some(FromNode {
+                froms: vec![ExpressionNode::Table(table("wizard_metadata"))],
+            }),
+            distinct_on: vec![],
+            front_modifiers: vec![],
+            selections: vec![SelectionNode {
+                selection: SelectionNodeChild::Alias(AliasNode {
+                    node: Box::new(ExpressionNode::JsonReference(Box::new(JsonReferenceNode {
+                        reference: ReferenceNode {
+                            column: ReferenceColumn::Column(ColumnNode {
+                                column: ident("nicknames"),
+                            }),
+                            table: Some(table("wizard_metadata")),
+                        },
+                        traversal: JsonTraversal::Path(JsonPathNode {
+                            in_operator: Some(OperatorNode {
+                                operator: Op::ArrowText,
+                            }),
+                            path_legs: vec![JsonPathLegNode {
+                                kind: JsonPathLegKind::ArrayLocation,
+                                value: value.into(),
+                            }],
+                        }),
+                    }))),
+                    alias: ident("x"),
+                }),
+            }],
+            joins: vec![],
+            group_by: None,
+            set_operations: vec![],
+            order_by: None,
+            where_: None,
+            limit: None,
+            offset: None,
+            having: None,
+            end_modifiers: vec![],
+            raw_end_modifiers: vec![],
+            explain: None,
+        }));
+        SqliteQueryCompiler.compile_query(&root, QueryId::new())
+    };
+
+    assert_eq!(
+        compile("0").unwrap().sql,
+        r#"select "wizard_metadata"."nicknames"->>'$[0]' as "x" from "wizard_metadata""#
+    );
+    assert_eq!(
+        compile("-1").unwrap().sql,
+        r#"select "wizard_metadata"."nicknames"->>'$[-1]' as "x" from "wizard_metadata""#
+    );
+    assert_eq!(
+        compile("#-1").unwrap().sql,
+        r#"select "wizard_metadata"."nicknames"->>'$[#-1]' as "x" from "wizard_metadata""#
+    );
+    for value in ["0]' or '1'='1", "last", "#-", "-", "", "1.0", "+1"] {
+        match compile(value) {
+            Err(Error::InvalidJsonArrayLocation { value: found }) => assert_eq!(found, value),
+            other => panic!("{value:?}: expected InvalidJsonArrayLocation, got {other:?}"),
+        }
+    }
+}
