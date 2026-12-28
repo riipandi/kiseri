@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:46:23+07:00
+updated: 2026-12-29T03:50:52+07:00
 summary: "The whole-system audit on f8437d5 found ten open items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. Known ledger issues are not re-filed."
 count: 10
 ---
@@ -12,7 +12,7 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## MySQL and MariaDB text protocol runs a second statement
 
-- status: resolved (2026-12-29; plan-00024 phase 1, `c5350e4`)
+- status: resolved (2026-12-29; plan-00024 phase 1, `e0e2af2`)
   area: kiseri-mysql/driver
   summary: A parameterless statement whose first word is a control keyword goes through `query_drop` (`crates/kiseri-mysql/src/driver.rs:194`, `:387`). `mysql_async` 0.37.1 sets `CLIENT_MULTI_STATEMENTS`. Live probe 2026-12-29: `sql::raw("rollback; drop table ...")` returned `Ok` and the table was gone on MySQL 8.4 and MariaDB 11.4; the binary path kept the table. Profiles set `rejects_second_statement: true`.
   resolution: `Job::compiled` refuses text-protocol SQL that is not exactly one allowed control statement after the `release` rewrite (`crates/kiseri-mysql/src/driver.rs:203`, `one_control_statement` at `:235`). The error is `Error::Driver` with `InvalidInput` (`crates/kiseri-mysql/src/error.rs:180`). Unit tests cover allowed control statements, stacked texts, quotes and comments, and the rewrite. Driver tests `a_second_statement_on_the_text_protocol_is_refused_and_the_table_remains` (`crates/kiseri-mysql/tests/driver.rs:323`, `tests/mariadb.rs:215`) keep the table. `just test-mysql` and `just test-mariadb` passed on 2026-12-29.

@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-29T03:46:23+07:00
+updated: 2026-12-29T03:50:52+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -57,7 +57,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00024-whole-system-audit-repairs.md` | in-progress (2026-12-29): phase 1 landed (`c5350e4`, text-protocol second statement refused); phases 2-8 wait for a go-ahead that names them. |
+| `plans/plan-00024-whole-system-audit-repairs.md` | in-progress (2026-12-29): phase 1 landed (`e0e2af2`, text-protocol second statement refused); phases 2-8 wait for a go-ahead that names them. |
 | `issues/issue-00015-whole-system-audit-findings.md` | open (2026-12-29): F-01 resolved in plan-00024 phase 1; nine findings remain; D6 approved; known ledger issues are not re-filed. |
 | `audit/audit-00001-whole-system.md` | approved (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info. |
 | `archive/plan-00023-flaky-test-harness.md` | done (2026-12-25, PR #103, no release): two false test failures, issue-00008 (the example runner is built once per nextest run) and issue-00013 (a 60 s deadline); test code only. |
@@ -76,7 +76,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `issues/issue-00012-duckdb-linker-warnings-on-macos.md` | considering (2026-12-22; plan-00019): on macOS the linker warns that it cannot open an object of `libduckdb_static_extension_autoregister.a` for every crate that links `libduckdb-sys`; the build and tests pass, so it is parked until it hides a failure, shows on CI, or a `duckdb` upgrade. |
 | `issues/issue-00011-mysql-async-ignores-verify-identity.md` | considering (2026-12-21; plan-00018 phase 22): `mysql_async` 0.37.1 does not honour `verify_identity=false` on `rustls` 0.23, so MySQL and MariaDB have no `verify-ca`; shipped as is and documented (C6); fixed upstream on 2026-09-21 (pull request 408), unlocks with the first `mysql_async` release after 0.37.1. |
 | `archive/issue-00010-cli-postgres-tls-has-no-private-ca.md` | resolved (2026-12-21; plan-00018 phase 22, `9b43347`): the CLI's private root CA through `sslrootcert` and Postgres `verify-ca`; the MySQL `verify-ca` item moved to issue-00011. |
-| `handover/handover-00025-whole-system-audit-repairs.md` | partial (plan-00024): audit approved and pushed; rebase already current; phase 1 waits for a new session. |
+| `handover/handover-00025-whole-system-audit-repairs.md` | partial (plan-00024): phase 1 landed (`e0e2af2`); phases 2-8 wait for a go-ahead that names them. |
 | `archive/handover-00024-flaky-test-harness.md` | done (plan-00023, PR #103): the two test fixes, the macOS trap, and what to check when `libsql` and `mysql_async` release. |
 | `archive/handover-00023-clickhouse-driver.md` | done (plan-00022 phases 1 to 9; v0.9.0 released 2026-12-24, PR #100 and #101): what each phase landed with its commit, the traps (the insert path, a lock table a killed run leaves, 26.3 against 26.8), the validation, and the open threads. |
 | `archive/handover-00022-neon-support.md` | done, superseded by handover-00023 (plan-00021 phases 1 to 7; v0.8.0 released 2026-12-23, PR #97 and #98): what each phase landed with its commit, the traps (`query_typed`, the two meanings of `transaction_pooler` off, an unnamed pooler), the validation, and the open threads (one item of issue-00014, the connect limit of the CLI). |
