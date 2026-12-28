@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:09:15+07:00
+updated: 2026-12-29T04:11:11+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -25,8 +25,8 @@ phases:
       note: `migrations!` and `seeds!` refuse a folder that leaves the crate after normalization and refuse a symlink folder or file; `read_sql_dir` refuses a symlink; the CLI refuses a `migrations.dir` or `seeds.dir` that leaves the project; `cargo nextest run -p kiseri-macros -p kiseri --lib -p kiseri-cli` and `-p kiseri-sqlite --test migrations_macro --test seeds_macro` passed; the `../outside` compile_fail doctest passed
     - id: 6
       title: Hygiene, JSON array locations, and stale records
-      status: pending
-      note: —
+      status: committed (2e1e83d)
+      note: the two `expect` calls carry `INVARIANT` comments; the compiler accepts an `ArrayLocation` only as an integer or `#-` plus digits (`Error::InvalidJsonArrayLocation`); `sql_injection.rs` and `rust.md` match the tree; `cargo nextest run -p kiseri --test json_traversal --test sql_injection` and `just format-check` passed
     - id: 7
       title: Docs sync, ledger close, handover
       status: pending

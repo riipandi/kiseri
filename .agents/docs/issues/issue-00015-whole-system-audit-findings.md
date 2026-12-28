@@ -1,8 +1,8 @@
 ---
 status: open
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:09:15+07:00
-summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, F-03, F-04, F-05, F-06, and F-10 are resolved. Known ledger issues are not re-filed."
+updated: 2026-12-29T04:11:11+07:00
+summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. All ten are resolved in plan-00024. Known ledger issues are not re-filed."
 count: 10
 ---
 
@@ -72,29 +72,32 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## Two production `expect` calls have no `INVARIANT` comment
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 6, `2e1e83d`)
   area: kiseri-libsql/driver
   summary: `crates/kiseri-libsql/src/driver.rs:635` and `crates/kiseri/src/schema/alter_table_builder.rs:533` call `expect` without `// INVARIANT:`. The Postgres, MySQL, and SQL Server `Held` derefs already carry that comment.
+  resolution: both `expect` calls keep their panic and now carry `// INVARIANT:` (`crates/kiseri-libsql/src/driver.rs:635`, `crates/kiseri/src/schema/alter_table_builder.rs:534`).
   plan: plan-00024 phase 6
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-07, low, verified.
 
 ## Skip list and `rust.md` line numbers are stale
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 6, `2e1e83d`)
   area: kiseri/tests
   summary: `sql_injection.rs:1` still skips JSON-path cases; `json_traversal.rs` already covers hostile keys. `rust.md:45` cites `migrator.rs:685`; the call is at `:722`. Production `AssertSqlSafe` is not only that site.
+  resolution: `sql_injection.rs` names `json_traversal.rs` (`a_member_is_escaped_not_written`) as the cover for the six JSON-path cases. `rust.md` cites `migrator.rs:722` and lists the other production `AssertSqlSafe` sites.
   plan: plan-00024 phase 6
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-08, info, verified.
 
 ## Public JSON array location is not checked as an integer
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 6, `2e1e83d`)
   area: kiseri/compiler
   summary: `JsonPathLegNode.value` is a public `String` (`json_path_leg_node.rs:11`). The compiler writes an `ArrayLocation` through `sanitize_string_literal` (`default_query_compiler.rs:2125`). A hand-built `0]' or '1'='1` stayed inside the quoted path.
+  resolution: `json_reference` (`crates/kiseri/src/query_compiler/default_query_compiler.rs:2126`) accepts an `ArrayLocation` only as an integer or `#-` plus digits; any other text is `Error::InvalidJsonArrayLocation`. `a_hand_built_array_location_must_be_an_integer_or_from_end` covers `0`, `-1`, `#-1`, and the hostile text.
   plan: plan-00024 phase 6
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-09, info, verified.
 
 ## CLI `sslmode` error prints the unsupported value
