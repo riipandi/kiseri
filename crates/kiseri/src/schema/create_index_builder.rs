@@ -1,11 +1,8 @@
 //! Mirrors Kysely's `schema/create-index-builder.ts`.
 
-use super::compile_methods;
+use super::{compile_methods, immediate};
 use crate::expression::ExpressionBuilder;
-use crate::operation_node::{
-    CreateIndexNode, ExpressionNode, Op, OperationNodeTransformer, PrimitiveValueListNode, RawNode, RootNode,
-    ValueNode, WhereNode,
-};
+use crate::operation_node::{CreateIndexNode, ExpressionNode, Op, RawNode, RootNode, WhereNode};
 use crate::parser::binary_operation_parser::{and_condition, parse_value_comparison};
 use crate::parser::identifier;
 use crate::parser::reference_parser::{IntoNames, IntoReference, parse_ordered_column_name};
@@ -49,37 +46,6 @@ pub struct CreateIndexBuilder {
     node: CreateIndexNode,
     error: Option<Error>,
     query_id: QueryId,
-}
-
-/// Rewrites every value of a condition into an immediate one. A list of plain values has no
-/// immediate form here and is reported through `lists`.
-struct ImmediateValues {
-    lists: bool,
-}
-
-impl OperationNodeTransformer for ImmediateValues {
-    fn transform_value(&mut self, node: ValueNode) -> ValueNode {
-        ValueNode {
-            value: node.value,
-            immediate: true,
-        }
-    }
-
-    fn transform_primitive_value_list(&mut self, node: PrimitiveValueListNode) -> PrimitiveValueListNode {
-        self.lists = true;
-        node
-    }
-}
-
-fn immediate(condition: ExpressionNode) -> Result<ExpressionNode> {
-    let mut transformer = ImmediateValues { lists: false };
-    let condition = transformer.transform_expression(condition);
-    if transformer.lists {
-        return Err(Error::InvalidImmediateValue {
-            value: "a list of values".to_owned(),
-        });
-    }
-    Ok(condition)
 }
 
 impl CreateIndexBuilder {

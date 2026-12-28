@@ -1,5 +1,6 @@
 //! Mirrors Kysely's `schema/{primary-key,unique,foreign-key,check}-constraint-builder.ts`.
 
+use super::immediate;
 use crate::operation_node::{
     CheckConstraintNode, ColumnNode, ConstraintNode, ForeignKeyConstraintNode, OnModifyForeignAction,
     PrimaryKeyConstraintNode, ReferencesNode, UniqueConstraintNode,
@@ -176,7 +177,7 @@ pub(crate) fn unique_constraint(
 
 pub(crate) fn check_constraint(name: &str, expression: Expression) -> Result<ConstraintNode> {
     Ok(ConstraintNode::Check(CheckConstraintNode {
-        expression: expression.into_node()?,
+        expression: immediate(expression.into_node()?)?,
         name: Some(identifier(name)),
     }))
 }

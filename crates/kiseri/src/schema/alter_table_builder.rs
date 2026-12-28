@@ -325,7 +325,8 @@ impl AlterTableBuilder {
         self.add_constraint(Ok(unique_constraint(constraint_name, columns, build)))
     }
 
-    /// Writes `add constraint ... check (...)`.
+    /// Writes `add constraint ... check (...)`. A value is written into the SQL, since DDL takes
+    /// no parameters; a list of values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn add_check_constraint(self, constraint_name: &str, check: Expression) -> AlterTableExecutor {
