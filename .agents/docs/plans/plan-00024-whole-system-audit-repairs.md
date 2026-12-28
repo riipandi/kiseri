@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:58:55+07:00
+updated: 2026-12-29T04:02:09+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -17,8 +17,8 @@ phases:
       note: `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, and `modify_end` write values into the SQL and refuse a list; `cargo nextest run -p kiseri --test ddl_compiler --test schema` and `just test-sqlite` passed
     - id: 4
       title: Mask a password after `#` and guard migration rollback
-      status: pending
-      note: —
+      status: committed (1d283c2)
+      note: `mask_query` splits on `&` and `#` and hides a `password=` value after a fragment; `migration:rollback` takes `--force` and `guard::confirm`; `cargo nextest run -p kiseri-cli` passed; live rollback against `0.0.0.0` asked for `--force` without `--force` and connected with it; live CLI stderr for `#password=SECRETPW` did not contain the marker
     - id: 5
       title: Confine migrations! and seeds! folders
       status: pending

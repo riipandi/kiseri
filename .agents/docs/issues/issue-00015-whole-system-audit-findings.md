@@ -1,8 +1,8 @@
 ---
 status: open
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:58:55+07:00
-summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, F-03, and F-10 are resolved. Known ledger issues are not re-filed."
+updated: 2026-12-29T04:02:09+07:00
+summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, F-03, F-04, F-06, and F-10 are resolved. Known ledger issues are not re-filed."
 count: 10
 ---
 
@@ -42,11 +42,12 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## `mask_url` leaves `password=` after `#` when no `&` follows
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 4, `1d283c2`)
   area: kiseri-cli/url
   summary: `mask_query` (`crates/kiseri-cli/src/url.rs:560`) splits only on `&`. A replica of `postgres://h/db?x=1#password=SECRETPW` left the marker visible. `mask_token` already treats `#` as a delimiter.
+  resolution: `mask_query` (`crates/kiseri-cli/src/url.rs:560`) starts at the first `?` or `#` and splits pairs on `&` and `#`. `masking_hides_a_password_that_holds_url_delimiters` covers `?x=1#password=` and `#password=` with no query. Live CLI 2026-12-29: an unsupported URL with `#password=SECRETPW` printed `password=***` and not the marker.
   plan: plan-00024 phase 4
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-04, low, verified.
 
 ## `migrations!` and `seeds!` follow `..`, absolute paths, and symlinks
@@ -60,11 +61,12 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## `migration:rollback` has no remote confirmation
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 4, `1d283c2`)
   area: kiseri-cli/migration
   summary: `migration/mod.rs:66` has no `guard::confirm` and clap has no `--force` (`cli.rs:161`). `migration:reset` confirms (`:95`). D31 currently records that rollback is not guarded. On 2026-12-29 the owner picked D6: confirm like reset and amend D31.
+  resolution: `MigrationCommand::Rollback` takes `--force` (`crates/kiseri-cli/src/cli.rs:174`) and calls `guard::confirm` after the pooler refusal (`crates/kiseri-cli/src/migration/mod.rs:73`). Tests: `rollback_asks_a_remote_database_for_confirmation_and_stops_without_a_terminal` and the rollback half of `force_passes_the_guard_and_the_command_goes_on_to_connect`. Live CLI 2026-12-29: rollback against `0.0.0.0` refused without `--force` and went on to connect with it; the password marker was absent. D31's sentence waits for phase 7.
   plan: plan-00024 phase 4
-  trigger: the owner's go-ahead on plan-00024 phase 4
+  trigger: None — closed.
   note: F-06, low, verified. D6 approved 2026-12-29.
 
 ## Two production `expect` calls have no `INVARIANT` comment
