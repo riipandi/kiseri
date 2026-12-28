@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:15:23+07:00
+updated: 2026-12-29T04:27:12+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -33,8 +33,8 @@ phases:
       note: K138, K139, D31, D32, `rust.md`, and the human docs in both languages match the landed repairs; issue-00015 archived; `just format-check` and `docsite/scripts/check-locales.mjs` passed
     - id: 8
       title: Final validation
-      status: pending
-      note: —
+      status: done
+      note: unit nextest of the five named crates passed 1262; `just test-sqlite`, `just test-mysql`, and `just test-mariadb` passed, including the text-protocol second-statement cases that keep the table; clippy `-D warnings` passed; `just verify` passed (2103 nextest, 1142 skipped); `cargo hack check --workspace --each-feature` passed 94 of 94; live CLI stderr omitted `SECRETPW` for `require_ssl`, `verify_identity`, `sslmode`, and `#password=`; remote rollback asked for `--force` and connected with it; DDL snapshots keep an empty parameter list; K138 and K139 match the code
 ---
 
 # Repair the whole-system audit findings — close F-01 to F-10 without touching the known ledger items
