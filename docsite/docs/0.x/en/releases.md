@@ -12,6 +12,10 @@ There is no backward compatibility before 1.0. A release that changes the API ra
 
 ## Unreleased
 
+**General**
+
+- Change the minimum versions of the dependencies: `tokio` 1.55.0, `async-io` 2.7.0, `uuid` 1.30.0, `thiserror` 2.0.24, and `tracing` 0.1.45. The minimum Rust version stays at 1.90.
+
 ## v0.9.0
 
 _Dec 24, 2026_
