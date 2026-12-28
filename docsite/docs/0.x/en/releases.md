@@ -12,6 +12,20 @@ There is no backward compatibility before 1.0. A release that changes the API ra
 
 ## Unreleased
 
+## v0.10.0
+
+_Dec 29, 2026_
+
+Kiseri refuses stacked MySQL and MariaDB statements, keeps migration folders inside the crate and the project, and writes schema check values into the SQL. Upgrade if you build JSON paths by hand, roll back a remote database, or send more than one control statement to MySQL or MariaDB.
+
+**Highlights**
+
+- Refuse a second statement in caller SQL that MySQL or MariaDB takes as text: [MySQL driver](/guide/drivers/official/mysql).
+- Ask before `migration:rollback` on a remote database, unless you pass `--force`: [Migration commands](/guide/cli/migrations#migrationrollback).
+- Keep `migrations!` and `seeds!` folders inside the crate: [Rust migrations](/guide/migrations/rust#embed-a-folder-with-migrations).
+- Write `check` and `generated_always_as` values into the SQL: [Tables](/guide/schema/tables).
+- Refuse a JSON array location that is not an integer or `#-` plus digits: [Expressions, functions, and JSON](/guide/query-builder/expressions).
+
 **Query builder**
 
 - Breaking: refuse a JSON array location that is not an integer or `#-` plus digits. A hand-built node with other text now fails `compile()` with `Error::InvalidJsonArrayLocation`. ([#111](https://github.com/riipandi/kiseri/pull/111))
