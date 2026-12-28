@@ -1,7 +1,7 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:29:19+07:00
+updated: 2026-12-29T03:36:43+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -63,7 +63,7 @@ The whole-system audit on `f8437d5` (`audit-00001-whole-system`) found three med
 - **D3 (2026-12-29): rewrite values in `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, and `modify_end` to immediates, and refuse a list of values with `Error::InvalidImmediateValue`.** Same rule `default_to` and partial-index `and_where` already use. The cost: a list of values in those clauses becomes a compile error. Rejected: leave `?` in DDL — SQLite refuses bound parameters in `CHECK`, and the docs already say the parameter list is empty.
 - **D4 (2026-12-29): `mask_query` splits on `&` and `#`, matching `mask_token`.** The cost: a `#` inside a query value is treated as a delimiter for masking only; the driver still reads the URL as before. Rejected: leave the comment that `#` is not a delimiter — the `#password=` case stays visible.
 - **D5 (2026-12-29): `migrations!` and `seeds!` refuse a folder that leaves the crate root after normalization, and refuse a symlink.** Runtime `read_sql_dir` refuses a symlink and a path that leaves the project root the CLI already resolved. The cost: a crate that today embeds `migrations!("../shared")` or a symlinked folder must move the files. Rejected: keep following symlinks — a mistaken path can embed files the author did not mean to ship.
-- **D6 (2026-12-29): `migration:rollback` takes `--force` and `guard::confirm`, amending D31.** Recommended because rollback is destructive and the other destructive commands already confirm. The cost: a remote rollback without `--force` now asks for the database name, and D31's sentence that rollback is not guarded must change. Rejected: leave D31 as written — a remote `migration:rollback` still runs with no prompt. This pick waits for the owner's approval of the plan.
+- **D6 (2026-12-29): `migration:rollback` takes `--force` and `guard::confirm`, amending D31.** The owner approved this pick on 2026-12-29. Rollback is destructive and the other destructive commands already confirm. The cost: a remote rollback without `--force` now asks for the database name, and D31's sentence that rollback is not guarded must change. Rejected: leave D31 as written — a remote `migration:rollback` still runs with no prompt.
 - **D7 (2026-12-29): the compiler accepts an `ArrayLocation` only as an integer or `#-` plus digits.** The builder already writes that form. The cost: a hand-built node with other text becomes a compile error. Rejected: leave the sanitizer as the only check — the path meaning can change even though quotes are doubled.
 - **D8 (2026-12-29): add the missing `INVARIANT` comments; do not replace the two `expect` calls.** Both look like true invariants, and no panic was reproduced. Rejected: turn them into errors — that would change a stream and a builder path with no evidence the invariant fails.
 
@@ -74,14 +74,14 @@ The whole-system audit on `f8437d5` (`audit-00001-whole-system`) found three med
 | Text protocol stays one statement | `architecture.md` K138; `docsite/docs/0.x/en/guide/drivers/official/mysql.md` | A second statement on the text path is refused |
 | URL errors omit values | `architecture.md` K139; CLI error rustdoc | A query-parameter value never appears in an error |
 | DDL binds no parameters | `rust.md` line 31; `docsite/docs/0.x/en/guide/schema/tables.md` | `check`, generated expressions, and table modifiers write immediates |
-| Rollback confirmation | `architecture.md` D31; CLI migration guide | Rollback confirms unless the database is local, if D6 is approved |
+| Rollback confirmation | `architecture.md` D31; CLI migration guide | Rollback confirms unless the database is local (D6, owner, 2026-12-29) |
 | Closed findings | `issues/issue-00015` → archived | The owner's picks, the date, this plan |
 
 ## Execution rules
 
 - **Atomic commit per phase**, each with the message its heading names, pushed to the plan's draft pull request; the owner's go-ahead names the phases it covers and authorizes their commits and pushes.
-- **Execution waits for the owner's go-ahead.** The closing ledger commit rides the last phase; merging the pull request waits for the owner's review.
-- **No production edit until that go-ahead.** This plan records the repairs; it does not apply them.
+- **The owner approved the plan on 2026-12-29 and named phase 1.** Phase 1's commit and push to the draft pull request are authorized. Later phases wait for a go-ahead that names them. The closing ledger commit rides the last phase; merging the pull request waits for the owner's review.
+- **Phase 1 runs in a new session**, as the owner asked on 2026-12-29.
 - **The owner's parallel work is untouchable:** none named for this session.
 - **Per-phase validation runs before each phase's commit:** the tests of what the phase changed. The full gate runs once, in the final validation.
 - **E2E** is recorded n/a: the repairs are library, driver, and CLI behavior covered by the crate suites and a live CLI run.
@@ -92,10 +92,10 @@ The whole-system audit on `f8437d5` (`audit-00001-whole-system`) found three med
 1. **Refuse a second statement on the MySQL text protocol** — before `query_drop`, refuse text that is not exactly one allowed control statement after the `release` rewrite. Agent: `engineer`. Records: K138. Validation: `just test-mysql` and `just test-mariadb`; a driver test that `rollback; drop table ...` fails and the table remains. _Commit: `fix(mysql): refuse a second statement on the text protocol`._
 2. **Keep URL parameter values out of MySQL and CLI errors** — map a MySQL URL parse error without the value; omit the rejected `sslmode` value. Agent: `executor`. Records: K139. Validation: `cargo nextest run -p kiseri-mysql -p kiseri-cli`; live `kiseri --database-url` with `require_ssl=SECRETPW`, `verify_identity=SECRETPW`, and `sslmode=SECRETPW` against scratch URLs; stderr must not contain the marker. _Commit: `fix(cli): omit URL parameter values from errors`._
 3. **Write DDL values as immediates** — rewrite values in the five builders named in D3; snapshot tests assert an empty parameter list. Agent: `engineer`. Records: `rust.md` DDL contract. Validation: `cargo nextest run -p kiseri --test ddl_compiler --test schema`; `just test-sqlite`. _Commit: `fix(core): write DDL values as immediates`._
-4. **Mask a password after `#` and guard migration rollback** — split `mask_query` on `&` and `#`; if D6 is approved, add `--force` and `guard::confirm` to `migration:rollback`. Agent: `executor`. Records: D31. Validation: `cargo nextest run -p kiseri-cli`; live rollback against a scratch remote-style URL if D6 lands. _Commit: `fix(cli): mask a fragment password and confirm rollback`._
+4. **Mask a password after `#` and guard migration rollback** — split `mask_query` on `&` and `#`; add `--force` and `guard::confirm` to `migration:rollback` (D6). Agent: `executor`. Records: D31. Validation: `cargo nextest run -p kiseri-cli`; live rollback against a scratch remote-style URL. _Commit: `fix(cli): mask a fragment password and confirm rollback`._
 5. **Confine `migrations!` and `seeds!` folders** — refuse a path that leaves the crate root and refuse a symlink; apply the same rule to `read_sql_dir`. Agent: `executor`. Records: none beyond this plan. Validation: `cargo nextest run -p kiseri-macros -p kiseri --test migrations_macro`; a compile-fail or unit test for `../outside` and a symlink. _Commit: `fix(macros): keep migration folders inside the crate`._
 6. **Hygiene, JSON array locations, and stale records** — add the two `INVARIANT` comments; reject a non-integer `ArrayLocation`; update `sql_injection.rs` and `rust.md`. Agent: `executor`. Records: `rust.md`. Validation: `cargo nextest run -p kiseri --test json_traversal --test sql_injection`; `just format-check`. _Commit: `chore(core): close the audit hygiene and stale records`._
-7. **Docs sync, ledger close, handover** — K138, K139, D31 if D6 landed, `rust.md`, the MySQL driver page, the schema tables page, the CLI migration page, both languages; issue-00015 flips and archives; index rows move; handover written. Agent: `executor`. Validation: docs claims diff-checked against the landed code; `just format-check`; `docsite/scripts/check-locales.mjs`. _Commit: `docs: record the whole-system audit repairs`._
+7. **Docs sync, ledger close, handover** — K138, K139, D31, `rust.md`, the MySQL driver page, the schema tables page, the CLI migration page, both languages; issue-00015 flips and archives; index rows move; handover written. Agent: `executor`. Validation: docs claims diff-checked against the landed code; `just format-check`; `docsite/scripts/check-locales.mjs`. _Commit: `docs: record the whole-system audit repairs`._
 8. **Final validation** — the matrix below. Agent: `tester`. Validation: the matrix green end to end. _Commit: none if green; the ledger note rides the docs phase._
 
 ## Test matrix

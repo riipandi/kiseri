@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-29T03:29:19+07:00
+updated: 2026-12-29T03:36:43+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -57,9 +57,9 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
-| `plans/plan-00024-whole-system-audit-repairs.md` | awaiting-approval (2026-12-29): repairs for audit-00001, F-01 to F-10; D6 asks whether `migration:rollback` confirms like reset and amends D31. |
-| `issues/issue-00015-whole-system-audit-findings.md` | open (2026-12-29): ten findings from the whole-system audit on `f8437d5`; known ledger issues are not re-filed. |
-| `audit/audit-00001-whole-system.md` | in_review (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info; report kept uncommitted until asked. |
+| `plans/plan-00024-whole-system-audit-repairs.md` | in-progress (2026-12-29): owner approved every recommendation, including D6; phase 1 waits for a new session. |
+| `issues/issue-00015-whole-system-audit-findings.md` | open (2026-12-29): ten findings from the whole-system audit on `f8437d5`; D6 approved; known ledger issues are not re-filed. |
+| `audit/audit-00001-whole-system.md` | approved (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info. |
 | `archive/plan-00023-flaky-test-harness.md` | done (2026-12-25, PR #103, no release): two false test failures, issue-00008 (the example runner is built once per nextest run) and issue-00013 (a 60 s deadline); test code only. |
 | `archive/plan-00021-neon-support.md` | done (2026-12-23; v0.8.0 released, PR #97 and #98; picks N1 to N6 recorded as D79): Neon in v0.8.0 on `feat/neon-support`, in `kiseri-postgres` behind an opt-in `neon` feature with built-in TLS: a transaction-pooler mode with safe cancellation, migrations refused through a pooler, stale-statement recovery, PgBouncer in CI, a live Neon suite. |
 | `archive/plan-00020-mssql-driver.md` | done (2026-12-22; v0.7.0 released, PR #89 and #90; picks U1 to U4 and P1 to P15 recorded as D78): SQL Server in v0.7.0 on `feat/mssql-driver`: `kiseri-mssql` on `tiberius` 0.13 (`rustls`, `tds80`), core hooks so `limit`/`offset` become offset/fetch and `returning` becomes `output`, the suite and CI on 2022 and 2025, the CLI with `mssql` as a default feature; owner picks U1 to U4, open picks P1 to P15; the compose `mssql` service landed with it. |
@@ -76,7 +76,8 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `issues/issue-00012-duckdb-linker-warnings-on-macos.md` | considering (2026-12-22; plan-00019): on macOS the linker warns that it cannot open an object of `libduckdb_static_extension_autoregister.a` for every crate that links `libduckdb-sys`; the build and tests pass, so it is parked until it hides a failure, shows on CI, or a `duckdb` upgrade. |
 | `issues/issue-00011-mysql-async-ignores-verify-identity.md` | considering (2026-12-21; plan-00018 phase 22): `mysql_async` 0.37.1 does not honour `verify_identity=false` on `rustls` 0.23, so MySQL and MariaDB have no `verify-ca`; shipped as is and documented (C6); fixed upstream on 2026-09-21 (pull request 408), unlocks with the first `mysql_async` release after 0.37.1. |
 | `archive/issue-00010-cli-postgres-tls-has-no-private-ca.md` | resolved (2026-12-21; plan-00018 phase 22, `9b43347`): the CLI's private root CA through `sslrootcert` and Postgres `verify-ca`; the MySQL `verify-ca` item moved to issue-00011. |
-| `handover/handover-00024-flaky-test-harness.md` | done (plan-00023, PR #103): the two test fixes, the macOS trap, and what to check when `libsql` and `mysql_async` release. |
+| `handover/handover-00025-whole-system-audit-repairs.md` | partial (plan-00024): audit approved and pushed; rebase already current; phase 1 waits for a new session. |
+| `archive/handover-00024-flaky-test-harness.md` | done (plan-00023, PR #103): the two test fixes, the macOS trap, and what to check when `libsql` and `mysql_async` release. |
 | `archive/handover-00023-clickhouse-driver.md` | done (plan-00022 phases 1 to 9; v0.9.0 released 2026-12-24, PR #100 and #101): what each phase landed with its commit, the traps (the insert path, a lock table a killed run leaves, 26.3 against 26.8), the validation, and the open threads. |
 | `archive/handover-00022-neon-support.md` | done, superseded by handover-00023 (plan-00021 phases 1 to 7; v0.8.0 released 2026-12-23, PR #97 and #98): what each phase landed with its commit, the traps (`query_typed`, the two meanings of `transaction_pooler` off, an unnamed pooler), the validation, and the open threads (one item of issue-00014, the connect limit of the CLI). |
 | `archive/handover-00021-sql-server-driver.md` | done, superseded by handover-00022 (v0.7.0 released, PR #89 and #90; plan-00020 phases 1 to 9): what each phase landed with its commit, the deviations from the plan, the known limits (the 2019 gap, the `varbinary` null, a raw second statement, `KILL` and its permission, single-user after a failed drop, floating CI images, forms with no `Clause`), the process-wide `ring` provider `kiseri-mysql` installs, the flaky case, the validation matrix, and the open threads (the v0.7.0 release, `security-review`). |

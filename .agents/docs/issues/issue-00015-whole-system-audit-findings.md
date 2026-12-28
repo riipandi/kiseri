@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:29:19+07:00
+updated: 2026-12-29T03:36:43+07:00
 summary: "The whole-system audit on f8437d5 found ten open items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. Known ledger issues are not re-filed."
 count: 10
 ---
@@ -57,12 +57,12 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## `migration:rollback` has no remote confirmation
 
-- status: considering (trigger: the owner's pick on plan-00024 D6)
+- status: open
   area: kiseri-cli/migration
-  summary: `migration/mod.rs:66` has no `guard::confirm` and clap has no `--force` (`cli.rs:161`). `migration:reset` confirms (`:95`). D31 currently records that rollback is not guarded. The recommended pick is to confirm like reset and amend D31.
+  summary: `migration/mod.rs:66` has no `guard::confirm` and clap has no `--force` (`cli.rs:161`). `migration:reset` confirms (`:95`). D31 currently records that rollback is not guarded. On 2026-12-29 the owner picked D6: confirm like reset and amend D31.
   plan: plan-00024 phase 4
-  trigger: the owner approves or declines D6
-  note: F-06, low, verified.
+  trigger: the owner's go-ahead on plan-00024 phase 4
+  note: F-06, low, verified. D6 approved 2026-12-29.
 
 ## Two production `expect` calls have no `INVARIANT` comment
 
