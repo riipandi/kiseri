@@ -568,6 +568,29 @@ fn a_mysql_or_mariadb_url_fails_at_connect_and_never_shows_its_password() {
     }
 }
 
+#[cfg(feature = "mysql")]
+#[test]
+fn a_mysql_url_parameter_error_never_shows_the_value() {
+    let root = Scratch::new("connect-mysql-param");
+    for url in [
+        "mysql://harry:wand@127.0.0.1:1/hogwarts?require_ssl=SECRETPW",
+        "mysql://harry:wand@127.0.0.1:1/hogwarts?verify_identity=SECRETPW",
+        "mariadb://harry:wand@127.0.0.1:1/hogwarts?require_ssl=SECRETPW",
+    ] {
+        let flag = GlobalArgs {
+            database_url: Some(url.into()),
+            ..GlobalArgs::default()
+        };
+        let shown = resolve(&root.0, &flag, &[])
+            .unwrap()
+            .connect_blocking()
+            .err()
+            .expect("the URL parameter does not parse")
+            .to_string();
+        assert!(!shown.contains("SECRETPW") && !shown.contains("wand"), "{shown}");
+    }
+}
+
 #[cfg(not(feature = "postgres"))]
 #[test]
 fn a_compiled_out_postgres_driver_names_its_feature() {
