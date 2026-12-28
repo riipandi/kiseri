@@ -1,6 +1,3 @@
 permissions:
   '@rspress/core':
     skills: [rspress-best-practices, rspress-custom-theme, rspress-description-generator, rspress-docs-generator]
-skills:
-  dirs:
-    - ../.agents/skills
