@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:14:57+07:00
+updated: 2026-12-29T04:15:23+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -29,7 +29,7 @@ phases:
       note: the two `expect` calls carry `INVARIANT` comments; the compiler accepts an `ArrayLocation` only as an integer or `#-` plus digits (`Error::InvalidJsonArrayLocation`); `sql_injection.rs` and `rust.md` match the tree; `cargo nextest run -p kiseri --test json_traversal --test sql_injection` and `just format-check` passed
     - id: 7
       title: Docs sync, ledger close, handover
-      status: committed
+      status: committed (24a1843)
       note: K138, K139, D31, D32, `rust.md`, and the human docs in both languages match the landed repairs; issue-00015 archived; `just format-check` and `docsite/scripts/check-locales.mjs` passed
     - id: 8
       title: Final validation

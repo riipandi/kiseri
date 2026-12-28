@@ -22,7 +22,8 @@ The earlier session ran the whole-system audit on `f8437d5`, filed issue-00015, 
 - `1d283c2` `fix(cli): mask a fragment password and confirm rollback`
 - `4b46160` `fix(macros): keep migration folders inside the crate`
 - `2e1e83d` `chore(core): close the audit hygiene and stale records`
-- The phase 7 docs commit on this branch records the repairs. A follow-up points the ledger at that hash.
+- `24a1843` `docs: record the whole-system audit repairs`
+- The follow-up docs commit on this branch points the plan, `index.md`, and this handover at `24a1843`.
 
 ## What stayed open / the trap
 
