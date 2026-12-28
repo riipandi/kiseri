@@ -1,12 +1,12 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:36:43+07:00
+updated: 2026-12-29T03:46:23+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
-      status: pending
-      note: —
+      status: committed (c5350e4)
+      note: text-protocol compiled SQL that is not exactly one allowed control statement is refused before `query_drop`; `just test-mysql` and `just test-mariadb` passed
     - id: 2
       title: Keep URL parameter values out of MySQL and CLI errors
       status: pending

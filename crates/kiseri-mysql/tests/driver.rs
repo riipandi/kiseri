@@ -320,6 +320,39 @@ async fn a_transaction_commits_rolls_back_and_keeps_its_savepoints() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs MYSQL_URL"]
+async fn a_second_statement_on_the_text_protocol_is_refused_and_the_table_remains() {
+    let db = kiseri(2).await;
+    let _table = Table::new(
+        &db,
+        "text_spell",
+        "create table text_spell (id int primary key, name varchar(40) not null) engine = innodb",
+    )
+    .await;
+    db.insert_into("text_spell")
+        .values([("id", Value::from(1)), ("name", Value::from("Lumos"))])
+        .execute()
+        .await
+        .unwrap();
+
+    let error = sql::raw("rollback; drop table text_spell")
+        .execute(&db)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&error, Error::Driver(inner) if inner.to_string().contains("Multiple statements provided")),
+        "{error}"
+    );
+    let rows = db.select_from("text_spell").select("id").execute().await.unwrap();
+    assert_eq!(rows.len(), 1, "the table remains");
+
+    let binary = sql::raw("select 1; drop table text_spell").execute(&db).await;
+    assert!(binary.is_err(), "the binary path still refuses a second statement");
+    let rows = db.select_from("text_spell").select("id").execute().await.unwrap();
+    assert_eq!(rows.len(), 1, "the table remains after the binary path");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs MYSQL_URL"]
 async fn a_transaction_takes_an_isolation_level_and_an_access_mode() {
     let db = kiseri(1).await;
     let _table = Table::new(

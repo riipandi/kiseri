@@ -175,6 +175,15 @@ fn parse_message(code: u16, message: &str) -> (String, Option<String>, Option<St
     (message.to_owned(), None, None)
 }
 
+/// A text-protocol statement that is not exactly one control statement. `mysql_async` sets
+/// `CLIENT_MULTI_STATEMENTS`, so a second statement after `;` would otherwise run.
+pub(crate) fn multiple_statements() -> Error {
+    Error::Driver(Arc::new(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        "Multiple statements provided",
+    )))
+}
+
 /// A server error becomes [`Error::Database`], except a query the server interrupted (`KILL QUERY`,
 /// `max_execution_time`), which is [`Error::Cancelled`]; anything else (I/O, a closed connection, a
 /// value the server could not be sent) becomes [`Error::Driver`].
