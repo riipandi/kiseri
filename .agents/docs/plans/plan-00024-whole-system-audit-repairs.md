@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:11:11+07:00
+updated: 2026-12-29T04:14:57+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -29,8 +29,8 @@ phases:
       note: the two `expect` calls carry `INVARIANT` comments; the compiler accepts an `ArrayLocation` only as an integer or `#-` plus digits (`Error::InvalidJsonArrayLocation`); `sql_injection.rs` and `rust.md` match the tree; `cargo nextest run -p kiseri --test json_traversal --test sql_injection` and `just format-check` passed
     - id: 7
       title: Docs sync, ledger close, handover
-      status: pending
-      note: —
+      status: committed
+      note: K138, K139, D31, D32, `rust.md`, and the human docs in both languages match the landed repairs; issue-00015 archived; `just format-check` and `docsite/scripts/check-locales.mjs` passed
     - id: 8
       title: Final validation
       status: pending
@@ -75,7 +75,7 @@ The whole-system audit on `f8437d5` (`audit-00001-whole-system`) found three med
 | URL errors omit values | `architecture.md` K139; CLI error rustdoc | A query-parameter value never appears in an error |
 | DDL binds no parameters | `rust.md` line 31; `docsite/docs/0.x/en/guide/schema/tables.md` | `check`, generated expressions, and table modifiers write immediates |
 | Rollback confirmation | `architecture.md` D31; CLI migration guide | Rollback confirms unless the database is local (D6, owner, 2026-12-29) |
-| Closed findings | `issues/issue-00015` → archived | The owner's picks, the date, this plan |
+| Closed findings | `archive/issue-00015` | The owner's picks, the date, this plan |
 
 ## Execution rules
 

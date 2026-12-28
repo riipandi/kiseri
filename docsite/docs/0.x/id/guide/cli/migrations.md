@@ -54,7 +54,7 @@ Pooler Postgres dalam transaction mode tidak bisa memegang lock ini, jadi perint
 
 ## migration:rollback {#migrationrollback}
 
-`kiseri migration:rollback [--step <N> | --to <NAME>] [--ignore-checksum]` membatalkan migration dari yang terbaru, menjalankan bagian down masing-masing.
+`kiseri migration:rollback [--step <N> | --to <NAME>] [--force] [--ignore-checksum]` membatalkan migration dari yang terbaru, menjalankan bagian down masing-masing. Ia meminta [konfirmasi](/guide/cli/database#the-confirmation-on-destructive-commands) ketika database bukan lokal.
 
 | Bentuk | Yang di-rollback |
 | --- | --- |

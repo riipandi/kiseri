@@ -69,7 +69,7 @@ println!("{}", query.sql);
 create table "spell" ("id" bigserial primary key, "name" varchar(255) not null, "wizard_id" integer references "wizard" ("id"), "learned_at" timestamptz default now() not null, constraint "spell_name_wizard_unique" unique ("name", "wizard_id"))
 ```
 
-Identifiers are always quoted. The parameter list of a schema statement is always empty, because a database does not bind parameters in DDL. A value goes into the SQL text, which matters for [defaults](#defaults).
+Identifiers are always quoted. The parameter list of a schema statement is always empty, because a database does not bind parameters in DDL. A value goes into the SQL text, which matters for [defaults](#defaults). `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, and `modify_end` write their values the same way. A list of values in those clauses is `Error::InvalidImmediateValue`.
 
 ## Data types
 

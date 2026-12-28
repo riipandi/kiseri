@@ -191,7 +191,7 @@ Aggregates with `filter(where ..)`, windows, and `order by` inside a call run on
 | `ArrowPath` | `"profile"->'$."auth"."roles"'` | SQLite |
 | `ArrowTextPath` | `"profile"->>'$."auth"."roles"'` | SQLite |
 
-The path forms are SQLite syntax, so a Postgres query that uses one fails in `compile()` with `UnsupportedClause`. `at` takes an array position, `at_from_end(1)` is SQLite's `[#-1]` (the last element), and `as_` names the result for `select_expr`. The builder also stands as the left side of a comparison in `and_where_expr`. A member name is written as an escaped string literal, never as raw SQL:
+The path forms are SQLite syntax, so a Postgres query that uses one fails in `compile()` with `UnsupportedClause`. `at` takes an array position, `at_from_end(1)` is SQLite's `[#-1]` (the last element), and `as_` names the result for `select_expr`. A hand-built array location that is not an integer or `#-` plus digits fails `compile()` with `Error::InvalidJsonArrayLocation`. The builder also stands as the left side of a comparison in `and_where_expr`. A member name is written as an escaped string literal, never as raw SQL:
 
 ```rust
 use kiseri::{JsonOp, Kiseri};

@@ -191,7 +191,7 @@ Aggregate dengan `filter(where ..)`, window, dan `order by` di dalam pemanggilan
 | `ArrowPath` | `"profile"->'$."auth"."roles"'` | SQLite |
 | `ArrowTextPath` | `"profile"->>'$."auth"."roles"'` | SQLite |
 
-Bentuk path adalah sintaks SQLite, jadi query Postgres yang memakainya gagal di `compile()` dengan `UnsupportedClause`. `at` menerima posisi array, `at_from_end(1)` adalah `[#-1]` milik SQLite (elemen terakhir), dan `as_` memberi nama hasil untuk `select_expr`. Builder ini juga bisa berdiri sebagai sisi kiri perbandingan di `and_where_expr`. Nama member ditulis sebagai string literal yang di-escape, tidak pernah sebagai raw SQL:
+Bentuk path adalah sintaks SQLite, jadi query Postgres yang memakainya gagal di `compile()` dengan `UnsupportedClause`. `at` menerima posisi array, `at_from_end(1)` adalah `[#-1]` milik SQLite (elemen terakhir), dan `as_` memberi nama hasil untuk `select_expr`. Lokasi array buatan tangan yang bukan integer atau `#-` diikuti angka menggagalkan `compile()` dengan `Error::InvalidJsonArrayLocation`. Builder ini juga bisa berdiri sebagai sisi kiri perbandingan di `and_where_expr`. Nama member ditulis sebagai string literal yang di-escape, tidak pernah sebagai raw SQL:
 
 ```rust
 use kiseri::{JsonOp, Kiseri};

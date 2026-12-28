@@ -27,7 +27,7 @@ Perintah ini juga menulis file migration ([`migration:create`](/guide/cli/migrat
 
 ### Membaca file SQL saat runtime
 
-`read_sql_dir` membaca file `.sql` dalam sebuah folder saat program berjalan. Cocok untuk tool yang tidak di-build ulang untuk setiap migration. Ia mengabaikan file lain, seperti README, dan mengembalikan error untuk file `.rs`, karena program yang sudah dikompilasi tidak bisa memuat kode Rust saat runtime. Pakai `migrations!` untuk folder yang berisi migration Rust.
+`read_sql_dir` membaca file `.sql` dalam sebuah folder saat program berjalan. Cocok untuk tool yang tidak di-build ulang untuk setiap migration. Ia mengabaikan file lain, seperti README, dan mengembalikan error untuk file `.rs`, karena program yang sudah dikompilasi tidak bisa memuat kode Rust saat runtime. Folder atau file symlink adalah error. Pakai `migrations!` untuk folder yang berisi migration Rust.
 
 ```rust
 use kiseri::migration::read_sql_dir;

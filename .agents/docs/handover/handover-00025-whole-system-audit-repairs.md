@@ -4,29 +4,33 @@ created: 2026-12-29T03:50:52+07:00
 plan: plan-00024-whole-system-audit-repairs
 ---
 
-# Handover: phase 1 refused a text-protocol second statement
+# Handover: audit repairs landed; final validation waits
 
 ## What this session did
 
-Plan-00024 phase 1 landed on `chore/whole-crate-audit` as `e0e2af2` (`fix(mysql): refuse a second statement on the text protocol`) and was pushed to draft PR <https://github.com/riipandi/kiseri/pull/111>. Compiled caller SQL that takes the MySQL text protocol must now be exactly one allowed control statement after the `release` rewrite. `rollback; drop table ...` is refused before anything is sent, and the table remains, on MySQL 8.4 and MariaDB 11.4. Driver-owned `Job::text` SQL (`begin`, `commit`, `rollback`, session setup, `KILL QUERY`) is unchanged. `CLIENT_MULTI_STATEMENTS` stays on. Transaction control stays on the text protocol.
+Plan-00024 phases 1 to 7 landed on `chore/whole-crate-audit` and were pushed to draft PR <https://github.com/riipandi/kiseri/pull/111>. MySQL and MariaDB refuse a second statement on the text protocol. URL and `sslmode` errors omit the rejected value. DDL writes values as immediates. `mask_url` hides a `password=` value after `#`. `migration:rollback` takes `--force` and confirms like reset (D6, D31). `migrations!` and `seeds!` refuse a folder that leaves the crate and refuse a symlink; `read_sql_dir` refuses a symlink; the CLI refuses a migrations or seeds folder that leaves the project. The compiler accepts a JSON `ArrayLocation` only as an integer or `#-` plus digits. The two production `expect` calls carry `INVARIANT` comments.
 
-`just test-mysql` and `just test-mariadb` passed, including `a_second_statement_on_the_text_protocol_is_refused_and_the_table_remains` in `crates/kiseri-mysql/tests/driver.rs` and `tests/mariadb.rs`. Issue-00015 F-01 is resolved. Human docs, K138, and `rust.md` wait for phase 7, as the plan says.
+Phase 7 recorded those repairs in K138, K139, K61, D31, D32, `rust.md`, and the human docs in both languages, and archived issue-00015. `just format-check` and `docsite/scripts/check-locales.mjs` passed.
 
-The earlier session ran the whole-system audit on `f8437d5`, filed issue-00015, wrote plan-00024, and recorded the owner's approval. Draft PR: <https://github.com/riipandi/kiseri/pull/111>.
+The earlier session ran the whole-system audit on `f8437d5`, filed issue-00015, wrote plan-00024, and recorded the owner's approval.
 
 ## Commits (this slice)
 
-- `e0e2af2` `fix(mysql): refuse a second statement on the text protocol` — the driver check, the unit and driver tests, and the phase 1 ledger rows.
-- The follow-up docs commit on this branch points the plan, issue-00015, `index.md`, and this handover at `e0e2af2`.
+- `e0e2af2` `fix(mysql): refuse a second statement on the text protocol`
+- `dc048e1` `fix(cli): omit URL parameter values from errors`
+- `8424391` `fix(core): write DDL values as immediates`
+- `1d283c2` `fix(cli): mask a fragment password and confirm rollback`
+- `4b46160` `fix(macros): keep migration folders inside the crate`
+- `2e1e83d` `chore(core): close the audit hygiene and stale records`
+- The phase 7 docs commit on this branch records the repairs. A follow-up points the ledger at that hash.
 
 ## What stayed open / the trap
 
-Phases 2-8 wait for a go-ahead that names them. Do not start them. Merging PR #111 waits for the owner's review.
+Phase 8, the final validation matrix, waits. Merging PR #111 waits for the owner's review.
 
-The scanner prefers refusal when quote rules are doubtful: a backslash does not escape a quote, because a later `sql_mode` change could turn escapes off. A caller who changes `sql_mode` after connect (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`) is not fully modelled. Nested `/* */` comments do not nest on either server. `just test-pg` and the other URL-gated recipes fail until the compose throwaway URL variables are exported when the local env file is absent; do not print those values. Do not name that file in a shell command. Claude Haiku and Opus subagents failed this week's usage; a `tester`, `committer`, or `engineer` run needs a listed Grok slug such as `grok-4.7-high`.
+The scanner prefers refusal when quote rules are doubtful: a backslash does not escape a quote, because a later `sql_mode` change could turn escapes off. A caller who changes `sql_mode` after connect (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`) is not fully modelled. Nested `/* */` comments do not nest on either server. `just test-pg` and the other URL-gated recipes fail until the compose throwaway URL variables are exported when the local env file is absent; do not print those values. Do not name that file in a shell command. `migrations_macro` lives in `kiseri-sqlite`, not `kiseri`. Library `read_sql_dir` has no project-root argument; leaving the project is a CLI check. `schema.output` outside the project stays out of scope.
 
 ## Suggested skills
 
-- `agent-docs`: phase status, issue notes, and the index row after each later phase lands.
-- `security-review`: later phases that touch URL errors, `mask_url`, or migration folder paths.
-- `rust-verify-harden`: after each later Rust phase, before it claims done.
+- `rust-verify-harden`: the phase 8 matrix.
+- `agent-docs`: plan archive and index rows after phase 8 is green.

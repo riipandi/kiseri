@@ -84,6 +84,6 @@ seeded  a_houses  (0 ms)
 seeded  b_first_years  (0 ms)
 ```
 
-Seed Rust yang gagal mencetak `failed  <name>  (rolled back)` dan error-nya, dan seed sesudahnya tidak berjalan. `seeds!` melaporkan file Rust tanpa `pub async fn seed(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, file yang tidak bisa dibaca, dan file `.sql` serta `.rs` dengan nama sama sebagai compile error yang menyebut filenya.
+Seed Rust yang gagal mencetak `failed  <name>  (rolled back)` dan error-nya, dan seed sesudahnya tidak berjalan. `seeds!` melaporkan path yang keluar dari crate, folder atau file symlink, file Rust tanpa `pub async fn seed(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, file yang tidak bisa dibaca, dan file `.sql` serta `.rs` dengan nama sama sebagai compile error yang menyebut filenya.
 
 Aplikasi bisa menjalankan seed-nya tanpa CLI: `seeds!` mengembalikan `Vec<kiseri::migration::Seed>`, dan `seed.run(&db).await` menjalankan satu seed di transaksinya. `Seed::validate` memeriksa bahwa seed SQL bisa di-parse sebelum apa pun berjalan.

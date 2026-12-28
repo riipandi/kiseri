@@ -72,7 +72,7 @@ pub async fn down(db: &QueryCreator) -> Result<()> {
 kiseri = { version = "0.9", features = ["macros"] }
 ```
 
-The path is relative to the manifest of the crate that calls the macro. A file name that does not parse, two files with one version, and a Rust file without `up` are compile errors that name the file.
+The path is relative to the manifest of the crate that calls the macro. A path that leaves the crate, a symlink folder or file, a file name that does not parse, two files with one version, and a Rust file without `up` are compile errors that name the file.
 
 Add this `build.rs` next to `Cargo.toml`. It is required, not optional:
 

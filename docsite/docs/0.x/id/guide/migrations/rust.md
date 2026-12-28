@@ -72,7 +72,7 @@ pub async fn down(db: &QueryCreator) -> Result<()> {
 kiseri = { version = "0.9", features = ["macros"] }
 ```
 
-Path-nya relatif terhadap manifest crate yang memanggil macro. Nama file yang tidak bisa di-parse, dua file dengan satu version, dan file Rust tanpa `up` adalah error kompilasi yang menyebut file-nya.
+Path-nya relatif terhadap manifest crate yang memanggil macro. Path yang keluar dari crate, folder atau file symlink, nama file yang tidak bisa di-parse, dua file dengan satu version, dan file Rust tanpa `up` adalah error kompilasi yang menyebut file-nya.
 
 Tambahkan `build.rs` ini di sebelah `Cargo.toml`. Ini wajib, bukan opsional:
 

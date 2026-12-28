@@ -70,7 +70,7 @@ A version below the minimum is unsupported and untested. The builder still write
 - **`nulls_not_distinct` reaches the server.** The compiler writes it on an index, and MySQL rejects the statement.
 - **A migration is not atomic.** MySQL commits each DDL statement at once, so a migration that fails halfway leaves its earlier statements applied and no row in the migration table. See [Migrations on MySQL](/guide/migrations#databases-that-cannot-roll-back-ddl).
 - **The driver runs on tokio only,** because `mysql_async` panics on any other executor, and it must be built inside a tokio runtime.
-- **A statement MySQL cannot prepare is an error.** A compiled query goes over the binary protocol, so `lock tables` and its like fail. The driver sends `begin`, `commit`, `rollback`, and savepoints as text, which is how MySQL takes them.
+- **A statement MySQL cannot prepare is an error.** A compiled query goes over the binary protocol, so `lock tables` and its like fail. The driver sends `begin`, `commit`, `rollback`, and savepoints as text, which is how MySQL takes them. Caller SQL on that path must be exactly one of those statements; a second statement is refused.
 - **A stalled stream loses its connection.** A consumer that waits longer than the server's `net_write_timeout` (60 seconds by default) between two chunks is disconnected.
 - **`insert_id` is the first id of a multi-row insert,** which is what MySQL reports. SQLite reports the last.
 - **Some MySQL data types are not on the builders' list.** `tinyint`, `mediumint`, `longtext`, and `enum` go in as `sql::raw("tinyint")`. For an unsigned integer, keep the base type and call `unsigned()` on the column. See [Tables](/guide/schema/tables#mysql-columns).

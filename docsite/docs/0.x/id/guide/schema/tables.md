@@ -69,7 +69,7 @@ println!("{}", query.sql);
 create table "spell" ("id" bigserial primary key, "name" varchar(255) not null, "wizard_id" integer references "wizard" ("id"), "learned_at" timestamptz default now() not null, constraint "spell_name_wizard_unique" unique ("name", "wizard_id"))
 ```
 
-Identifier selalu di-quote. Daftar parameter statement schema selalu kosong, karena database tidak meng-bind parameter di DDL. Nilai masuk ke teks SQL, yang penting untuk [nilai default](#defaults).
+Identifier selalu di-quote. Daftar parameter statement schema selalu kosong, karena database tidak meng-bind parameter di DDL. Nilai masuk ke teks SQL, yang penting untuk [nilai default](#defaults). `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, dan `modify_end` menulis nilainya dengan cara yang sama. Daftar nilai di clause itu adalah `Error::InvalidImmediateValue`.
 
 ## Tipe data
 

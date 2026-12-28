@@ -84,6 +84,6 @@ seeded  a_houses  (0 ms)
 seeded  b_first_years  (0 ms)
 ```
 
-A Rust seed that fails prints `failed  <name>  (rolled back)` and the error, and the seeds after it do not run. `seeds!` reports a Rust file without a `pub async fn seed(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, an unreadable file, and a `.sql` and an `.rs` file of one name as compile errors that name the file.
+A Rust seed that fails prints `failed  <name>  (rolled back)` and the error, and the seeds after it do not run. `seeds!` reports a path that leaves the crate, a symlink folder or file, a Rust file without a `pub async fn seed(db: &kiseri::QueryCreator) -> kiseri::Result<()>`, an unreadable file, and a `.sql` and an `.rs` file of one name as compile errors that name the file.
 
 An application can run its seeds without the CLI: `seeds!` returns a `Vec<kiseri::migration::Seed>`, and `seed.run(&db).await` runs one in its transaction. `Seed::validate` checks that a SQL seed parses before anything runs.

@@ -1,14 +1,14 @@
 ---
-status: open
+status: resolved
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T04:11:11+07:00
+updated: 2026-12-29T04:14:57+07:00
 summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. All ten are resolved in plan-00024. Known ledger issues are not re-filed."
 count: 10
 ---
 
 # Findings of the whole-system audit
 
-Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system-audit-repairs`. Known items issue-00002, issue-00009, issue-00011, issue-00012, and issue-00014 stay in their own files.
+Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system-audit-repairs`. Known items issue-00002, issue-00009, issue-00011, issue-00012, and issue-00014 stay in their own files. All ten items are resolved; this file archives with phase 7 of that plan. Live content stays in the plan and in `architecture.md`.
 
 ## MySQL and MariaDB text protocol runs a second statement
 
@@ -65,7 +65,7 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 - status: resolved (2026-12-29; plan-00024 phase 4, `1d283c2`)
   area: kiseri-cli/migration
   summary: `migration/mod.rs:66` has no `guard::confirm` and clap has no `--force` (`cli.rs:161`). `migration:reset` confirms (`:95`). D31 currently records that rollback is not guarded. On 2026-12-29 the owner picked D6: confirm like reset and amend D31.
-  resolution: `MigrationCommand::Rollback` takes `--force` (`crates/kiseri-cli/src/cli.rs:174`) and calls `guard::confirm` after the pooler refusal (`crates/kiseri-cli/src/migration/mod.rs:73`). Tests: `rollback_asks_a_remote_database_for_confirmation_and_stops_without_a_terminal` and the rollback half of `force_passes_the_guard_and_the_command_goes_on_to_connect`. Live CLI 2026-12-29: rollback against `0.0.0.0` refused without `--force` and went on to connect with it; the password marker was absent. D31's sentence waits for phase 7.
+  resolution: `MigrationCommand::Rollback` takes `--force` (`crates/kiseri-cli/src/cli.rs:174`) and calls `guard::confirm` after the pooler refusal (`crates/kiseri-cli/src/migration/mod.rs:73`). Tests: `rollback_asks_a_remote_database_for_confirmation_and_stops_without_a_terminal` and the rollback half of `force_passes_the_guard_and_the_command_goes_on_to_connect`. Live CLI 2026-12-29: rollback against `0.0.0.0` refused without `--force` and went on to connect with it; the password marker was absent. D31 now lists rollback among the guarded commands.
   plan: plan-00024 phase 4
   trigger: None — closed.
   note: F-06, low, verified. D6 approved 2026-12-29.
