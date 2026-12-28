@@ -1,0 +1,101 @@
+---
+status: open
+created: 2026-12-29T03:29:19+07:00
+updated: 2026-12-29T03:29:19+07:00
+summary: "The whole-system audit on f8437d5 found ten open items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. Known ledger issues are not re-filed."
+count: 10
+---
+
+# Findings of the whole-system audit
+
+Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system-audit-repairs`. Known items issue-00002, issue-00009, issue-00011, issue-00012, and issue-00014 stay in their own files.
+
+## MySQL and MariaDB text protocol runs a second statement
+
+- status: open
+  area: kiseri-mysql/driver
+  summary: A parameterless statement whose first word is a control keyword goes through `query_drop` (`crates/kiseri-mysql/src/driver.rs:194`, `:387`). `mysql_async` 0.37.1 sets `CLIENT_MULTI_STATEMENTS`. Live probe 2026-12-29: `sql::raw("rollback; drop table ...")` returned `Ok` and the table was gone on MySQL 8.4 and MariaDB 11.4; the binary path kept the table. Profiles set `rejects_second_statement: true`.
+  plan: plan-00024 phase 1
+  trigger: the owner's go-ahead on plan-00024
+  note: F-01, medium, verified.
+
+## MySQL URL parse error prints a query-parameter value
+
+- status: open
+  area: kiseri-mysql/error
+  summary: `map_error` (`crates/kiseri-mysql/src/error.rs:185`) wraps `mysql_async` `Invalid value `{value}' for connection URL parameter `{param}'`. Live CLI 2026-12-29: `require_ssl`, `verify_identity`, and a `mariadb://` URL printed the probe marker. K139 says the connection string never appears in an error.
+  plan: plan-00024 phase 2
+  trigger: the owner's go-ahead on plan-00024
+  note: F-02, medium, verified.
+
+## Several DDL builders bind parameters
+
+- status: open
+  area: kiseri/schema
+  summary: `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, and `modify_end` pass values through the ordinary printer (`default_query_compiler.rs:2175`). Compile probe: `check (?)` with the value in `parameters`. SQLite rejects `check (?)`. `rust.md` line 31 and `tables.md:72` say a schema statement binds no parameters.
+  plan: plan-00024 phase 3
+  trigger: the owner's go-ahead on plan-00024
+  note: F-03, medium, verified.
+
+## `mask_url` leaves `password=` after `#` when no `&` follows
+
+- status: open
+  area: kiseri-cli/url
+  summary: `mask_query` (`crates/kiseri-cli/src/url.rs:560`) splits only on `&`. A replica of `postgres://h/db?x=1#password=SECRETPW` left the marker visible. `mask_token` already treats `#` as a delimiter.
+  plan: plan-00024 phase 4
+  trigger: the owner's go-ahead on plan-00024
+  note: F-04, low, verified.
+
+## `migrations!` and `seeds!` follow `..`, absolute paths, and symlinks
+
+- status: open
+  area: kiseri-macros/migrations
+  summary: `migrations.rs:42` joins `CARGO_MANIFEST_DIR` with the caller folder; `:115` keeps `is_file()` entries, which follow a symlink. Runtime `read_sql_dir` (`source.rs:36`) does the same.
+  plan: plan-00024 phase 5
+  trigger: the owner's go-ahead on plan-00024
+  note: F-05, low, verified by reading; no live embed of an outside file.
+
+## `migration:rollback` has no remote confirmation
+
+- status: considering (trigger: the owner's pick on plan-00024 D6)
+  area: kiseri-cli/migration
+  summary: `migration/mod.rs:66` has no `guard::confirm` and clap has no `--force` (`cli.rs:161`). `migration:reset` confirms (`:95`). D31 currently records that rollback is not guarded. The recommended pick is to confirm like reset and amend D31.
+  plan: plan-00024 phase 4
+  trigger: the owner approves or declines D6
+  note: F-06, low, verified.
+
+## Two production `expect` calls have no `INVARIANT` comment
+
+- status: open
+  area: kiseri-libsql/driver
+  summary: `crates/kiseri-libsql/src/driver.rs:635` and `crates/kiseri/src/schema/alter_table_builder.rs:533` call `expect` without `// INVARIANT:`. The Postgres, MySQL, and SQL Server `Held` derefs already carry that comment.
+  plan: plan-00024 phase 6
+  trigger: the owner's go-ahead on plan-00024
+  note: F-07, low, verified.
+
+## Skip list and `rust.md` line numbers are stale
+
+- status: open
+  area: kiseri/tests
+  summary: `sql_injection.rs:1` still skips JSON-path cases; `json_traversal.rs` already covers hostile keys. `rust.md:45` cites `migrator.rs:685`; the call is at `:722`. Production `AssertSqlSafe` is not only that site.
+  plan: plan-00024 phase 6
+  trigger: the owner's go-ahead on plan-00024
+  note: F-08, info, verified.
+
+## Public JSON array location is not checked as an integer
+
+- status: open
+  area: kiseri/compiler
+  summary: `JsonPathLegNode.value` is a public `String` (`json_path_leg_node.rs:11`). The compiler writes an `ArrayLocation` through `sanitize_string_literal` (`default_query_compiler.rs:2125`). A hand-built `0]' or '1'='1` stayed inside the quoted path.
+  plan: plan-00024 phase 6
+  trigger: the owner's go-ahead on plan-00024
+  note: F-09, info, verified.
+
+## CLI `sslmode` error prints the unsupported value
+
+- status: open
+  area: kiseri-cli/tls
+  summary: `tls.rs:92` writes `sslmode {other:?}`. Live CLI 2026-12-29: `sslmode=SECRETPW` printed the marker. The test at `tls.rs:298` hides the userinfo password, not the `sslmode` value.
+  plan: plan-00024 phase 2
+  trigger: the owner's go-ahead on plan-00024
+  note: F-10, low, verified.

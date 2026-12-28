@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-25T00:42:19+07:00
+updated: 2026-12-29T03:29:19+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -57,6 +57,9 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
+| `plans/plan-00024-whole-system-audit-repairs.md` | awaiting-approval (2026-12-29): repairs for audit-00001, F-01 to F-10; D6 asks whether `migration:rollback` confirms like reset and amends D31. |
+| `issues/issue-00015-whole-system-audit-findings.md` | open (2026-12-29): ten findings from the whole-system audit on `f8437d5`; known ledger issues are not re-filed. |
+| `audit/audit-00001-whole-system.md` | in_review (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info; report kept uncommitted until asked. |
 | `archive/plan-00023-flaky-test-harness.md` | done (2026-12-25, PR #103, no release): two false test failures, issue-00008 (the example runner is built once per nextest run) and issue-00013 (a 60 s deadline); test code only. |
 | `archive/plan-00021-neon-support.md` | done (2026-12-23; v0.8.0 released, PR #97 and #98; picks N1 to N6 recorded as D79): Neon in v0.8.0 on `feat/neon-support`, in `kiseri-postgres` behind an opt-in `neon` feature with built-in TLS: a transaction-pooler mode with safe cancellation, migrations refused through a pooler, stale-statement recovery, PgBouncer in CI, a live Neon suite. |
 | `archive/plan-00020-mssql-driver.md` | done (2026-12-22; v0.7.0 released, PR #89 and #90; picks U1 to U4 and P1 to P15 recorded as D78): SQL Server in v0.7.0 on `feat/mssql-driver`: `kiseri-mssql` on `tiberius` 0.13 (`rustls`, `tds80`), core hooks so `limit`/`offset` become offset/fetch and `returning` becomes `output`, the suite and CI on 2022 and 2025, the CLI with `mssql` as a default feature; owner picks U1 to U4, open picks P1 to P15; the compose `mssql` service landed with it. |
@@ -108,8 +111,6 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `archive/plan-00002-query-execution.md` | done: Roadmap Phase 1 (raw-SQL seal, driver contracts, rows and results, Value features, `FromRow` derive, SQLite and Postgres drivers, transactions, streams, cancellation, tracing); all eleven phases done, test matrix green. |
 | `archive/handover-00001-query-tree-and-compiler.md` | done: what plan-00001 landed per commit, decisions D34 to D37, deferred items, open threads. |
 | `archive/plan-00001-ast-and-compiler.md` | done: Roadmap Phase 0 (node tree, parsers, compilers, `Kiseri` with compile-only dialects, builders, ported SQL expectations); all eight phases done, test matrix green. |
-
-`audit/` appears with its first file (`agent-docs` skill).
 
 ## Terms
 
