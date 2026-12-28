@@ -8,7 +8,7 @@
 //! tracked paths are unstable on Rust 1.100 (rust-lang/rust#99515), so a `build.rs` carries
 //! `cargo:rerun-if-changed=migrations`.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
@@ -37,9 +37,64 @@ struct Entry {
 
 /// Expands `migrations!("<dir>")` for the crate whose manifest is in `CARGO_MANIFEST_DIR`.
 pub(crate) fn expand(dir: &LitStr) -> Result<TokenStream> {
+    expand_dir(&confined_crate_dir(&dir.value(), dir.span())?, dir.span())
+}
+
+/// The folder `dir` inside the crate that is compiling, after normalization. A path that leaves
+/// the crate, or a symlink, is refused.
+pub(crate) fn confined_crate_dir(dir: &str, span: Span) -> Result<PathBuf> {
     let manifest = std::env::var("CARGO_MANIFEST_DIR")
-        .map_err(|_| Error::new(dir.span(), "CARGO_MANIFEST_DIR is not set; build with cargo"))?;
-    expand_dir(&Path::new(&manifest).join(dir.value()), dir.span())
+        .map_err(|_| Error::new(span, "CARGO_MANIFEST_DIR is not set; build with cargo"))?;
+    confine_to_root(Path::new(&manifest), dir, span)
+}
+
+fn confine_to_root(root: &Path, dir: &str, span: Span) -> Result<PathBuf> {
+    let root = std::fs::canonicalize(root)
+        .map_err(|error| Error::new(span, format!("cannot read the crate folder `{}`: {error}", root.display())))?;
+    let joined = root.join(dir);
+    refuse_symlink(&joined, span)?;
+    let resolved = resolve_path(&joined, span)?;
+    if !resolved.starts_with(&root) {
+        return Err(Error::new(
+            span,
+            format!("the folder `{dir}` leaves the crate `{}`", root.display()),
+        ));
+    }
+    Ok(resolved)
+}
+
+fn resolve_path(path: &Path, span: Span) -> Result<PathBuf> {
+    if path.exists() {
+        return std::fs::canonicalize(path)
+            .map_err(|error| Error::new(span, format!("cannot read `{}`: {error}", path.display())));
+    }
+    let absolute = std::path::absolute(path)
+        .map_err(|error| Error::new(span, format!("cannot read `{}`: {error}", path.display())))?;
+    Ok(normalize(&absolute))
+}
+
+fn normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => out.push(component.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+        }
+    }
+    out
+}
+
+pub(crate) fn refuse_symlink(path: &Path, span: Span) -> Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(Error::new(
+            span,
+            format!("`{}` is a symlink; use a real folder or file", path.display()),
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Expands the folder `root`; `span` is where compile errors point.
@@ -105,6 +160,7 @@ pub(crate) fn path_literal(path: &Path, span: Span) -> Result<LitStr> {
 }
 
 fn read_entries(root: &Path, span: Span) -> Result<Vec<Entry>> {
+    refuse_symlink(root, span)?;
     let read = std::fs::read_dir(root)
         .map_err(|error| Error::new(span, format!("cannot read the migration folder `{}`: {error}", root.display())))?;
     let mut entries = Vec::new();
@@ -112,6 +168,7 @@ fn read_entries(root: &Path, span: Span) -> Result<Vec<Entry>> {
         let path = entry
             .map_err(|error| Error::new(span, format!("cannot read `{}`: {error}", root.display())))?
             .path();
+        refuse_symlink(&path, span)?;
         if !path.is_file() {
             continue;
         }
@@ -390,5 +447,38 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("cannot read the migration folder"), "{error}");
+    }
+
+    #[test]
+    fn a_folder_that_leaves_the_crate_is_an_error() {
+        let error = expand(&LitStr::new("../outside-kiseri-macros", Span::call_site()))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("leaves the crate"), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_folder_is_an_error() {
+        let dir = Scratch::new("symlink-folder");
+        let target = Scratch::new("symlink-folder-target");
+        target.file("00000001_create_wizard.sql", "-- +kiseri-up\nselect 1;\n");
+        let link = dir.0.join("migrations");
+        std::os::unix::fs::symlink(&target.0, &link).unwrap();
+        let error = expand_dir(&link, Span::call_site()).unwrap_err().to_string();
+        assert!(error.contains("symlink"), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_file_is_an_error() {
+        let dir = Scratch::new("symlink-file");
+        dir.file("00000001_create_wizard.sql", "-- +kiseri-up\nselect 1;\n");
+        let outside = Scratch::new("symlink-file-target");
+        outside.file("00000002_add_house.sql", "-- +kiseri-up\nselect 1;\n");
+        std::os::unix::fs::symlink(outside.0.join("00000002_add_house.sql"), dir.0.join("00000002_add_house.sql"))
+            .unwrap();
+        let error = dir.error();
+        assert!(error.contains("symlink"), "{error}");
     }
 }

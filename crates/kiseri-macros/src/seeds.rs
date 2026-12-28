@@ -22,9 +22,7 @@ struct Entry {
 
 /// Expands `seeds!("<dir>")` for the crate whose manifest is in `CARGO_MANIFEST_DIR`.
 pub(crate) fn expand(dir: &LitStr) -> Result<TokenStream> {
-    let manifest = std::env::var("CARGO_MANIFEST_DIR")
-        .map_err(|_| Error::new(dir.span(), "CARGO_MANIFEST_DIR is not set; build with cargo"))?;
-    expand_dir(&Path::new(&manifest).join(dir.value()), dir.span())
+    expand_dir(&crate::migrations::confined_crate_dir(&dir.value(), dir.span())?, dir.span())
 }
 
 /// Expands the folder `root`; `span` is where compile errors point.
@@ -63,6 +61,7 @@ pub(crate) fn expand_dir(root: &Path, span: Span) -> Result<TokenStream> {
 }
 
 fn read_entries(root: &Path, span: Span) -> Result<Vec<Entry>> {
+    crate::migrations::refuse_symlink(root, span)?;
     let read = std::fs::read_dir(root)
         .map_err(|error| Error::new(span, format!("cannot read the seed folder `{}`: {error}", root.display())))?;
     let mut entries = Vec::new();
@@ -70,6 +69,7 @@ fn read_entries(root: &Path, span: Span) -> Result<Vec<Entry>> {
         let path = entry
             .map_err(|error| Error::new(span, format!("cannot read `{}`: {error}", root.display())))?
             .path();
+        crate::migrations::refuse_symlink(&path, span)?;
         let Some(file) = path.file_name().and_then(|name| name.to_str()).map(str::to_owned) else {
             continue;
         };
@@ -244,5 +244,37 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("cannot read the seed folder"), "{error}");
+    }
+
+    #[test]
+    fn a_folder_that_leaves_the_crate_is_an_error() {
+        let error = expand(&LitStr::new("../outside-kiseri-macros-seeds", Span::call_site()))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("leaves the crate"), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_folder_is_an_error() {
+        let dir = Scratch::new("symlink-folder");
+        let target = Scratch::new("symlink-folder-target");
+        target.file("a_houses.sql", "select 1;\n");
+        let link = dir.0.join("seeds");
+        std::os::unix::fs::symlink(&target.0, &link).unwrap();
+        let error = expand_dir(&link, Span::call_site()).unwrap_err().to_string();
+        assert!(error.contains("symlink"), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_file_is_an_error() {
+        let dir = Scratch::new("symlink-file");
+        dir.file("a_houses.sql", "select 1;\n");
+        let outside = Scratch::new("symlink-file-target");
+        outside.file("b_wizards.sql", "select 1;\n");
+        std::os::unix::fs::symlink(outside.0.join("b_wizards.sql"), dir.0.join("b_wizards.sql")).unwrap();
+        let error = dir.error();
+        assert!(error.contains("symlink"), "{error}");
     }
 }

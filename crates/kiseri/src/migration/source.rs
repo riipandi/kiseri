@@ -14,7 +14,7 @@ use crate::Result;
 /// a Rust binary cannot load code at run time, so a folder with Rust migrations is embedded with
 /// `kiseri::migrations!` instead. A file name that is not `<version>_<name>.sql`, a SQL file
 /// that does not follow the marker format, and two files with one version are errors that name
-/// the file.
+/// the file. A symlink folder or file is an error.
 ///
 /// ```no_run
 /// use kiseri::migration::read_sql_dir;
@@ -30,9 +30,11 @@ pub fn read_sql_dir(dir: impl AsRef<Path>) -> Result<Vec<Migration>> {
         path: path.display().to_string(),
         source: Arc::new(source),
     };
+    refuse_symlink(dir)?;
     let mut migrations = Vec::new();
     for entry in std::fs::read_dir(dir).map_err(|error| io(dir, error))? {
         let path = entry.map_err(|error| io(dir, error))?.path();
+        refuse_symlink(&path)?;
         if !path.is_file() {
             continue;
         }
@@ -55,6 +57,16 @@ pub fn read_sql_dir(dir: impl AsRef<Path>) -> Result<Vec<Migration>> {
         migrations.push(Migration::sql(file, &text));
     }
     Ok(sort_and_check(migrations)?)
+}
+
+fn refuse_symlink(path: &Path) -> Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(MigrationError::Symlink {
+            path: path.display().to_string(),
+        }
+        .into()),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -159,6 +171,35 @@ mod tests {
         assert!(matches!(
             migration_error(read_sql_dir(&missing)),
             MigrationError::Io { path, .. } if path.ends_with("nowhere")
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_folder_is_an_error() {
+        let dir = Scratch::new("symlink-folder");
+        let target = Scratch::new("symlink-folder-target");
+        target.file("00000001_create_wizard_table.sql", SQL);
+        let link = dir.0.join("migrations");
+        std::os::unix::fs::symlink(&target.0, &link).unwrap();
+        assert!(matches!(
+            migration_error(read_sql_dir(&link)),
+            MigrationError::Symlink { path } if path.ends_with("migrations")
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_file_is_an_error() {
+        let dir = Scratch::new("symlink-file");
+        dir.file("00000001_create_wizard_table.sql", SQL);
+        let target = Scratch::new("symlink-file-target");
+        target.file("00000002_add_house.sql", SQL);
+        std::os::unix::fs::symlink(target.0.join("00000002_add_house.sql"), dir.0.join("00000002_add_house.sql"))
+            .unwrap();
+        assert!(matches!(
+            migration_error(read_sql_dir(&dir.0)),
+            MigrationError::Symlink { path } if path.ends_with("00000002_add_house.sql")
         ));
     }
 }

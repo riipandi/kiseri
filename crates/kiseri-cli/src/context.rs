@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use kiseri::Kiseri;
 
@@ -181,8 +181,16 @@ impl Context {
             Ok(config_dir.join(value))
         };
         let settings = Settings {
-            migrations_dir: expand_path("migrations.dir", config.migrations.dir.as_ref(), DEFAULT_MIGRATIONS_DIR)?,
-            seeds_dir: expand_path("seeds.dir", config.seeds.dir.as_ref(), DEFAULT_SEEDS_DIR)?,
+            migrations_dir: confine_to_project(
+                &config_dir,
+                "migrations.dir",
+                expand_path("migrations.dir", config.migrations.dir.as_ref(), DEFAULT_MIGRATIONS_DIR)?,
+            )?,
+            seeds_dir: confine_to_project(
+                &config_dir,
+                "seeds.dir",
+                expand_path("seeds.dir", config.seeds.dir.as_ref(), DEFAULT_SEEDS_DIR)?,
+            )?,
             schema_output: expand_path("schema.output", config.schema.output.as_ref(), DEFAULT_SCHEMA_OUTPUT)?,
             table: match &config.migrations.table {
                 Some(table) => env.expand("migrations.table", table)?,
@@ -400,6 +408,81 @@ impl fmt::Debug for Context {
             .field("database_url", &url)
             .finish_non_exhaustive()
     }
+}
+
+/// Keeps a migrations or seeds folder inside the project. A path that leaves `config_dir` after
+/// normalization, and a symlink, are refused.
+fn confine_to_project(config_dir: &Path, key: &str, path: PathBuf) -> Result<PathBuf, CliError> {
+    let root = resolve_existing_or_lexical(config_dir)?;
+    if is_symlink(&path) {
+        return Err(CliError::config(format!(
+            "{key}: `{}` is a symlink; use a real folder",
+            path.display()
+        )));
+    }
+    let resolved = resolve_existing_or_lexical(&path)?;
+    if !resolved.starts_with(&root) {
+        return Err(CliError::config(format!(
+            "{key}: `{}` leaves the project `{}`",
+            path.display(),
+            root.display()
+        )));
+    }
+    Ok(path)
+}
+
+/// Canonical form of `path` when it or an ancestor exists, so a missing folder still compares
+/// against a canonical project root (`/var` vs `/private/var` on macOS).
+fn resolve_existing_or_lexical(path: &Path) -> Result<PathBuf, CliError> {
+    if path.exists() {
+        return fs::canonicalize(path).map_err(|error| CliError::io(format!("cannot read {}", path.display()), error));
+    }
+    let absolute = path_absolute(path)?;
+    let mut missing = Vec::new();
+    let mut current = absolute.as_path();
+    loop {
+        if current.exists() {
+            let mut resolved = fs::canonicalize(current)
+                .map_err(|error| CliError::io(format!("cannot read {}", current.display()), error))?;
+            for name in missing.iter().rev() {
+                resolved.push(name);
+            }
+            return Ok(normalize(&resolved));
+        }
+        let Some(name) = current.file_name() else {
+            return Ok(normalize(&absolute));
+        };
+        missing.push(name.to_os_string());
+        let Some(parent) = current.parent() else {
+            return Ok(normalize(&absolute));
+        };
+        if parent == current {
+            return Ok(normalize(&absolute));
+        }
+        current = parent;
+    }
+}
+
+fn path_absolute(path: &Path) -> Result<PathBuf, CliError> {
+    std::path::absolute(path).map_err(|error| CliError::io(format!("cannot read {}", path.display()), error))
+}
+
+fn normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => out.push(component.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+        }
+    }
+    out
+}
+
+fn is_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
 }
 
 fn enter(path: &Path) -> Result<PathBuf, CliError> {

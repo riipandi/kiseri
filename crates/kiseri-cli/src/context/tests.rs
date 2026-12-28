@@ -176,12 +176,35 @@ fn paths_resolve_against_the_config_directory_not_the_working_directory() {
     let root = Scratch::new("anchor");
     root.write(
         "kiseri.toml",
-        "[migrations]\ndir = \"db/migrate\"\n[seeds]\ndir = \"/srv/seeds\"\n",
+        "[migrations]\ndir = \"db/migrate\"\n[seeds]\ndir = \"db/seeds\"\n",
     );
     let deep = root.dir("src/deep");
     let context = ok(&deep, &[]);
     assert_eq!(context.migrations_dir(), root.0.join("db/migrate"));
-    assert_eq!(context.seeds_dir(), Path::new("/srv/seeds"));
+    assert_eq!(context.seeds_dir(), root.0.join("db/seeds"));
+}
+
+#[test]
+fn a_migrations_or_seeds_folder_that_leaves_the_project_is_an_error() {
+    let root = Scratch::new("outside");
+    root.write("kiseri.toml", "[migrations]\ndir = \"../outside\"\n");
+    let message = error(resolve(&root.0, &GlobalArgs::default(), &[]));
+    assert!(message.contains("leaves the project"), "{message}");
+
+    root.write("kiseri.toml", "[seeds]\ndir = \"/srv/seeds\"\n");
+    let message = error(resolve(&root.0, &GlobalArgs::default(), &[]));
+    assert!(message.contains("leaves the project"), "{message}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_migrations_folder_is_an_error() {
+    let root = Scratch::new("symlink-dir");
+    root.write("kiseri.toml", "");
+    let target = root.dir("real-migrations");
+    std::os::unix::fs::symlink(&target, root.0.join("migrations")).unwrap();
+    let message = error(resolve(&root.0, &GlobalArgs::default(), &[]));
+    assert!(message.contains("symlink"), "{message}");
 }
 
 #[test]
