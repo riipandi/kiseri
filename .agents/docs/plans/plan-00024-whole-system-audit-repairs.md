@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:57:16+07:00
+updated: 2026-12-29T03:58:55+07:00
 phases:
     - id: 1
       title: Refuse a second statement on the MySQL text protocol
@@ -13,8 +13,8 @@ phases:
       note: MySQL URL parse errors name the parameter and omit the value; the CLI `sslmode` error names the allowed modes and omits the rejected value; `cargo nextest run -p kiseri-mysql -p kiseri-cli` passed; live CLI stderr for `require_ssl=SECRETPW`, `verify_identity=SECRETPW`, and `sslmode=SECRETPW` did not contain the marker
     - id: 3
       title: Write DDL values as immediates
-      status: pending
-      note: —
+      status: committed (8424391)
+      note: `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, and `modify_end` write values into the SQL and refuse a list; `cargo nextest run -p kiseri --test ddl_compiler --test schema` and `just test-sqlite` passed
     - id: 4
       title: Mask a password after `#` and guard migration rollback
       status: pending

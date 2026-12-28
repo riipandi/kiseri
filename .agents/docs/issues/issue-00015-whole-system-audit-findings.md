@@ -1,8 +1,8 @@
 ---
 status: open
 created: 2026-12-29T03:29:19+07:00
-updated: 2026-12-29T03:57:16+07:00
-summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, and F-10 are resolved. Known ledger issues are not re-filed."
+updated: 2026-12-29T03:58:55+07:00
+summary: "The whole-system audit on f8437d5 found ten items: MySQL text-protocol second statements, URL and sslmode values in errors, DDL bound parameters, mask_url, macro folder paths, rollback confirmation, two expect comments, stale records, and JSON array locations. F-01, F-02, F-03, and F-10 are resolved. Known ledger issues are not re-filed."
 count: 10
 ---
 
@@ -32,11 +32,12 @@ Found by `audit-00001-whole-system` on `f8437d5`. Plan: `plan-00024-whole-system
 
 ## Several DDL builders bind parameters
 
-- status: open
+- status: resolved (2026-12-29; plan-00024 phase 3, `8424391`)
   area: kiseri/schema
   summary: `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, and `modify_end` pass values through the ordinary printer (`default_query_compiler.rs:2175`). Compile probe: `check (?)` with the value in `parameters`. SQLite rejects `check (?)`. `rust.md` line 31 and `tables.md:72` say a schema statement binds no parameters.
+  resolution: `schema::immediate` (`crates/kiseri/src/schema/mod.rs:59`) rewrites values to immediates and refuses a list with `Error::InvalidImmediateValue`. The five builders, the column modifiers of the same names, and `alter table` `add_check_constraint` call it. `ddl_values_are_written_into_the_sql` asserts an empty parameter list. `cargo nextest run -p kiseri --test ddl_compiler --test schema` and `just test-sqlite` passed on 2026-12-29.
   plan: plan-00024 phase 3
-  trigger: the owner's go-ahead on plan-00024
+  trigger: None — closed.
   note: F-03, medium, verified.
 
 ## `mask_url` leaves `password=` after `#` when no `&` follows
