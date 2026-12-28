@@ -209,4 +209,32 @@ mod against_mariadb {
                 .unwrap();
         }
     }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs MARIADB_URL"]
+    async fn a_second_statement_on_the_text_protocol_is_refused_and_the_table_remains() {
+        let db = Kiseri::new(MariadbDialect::new(driver()));
+        let _table = Table::new(
+            &db,
+            "mdb_text_spell",
+            "create table mdb_text_spell (id int primary key, name varchar(40) not null)",
+        )
+        .await;
+        db.insert_into("mdb_text_spell")
+            .values([("id", Value::from(1)), ("name", Value::from("Lumos"))])
+            .execute()
+            .await
+            .unwrap();
+
+        let error = sql::raw("rollback; drop table mdb_text_spell")
+            .execute(&db)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, Error::Driver(inner) if inner.to_string().contains("Multiple statements provided")),
+            "{error}"
+        );
+        let rows = db.select_from("mdb_text_spell").select("id").execute().await.unwrap();
+        assert_eq!(rows.len(), 1, "the table remains");
+    }
 }

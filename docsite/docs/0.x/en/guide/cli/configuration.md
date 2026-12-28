@@ -35,12 +35,12 @@ output = "src/schema.rs"
 | --- | --- | --- |
 | `database_url` | none | The database to connect to. See [The database URL](#the-database-url) |
 | `transaction_pooler` | `false` | `database_url` goes through a Postgres pooler in transaction mode. See [Behind a transaction pooler](#transaction-pooler) |
-| `[migrations] dir` | `migrations` | The folder of migration files |
+| `[migrations] dir` | `migrations` | The folder of migration files. It must stay inside the project folder, and a symlink is refused |
 | `[migrations] table` | `kiseri_migration` | The table that records applied migrations. `schema.table` is allowed |
 | `[migrations] naming` | `sequential` | How `migration:create` versions a file: `sequential` or `timestamp` |
 | `[migrations] allow_unordered` | `false` | Accept a pending migration that sorts before an applied one, as `--allow-unordered` does |
 | `[migrations] runner` | none | The command that runs [Rust migrations](/guide/cli/migrations#rust-migrations) |
-| `[seeds] dir` | `seeds` | The folder of seed files |
+| `[seeds] dir` | `seeds` | The folder of seed files. It must stay inside the project folder, and a symlink is refused |
 | `[schema] output` | `src/schema.rs` | The file [`schema:generate`](/guide/cli/schema) writes |
 
 An unknown key is an error, so a typo such as `databse_url` never silently falls back to a default. A parse error names the line and the kind of the problem (`line 2: unknown field`), and never prints the line or any value from it, which could be the connection URL.
@@ -109,7 +109,7 @@ Any other scheme is an error that lists the supported ones:
 error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: clickhouse://, clickhouses://, mssql://, mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
 ```
 
-An error shows a URL with its password replaced by `***`.
+An error shows a URL with its password replaced by `***`, including a `password=` value after `?` or `#`. A MySQL or MariaDB URL parameter whose value is rejected names the parameter and leaves the value out.
 
 ### MySQL and MariaDB {#mysql-and-mariadb}
 

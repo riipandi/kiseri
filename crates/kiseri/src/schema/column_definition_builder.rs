@@ -171,22 +171,24 @@ impl ColumnDefinitionBuilder {
         self
     }
 
-    /// Adds `check (<expression>)`.
+    /// Adds `check (<expression>)`. A value is written into the SQL, since DDL takes no
+    /// parameters; a list of values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn check(mut self, expression: Expression) -> Self {
-        if let Some(expression) = keep(&mut self.error, expression.into_node()) {
+        if let Some(expression) = keep(&mut self.error, expression.into_node().and_then(super::immediate)) {
             self.node.check = Some(CheckConstraintNode { expression, name: None });
         }
         self
     }
 
     /// Adds `generated always as (<expression>)`; follow it with `stored` where the database
-    /// needs it.
+    /// needs it. A value is written into the SQL, since DDL takes no parameters; a list of
+    /// values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn generated_always_as(mut self, expression: Expression) -> Self {
-        if let Some(expression) = keep(&mut self.error, expression.into_node()) {
+        if let Some(expression) = keep(&mut self.error, expression.into_node().and_then(super::immediate)) {
             self.node.generated = Some(GeneratedNode {
                 by_default: false,
                 always: true,
@@ -263,21 +265,23 @@ impl ColumnDefinitionBuilder {
         self
     }
 
-    /// Adds SQL after the data type.
+    /// Adds SQL after the data type. A value is written into the SQL, since DDL takes no
+    /// parameters; a list of values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn modify_front(mut self, modifier: Expression) -> Self {
-        if let Some(modifier) = keep(&mut self.error, modifier.into_node()) {
+        if let Some(modifier) = keep(&mut self.error, modifier.into_node().and_then(super::immediate)) {
             self.node.front_modifiers.push(modifier);
         }
         self
     }
 
-    /// Adds SQL at the end of the column definition.
+    /// Adds SQL at the end of the column definition. A value is written into the SQL, since DDL
+    /// takes no parameters; a list of values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn modify_end(mut self, modifier: Expression) -> Self {
-        if let Some(modifier) = keep(&mut self.error, modifier.into_node()) {
+        if let Some(modifier) = keep(&mut self.error, modifier.into_node().and_then(super::immediate)) {
             self.node.end_modifiers.push(modifier);
         }
         self

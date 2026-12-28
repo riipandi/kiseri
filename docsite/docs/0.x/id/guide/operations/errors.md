@@ -23,6 +23,7 @@ Method builder tidak pernah gagal. Kesalahan pada input disimpan dan dikembalika
 | `InvalidImmediateValue { value }` | Nilai tidak bisa ditulis ke teks SQL: byte, float yang tidak terbatas, atau teks yang diberikan ke helper yang hanya menerima angka, boolean, dan `null` |
 | `InvalidJoin { message }` | Callback join yang tidak menambahkan kondisi, atau join di `update` tanpa `from` atau di `delete` tanpa `using` |
 | `InvalidFunctionName { name }` | Nama function yang bukan `name` atau `schema.name` yang terdiri dari huruf, angka, dan garis bawah |
+| `InvalidJsonArrayLocation { value }` | Lokasi array JSON yang bukan integer atau `#-` diikuti angka |
 | `InvalidCase { message }` | Node `case` buatan tangan tanpa `when`, atau `when` tanpa `then` (builder tidak bisa membuatnya) |
 | `InvalidOnConflict { message }` | `on_conflict` dengan dua jenis target, tanpa aksi, `do_nothing` bersama update, atau `do_update_set` tanpa assignment |
 | `InvalidMerge { message }` | `merge_into` tanpa cabang `when`, `then_update_set` tanpa assignment, atau `then_insert_values` tanpa nilai |

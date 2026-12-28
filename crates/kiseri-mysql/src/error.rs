@@ -7,6 +7,7 @@ use std::sync::Arc;
 use deadpool::managed::PoolError;
 use kiseri::{DatabaseError, DatabaseErrorKind, Error};
 use mysql_async::Error as MyError;
+use mysql_async::UrlError;
 
 use crate::pool::ConnectError;
 
@@ -175,13 +176,28 @@ fn parse_message(code: u16, message: &str) -> (String, Option<String>, Option<St
     (message.to_owned(), None, None)
 }
 
+/// A text-protocol statement that is not exactly one control statement. `mysql_async` sets
+/// `CLIENT_MULTI_STATEMENTS`, so a second statement after `;` would otherwise run.
+pub(crate) fn multiple_statements() -> Error {
+    Error::Driver(Arc::new(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        "Multiple statements provided",
+    )))
+}
+
 /// A server error becomes [`Error::Database`], except a query the server interrupted (`KILL QUERY`,
 /// `max_execution_time`), which is [`Error::Cancelled`]; anything else (I/O, a closed connection, a
-/// value the server could not be sent) becomes [`Error::Driver`].
+/// value the server could not be sent) becomes [`Error::Driver`]. A URL parameter whose value
+/// `mysql_async` rejects names the parameter and leaves the value out: the value can be a secret,
+/// and the connection string never appears in an error.
 pub(crate) fn map_error(error: MyError) -> Error {
     match &error {
         MyError::Server(server) if CANCELLED_CODES.contains(&server.code) => Error::Cancelled,
         MyError::Server(server) => Error::Database(Arc::new(MysqlError::from_server(server))),
+        MyError::Url(UrlError::InvalidParamValue { param, .. }) => Error::Driver(Arc::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("Invalid value for connection URL parameter `{param}'"),
+        ))),
         _ => Error::Driver(Arc::new(error)),
     }
 }
@@ -330,5 +346,18 @@ mod tests {
     fn an_io_failure_is_a_driver_error() {
         let io = std::io::Error::other("connection reset");
         assert!(matches!(map_error(MyError::Io(mysql_async::IoError::Io(io))), Error::Driver(_)));
+    }
+
+    #[test]
+    fn a_bad_url_parameter_names_the_parameter_and_omits_the_value() {
+        let error = map_error(MyError::Url(mysql_async::UrlError::InvalidParamValue {
+            param: "require_ssl".to_owned(),
+            value: "SECRETPW".to_owned(),
+        }));
+        let shown = error.to_string();
+        assert!(shown.contains("require_ssl"), "{shown}");
+        assert!(!shown.contains("SECRETPW"), "{shown}");
+        let debug = format!("{error:?}");
+        assert!(!debug.contains("SECRETPW"), "{debug}");
     }
 }

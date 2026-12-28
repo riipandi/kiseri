@@ -27,7 +27,7 @@ The `Migrator` takes the database and a list of migrations, and runs them. Get t
 
 ### Read SQL files at run time
 
-`read_sql_dir` reads the `.sql` files of a folder when the program runs. It suits a tool that is not rebuilt for each migration. It ignores other files, such as a README, and returns an error for an `.rs` file, since a compiled program cannot load Rust code at run time. Use `migrations!` for a folder that holds Rust migrations.
+`read_sql_dir` reads the `.sql` files of a folder when the program runs. It suits a tool that is not rebuilt for each migration. It ignores other files, such as a README, and returns an error for an `.rs` file, since a compiled program cannot load Rust code at run time. A symlink folder or file is an error. Use `migrations!` for a folder that holds Rust migrations.
 
 ```rust
 use kiseri::migration::read_sql_dir;

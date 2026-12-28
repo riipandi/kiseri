@@ -31,7 +31,7 @@ dropped database /home/harry/hogwarts/hogwarts.db
 
 ## The confirmation on destructive commands
 
-`migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres, MySQL, MariaDB, SQL Server, ClickHouse, or libSQL server. A database counts as local, and needs no confirmation, when it is a SQLite, Turso, or DuckDB file or an in-memory database, a libSQL URL whose host is `localhost`, a name under `.localhost` (such as `hogwarts.localhost`, the form `sqld` reads a namespace from), or a loopback address, or a Postgres URL that can only reach this machine: every host (in the URL and in any `host=` parameter) is `localhost`, an address in `127.0.0.0/8`, `::1`, a Unix socket directory, or absent, and every `hostaddr=` is a loopback address. A MySQL, MariaDB, SQL Server, or ClickHouse URL is local only when its host is `localhost` or a loopback address as written: `127.1`, a percent-encoded host, and a URL with no host count as remote. `kiseri` reads the URL the way the driver does, and a URL it cannot read the same way (an `@` after the credentials, a malformed host) counts as remote.
+`migration:rollback`, `migration:reset`, `migration:fresh`, `database:drop`, and `database:reset` stop and ask before they run against a remote Postgres, MySQL, MariaDB, SQL Server, ClickHouse, or libSQL server. A database counts as local, and needs no confirmation, when it is a SQLite, Turso, or DuckDB file or an in-memory database, a libSQL URL whose host is `localhost`, a name under `.localhost` (such as `hogwarts.localhost`, the form `sqld` reads a namespace from), or a loopback address, or a Postgres URL that can only reach this machine: every host (in the URL and in any `host=` parameter) is `localhost`, an address in `127.0.0.0/8`, `::1`, a Unix socket directory, or absent, and every `hostaddr=` is a loopback address. A MySQL, MariaDB, SQL Server, or ClickHouse URL is local only when its host is `localhost` or a loopback address as written: `127.1`, a percent-encoded host, and a URL with no host count as remote. `kiseri` reads the URL the way the driver does, and a URL it cannot read the same way (an `@` after the credentials, a malformed host) counts as remote.
 
 Against any other host, the command prints the host and the database and waits for you to type the database name (for a libSQL server, its host). A name that does not match changes nothing:
 
@@ -47,4 +47,4 @@ error: the name did not match; nothing was changed
 error: refusing to drop the database on db.example.com without --force: the database is not local and there is no terminal to confirm on
 ```
 
-The check reads the URL and never the password. `migration:rollback`, `migration:run`, `seed:run`, and `sql` are not guarded.
+The check reads the URL and never the password. `migration:run`, `seed:run`, and `sql` are not guarded.

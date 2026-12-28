@@ -1767,6 +1767,75 @@ fn an_index_where_with_a_list_of_values_is_an_error() {
 }
 
 #[test]
+fn ddl_values_are_written_into_the_sql() {
+    test_sql(
+        |db| {
+            db.schema()
+                .create_table("test")
+                .modify_front(sql::val(1))
+                .add_column_with("a", "integer", |col| {
+                    col.check(sql::val(100))
+                        .generated_always_as(sql::val(1))
+                        .modify_front(sql::val(2))
+                        .modify_end(sql::val(3))
+                })
+                .add_check_constraint("check_a", sql::val(4))
+                .modify_end(sql::val(5))
+                .compile()
+        },
+        expected(
+            r#"create 1 table "test" ("a" integer 2 generated always as (1) check (100) 3, constraint "check_a" check (4)) 5"#,
+            params![],
+        ),
+        expected(
+            r#"create 1 table "test" ("a" integer 2 generated always as (1) check (100) 3, constraint "check_a" check (4)) 5"#,
+            params![],
+        ),
+    );
+    test_sql_postgres(
+        |db| {
+            db.schema()
+                .alter_table("test")
+                .add_check_constraint("some_constraint", sql::val(0))
+                .compile()
+        },
+        expected(r#"alter table "test" add constraint "some_constraint" check (0)"#, params![]),
+    );
+}
+
+#[test]
+fn a_ddl_list_of_values_is_an_error() {
+    test_error(
+        |db| {
+            db.schema()
+                .create_table("test")
+                .add_column_with("a", "integer", |col| col.check(sql::val(vec![1, 2])))
+                .compile()
+        },
+        |error| matches!(error, Error::InvalidImmediateValue { .. }),
+    );
+    test_error(
+        |db| {
+            db.schema()
+                .create_table("test")
+                .add_check_constraint("check_a", sql::val(vec![1, 2]))
+                .compile()
+        },
+        |error| matches!(error, Error::InvalidImmediateValue { .. }),
+    );
+    test_error(
+        |db| {
+            db.schema()
+                .create_table("test")
+                .modify_end(sql::val(vec![1, 2]))
+                .add_column("a", "integer")
+                .compile()
+        },
+        |error| matches!(error, Error::InvalidImmediateValue { .. }),
+    );
+}
+
+#[test]
 fn a_using_clause_is_a_literal_or_asserted_text() {
     test_sql_postgres(
         |db| {

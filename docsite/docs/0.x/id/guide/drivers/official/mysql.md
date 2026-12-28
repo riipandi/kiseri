@@ -57,7 +57,7 @@ Error dan output `Debug` builder tidak pernah memuat URL, jadi password tidak ma
 | `wait_timeout(duration)` | Berapa lama query menunggu koneksi bebas sebelum gagal dengan `Error::ConnectionBusy` | 5 detik |
 | `statement_cache_size(n)` | Berapa banyak prepared statement yang disimpan setiap koneksi, berdasarkan teks SQL. `0` mematikan cache | 100 |
 
-`build()` mengembalikan `Error::Driver` ketika URL tidak bisa di-parse, tidak ada runtime tokio yang berjalan, atau `max_size` nol. URL `mariadb://` dibaca sebagai `mysql://`. Menunggu selalu punya batas: tidak ada cara menunggu selamanya.
+`build()` mengembalikan `Error::Driver` ketika URL tidak bisa di-parse, tidak ada runtime tokio yang berjalan, atau `max_size` nol. Parameter URL yang nilainya ditolak menyebut nama parameternya dan tidak memuat nilainya. URL `mariadb://` dibaca sebagai `mysql://`. Menunggu selalu punya batas: tidak ada cara menunggu selamanya.
 
 ```rust
 use std::time::Duration;
@@ -252,7 +252,7 @@ Error dari server adalah `Error::Database`, dan `DatabaseError::code()` adalah n
 | `CheckViolation` | 3819 |
 | `Other` | Nomor lainnya |
 
-Server tidak memberi field untuk constraint dan tabel, jadi `constraint()` dan `table()` dibaca dari pesannya. Pesan duplicate entry menyebut nilai yang bertabrakan, yang bisa berupa data pribadi, jadi `MysqlError` membuang nilai itu dari apa yang dicetak dan dikembalikannya. Statement yang terhenti (error 1317, dari `KILL QUERY`, dan 3024, dari `max_execution_time`) adalah `Error::Cancelled`.
+Server tidak memberi field untuk constraint dan tabel, jadi `constraint()` dan `table()` dibaca dari pesannya. Pesan duplicate entry menyebut nilai yang bertabrakan, yang bisa berupa data pribadi, jadi `MysqlError` membuang nilai itu dari apa yang dicetak dan dikembalikannya. Statement yang terhenti (error 1317, dari `KILL QUERY`, dan 3024, dari `max_execution_time`) adalah `Error::Cancelled`. Parameter URL yang nilainya ditolak menyebut nama parameternya dan tidak memuat nilainya.
 
 ```rust
 let error = db.update_table("wizard").set("age", 4000).execute_result().await.unwrap_err();
@@ -312,7 +312,7 @@ Tiga hal berbeda dari Postgres dan SQLite:
 
 - **Statement DDL langsung di-commit.** `create table`, `alter table`, dan statement schema lainnya mengakhiri transaksi tempat ia berjalan, dan MySQL tidak bisa me-rollback-nya. Schema builder yang dipakai di dalam transaksi tidak ikut di dalamnya. Lihat [Migrasi di MySQL](/guide/migrations#databases-that-cannot-roll-back-ddl).
 - **Deadlock me-rollback transaksi.** Server memilih korban (error 1213) dan me-rollback transaksinya sendiri. Driver mencatatnya, sehingga `commit` berikutnya adalah `Error::TransactionAborted`.
-- **Kontrol transaksi lewat text protocol.** MySQL menolak mem-prepare `begin`, `savepoint`, dan sejenisnya, jadi driver mengirimnya sebagai teks. Query yang kamu bangun berjalan lewat binary protocol sebagai prepared statement, dengan nilai ter-bind, dan server menolak statement kedua di dalamnya.
+- **Kontrol transaksi lewat text protocol.** MySQL menolak mem-prepare `begin`, `savepoint`, dan sejenisnya, jadi driver mengirimnya sebagai teks. SQL pemanggil di jalur itu harus tepat satu statement semacam itu: statement kedua ditolak sebelum apa pun dikirim. Query yang kamu bangun selain itu berjalan lewat binary protocol sebagai prepared statement, dengan nilai ter-bind, dan server menolak statement kedua di dalamnya.
 
 ## Pembatalan {#cancellation}
 

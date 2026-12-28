@@ -632,6 +632,7 @@ impl Stream for ChunkStream<'_> {
                 Some(phase) => this.step = Some(advance(this.context, phase)),
             }
         }
+        // INVARIANT: `step` is set just above whenever it was empty and a phase remained.
         let step = this.step.as_mut().expect("a step was just set");
         match step.as_mut().poll(cx) {
             Poll::Pending => Poll::Pending,

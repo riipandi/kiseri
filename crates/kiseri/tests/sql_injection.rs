@@ -9,14 +9,14 @@
 //! column references, and literals) follow the ported case, and so does one more for function
 //! names, which Kysely writes as they are; they are not part of the count.
 //!
-//! Skipped, with the feature each waits for:
+//! Skipped:
 //!
-//! - CTEs and the JSON path helpers (`ref(column, '->$').key(...)`): "should not allow SQL
-//!   injection in $.key JSON paths", "should not allow SQL injection via backslash escape in
-//!   $.key JSON paths", "should not allow exfiltration via dots in $.key JSON paths", "should not
-//!   allow exfiltration via dots and working around quotes in $.key JSON paths", "should not allow
-//!   exfiltration via brackets in $.key JSON paths", "should not allow exfiltration via wildcard
-//!   in $.key JSON paths"
+//! - the six JSON path cases, covered in `json_traversal.rs` (`a_member_is_escaped_not_written`):
+//!   "should not allow SQL injection in $.key JSON paths", "should not allow SQL injection via
+//!   backslash escape in $.key JSON paths", "should not allow exfiltration via dots in $.key JSON
+//!   paths", "should not allow exfiltration via dots and working around quotes in $.key JSON
+//!   paths", "should not allow exfiltration via brackets in $.key JSON paths", "should not allow
+//!   exfiltration via wildcard in $.key JSON paths"
 
 #[macro_use]
 mod common;

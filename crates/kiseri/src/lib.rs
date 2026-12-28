@@ -120,6 +120,12 @@ mod migrations_doctests {
     /// ```compile_fail
     /// let _ = kiseri::migrations!("tests/fixtures/migrations_mixed");
     /// ```
+    ///
+    /// A folder that leaves the crate:
+    ///
+    /// ```compile_fail
+    /// let _ = kiseri::migrations!("../outside");
+    /// ```
     fn fixtures() {}
 }
 

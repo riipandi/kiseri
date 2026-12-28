@@ -555,21 +555,30 @@ fn mask_token(url: &str) -> String {
     format!("{head}{masked}")
 }
 
-/// Hides every `password` value after the first `?`. A `#` is not a delimiter: the driver reads
-/// it as part of the value, so a secret written after one stays hidden.
+/// Hides every `password` value after the first `?` or `#`. A `#` ends a pair, matching
+/// [`mask_token`]: a password written after a fragment stays hidden.
 fn mask_query(tail: &str) -> String {
-    let Some((path, query)) = tail.split_once('?') else {
+    let Some(at) = tail.find(['?', '#']) else {
         return tail.to_owned();
     };
-    let query = query
-        .split('&')
-        .map(|pair| match pair.split_once('=') {
-            Some((key, _)) if percent_decode(key).eq_ignore_ascii_case("password") => format!("{key}=***"),
-            _ => pair.to_owned(),
+    let (path, rest) = tail.split_at(at);
+    let delimiter = &rest[..1];
+    let query = rest[1..]
+        .split_inclusive(['&', '#'])
+        .map(|piece| {
+            let (pair, delimiter) = match piece.strip_suffix(['&', '#']) {
+                Some(pair) => (pair, &piece[pair.len()..]),
+                None => (piece, ""),
+            };
+            match pair.split_once('=') {
+                Some((key, _)) if percent_decode(key).eq_ignore_ascii_case("password") => {
+                    format!("{key}=***{delimiter}")
+                }
+                _ => piece.to_owned(),
+            }
         })
-        .collect::<Vec<_>>()
-        .join("&");
-    format!("{path}?{query}")
+        .collect::<String>();
+    format!("{path}{delimiter}{query}")
 }
 
 #[cfg(test)]
@@ -860,6 +869,8 @@ mod tests {
                 "postgres://h/db?x=1#&%70assword=***",
             ),
             ("postgres://h/db?password=SECRETPW:x@y", "postgres://h/db?password=***"),
+            ("postgres://h/db?x=1#password=SECRETPW", "postgres://h/db?x=1#password=***"),
+            ("postgres://h/db#password=SECRETPW", "postgres://h/db#password=***"),
         ] {
             let shown = mask_url(url);
             assert_eq!(shown, masked);

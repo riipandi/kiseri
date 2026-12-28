@@ -35,12 +35,12 @@ output = "src/schema.rs"
 | --- | --- | --- |
 | `database_url` | tidak ada | Database yang dihubungi. Lihat [URL database](#the-database-url) |
 | `transaction_pooler` | `false` | `database_url` melewati pooler Postgres dalam transaction mode. Lihat [Di belakang transaction pooler](#transaction-pooler) |
-| `[migrations] dir` | `migrations` | Folder file migration |
+| `[migrations] dir` | `migrations` | Folder file migration. Folder itu harus tetap di dalam folder proyek, dan symlink ditolak |
 | `[migrations] table` | `kiseri_migration` | Tabel yang mencatat migration yang sudah diterapkan. `schema.table` diperbolehkan |
 | `[migrations] naming` | `sequential` | Cara `migration:create` memberi versi pada file: `sequential` atau `timestamp` |
 | `[migrations] allow_unordered` | `false` | Terima migration tertunda yang urutannya sebelum yang sudah diterapkan, seperti `--allow-unordered` |
 | `[migrations] runner` | tidak ada | Perintah yang menjalankan [migration Rust](/guide/cli/migrations#rust-migrations) |
-| `[seeds] dir` | `seeds` | Folder file seed |
+| `[seeds] dir` | `seeds` | Folder file seed. Folder itu harus tetap di dalam folder proyek, dan symlink ditolak |
 | `[schema] output` | `src/schema.rs` | File yang ditulis [`schema:generate`](/guide/cli/schema) |
 
 Key yang tidak dikenal adalah error, jadi salah ketik seperti `databse_url` tidak pernah diam-diam jatuh ke default. Error parse menyebut baris dan jenis masalahnya (`line 2: unknown field`), dan tidak pernah mencetak baris atau nilai apa pun darinya, yang bisa saja berupa URL koneksi.
@@ -109,7 +109,7 @@ Skema lain adalah error yang mendaftar yang didukung:
 error: unsupported database URL `redis://harry:***@db.example.com/hogwarts`; supported: clickhouse://, clickhouses://, mssql://, mysql://, mariadb://, postgres://, postgresql://, sqlite:<path>, sqlite://<path>, sqlite::memory:, turso:<path>, turso://<path>, turso::memory:, duckdb:<path>, duckdb://<path>, duckdb::memory:, http://, https://, libsql://
 ```
 
-Error menampilkan URL dengan password diganti `***`.
+Error menampilkan URL dengan password diganti `***`, termasuk nilai `password=` setelah `?` atau `#`. Parameter URL MySQL atau MariaDB yang nilainya ditolak menyebut nama parameternya dan tidak memuat nilainya.
 
 ### MySQL dan MariaDB {#mysql-and-mariadb}
 

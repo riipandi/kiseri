@@ -57,7 +57,7 @@ An error and the builder's `Debug` output never contain the URL, so the password
 | `wait_timeout(duration)` | How long a query waits for a free connection before it fails with `Error::ConnectionBusy` | 5 seconds |
 | `statement_cache_size(n)` | How many prepared statements each connection keeps, by SQL text. `0` turns the cache off | 100 |
 
-`build()` returns `Error::Driver` when the URL does not parse, no tokio runtime is running, or `max_size` is zero. A `mariadb://` URL is read as `mysql://`. A wait always has a limit: there is no way to wait for ever.
+`build()` returns `Error::Driver` when the URL does not parse, no tokio runtime is running, or `max_size` is zero. A URL parameter whose value is rejected names the parameter and leaves the value out. A `mariadb://` URL is read as `mysql://`. A wait always has a limit: there is no way to wait for ever.
 
 ```rust
 use std::time::Duration;
@@ -252,7 +252,7 @@ A server error is an `Error::Database`, and `DatabaseError::code()` is the error
 | `CheckViolation` | 3819 |
 | `Other` | Every other number |
 
-The server gives no field for the constraint and the table, so `constraint()` and `table()` are read from the message. The message of a duplicate entry names the colliding value, which may be personal data, so `MysqlError` leaves the value out of what it prints and returns. A statement that is interrupted (error 1317, from `KILL QUERY`, and 3024, from `max_execution_time`) is `Error::Cancelled`.
+The server gives no field for the constraint and the table, so `constraint()` and `table()` are read from the message. The message of a duplicate entry names the colliding value, which may be personal data, so `MysqlError` leaves the value out of what it prints and returns. A statement that is interrupted (error 1317, from `KILL QUERY`, and 3024, from `max_execution_time`) is `Error::Cancelled`. A URL parameter whose value is rejected names the parameter and leaves the value out.
 
 ```rust
 let error = db.update_table("wizard").set("age", 4000).execute_result().await.unwrap_err();
@@ -312,7 +312,7 @@ Three things differ from Postgres and SQLite:
 
 - **A DDL statement commits at once.** `create table`, `alter table`, and the other schema statements end the transaction they run in, and MySQL cannot roll them back. A schema builder used inside a transaction does not join it. See [Migrations on MySQL](/guide/migrations#databases-that-cannot-roll-back-ddl).
 - **A deadlock rolls the transaction back.** The server picks a victim (error 1213) and rolls its transaction back on its own. The driver notes that, so a later `commit` is `Error::TransactionAborted`.
-- **The text protocol carries transaction control.** MySQL refuses to prepare `begin`, `savepoint`, and the like, so the driver sends them as text. A query you build goes over the binary protocol as a prepared statement, with its values bound, and the server rejects a second statement in it.
+- **The text protocol carries transaction control.** MySQL refuses to prepare `begin`, `savepoint`, and the like, so the driver sends them as text. Caller SQL on that path must be exactly one of those statements: a second statement is refused before anything is sent. A query you build otherwise goes over the binary protocol as a prepared statement, with its values bound, and the server rejects a second statement in it.
 
 ## Cancellation {#cancellation}
 

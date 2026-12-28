@@ -169,6 +169,9 @@ pub enum MigrationCommand {
         /// Do not compare the checksums of applied migrations
         #[arg(long)]
         ignore_checksum: bool,
+        /// Skip the confirmation for a database that is not local
+        #[arg(long)]
+        force: bool,
     },
 
     /// Roll back every migration.
@@ -320,6 +323,7 @@ mod tests {
             &["migration:run", "--seed", "--allow-unordered", "--ignore-checksum"],
             &["migration:rollback", "--step", "2", "--ignore-checksum"],
             &["migration:rollback", "--to", "00000001_create_wizard_table"],
+            &["migration:rollback", "--force"],
             &["migration:reset", "--force", "--ignore-checksum"],
             &["migration:fresh", "--seed", "--force"],
             &["migration:status"],

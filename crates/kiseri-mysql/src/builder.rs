@@ -9,6 +9,7 @@ use kiseri::{Error, Result};
 use tokio::runtime::Handle;
 
 use crate::driver::MysqlDriver;
+use crate::error::map_error;
 use crate::pool::{DEFAULT_STATEMENT_CACHE_SIZE, DEFAULT_TIMEOUT, Manager, Pool, options};
 
 /// Builds a [`MysqlDriver`]: the pool's size and wait, and the statement cache. Get one from
@@ -111,8 +112,7 @@ impl MysqlDriverBuilder {
     /// Since v0.3.0.
     pub fn build(self) -> Result<MysqlDriver> {
         let url = mysql_scheme(&self.url);
-        let opts = options(&url, self.statement_cache_size, &self.root_certificates)
-            .map_err(|error| Error::Driver(Arc::new(error)))?;
+        let opts = options(&url, self.statement_cache_size, &self.root_certificates).map_err(map_error)?;
         let handle = Handle::try_current()
             .map_err(|_| invalid("no tokio runtime: build the MySQL driver inside one, and use it there"))?;
         if self.max_size == Some(0) {
@@ -213,6 +213,32 @@ mod tests {
             .unwrap_err();
         assert!(matches!(&error, Error::Driver(_)), "{error:?}");
         assert!(!error.to_string().contains("crookshanks"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_bad_url_parameter_names_the_parameter_and_omits_the_value() {
+        for (url, param) in [
+            (
+                "mysql://hermione:crookshanks@db.example.com/hogwarts?require_ssl=SECRETPW",
+                "require_ssl",
+            ),
+            (
+                "mysql://hermione:crookshanks@db.example.com/hogwarts?verify_identity=SECRETPW",
+                "verify_identity",
+            ),
+            (
+                "mariadb://hermione:crookshanks@db.example.com/hogwarts?require_ssl=SECRETPW",
+                "require_ssl",
+            ),
+        ] {
+            let error = MysqlDriver::builder(url).build().unwrap_err();
+            let shown = error.to_string();
+            assert!(matches!(&error, Error::Driver(_)), "{error:?}");
+            assert!(shown.contains(param), "{shown}");
+            assert!(!shown.contains("SECRETPW") && !shown.contains("crookshanks"), "{shown}");
+            let debug = format!("{error:?}");
+            assert!(!debug.contains("SECRETPW") && !debug.contains("crookshanks"), "{debug}");
+        }
     }
 
     #[tokio::test]

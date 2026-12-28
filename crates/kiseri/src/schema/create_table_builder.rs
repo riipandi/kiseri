@@ -6,7 +6,7 @@ use super::constraint_builders::{
     ForeignKeyConstraintBuilder, PrimaryKeyConstraintBuilder, UniqueConstraintBuilder, check_constraint,
     foreign_key_builder, foreign_key_constraint, into_foreign_key_node, primary_key_constraint, unique_constraint,
 };
-use super::{compile_methods, placeholder_table};
+use super::{compile_methods, immediate, placeholder_table};
 use crate::operation_node::{ConstraintNode, CreateTableNode, OnCommitAction, RootNode};
 use crate::parser::data_type_parser::IntoDataType;
 use crate::parser::reference_parser::IntoNames;
@@ -173,7 +173,8 @@ impl CreateTableBuilder {
         self
     }
 
-    /// Adds a `check` constraint.
+    /// Adds a `check` constraint. A value is written into the SQL, since DDL takes no parameters;
+    /// a list of values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn add_check_constraint(mut self, constraint_name: &str, check: Expression) -> Self {
@@ -218,21 +219,23 @@ impl CreateTableBuilder {
         self
     }
 
-    /// Adds SQL after `create`, before `table`.
+    /// Adds SQL after `create`, before `table`. A value is written into the SQL, since DDL takes
+    /// no parameters; a list of values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn modify_front(mut self, modifier: Expression) -> Self {
-        if let Some(modifier) = keep(&mut self.error, modifier.into_node()) {
+        if let Some(modifier) = keep(&mut self.error, modifier.into_node().and_then(immediate)) {
             self.node.front_modifiers.push(modifier);
         }
         self
     }
 
-    /// Adds SQL after the column list, such as SQLite's `strict`.
+    /// Adds SQL after the column list, such as SQLite's `strict`. A value is written into the
+    /// SQL, since DDL takes no parameters; a list of values is an [`Error::InvalidImmediateValue`].
     ///
     /// Since v0.1.0.
     pub fn modify_end(mut self, modifier: Expression) -> Self {
-        if let Some(modifier) = keep(&mut self.error, modifier.into_node()) {
+        if let Some(modifier) = keep(&mut self.error, modifier.into_node().and_then(immediate)) {
             self.node.end_modifiers.push(modifier);
         }
         self

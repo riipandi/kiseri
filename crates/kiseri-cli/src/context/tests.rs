@@ -176,12 +176,35 @@ fn paths_resolve_against_the_config_directory_not_the_working_directory() {
     let root = Scratch::new("anchor");
     root.write(
         "kiseri.toml",
-        "[migrations]\ndir = \"db/migrate\"\n[seeds]\ndir = \"/srv/seeds\"\n",
+        "[migrations]\ndir = \"db/migrate\"\n[seeds]\ndir = \"db/seeds\"\n",
     );
     let deep = root.dir("src/deep");
     let context = ok(&deep, &[]);
     assert_eq!(context.migrations_dir(), root.0.join("db/migrate"));
-    assert_eq!(context.seeds_dir(), Path::new("/srv/seeds"));
+    assert_eq!(context.seeds_dir(), root.0.join("db/seeds"));
+}
+
+#[test]
+fn a_migrations_or_seeds_folder_that_leaves_the_project_is_an_error() {
+    let root = Scratch::new("outside");
+    root.write("kiseri.toml", "[migrations]\ndir = \"../outside\"\n");
+    let message = error(resolve(&root.0, &GlobalArgs::default(), &[]));
+    assert!(message.contains("leaves the project"), "{message}");
+
+    root.write("kiseri.toml", "[seeds]\ndir = \"/srv/seeds\"\n");
+    let message = error(resolve(&root.0, &GlobalArgs::default(), &[]));
+    assert!(message.contains("leaves the project"), "{message}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_migrations_folder_is_an_error() {
+    let root = Scratch::new("symlink-dir");
+    root.write("kiseri.toml", "");
+    let target = root.dir("real-migrations");
+    std::os::unix::fs::symlink(&target, root.0.join("migrations")).unwrap();
+    let message = error(resolve(&root.0, &GlobalArgs::default(), &[]));
+    assert!(message.contains("symlink"), "{message}");
 }
 
 #[test]
@@ -565,6 +588,29 @@ fn a_mysql_or_mariadb_url_fails_at_connect_and_never_shows_its_password() {
             .expect("nothing listens on port 1")
             .to_string();
         assert!(!shown.contains("SECRETPW"), "{shown}");
+    }
+}
+
+#[cfg(feature = "mysql")]
+#[test]
+fn a_mysql_url_parameter_error_never_shows_the_value() {
+    let root = Scratch::new("connect-mysql-param");
+    for url in [
+        "mysql://harry:wand@127.0.0.1:1/hogwarts?require_ssl=SECRETPW",
+        "mysql://harry:wand@127.0.0.1:1/hogwarts?verify_identity=SECRETPW",
+        "mariadb://harry:wand@127.0.0.1:1/hogwarts?require_ssl=SECRETPW",
+    ] {
+        let flag = GlobalArgs {
+            database_url: Some(url.into()),
+            ..GlobalArgs::default()
+        };
+        let shown = resolve(&root.0, &flag, &[])
+            .unwrap()
+            .connect_blocking()
+            .err()
+            .expect("the URL parameter does not parse")
+            .to_string();
+        assert!(!shown.contains("SECRETPW") && !shown.contains("wand"), "{shown}");
     }
 }
 

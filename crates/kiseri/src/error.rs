@@ -96,6 +96,15 @@ pub enum Error {
         /// The name as given.
         name: String,
     },
+    /// A JSON path `ArrayLocation` is not an integer or `#-` plus digits. The builder writes that
+    /// form; any other text is refused so a hand-built node cannot change the path.
+    ///
+    /// Since v0.10.0.
+    #[error("invalid JSON array location `{value}`")]
+    InvalidJsonArrayLocation {
+        /// The location as the node held it.
+        value: String,
+    },
     /// A `case` expression is incomplete: it has no `when`, or a `when` has no `then`.
     #[error("invalid case: {message}")]
     InvalidCase {

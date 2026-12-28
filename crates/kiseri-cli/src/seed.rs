@@ -74,9 +74,11 @@ pub(crate) fn load(context: &Context, source: &Source, only: Option<&str>) -> Re
 /// runner's binary, which embeds them.
 fn read_dir(dir: &Path) -> Result<Vec<Seed>, CliError> {
     let read = |error| CliError::io(format!("cannot read the seeds folder {}", dir.display()), error);
+    refuse_symlink(dir)?;
     let mut seeds = Vec::new();
     for entry in fs::read_dir(dir).map_err(read)? {
         let path = entry.map_err(read)?.path();
+        refuse_symlink(&path)?;
         let Some(file) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
@@ -96,6 +98,16 @@ fn read_dir(dir: &Path) -> Result<Vec<Seed>, CliError> {
         }
     }
     Ok(seeds)
+}
+
+fn refuse_symlink(path: &Path) -> Result<(), CliError> {
+    if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
+        return Err(CliError::Invalid(format!(
+            "`{}` is a symlink; seed folders and files must be real paths",
+            path.display()
+        )));
+    }
+    Ok(())
 }
 
 /// A seed's own error as the CLI prints it: a parse error names the file in the seeds folder and

@@ -131,6 +131,14 @@ pub enum MigrationError {
         #[source]
         source: Arc<std::io::Error>,
     },
+    /// The folder or a file in it is a symlink.
+    ///
+    /// Since v0.10.0.
+    #[error("`{path}` is a symlink; migration folders and files must be real paths")]
+    Symlink {
+        /// The symlink path.
+        path: String,
+    },
 }
 
 #[cfg(test)]

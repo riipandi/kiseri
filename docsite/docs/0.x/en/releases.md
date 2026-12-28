@@ -12,6 +12,28 @@ There is no backward compatibility before 1.0. A release that changes the API ra
 
 ## Unreleased
 
+**Query builder**
+
+- Breaking: refuse a JSON array location that is not an integer or `#-` plus digits. A hand-built node with other text now fails `compile()` with `Error::InvalidJsonArrayLocation`. ([#111](https://github.com/riipandi/kiseri/pull/111))
+
+**Schema and migrations**
+
+- Breaking: `check`, `generated_always_as`, `add_check_constraint`, `modify_front`, and `modify_end` write values into the SQL. A list of values in those clauses is refused. ([#111](https://github.com/riipandi/kiseri/pull/111))
+- Breaking: `migrations!` and `seeds!` refuse a folder that leaves the crate, and refuse a symlink folder or file. Move the files into the crate. ([#111](https://github.com/riipandi/kiseri/pull/111))
+- Refuse a symlink folder or file in `read_sql_dir`. ([#111](https://github.com/riipandi/kiseri/pull/111))
+
+**CLI**
+
+- Breaking: `migration:rollback` asks for the database name when the database is not local, unless you pass `--force`. ([#111](https://github.com/riipandi/kiseri/pull/111))
+- Breaking: `[migrations] dir` and `[seeds] dir` must stay inside the project folder, and a symlink is refused. ([#111](https://github.com/riipandi/kiseri/pull/111))
+- Fix a MySQL or MariaDB URL parameter error so it names the parameter and omits the value. ([#111](https://github.com/riipandi/kiseri/pull/111))
+- Fix an unsupported `sslmode` error so it names the allowed modes and omits the rejected value. ([#111](https://github.com/riipandi/kiseri/pull/111))
+- Hide a `password=` value after `#` in a printed URL. ([#111](https://github.com/riipandi/kiseri/pull/111))
+
+**Drivers**
+
+- Breaking: refuse a second statement in caller SQL that MySQL or MariaDB takes as text, such as `rollback; drop table ...`. Send one control statement. ([#111](https://github.com/riipandi/kiseri/pull/111))
+
 ## v0.9.1
 
 _Dec 29, 2026_

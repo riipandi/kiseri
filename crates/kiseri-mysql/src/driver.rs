@@ -30,7 +30,7 @@ use crate::bind::bind;
 use crate::builder::MysqlDriverBuilder;
 use crate::decode::decode_row;
 use crate::dialect::Flavor;
-use crate::error::{is_deadlock, map_error};
+use crate::error::{is_deadlock, map_error, multiple_statements};
 use crate::pool::{Client, Manager, Pool};
 
 /// How long a cleanup task (a rollback, a cancel) may run before its connection is closed instead
@@ -55,7 +55,9 @@ const CLEANUP_DEADLINE: Duration = Duration::from_millis(500);
 ///
 /// A query runs on the server's binary protocol, so a statement MySQL cannot prepare (such as
 /// `lock tables`) is an error from the server; `begin`, `commit`, `rollback`, `savepoint`, and
-/// `release savepoint` go over the text protocol, which is how MySQL takes them. `insert_id` is the
+/// `release savepoint` go over the text protocol, which is how MySQL takes them. A text sent that
+/// way must be exactly one of those control statements: a second statement after `;` is refused
+/// before anything reaches the server. `insert_id` is the
 /// auto-increment value of the *first* row an `insert` wrote, also for a multi-row insert (MySQL
 /// reports the first, not the last).
 ///
@@ -192,15 +194,16 @@ impl Job {
     fn compiled(query: &CompiledQuery) -> Result<Self> {
         let params = query.parameters.iter().map(bind).collect::<Result<Vec<_>>>()?;
         let text = params.is_empty() && needs_text_protocol(&query.sql);
-        Ok(Self {
-            sql: if text {
-                mysql_savepoint(&query.sql)
-            } else {
-                query.sql.clone()
-            },
-            text,
-            params,
-        })
+        let sql = if text {
+            mysql_savepoint(&query.sql)
+        } else {
+            query.sql.clone()
+        };
+        // The text protocol accepts more than one statement; a compiled caller statement may not.
+        if text && !one_control_statement(&sql) {
+            return Err(multiple_statements());
+        }
+        Ok(Self { sql, text, params })
     }
 
     fn text(sql: impl Into<String>) -> Self {
@@ -225,6 +228,110 @@ fn needs_text_protocol(sql: &str) -> bool {
         word.as_str(),
         "begin" | "start" | "commit" | "rollback" | "savepoint" | "release" | "lock" | "unlock"
     )
+}
+
+/// Whether `sql` is exactly one allowed control statement: a first word `needs_text_protocol`
+/// already names, and nothing after it but whitespace, comments, and trailing semicolons.
+fn one_control_statement(sql: &str) -> bool {
+    needs_text_protocol(sql) && !has_second_statement(sql)
+}
+
+/// Whether `sql` holds anything but whitespace, comments, and `;` after its first statement.
+///
+/// Quoted strings, quoted identifiers, and comments are skipped so a `;` inside them is not a
+/// separator. A `--` comment starts only when the second dash is followed by whitespace, a
+/// control character, or the end of the text, matching MySQL. `/*! ... */` and `/*M! ... */` are
+/// executable, so their interior is scanned as SQL: a second statement hidden there would
+/// otherwise run. A backslash does not escape a quote: treating `\'` as the end of a string can
+/// refuse a text the server would accept, and never hides a `;` the server would treat as a
+/// separator.
+fn has_second_statement(sql: &str) -> bool {
+    let bytes = sql.as_bytes();
+    let mut done = false;
+    let mut executable = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        if executable && bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
+            executable = false;
+            i += 2;
+            continue;
+        }
+        let byte = bytes[i];
+        match byte {
+            b'#' => {
+                i = line_comment_end(bytes, i + 1);
+                continue;
+            }
+            b'-' if dash_comment(bytes, i) => {
+                i = line_comment_end(bytes, i + 2);
+                continue;
+            }
+            b'/' if bytes.get(i + 1) == Some(&b'*') => {
+                if executable_comment(bytes, i) {
+                    executable = true;
+                    i += if bytes.get(i + 2) == Some(&b'!') { 3 } else { 4 };
+                    continue;
+                }
+                i = sql[i + 2..].find("*/").map_or(bytes.len(), |end| i + 2 + end + 2);
+                continue;
+            }
+            b';' => done = true,
+            b'\'' | b'"' | b'`' => {
+                i = skip_quoted(bytes, i, byte);
+                if done {
+                    return true;
+                }
+                continue;
+            }
+            b if b.is_ascii_whitespace() => {}
+            _ => {
+                if done {
+                    return true;
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether `--` at `i` starts a MySQL comment: the second dash is followed by whitespace, a
+/// control character, or the end of the text.
+fn dash_comment(bytes: &[u8], i: usize) -> bool {
+    bytes.get(i + 1) == Some(&b'-')
+        && bytes
+            .get(i + 2)
+            .is_none_or(|byte| byte.is_ascii_whitespace() || *byte < 0x20 || *byte == 0x7f)
+}
+
+/// Whether `/*` at `i` opens an executable comment: `/*!` or `/*M!` (`/*m!` is a plain comment).
+fn executable_comment(bytes: &[u8], i: usize) -> bool {
+    bytes.get(i + 2) == Some(&b'!') || (bytes.get(i + 2) == Some(&b'M') && bytes.get(i + 3) == Some(&b'!'))
+}
+
+/// The index of the `\n` that ends a line comment, or the end of the text. A lone `\r` does not
+/// end the comment: the servers keep reading it as comment text.
+fn line_comment_end(bytes: &[u8], from: usize) -> usize {
+    bytes[from..]
+        .iter()
+        .position(|&b| b == b'\n')
+        .map_or(bytes.len(), |at| from + at)
+}
+
+/// The index after the quoted run that starts at `start`; a doubled quote inside stays in the run.
+fn skip_quoted(bytes: &[u8], start: usize, quote: u8) -> usize {
+    let mut i = start + 1;
+    while i < bytes.len() {
+        if bytes[i] == quote {
+            if bytes.get(i + 1) == Some(&quote) {
+                i += 2;
+                continue;
+            }
+            return i + 1;
+        }
+        i += 1;
+    }
+    bytes.len()
 }
 
 /// `release savepoint name` for `release name`: MySQL takes the keyword only in the long form, and
@@ -867,6 +974,98 @@ mod tests {
         assert_eq!(mysql_savepoint("savepoint `a`"), "savepoint `a`");
         assert_eq!(mysql_savepoint("rollback to `a`"), "rollback to `a`");
         assert_eq!(mysql_savepoint("release"), "release");
+    }
+
+    fn compiled(sql: &'static str) -> kiseri::CompiledQuery {
+        kiseri::CompiledQuery {
+            sql: sql.to_owned(),
+            parameters: Vec::new(),
+            query: kiseri::operation_node::RootNode::Raw(kiseri::operation_node::RawNode::new(sql, Vec::new())),
+            query_id: kiseri::QueryId::new(),
+        }
+    }
+
+    fn stacked(sql: &'static str) -> bool {
+        matches!(
+            Job::compiled(&compiled(sql)),
+            Err(Error::Driver(inner)) if inner.to_string().contains("Multiple statements provided")
+        )
+    }
+
+    #[test]
+    fn one_control_statement_still_takes_the_text_path() {
+        for sql in [
+            "begin",
+            "  Start transaction",
+            "commit;",
+            "rollback",
+            "rollback to `after_lumos`",
+            "rollback to savepoint `after_lumos`",
+            "savepoint `after_lumos`",
+            "release savepoint `after_lumos`",
+            "lock tables `wizard` write",
+            "unlock tables",
+            "rollback; -- done\n",
+            "rollback /* done */;",
+            "rollback # done\n",
+            "savepoint `a;b`",
+            "rollback to 'a;b'",
+            "rollback --\r; drop table spell\n",
+        ] {
+            let job = Job::compiled(&compiled(sql)).unwrap_or_else(|error| panic!("{sql}: {error}"));
+            assert!(job.text, "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_second_statement_on_the_text_path_is_refused() {
+        for sql in [
+            "rollback; drop table spell",
+            "commit; select 1",
+            "begin; commit",
+            "unlock tables; drop table spell",
+            "rollback; -- note\n drop table spell",
+            "rollback; # note\n drop table spell",
+            "rollback; /* note */ drop table spell",
+            "rollback--; drop table spell",
+            "rollback; /*! drop table spell */",
+            "rollback; /*M! drop table spell */",
+            "rollback /*! ; drop table spell */",
+        ] {
+            assert!(stacked(sql), "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_semicolon_in_a_quote_or_comment_is_not_a_second_statement() {
+        for sql in [
+            "savepoint `a;b`",
+            "rollback to \"a;b\"",
+            "rollback to 'a;b'",
+            "rollback /* a; drop table spell */",
+            "rollback -- a; drop table spell\n",
+            "rollback # a; drop table spell\n",
+            "savepoint `it``s; fine`",
+            "rollback to 'it''s; fine'",
+        ] {
+            assert!(Job::compiled(&compiled(sql)).is_ok(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_savepoint_release_is_rewritten_before_the_check() {
+        let job = Job::compiled(&compiled("release `after_lumos`")).unwrap();
+        assert_eq!(job.sql, "release savepoint `after_lumos`");
+        assert!(job.text);
+        assert!(stacked("release `after_lumos`; drop table spell"));
+        let quoted = Job::compiled(&compiled("release `a;b`")).unwrap();
+        assert_eq!(quoted.sql, "release savepoint `a;b`");
+    }
+
+    #[test]
+    fn a_dash_without_whitespace_does_not_hide_a_second_statement() {
+        assert!(stacked("rollback--; drop table spell"));
+        assert!(Job::compiled(&compiled("rollback -- drop table spell")).is_ok());
     }
 
     #[test]

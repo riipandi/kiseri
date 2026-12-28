@@ -54,7 +54,7 @@ A Postgres pooler in transaction mode cannot hold the lock, so the commands that
 
 ## migration:rollback
 
-`kiseri migration:rollback [--step <N> | --to <NAME>] [--ignore-checksum]` undoes migrations newest first, running each down section.
+`kiseri migration:rollback [--step <N> | --to <NAME>] [--force] [--ignore-checksum]` undoes migrations newest first, running each down section. It asks for [confirmation](/guide/cli/database#the-confirmation-on-destructive-commands) when the database is not local.
 
 | Form | What it rolls back |
 | --- | --- |

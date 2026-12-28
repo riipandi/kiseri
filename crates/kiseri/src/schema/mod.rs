@@ -29,7 +29,43 @@ pub use drop_index_builder::DropIndexBuilder;
 pub use drop_table_builder::DropTableBuilder;
 pub use schema_module::SchemaModule;
 
-use crate::operation_node::{IdentifierNode, SchemableIdentifierNode, TableNode};
+use crate::operation_node::{
+    ExpressionNode, IdentifierNode, OperationNodeTransformer, PrimitiveValueListNode, SchemableIdentifierNode,
+    TableNode, ValueNode,
+};
+use crate::{Error, Result};
+
+/// Rewrites every value of a DDL expression into an immediate one. A list of plain values has no
+/// immediate form here.
+struct ImmediateValues {
+    lists: bool,
+}
+
+impl OperationNodeTransformer for ImmediateValues {
+    fn transform_value(&mut self, node: ValueNode) -> ValueNode {
+        ValueNode {
+            value: node.value,
+            immediate: true,
+        }
+    }
+
+    fn transform_primitive_value_list(&mut self, node: PrimitiveValueListNode) -> PrimitiveValueListNode {
+        self.lists = true;
+        node
+    }
+}
+
+/// A DDL clause writes its values into the SQL, since a schema statement binds no parameters.
+pub(crate) fn immediate(expression: ExpressionNode) -> Result<ExpressionNode> {
+    let mut transformer = ImmediateValues { lists: false };
+    let expression = transformer.transform_expression(expression);
+    if transformer.lists {
+        return Err(Error::InvalidImmediateValue {
+            value: "a list of values".to_owned(),
+        });
+    }
+    Ok(expression)
+}
 
 /// A table node for a builder whose table name did not parse; the builder holds the error and
 /// `compile()` returns it before this node is read.

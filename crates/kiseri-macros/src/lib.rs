@@ -108,7 +108,8 @@ pub fn derive_table(input: TokenStream) -> TokenStream {
 /// `Migrator::new(&db, kiseri::migrations!("migrations"))`.
 ///
 /// The path is relative to the manifest of the crate that calls the macro (`CARGO_MANIFEST_DIR`),
-/// so the same folder works from the application and from a CLI that runs its binary. Each
+/// so the same folder works from the application and from a CLI that runs its binary. A path that
+/// leaves the crate after normalization, and a symlink folder or file, are compile errors. Each
 /// `<version>_<name>.sql` file becomes a SQL migration with its text embedded. Each
 /// `<version>_<name>.rs` file is mounted as a module and must define
 /// `pub async fn up(db: &kiseri::QueryCreator) -> kiseri::Result<()>`; it may define a `down` with
@@ -134,7 +135,8 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 /// order: `kiseri_cli::run(kiseri::migrations!("migrations"), kiseri::seeds!("seeds"))`.
 ///
 /// The path is relative to the manifest of the crate that calls the macro (`CARGO_MANIFEST_DIR`).
-/// Each `<name>.sql` file becomes a SQL seed with its text embedded. Each `<name>.rs` file is
+/// A path that leaves the crate after normalization, and a symlink folder or file, are compile
+/// errors. Each `<name>.sql` file becomes a SQL seed with its text embedded. Each `<name>.rs` file is
 /// mounted as a module and must define
 /// `pub async fn seed(db: &kiseri::QueryCreator) -> kiseri::Result<()>`. Other files and names
 /// that start with `.` are ignored. An unreadable folder or file, a Rust file without that

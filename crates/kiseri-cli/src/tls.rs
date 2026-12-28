@@ -87,10 +87,10 @@ fn read(url: &str) -> Result<(SslMode, String), CliError> {
             "require" => SslMode::Require,
             "verify-ca" => SslMode::VerifyCa,
             "verify-full" => SslMode::VerifyFull,
-            other => {
-                return Err(CliError::config(format!(
-                    "sslmode {other:?} is not supported: use `disable`, `prefer`, `require`, `verify-ca`, or `verify-full` (`allow` is not supported)"
-                )));
+            _ => {
+                return Err(CliError::config(
+                    "sslmode is not supported: use `disable`, `prefer`, `require`, `verify-ca`, or `verify-full` (`allow` is not supported)",
+                ));
             }
         });
         pairs.push(if mode.is_some_and(SslMode::verifies) {
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn allow_and_unknown_values_are_refused_without_the_url() {
-        for value in ["allow", "REQUIRE", "", "on"] {
+        for value in ["allow", "REQUIRE", "", "on", "SECRETPW"] {
             let url = format!("postgres://harry:SECRETPW@db.example.com/hogwarts?sslmode={value}");
             let shown = read(&url).unwrap_err().to_string();
             assert!(shown.contains("not supported") && shown.contains("verify-ca"), "{shown}");
