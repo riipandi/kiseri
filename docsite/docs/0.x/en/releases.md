@@ -12,9 +12,15 @@ There is no backward compatibility before 1.0. A release that changes the API ra
 
 ## Unreleased
 
+## v0.9.1
+
+_Dec 29, 2026_
+
+Kiseri builds on current releases of its dependencies. No API and no generated SQL changed, so moving from v0.9.0 needs no change in your code.
+
 **General**
 
-- Change the minimum versions of the dependencies: `tokio` 1.55.0, `async-io` 2.7.0, `uuid` 1.30.0, `thiserror` 2.0.24, and `tracing` 0.1.45. The minimum Rust version stays at 1.90.
+- Change the minimum versions of the dependencies: `tokio` 1.55.0, `async-io` 2.7.0, `uuid` 1.30.0, `thiserror` 2.0.24, and `tracing` 0.1.45. The minimum Rust version stays at 1.90. ([#109](https://github.com/riipandi/kiseri/pull/109))
 
 ## v0.9.0
 
