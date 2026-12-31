@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:21:23+07:00
+updated: 2026-12-31T19:22:39+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -25,12 +25,12 @@ phases:
       note: Core behavior, not a coverage quota
     - id: 6
       title: Diagnose discarded SELECT queries
-      status: committed
+      status: committed (fb0315e)
       note: M5 resolved for v0.11.0; release note entry needs its pull request link
     - id: 7
       title: Triage Rust diagnostics and defensive contracts
-      status: pending
-      note: No blanket lint promotion
+      status: committed
+      note: 1,716 diagnostics in nine groups, none promoted; control map with two undecided gaps
     - id: 8
       title: Measure performance and resource use
       status: pending

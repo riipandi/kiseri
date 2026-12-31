@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T19:21:23+07:00
+updated_at: 2026-12-31T19:22:39+07:00
 completed_at: null
 scope:
     type: system
@@ -342,3 +342,36 @@ Parent `8f2f6df`. An external edition-2024 crate with `#![deny(unused_must_use)]
 | Discarded `Result` added (control) | exit 101 | exit 101 |
 
 The same pair is in the type's rustdoc: a `compile_fail` example, which failed before the attribute because it compiled, and a positive control that passed in both runs. `compile_fail` cannot name the lint, so the consumer crate is the evidence for the name. After the change `cargo test -p kiseri --all-features --locked` passed 972 cases with doctests, including the SQL and parameter snapshots, and workspace Clippy with warnings denied reported nothing. No snapshot changed.
+
+### R2. Advisory diagnostics, 2026-12-31
+
+Revision `fb0315e`, rustc 1.100.0, the pedantic and nursery command of plan-00025 phase 7, exit 0. It emitted 1,716 diagnostics, against 1,768 at `3cc5412`. The whole difference is the M5 attribute: `return_self_not_must_use` fell from 254 to 211 and `must_use_candidate` from 197 to 188. The counts are compiler messages; 1,588 distinct lint and location pairs remain, because one line can carry several. Nothing is promoted to the gate, and no `allow` was added.
+
+| Group | Count | Lints | Decision |
+| --- | ---: | --- | --- |
+| Discarded values | 399 | `return_self_not_must_use` 211, `must_use_candidate` 188 | Retain, except the SELECT type done in M5. Extending it to the insert, update and delete builders is a public decision. Owner: maintainer; trigger: a user report of a dropped write query. |
+| Visibility | 318 | `redundant_pub_crate` 318 | Retain. It asks for `pub` inside private modules, against the crate rule that non-public items say `pub(crate)`; `unreachable_pub` is already denied. |
+| Const candidates | 185 | `missing_const_for_fn` 185 | Retain. A public `const fn` is a promise that is hard to withdraw. Add one when a caller needs it. |
+| Async contracts | 139 | `future_not_send` 133, `large_futures` 6 | Retain. All 133 `future_not_send` reports are in `kiseri-conformance`, a private test crate generic over its fixture. The public path uses `BoxFuture` and `BoxStream` with `Send` (`driver/mod.rs:24,29`), checked by `tests/execute.rs:480,719` and `tests/migrator_compile_only.rs:8`. `large_futures` (6, SQL Server) is a size hint; no measured cost. |
+| Documentation | 438 | `doc_markdown` 156, `missing_errors_doc` 124, `missing_panics_doc` 120, `too_long_first_doc_paragraph` 38 | Selective. All 120 `missing_panics_doc` are test cases in the conformance crate. An `# Errors` section helps on the 124 public functions only where the errors are not obvious. Owner: maintainer; do it per item when its rustdoc changes. `doc_markdown` is mostly product names. |
+| Numeric casts | 21 | `cast_possible_truncation` 10, `cast_possible_wrap` 6, `cast_precision_loss` 4, `cast_sign_loss` 1 | Retain. All 21 sites read: a range check, a protocol format or an algorithm bounds each value (examples: `kiseri-postgres/src/bind.rs:43-56`, `kiseri-duckdb/src/value.rs:175-183`, `migration/migrator.rs:650`). `kiseri-libsql/src/driver.rs:456` relies on the column count of one row. |
+| Lock scope | 11 | `significant_drop_tightening` 8, `needless_collect` 3 | Retain. Read all eight lock sites: the timers hold the lock for their condition variable and drop it before waking, `FileClaim::take` needs check and insert under one lock, and the statement cache drops evicted values after the lock. |
+| Debug and API shape | 31 | `missing_fields_in_debug` 4, `derive_partial_eq_without_eq` 6, `struct_excessive_bools` 6, `empty_enums` 1, `trivially_copy_pass_by_ref` 7, `needless_pass_by_value` 6, `ref_option` 1 | Retain. Fields left out of `Debug` are credentials on purpose. The rest are public or serialized shapes. |
+| Style | 174 | `redundant_closure_for_method_calls` 41, `option_if_let_else` 28, `use_self` 21, `assert_is_empty` 17, `case_sensitive_file_extension_comparisons` 14, `single_match_else` 10, `too_many_lines` 7, `semicolon_if_nothing_returned` 6, `or_fun_call` 4, `unnecessary_wraps` 4, `format_push_string` 4, `match_same_arms` 4, `elidable_lifetime_names` 4, `items_after_statements` 3, `format_collect` 1, `wildcard_imports` 1, `branches_sharing_code` 1, `match_bool` 1, `literal_string_with_formatting_args` 1, `inconsistent_struct_constructor` 1, `nonminimal_bool` 1 | Retain. No effect on behavior; change with nearby edits only. |
+| Total | 1716 | | |
+
+### S1 and S2. Defensive controls and their tests, 2026-12-31
+
+Read at `fb0315e`. This maps stated policy to existing functional tests. It is not a vulnerability review, and no credential was read.
+
+| Control | Test evidence | Gap |
+| --- | --- | --- |
+| Values are bound | `crates/kiseri/tests/sql_injection.rs`, `tests/execute.rs:509`; conformance `text_with_quotes_and_unicode_is_bound` on every driver | none found |
+| Identifiers are quoted | `tests/execute.rs:563`, `tests/sanitize_identifiers.rs`; CLI `session.rs:138` | none found |
+| Raw SQL is explicit, one statement | `tests/execute.rs:531`; conformance `a_second_statement_in_one_query_is_rejected`; the scanner tests in the DuckDB, libSQL, Turso and MySQL drivers | SQL Server accepts a second raw statement by design; its raw SQL is documented as trusted text |
+| URLs and secrets are masked | CLI `url.rs` tests, `context/tests.rs:362`, `runner.rs:249`, `guard.rs:125,150`, `root_cert.rs:143`; SQL Server `config.rs:250` | none found |
+| TLS modes | CLI `tls.rs:252,321`; MySQL `pool.rs:363-379`; Neon `neon/tests.rs:69-90`; live certificate name rejection in `kiseri-postgres/tests/neon.rs` | No local suite connects with `verify-ca` or `verify-full` to a server with a private CA. Only the hosted Neon run checks a real certificate. |
+| Waits are bounded | driver timeout tests (`kiseri-duckdb/tests/connection.rs:52`), Turso pull timeout | Turso `build()` with sync has no timeout, so the hang of issue-00018 has no bound |
+| Release provenance | `docker.yml:119-120` requests provenance and an SBOM; archives ship a `.sha256` | The archives and the formula have no signed attestation, and no job verifies the image's attestation |
+
+Both gaps without an issue (local TLS verification, archive attestation) need an owner decision before work starts, because each adds a fixture or a release step. They are not product defects.

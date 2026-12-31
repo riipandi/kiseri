@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-31T18:54:30+07:00
-updated: 2026-12-31T18:54:30+07:00
+updated: 2026-12-31T19:22:39+07:00
 summary: "A block_on that trusts the bare thread park token can sleep after its waker ran; seen in the Turso sync tests, same pattern in the Turso worker."
 count: 2
 ---
@@ -19,7 +19,7 @@ Found by plan-00025 phase 1. Evidence: [audit-00002](../audit/audit-00002-mainta
 
 `crates/kiseri-turso/tests/common/mod.rs:18-35` parks on the bare token. About one four-thread group in 280 stopped in `build()`. With a flag and a bounded park, the stalled case logged that its waker had been called, then passed.
 
-Reproduce: start the server as `just test-turso-sync` does, then repeat `cargo test -p kiseri-turso --all-features --locked --test sync -- --ignored --test-threads=4` with a new server each time and a 12-second limit, for at least 600 groups (about 12 minutes). Close when the helper keeps a flag and 1,500 groups pass.
+Reproduce: start the server as `just test-turso-sync` does, then repeat `cargo test -p kiseri-turso --all-features --locked --test sync -- --ignored --test-threads=4` with a new server each time and a 12-second limit, for at least 600 groups (about 12 minutes). The bootstrap in `build()` has no timeout of its own, so the wait is unbounded. Close when the helper keeps a flag and 1,500 groups pass.
 
 ## The worker thread uses the same pattern
 
