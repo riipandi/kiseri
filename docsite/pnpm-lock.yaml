@@ -189,8 +189,8 @@ importers:
         specifier: 6.0.1
         version: 6.0.1
       '@fontsource-variable/jetbrains-mono':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.1
+        version: 6.0.1
       '@rspress/core':
         specifier: 2.2.1
         version: 2.2.1(@rspack/core@2.3.7(@swc/helpers@0.5.24))(micromark-util-types@2.0.3)(micromark@4.0.3)
@@ -212,8 +212,8 @@ packages:
   '@fontsource-variable/geom@6.0.1':
     resolution: {integrity: sha512-Ih9Mfoc8zeivUN3CttA2ULxAkT1If9AdF9+4Q9LQa0CjrOZGn9XURTPBqiLsO7+9YjYlyr2cMqJyhvfiPH9/1g==}
 
-  '@fontsource-variable/jetbrains-mono@5.3.1':
-    resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+  '@fontsource-variable/jetbrains-mono@6.0.1':
+    resolution: {integrity: sha512-pEUszzkFWBr/FrxImOcZTdfCiTFD1iZZzgQUfz78UpTJdCBpvJvixxseHjzBzlwPRW31JtKlJ8xT7jCurnUqOg==}
 
   '@fumari/image-size@0.1.1':
     resolution: {integrity: sha512-iaiV2wyzJ4mW358NX4CX3yGit+WjKYzpaQ+rldK9BjL/5jFpeV6ruWnZVq7MEyMn3Gd0DLi8g/79NZAAQaGscw==}
@@ -1225,7 +1225,7 @@ snapshots:
 
   '@fontsource-variable/geom@6.0.1': {}
 
-  '@fontsource-variable/jetbrains-mono@5.3.1': {}
+  '@fontsource-variable/jetbrains-mono@6.0.1': {}
 
   '@fumari/image-size@0.1.1': {}
 
