@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T20:05:58+07:00
+updated: 2026-12-31T20:06:00+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -33,12 +33,12 @@ phases:
       note: 1,716 diagnostics in nine groups, none promoted; control map with two undecided gaps
     - id: 8
       title: Measure performance and resource use
-      status: committed
+      status: committed (255e780)
       note: Five measured runs, memory, size and a 15-minute run recorded; single host, no budget set
     - id: 9
       title: Test packaged CLI artifacts before promotion
-      status: pending
-      note: M2, no publishing
+      status: partially-done (checks landed and pass on arm64; Intel macOS, amd64 image and hosted runs outstanding)
+      note: M2 stays open until a hosted run
     - id: 10
       title: Synchronize maintainer and user documentation
       status: pending

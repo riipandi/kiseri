@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T20:05:58+07:00
+updated_at: 2026-12-31T20:06:00+07:00
 completed_at: null
 scope:
     type: system
@@ -412,3 +412,20 @@ Binary size, `aarch64-apple-darwin`, `dist` profile, features `turso,libsql`: 29
 | 900 | 6,160 | 14 | 1,608,481 | 72,789 | 431,065 |
 
 No error, no wait over the 10-second limit, no growth in memory or files. In a separate 30-second run the server never held a cancelled statement for more than one second. Three seconds after the long run ended, one statement was still sleeping on the server; six shorter runs did not repeat it. The likely cause is the process exiting before its last cancel request was sent, since a process that ends cannot cancel. Not covered: other drivers, network faults, server restarts, longer runs.
+
+### M2. Packaged CLI, 2026-12-31
+
+Parent `255e780`. The `run` blocks below were extracted from the workflow files and executed unchanged. The macOS case used the arm64 `dist` build and a separate Homebrew clone with its own prefix, so the installed `kiseri` of this machine was not touched. The image was built locally from `packaging/docker/Dockerfile` for `linux/arm64`.
+
+| Case | Result |
+| --- | --- |
+| Formula, matching archive and version | checksum, install, `--version` and `brew test` pass; the publishable formula keeps its GitHub URLs |
+| Archive changed after its checksum | stops at the checksum step |
+| Archive differs from the formula's checksum | `brew install` stops with "reports different checksum" |
+| Expected 0.10.9, archive holds 0.10.0 | stops at the version check |
+| Image, expected `v0.10.0` | passes through the image entrypoint |
+| Image, expected `v0.10.9` | stops, so `merge` never tags |
+
+Promotion order now: `publish`, and through it the tap push, and `crates` need `formula-check`; the image `merge` needs both platform builds, which include the run check. The image digest is pushed before it is tested, but it has no tag until `merge`. `actionlint` reported nothing. The runner labels are the ones the v0.10.0 release already used.
+
+**Not run:** the Intel macOS job, the `linux/amd64` image and any hosted job, so M2 stays open. A manual run of `release.yml` on the branch covers both macOS jobs and publishes nothing. `docker.yml` has no such mode: every run pushes to GHCR, so its first hosted proof is the next release.

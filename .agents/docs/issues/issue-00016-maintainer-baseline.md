@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:21:23+07:00
+updated: 2026-12-31T20:06:00+07:00
 summary: "Example selection, packaged CLI checks, nested dependency updates, the workspace map and builder diagnostics need follow-up."
 count: 5
 ---
@@ -19,7 +19,7 @@ Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-ba
 
 ## M2. Exercise the packaged CLI before promotion
 
-- status: open
+- status: considering (trigger: a hosted run; both checks landed and passed locally on arm64 on 2026-12-31, plan-00025 phase 9. Resolve after a manual `release.yml` run and the first image build pass)
   area: release
 
 `.github/workflows/docker.yml:109-120,174-179` builds and inspects image metadata without invoking the entrypoint. `.github/workflows/release.yml:185` checks formula syntax, not installation. Test the actual packaged commands before promotion.

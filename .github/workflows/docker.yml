@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
 # A pushed tag `vX.Y.Z` builds the CLI image (packaging/docker/Dockerfile) on a native runner for
-# each platform and pushes it to ghcr.io/riipandi/kiseri as `X.Y.Z` and `X.Y`, then merges the two
-# digests into one manifest list. `latest` moves only when the tag is the highest release, so
+# each platform, pushes it to ghcr.io/riipandi/kiseri by digest, runs it from there to check its
+# version, then merges the two digests into one manifest list tagged `X.Y.Z` and `X.Y`. `latest` moves only when the tag is the highest release, so
 # backfilling an older release never takes it. The tags carry no `v`.
 # A manual run takes a `tag` and builds the Dockerfile of that tag, which is how a release made
 # before this workflow existed gets its image; run it from the default branch, because the
@@ -118,6 +118,17 @@ jobs:
           cache-to: type=gha,scope=image-${{ matrix.arch }},mode=max,ignore-error=true
           provenance: mode=max
           sbom: true
+
+      # The digest has no tag yet, so a failure here leaves nothing a user can pull by name: `merge` never runs.
+      # The entrypoint of the image runs, not a binary from the build.
+      - name: Run the pushed image and check its version
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          PLATFORM: ${{ matrix.platform }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          got="$(docker run --rm --platform "$PLATFORM" "$IMAGE@$DIGEST" --version)"
+          [ "$got" = "kiseri ${TAG#v}" ] || { echo "::error::the image prints '$got', not 'kiseri ${TAG#v}'"; exit 1; }
 
       - name: Keep the digest
         env:
