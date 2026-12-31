@@ -16,6 +16,10 @@ There is no backward compatibility before 1.0. A release that changes the API ra
 
 - Breaking: warn (`unused_must_use`) when a select is built and dropped without being run or compiled. A crate that denies warnings stops compiling at that line: call `execute()` or `compile()`, or write `let _ =` to drop the query on purpose. The SQL does not change. ([#113](https://github.com/riipandi/kiseri/pull/113))
 
+**Drivers**
+
+- Fix a wait in the Turso driver's worker thread that could miss its wake and never end. No statement was seen to hang; the same wait did hang the project's sync tests. ([#114](https://github.com/riipandi/kiseri/pull/114))
+
 ## v0.10.0
 
 _Dec 29, 2026_
