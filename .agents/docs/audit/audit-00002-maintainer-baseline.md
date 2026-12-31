@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T19:22:39+07:00
+updated_at: 2026-12-31T20:05:58+07:00
 completed_at: null
 scope:
     type: system
@@ -375,3 +375,40 @@ Read at `fb0315e`. This maps stated policy to existing functional tests. It is n
 | Release provenance | `docker.yml:119-120` requests provenance and an SBOM; archives ship a `.sha256` | The archives and the formula have no signed attestation, and no job verifies the image's attestation |
 
 Both gaps without an issue (local TLS verification, archive attestation) need an owner decision before work starts, because each adds a fixture or a release step. They are not product defects.
+
+### T3. Performance and resources, 2026-12-31
+
+Revision `8f648f2`. Apple M2 Pro, 10 cores, 16 GiB, on AC power, rustc 1.100.0. `cargo test --release --all-features --locked --test bench` as `just bench` builds it, without kache and without coverage flags (no `__llvm_prf` symbol in either binary). PostgreSQL 18.7 in the local Compose container over loopback, 512 MiB limit. One warm-up, then five measured runs. The desktop was in use, with a load average of 8 to 10, so treat the outliers as host noise. Times are microseconds per statement.
+
+| Workload | Path | Median | Range | Raw |
+| --- | --- | ---: | --- | --- |
+| sqlite small text | driver | 3.36 | 3.31 to 3.47 | 3.47, 3.43, 3.36, 3.31, 3.35 |
+| sqlite small text | rusqlite | 0.17 | 0.16 to 0.17 | 0.17, 0.16, 0.17, 0.16, 0.17 |
+| sqlite small text | one clone | 0.02 | 0.02 to 0.02 | 0.02, 0.02, 0.02, 0.02, 0.02 |
+| sqlite large text | driver | 52.52 | 51.6 to 53.16 | 52.56, 52.21, 51.6, 53.16, 52.52 |
+| sqlite large text | rusqlite | 17.28 | 16.79 to 17.57 | 17.24, 17.57, 17.28, 17.41, 16.79 |
+| sqlite large text | one clone | 17.08 | 16.64 to 17.49 | 17.49, 16.64, 17.08, 17.28, 16.91 |
+| sqlite large blob | driver | 52.93 | 50.66 to 53.61 | 53.3, 52.53, 50.66, 53.61, 52.93 |
+| sqlite large blob | rusqlite | 17.22 | 16.81 to 17.3 | 17.29, 17.04, 17.3, 16.81, 17.22 |
+| sqlite large blob | one clone | 17.05 | 16.78 to 17.2 | 16.78, 17.2, 17.14, 17.05, 16.79 |
+| postgres one statement | driver | 149.45 | 147.65 to 154.98 | 149.45, 147.65, 148.86, 154.98, 152.59 |
+| postgres one statement | driver, cache off | 329.81 | 323.94 to 424.45 | 323.94, 325.5, 333.83, 424.45, 329.81 |
+| postgres one statement | client, prepared each run | 355.33 | 318.36 to 779.84 | 318.36, 415.5, 326.41, 779.84, 355.33 |
+| postgres one statement | client, prepared once | 142.78 | 140.38 to 335.82 | 142.78, 144.36, 140.38, 335.82, 142.39 |
+
+"Large" is 1 MiB. SQLite runs in memory on the driver's own thread, so the driver column includes a thread hand-off. Two of the raw Postgres client values are more than twice their median; compare medians only. These are statement timings on one host, not throughput, and no budget is set from them.
+
+Peak resident memory of the bench process, measured apart from compilation with `/usr/bin/time -l`: SQLite 8.2 to 12.4 MiB, Postgres 6.5 to 6.7 MiB. `kiseri --version` from the `dist` build: 5.2 MiB.
+
+Binary size, `aarch64-apple-darwin`, `dist` profile, features `turso,libsql`: 29,458,384 bytes here against 29,458,512 bytes in the published v0.10.0 archive. No other target was compared.
+
+**Fifteen-minute run.** A temporary release program used one Postgres pool of four connections and one in-memory SQLite driver. Five tasks repeated a query on Postgres and one on SQLite. Two tasks dropped a running `pg_sleep` after 20 ms and then queried again.
+
+| Second | Resident KiB | Open files | Postgres queries | Cancel and recover | SQLite queries |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 6,912 | 13 | 46,814 | 2,247 | 13,009 |
+| 330 | 6,112 | 13 | 590,128 | 26,202 | 153,064 |
+| 630 | 6,080 | 16 | 1,147,663 | 51,325 | 299,095 |
+| 900 | 6,160 | 14 | 1,608,481 | 72,789 | 431,065 |
+
+No error, no wait over the 10-second limit, no growth in memory or files. In a separate 30-second run the server never held a cancelled statement for more than one second. Three seconds after the long run ended, one statement was still sleeping on the server; six shorter runs did not repeat it. The likely cause is the process exiting before its last cancel request was sent, since a process that ends cannot cancel. Not covered: other drivers, network faults, server restarts, longer runs.

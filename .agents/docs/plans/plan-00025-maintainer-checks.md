@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:22:39+07:00
+updated: 2026-12-31T20:05:58+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -29,12 +29,12 @@ phases:
       note: M5 resolved for v0.11.0; release note entry needs its pull request link
     - id: 7
       title: Triage Rust diagnostics and defensive contracts
-      status: committed
+      status: committed (8f648f2)
       note: 1,716 diagnostics in nine groups, none promoted; control map with two undecided gaps
     - id: 8
       title: Measure performance and resource use
-      status: pending
-      note: Comparable workloads only
+      status: committed
+      note: Five measured runs, memory, size and a 15-minute run recorded; single host, no budget set
     - id: 9
       title: Test packaged CLI artifacts before promotion
       status: pending
