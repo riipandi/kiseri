@@ -30,7 +30,8 @@ Ledger moves: issue-00017 resolved and archived, issue-00018 filed, four of the 
 
 - **M2, issue-00016.** `docker.yml` always pushes to GHCR, so the image check first runs hosted at the next release. Then set the item to resolved, phase 9 to done, and archive the plan.
 - **issue-00018.** Fixed on `fix/turso-lost-wakeup`, stacked on this branch. Merge it after PR #113.
-- **Owner decisions, no issue yet.** A local TLS fixture for `verify-ca` and `verify-full`, and attestations for the archives.
+- **Verified TLS.** Tests for `verify-ca` and `verify-full` are on `test/cli-verified-tls`, stacked on the wake fix.
+- **Owner decision, no issue yet.** Attestations for the archives.
 - **Next release is v0.11.0**, because the dropped-select warning breaks crates that deny warnings.
 
 Next step: review and merge PR #113. Check the tree with `just verify`; rehearse the formula with `gh workflow run release.yml --ref <branch>`, which publishes nothing.

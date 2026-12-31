@@ -30,6 +30,8 @@ just test-pg
 
 `just compose-cleanup` stops it and deletes its data.
 
+The suite also needs `openssl` on your `PATH`: the TLS tests make a certificate authority for each run and delete it.
+
 `just test-libsql` runs the libSQL suite against the `libsql` service of the same file (namespaces are on, so each case gets its own database).
 
 `just test-mysql` runs the MySQL driver suite and the CLI's MySQL tests against the `mysql` service of the same file (MySQL 8.4 on 127.0.0.1:3306, `MYSQL_PORT` changes it). Set `MYSQL_URL` from `.env.example`; its user must be allowed to create and drop databases, because each case gets a database of its own (`compose.yaml`'s `kiseri` user is). To run another server version, start it on a free port and point `MYSQL_URL` there; CI runs 8.4 and 9.7.

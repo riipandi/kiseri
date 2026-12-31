@@ -1,6 +1,6 @@
 # Rules
 
-updated: 2026-12-23T04:55:02+07:00
+updated: 2027-01-01T02:04:14+07:00
 
 The cross-area rules behind `AGENTS.md`. Rust rules: `rust.md`. Reasoning: `architecture.md`. Read the section a change touches before touching it.
 
@@ -124,4 +124,5 @@ Every made-up value (test fixtures, doc examples, table and column names in snap
 
 - When a local test or a live run needs HTTPS (a TLS connector, an `https://` or `libsql://` URL against a local server), use `mkcert` (Homebrew, on the owner's machine). Reference recipe: <https://github.com/riipandi/saka/blob/main/scripts/task-utilities.just> (`cert-generate`, `cert-trust`).
 - Generate certificates into an ignored path (`/tmp/` in the tree, or a scratch directory), never a tracked one: `mkcert -key-file <dir>/localhost_key.pem -cert-file <dir>/localhost_crt.pem localhost 127.0.0.1 ::1`. A test that needs the CA passes `$(mkcert -CAROOT)/rootCA.pem`; never copy `rootCA-key.pem` anywhere.
+- A test that CI runs cannot rely on `mkcert`: it makes its own authority with `openssl` in the test's scratch folder and deletes it, as `crates/kiseri-cli/tests/postgres_tls.rs` does.
 - The generated key is a secret (see "Secrets and test credentials"). `mkcert -install` changes the machine's trust store: ask the owner to run it (`! mkcert -install`) instead of running it yourself.
