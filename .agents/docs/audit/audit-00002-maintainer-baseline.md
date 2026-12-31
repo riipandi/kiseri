@@ -1,0 +1,227 @@
+---
+title: "Audit: Kiseri maintainer baseline"
+status: draft
+created_at: 2026-12-31T06:20:51+07:00
+updated_at: 2026-12-31T18:18:14+07:00
+completed_at: null
+scope:
+    type: system
+    feature: null
+    paths: [crates, examples, scripts, .github, packaging, docsite]
+    exclusions: [vulnerability discovery, exploit testing, shared infrastructure, publication]
+stack:
+    languages: [Rust, JavaScript, TypeScript]
+    frameworks: [Cargo, Rspress]
+    datastores: [SQLite, DuckDB, Turso, libSQL, PostgreSQL, MySQL, MariaDB, MSSQL, ClickHouse]
+repo:
+    branch: feat/maintainer-audit
+    commit: 3cc5412aabf12d539f67fa1f7311047f6afc278052ebfe91d60ec8c05b6b6ee1
+    working_tree_clean: true
+environment:
+    executed: [check, clippy, nextest, doctests, rustdoc, cargo-hack, cargo-tree, metadata, deny-bans-licenses-sources, consumer-probe, locale-check, compose-integration, neon, turso-sync, MSRV, coverage]
+    not_run: [release-benchmarks, race-detector, advisory-scan, secret-scan]
+baseline:
+    build: pass
+    tests: pass
+    lint: pass
+    dependency_scan: not_run
+    secret_scan: not_run
+    race_detector: not_run
+findings:
+    total: 5
+    by_severity: { critical: 0, high: 0, medium: 2, low: 3, info: 0 }
+    by_status: { open: 5, fixed: 0, deferred: 0, wont_fix: 0, false_positive: 0 }
+    verified: 5
+    unverified: 0
+cleanup_candidates: 0
+optimization_opportunities: 0
+open_questions: 0
+tests_added: 0
+standards: [Rust API Guidelines, CycloneDX, OpenSSF, SLSA]
+generated_by: maintainer-audit
+---
+
+# Kiseri v0.10.0 maintainer baseline
+
+## Executive summary
+
+The local Rust gates, seven Compose recipes, local Turso sync and live Neon checks passed. Of 1,142 cases ignored in the initial run, the successful recipes selected an estimated 1,116 distinct cases. **Insufficient evidence for a production or v1.0 sign-off.** All eight Rust 1.90 checks passed on Apple Silicon. Instrumented line coverage rose from 82.85% to 92.72% with local integrations. The measurement has two caveats below. Performance comparisons and a comprehensive dependency maintenance review remain outstanding. This is an engineering and defensive-control baseline, not a vulnerability assessment or certification. Counts below apply only to observed findings.
+
+Start with the CI selectors. An example-only change can receive a successful Rust result without running the workspace gate. Next verify that the actual release packages can start. No broken release or incorrect SQL was demonstrated. No repair was applied.
+
+[Component inventory](audit-00002-maintainer-baseline.cdx.json) · [Issue rollup](../issues/issue-00016-maintainer-baseline.md) · [Pending repair plan](../plans/plan-00025-maintainer-checks.md)
+
+## Findings
+
+All five are open with high confidence in the observed behavior. Severity reflects impact, not implementation cost. Verification means a local probe or a comparison of the named tracked inputs, not a hosted CI run.
+
+| ID | Priority | Severity | Effort | Observation and impact |
+| --- | --- | --- | --- | --- |
+| M1 | P1 | Medium | S | CI can skip the 16 example members when only examples change. Broken examples can reach users. |
+| M2 | P2 | Medium | M | Release checks do not exercise the final image entrypoint or install the formula. Packaging regressions may only surface after release. |
+| M3 | P2 | Low | S | Two independent video dependency roots lack explicit update coverage. Maintainers cannot infer coverage from the main lockfiles. |
+| M5 | P2 | Low | S | Discarding a SELECT builder silently does nothing, even with the standard unused-result lint denied. |
+| M4 | P3 | Low | XS | The workspace map understates the scope of workspace commands. |
+
+### M1. Example-only changes
+
+Compare `Cargo.toml:3` and `git ls-files 'examples/*/Cargo.toml'` with `.github/workflows/ci-rust.yml:17-28,74-77`. Both selectors omit `examples`. The gate requires `rust == 'true'` at line 84; the result at lines 600-608 checks failure and cancellation, not skipped jobs. `crates/kiseri-cli/tests/rust_migrations.rs:18-20,61` explicitly builds a runner when tests run, so it would be wrong to say no example is ever exercised. Match both selectors and verify example-only, crate-only and docs-only paths. Add a runtime check for `examples/sqlite-basic/src/main.rs:11-13,51-58`; the local run printed Harry and Hermione in ID order.
+
+### M2. Artifact checks
+
+`.github/workflows/docker.yml:109-120,174-179` pushes by digest, attaches provenance and an SBOM, then creates and inspects a manifest. There is no invocation of `packaging/docker/Dockerfile:32` in that workflow. `.github/workflows/release.yml:127,175-185` checks a built binary and syntax-checks the formula, not the installed binary. Check versions on native images and a disposable formula installation before promotion. Acceptance: a mismatched expected version stops promotion. The gap is in validation, not proof that installation fails.
+
+### M3. Update roots
+
+Compare `git ls-files '*Cargo.lock' '*pnpm-lock.yaml' '*package-lock.json'` with `.github/dependabot.yml:8-9,34-35`. Cargo `/` and npm `/docsite` are explicit. `docsite/video/package-lock.json` has its own root; `docsite/video/samples/Cargo.toml:6` declares a separate workspace. Assign each root explicitly and verify each is covered once. Actual hosted update history was not inspected.
+
+### M5. Discarded query
+
+`crates/kiseri/src/query_builder/select_query_builder.rs:44-45,113` defines a consuming builder without a must-use diagnostic. Compare `crates/kiseri/src/migration/migrator.rs:151-152`. In a fresh edition-2024 consumer with a path dependency on `crates/kiseri`, `cargo check --offline` accepted the following with exit 0:
+
+```rust
+#![deny(unused_must_use)]
+pub fn discarded(db: &kiseri::Kiseri) {
+    db.select_from("wizard").select("id");
+}
+```
+
+Adding `Result::<(), ()>::Ok(());` inside the function failed with exit 101 for the expected lint, confirming the control. The fixture resolved its own dependencies. No query executes in this example. Owner decision (2026-12-31): annotate the SELECT builder type only. This affects consumers denying warnings. Plan-00025 phase 6 requires separate discarded and consumed controls and unchanged SQL. Implementation is deferred to a later session.
+
+### M4. Workspace documentation
+
+`.agents/docs/shape.md:11` shows only `crates/*`; line 26 describes the examples as members. `Cargo.toml:3` and metadata agree on both globs. Replace the stale expression and verify the map against all 28 members.
+
+## Rust and runtime evidence
+
+B1: clean initial checkout, Apple Silicon macOS, rustc and Cargo 1.100.0, edition 2024, MSRV 1.90. B2: all 12 crates and 16 examples inherit workspace lints, including `unsafe_code = "forbid"` (`Cargo.toml:15-19`). No assertion about dependency internals follows from this. The previous [whole-system review](audit-00001-whole-system.md) used a different revision and scope; no comparable previous component snapshot was identified. Existing issue-00002 and issue-00014 are not new findings or revalidated fixes.
+
+R1 and T1: this table preserves the initial locked, offline Cargo run. `cargo nextest list` attributed the ignored cases. Doctests are separate. The T2 refresh below supersedes the initial server coverage, not the baseline counts.
+
+| Crate | Passed | Ignored | Review notes |
+| --- | ---: | ---: | --- |
+| kiseri | 847 | 0 | SQL text and parameters asserted separately in `crates/kiseri/tests/common/mod.rs:428-429`; M5 is a consumer diagnostic. |
+| kiseri-cli | 281 | 35 | Entry point at `src/main.rs:5`; includes runner integration, not a package-install check. |
+| kiseri-macros | 24 | 0 | `src/lib.rs:41-45` turns parse errors into compiler diagnostics. |
+| kiseri-conformance | n/a | n/a | `src/lib.rs:19-21` generates tests counted under drivers, not another suite to add. |
+| kiseri-sqlite | 180 | 1 | Embedded behavior plus the in-memory example; timing excluded. |
+| kiseri-duckdb | 205 | 0 | Embedded tests include timeout boundaries (`tests/connection.rs:52`). |
+| kiseri-turso | 290 | 6 | In-memory and file conformance; sync service not provisioned. |
+| kiseri-libsql | 24 | 132 | Server suite covered in T2. |
+| kiseri-postgres | 42 | 426 | Direct and pooled suites covered in T2 with the exclusions below. |
+| kiseri-mysql | 93 | 265 | Both MySQL and MariaDB covered in T2. |
+| kiseri-mssql | 70 | 143 | Server suite covered in T2. |
+| kiseri-clickhouse | 47 | 134 | Server suite covered in T2. |
+| Total | 2103 | 1142 | All executed nextest cases passed. |
+
+- Passed: `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo nextest run --workspace --all-features`, `cargo test --workspace --all-features --doc` (145 passed), `cargo doc --workspace --no-deps --all-features` with warnings denied and `cargo run -p example-sqlite-basic`.
+- R2 partial: non-gating `cargo clippy --workspace --lib --all-features --no-deps -- -W clippy::pedantic -W clippy::nursery` emitted 1,768 compiler messages, including 318 `redundant_pub_crate`, 254 `return_self_not_must_use` and 197 `must_use_candidate`. These are not defect counts. Only M5 was promoted after a consumer probe. No blanket lint promotion or automated rewrite.
+- R3 partial: `crates/kiseri/src/driver/mod.rs:24,143-148,175` expresses boxed Send futures and connection ownership. `crates/kiseri/src/migration/migrator.rs:209-210,273` delegates to a shared operation path. SQLite exposes `acquire_timeout` on the driver (`src/driver.rs:90`); DuckDB and Turso offer builders (`src/driver.rs:111,109` respectively). Different configuration surfaces alone do not justify a breaking change. No full Kysely or SemVer comparison.
+- R4 partial: `cargo hack check --workspace --each-feature --locked --offline` passed 94 checks. This is not every feature combination. The separate MSRV matrix below verifies the compiler floor on the host target only.
+
+### T2. Compose refresh, 2026-12-31
+
+Same `3cc5412` product tree, with local audit artifacts present. All seven services were healthy before and after. Published loopback ports matched the local test defaults. No `.env` was written. Ran `just test-<service> --locked` with offline Cargo and four test threads, using the existing stack. The direct PostgreSQL suite finished before the pooled one. Each recipe exited zero with zero failed or ignored cases in its selected set.
+
+| Recipe | Image tag | Passed executions | Previously ignored cases selected | Filtered executions |
+| --- | --- | ---: | ---: | ---: |
+| `test-pg` | `18-trixie` | 640 | 313 | 148 |
+| `test-pgbouncer` | `v1.26.2-p0` | 103 | 103 | 303 |
+| `test-mysql` | `8.4` | 238 | 143 | 130 |
+| `test-mariadb` | `11.4` | 130 | 130 | 4 |
+| `test-mssql` | `2022-latest` | 219 | 147 | 0 |
+| `test-clickhouse` | `26.8` | 189 | 139 | 0 |
+| `test-libsql` | `ebdb7b6` | 159 | 132 | 0 |
+| Total | | 1678 | 1107 | 585 |
+
+Do not add 1,678 to the baseline: recipes repeat non-ignored tests and include doctests. Reconciled the initial `cargo nextest list --workspace --all-features --locked --offline --message-format json` inventory against the package, target, positive and skip filters from `just --dry-run` (`scripts/task-quality.just:79-93,111-135`). Identity is package, binary and full case name. The seven previously ignored selections were disjoint. This is a selector-based estimate of **3,210 of 3,245** distinct baseline cases exercised, not a merged per-test trace or line coverage.
+
+Immediately after Compose, 35 cases remained:
+
+- 25 PgBouncer migration cases excluded by design (`scripts/task-quality.just:89-93`): a transaction pooler cannot hold the migration lock. Use direct PostgreSQL for migrations. The 103 pooled passes cover 94 conformance cases, eight transaction-pooler cases and one CLI case.
+- Six Turso sync cases require the separate server in `scripts/task-quality.just:46-75`, not the Compose libSQL service. Three Neon cases require separate hosted endpoints (`scripts/task-quality.just:98`). Neither was provisioned.
+- One SQLite timing case is opt-in. `test-pg` includes the PostgreSQL timing case in a debug test run; that does not substitute for a controlled release benchmark.
+
+No new failing behavior or repair item arose. This run covers the listed local images, not other versions, managed deployments, longevity under load or every historical issue.
+
+### T2 follow-up: Turso sync and Neon, 2026-12-31 17:45 +07:00
+
+Same product revision `3cc5412`. Both commands exited zero. No new repair item.
+
+| Command | Passed | Failed | Newly exercised baseline cases |
+| --- | ---: | ---: | ---: |
+| `just test-turso-sync --locked` | 10 | 0 | 6 |
+| `just test-neon --locked` | 3 | 0 | 3 |
+
+Turso: the recipe verified and launched the pinned `tursodb` CLI 0.9.0-pre.9 on loopback with temporary data (`scripts/task-quality.just:46-75`). The six sync cases covered replica bootstrap, subsequent pulls, last-push behavior, statistics and checkpointing, waiting for a writer, timeout recovery and an unbounded wait (`crates/kiseri-turso/tests/sync.rs:98-251`). Four non-ignored cases repeated. This was not a Turso Cloud test or a test of the globally installed engine.
+
+Neon: `NEON_ENV_FILE=.env.neon` selected the authorized pooled and direct endpoints. The CLI checked SQL and migration status on both and refused pooled execution (`crates/kiseri-cli/tests/neon.rs:96-111`). The driver checked queries, streaming, cancellation, direct migration and reset, pooled refusal and status, and certificate name mismatch rejection (`crates/kiseri-postgres/tests/neon.rs:47-195`). The test removed its unique schema. Three non-live CLI cases were filtered, not failures.
+
+Estimated distinct baseline cases exercised: 3,210 + 6 + 3 = **3,219 of 3,245 (99.20%)**. The remaining 26 are the 25 intentionally excluded pooled migration cases and one SQLite timing case. This is test selection, not code coverage.
+
+### R4 and T3 follow-up: compiler floor and coverage, 2026-12-31
+
+Revision `3cc5412`, `aarch64-apple-darwin`. The eight locked `cargo check` invocations from `.github/workflows/ci-rust.yml:165-191` passed with rustc 1.90.0 (`1159e78c4`) and Cargo 1.90.0 in a temporary Rustup home and target directory. One workspace check covered all targets and all features. MySQL, MSSQL and ClickHouse each passed default and no-default checks; DuckDB passed its dialect-only check. This was compilation, not a test run on 1.90, a Linux run or a guarantee about a future lockfile. The repository pin remains 1.100.0.
+
+Coverage used rustc 1.100.0, `cargo-llvm-cov` 0.8.7 and LLVM 23 tools from the installed stable toolchain. Start with an empty dedicated coverage target and `cargo llvm-cov --workspace --all-features --locked --no-report`. Save `cargo llvm-cov report --json --summary-only` before adding integration profiles. Only completed passing groups contributed to the final report. The same 207 mapped `crates/*/src` files contributed 31,473 executable lines in both runs. The denominator is LLVM's mapped source, not every physical line. No doctests, hosted Neon, timing tests or pooled migrations were added to the instrumented run. Earlier Neon passes do not count here.
+
+| Selection | Tests added | Covered lines | Line coverage |
+| --- | ---: | ---: | ---: |
+| Default test selection, all features | 2103 | 26076 | 82.85% |
+| Compose integrations, excluding both timing cases | 1106 | 29074 | 92.38% |
+| Turso sync, serial and isolated | 6 | 29182 | 92.72% |
+
+Final function coverage: 4,527/4,981 (90.89%). Region coverage: 35,904/39,218 (91.55%). Excluding the conformance helper crate, line coverage is 25,911/28,175 (91.96%). This is not branch coverage. The local, untracked outputs are `target/maintainer-coverage-3cc5412/html/index.html` and `target/maintainer-coverage-3cc5412/summary.json`.
+
+| Crate | Default lines | Combined lines | Combined covered / mapped |
+| --- | ---: | ---: | ---: |
+| kiseri | 89.58% | 89.93% | 8921 / 9920 |
+| kiseri-cli | 89.63% | 94.39% | 4462 / 4727 |
+| kiseri-clickhouse | 73.35% | 94.31% | 1525 / 1617 |
+| kiseri-conformance | 89.99% | 99.18% | 3271 / 3298 |
+| kiseri-duckdb | 94.91% | 94.91% | 1435 / 1512 |
+| kiseri-libsql | 59.31% | 90.97% | 816 / 897 |
+| kiseri-macros | 89.83% | 89.83% | 839 / 934 |
+| kiseri-mssql | 58.08% | 91.24% | 1739 / 1906 |
+| kiseri-mysql | 71.83% | 91.51% | 2060 / 2251 |
+| kiseri-postgres | 55.60% | 92.00% | 1863 / 2025 |
+| kiseri-sqlite | 94.76% | 94.76% | 1012 / 1068 |
+| kiseri-turso | 85.81% | 94.01% | 1239 / 1318 |
+
+The largest remaining gaps are `crates/kiseri/src/operation_node/operation_node_visitor.rs:27` (373 uncovered lines) and `operation_node_transformer.rs:27` (232). Prioritize traversal and transformation contract tests over maximizing the percentage. A line gap alone is not a defect.
+
+**Measurement limits.** The first combined run exceeded 420 seconds. Its partial profiles were set aside. Instrumented test binaries then ran grouped by package, separating direct and pooled PostgreSQL and isolating raw profiles per group. A four-thread Turso sync group exceeded 115 seconds with `a_pull_waits_for_an_open_write_to_finish` still running. The isolated case passed in 0.77 seconds and the other five passed serially. This does not establish the cause of either timeout. HTML generation also warned `3 functions have mismatched data`. Treat this as a provisional baseline, not a CI threshold. See [measurement follow-up](../issues/issue-00017-coverage-reproducibility.md).
+
+## Dependencies and defensive controls
+
+D1–D2: 1,159 unique ecosystem/name/version entries in the input inventory. Two generations compared equal as JSON. Counts below overlap across sources. Inventory is not a list of what a consumer links or what ships in a binary. No external schema validator was used.
+
+| Source | Records and reconciliation |
+| --- | --- |
+| `Cargo.lock` | 529 resolved packages: 28 local, 501 external including 34 direct package versions. Of 116 external dependency declarations across members, 44 are optional normal edges and 29 are dev edges. |
+| `docsite/video/samples/Cargo.lock` | 51 packages: 9 local and 42 external, all external versions already present in the main set. |
+| `docsite/pnpm-lock.yaml`, `docsite/video/package-lock.json` | 17 pnpm manager entries, 254 docsite entries, 383 installed npm paths excluding the root; 626 unique npm name/version pairs. |
+| Workflows and local actions | 54 external uses, 17 distinct action/ref pairs, six tool names without a version in the `tool:` selector. Not a recursive inventory of hosted runners or shell downloads. |
+| `compose.yaml`, `packaging/docker/Dockerfile:7-23` | Seven service defaults and two build/runtime image references. Tags are defaults, not resolved digests or OS package inventories. |
+
+D3 partial: `cargo deny --offline check bans licenses sources` passed for the configured graph (`deny.toml:2-10,26-50`), with 36 duplicate warnings. The advisory policy has two documented exceptions (`deny.toml:13-23`); their current upstream status was not checked. This was not a full `cargo deny check` or `just verify`. The policy does not cover npm licenses. `cargo tree -d` showed `base64` 0.21 via libSQL, 0.22 via MySQL/Turso and 0.23 via Arrow/Postgres. Do not force unification across incompatible requirements.
+
+D4 partial: core without defaults has only `futures-core`, `sha2` and `thiserror` as direct normal dependencies. Macros use `proc-macro2`, `quote` and `syn`. All shared declarations are referenced by member manifests. `cargo machete` reported manifest handling errors despite exiting zero, so unused-dependency status is inconclusive. Metadata identified 77 custom-build targets, 41 proc macros, nine `links` declarations and 116 external packages without declared MSRV. No declared value exceeded 1.90. `links` is not a native-library count. Upstream maintenance, source-level use, licenses outside Cargo, dependency unsafe usage, latest versions, target-specific linkage and build cost were not reviewed package by package.
+
+S1–S2 partial: parameter ownership and typed placeholders at `crates/kiseri/src/query_compiler/default_query_compiler.rs:684-688`; identifier hook at line 338. Functional tests at `crates/kiseri/tests/execute.rs:509,531,563` distinguish values, raw statements and identifiers. CLI masking has a named test at `crates/kiseri-cli/src/url.rs:649`. Disclosure guidance exists at `.github/SECURITY.md:7`. Image provenance and SBOM requests are configured at `.github/workflows/docker.yml:119-120`. These observations do not attest to all TLS, logging, permission or release behaviors. No OpenSSF score, SLSA level or security clearance is assigned.
+
+## Readiness scorecard and limits
+
+| Dimension | Weight | Evidence still needed |
+| --- | ---: | --- |
+| Correctness | 20 | T1, all seven Compose recipes, live Neon and local Turso sync passed. |
+| Defensive controls | 15 | S1–S2 partial; verify deployed policy and artifact attestations with maintainers. |
+| Rust practices | 15 | Host MSRV matrix passed; R2–R4 still lack full API and feature-combination evidence. |
+| Dependency governance | 15 | D1–D4 inventory and policy checks; resolve M3 and upstream evidence gaps. |
+| Reliability | 10 | T2 passed locally and on the tested Neon endpoints. Long-running load and other deployments remain unmeasured. |
+| Architecture | 10 | B2 graph reviewed; no exhaustive source review or parity proof. |
+| Testing | 5 | T1 passed locally; M1 and M2 outstanding. Confirm coverage reproducibility before enforcing thresholds. |
+| Performance | 5 | Performance not measured; timing tests at `crates/kiseri-{sqlite,postgres}/tests/bench.rs:82,22` are opt-in. |
+| API and developer experience | 5 | M5 and M4 open. H1: locale checker passed, not a full content or video review. |
+
+No aggregate score: unmeasured areas cannot be scored as passes. T2 covered the selected integrations. T3 still needs a comparable performance workload and coverage follow-up. H2: findings mapped to pending phases; no package updates, database provisioning, changes to product code or publication. Revisit the sign-off only after recording the missing evidence.

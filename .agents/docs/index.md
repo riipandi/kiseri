@@ -57,6 +57,10 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 
 | Path | What it holds |
 | --- | --- |
+| `audit/audit-00002-maintainer-baseline.md` | Maintainer baseline on `3cc5412`, with `audit/audit-00002-maintainer-baseline.cdx.json` for declared inputs. |
+| `issues/issue-00017-coverage-reproducibility.md` | Open: instrumented Turso sync timeout and LLVM profile warning. |
+| `issues/issue-00016-maintainer-baseline.md` | Open: example selection, packaged CLI checks, nested dependency updates, workspace map and SELECT diagnostics. |
+| `plans/plan-00025-maintainer-checks.md` | Decisions accepted, execution pending: 11 phases covering sync timing, coverage, CI, dependencies, core contracts, diagnostics, performance, packaging and handover. |
 | `audit/audit-00001-whole-system.md` | approved (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info. |
 | `archive/plan-00024-whole-system-audit-repairs.md` | done (2026-12-29, PR #111, final validation green): F-01 to F-10 of the whole-system audit; MySQL text-protocol second statement refused, URL parameter values omitted from errors, DDL immediates, fragment password masked, rollback confirmed, migration folders confined, JSON array locations gated. |
 | `archive/plan-00023-flaky-test-harness.md` | done (2026-12-25, PR #103, no release): two false test failures, issue-00008 (the example runner is built once per nextest run) and issue-00013 (a 60 s deadline); test code only. |
@@ -125,6 +129,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `agent-docs` | Every ledger or docs change: plans, issues, roadmap, handovers, research, index, archive, `docs/`. |
 | `handoff` | Writing a handover on the owner's request. |
 | `deep-audit` | Evidence-based audit of a feature or the crate set; report in `audit/`. |
+| `maintainer-audit` | Repeat the Rust and dependency baseline, produce a component inventory and propose repairs without applying them. |
 | `rust-verify-harden` | The gates plus a SQL-safety, leak, deadlock, and performance pass before a Rust change claims done. |
 | `rebase` | Sync the branch onto the default branch without a stash. |
 | `ship` | Commit, push, PR, merge, release, and the crates.io publish. |
