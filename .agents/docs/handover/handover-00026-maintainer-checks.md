@@ -29,7 +29,7 @@ Ledger moves: issue-00017 resolved and archived, issue-00018 filed, four of the 
 ## What stayed open
 
 - **M2, issue-00016.** `docker.yml` always pushes to GHCR, so the image check first runs hosted at the next release. Then set the item to resolved, phase 9 to done, and archive the plan.
-- **issue-00018.** The owner approved the fix on 2026-12-31 as separate work: a wake flag in the Turso `block_on` of the tests and the worker, then the Turso suites and the repeated sync groups.
+- **issue-00018.** Fixed on `fix/turso-lost-wakeup`, stacked on this branch. Merge it after PR #113.
 - **Owner decisions, no issue yet.** A local TLS fixture for `verify-ca` and `verify-full`, and attestations for the archives.
 - **Next release is v0.11.0**, because the dropped-select warning breaks crates that deny warnings.
 

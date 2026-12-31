@@ -58,7 +58,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `audit/audit-00002-maintainer-baseline.md` | Maintainer baseline on `3cc5412`, with `audit/audit-00002-maintainer-baseline.cdx.json` for declared inputs. |
-| `issues/issue-00018-turso-lost-wakeup.md` | Open: a `block_on` on the bare park token can miss its wake; seen in the Turso sync tests, same pattern in the Turso worker. |
+| `archive/issue-00018-turso-lost-wakeup.md` | resolved (2026-12-31): a `block_on` on the bare park token could miss its wake; the Turso worker and its test helper now keep a flag. |
 | `archive/issue-00017-coverage-reproducibility.md` | Resolved: the LLVM warning comes from a registry crate, the sync timeout is explained in issue-00018. |
 | `issues/issue-00016-maintainer-baseline.md` | Four of five items resolved; the image check (M2) waits for the first hosted image build. |
 | `plans/plan-00025-maintainer-checks.md` | In progress on `feat/maintainer-audit`: all phases landed; the hosted image check of phase 9 waits for the next release; covering sync timing, coverage, CI, dependencies, core contracts, diagnostics, performance, packaging and handover. |
