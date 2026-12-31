@@ -1,8 +1,8 @@
 ---
 status: open
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T20:06:00+07:00
-summary: "Example selection, packaged CLI checks, nested dependency updates, the workspace map and builder diagnostics need follow-up."
+updated: 2026-12-31T20:06:34+07:00
+summary: "Four of five items resolved by plan-00025. The packaged CLI checks landed and wait for a hosted run."
 count: 5
 ---
 
@@ -33,7 +33,7 @@ Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-ba
 
 ## M4. Align the workspace map
 
-- status: open
+- status: resolved (2026-12-31, plan-00025 phase 10: `shape.md` names both globs; metadata lists 12 crates and 16 examples)
   area: agent documentation
 
 `.agents/docs/shape.md:11` omits `examples/*` from the membership expression even though line 26 calls the examples members. Match `Cargo.toml:3` and verify against metadata.

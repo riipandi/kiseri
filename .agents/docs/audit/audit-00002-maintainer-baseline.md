@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T20:06:00+07:00
+updated_at: 2026-12-31T20:06:34+07:00
 completed_at: null
 scope:
     type: system
@@ -429,3 +429,7 @@ Parent `255e780`. The `run` blocks below were extracted from the workflow files 
 Promotion order now: `publish`, and through it the tap push, and `crates` need `formula-check`; the image `merge` needs both platform builds, which include the run check. The image digest is pushed before it is tested, but it has no tag until `merge`. `actionlint` reported nothing. The runner labels are the ones the v0.10.0 release already used.
 
 **Not run:** the Intel macOS job, the `linux/amd64` image and any hosted job, so M2 stays open. A manual run of `release.yml` on the branch covers both macOS jobs and publishes nothing. `docker.yml` has no such mode: every run pushes to GHCR, so its first hosted proof is the next release.
+
+### M4. Workspace map and documentation sweep, 2026-12-31
+
+`Cargo.toml:3` and `cargo metadata --no-deps --locked` agree on 28 members, 12 crates and 16 examples, and `shape.md` now names both globs. The CI and release descriptions in `shape.md` changed with their workflows. `CONTRIBUTING.md` says which example CI runs. The query builder page in both languages and the release notes changed with M5. The homepage, the comparison page and `README.md` make no claim that these phases affect. No Rust snippet was added to the site. The locale check passed.

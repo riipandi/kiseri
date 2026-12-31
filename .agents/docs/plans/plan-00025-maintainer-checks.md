@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T20:06:00+07:00
+updated: 2026-12-31T20:06:34+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -37,12 +37,12 @@ phases:
       note: Five measured runs, memory, size and a 15-minute run recorded; single host, no budget set
     - id: 9
       title: Test packaged CLI artifacts before promotion
-      status: partially-done (checks landed and pass on arm64; Intel macOS, amd64 image and hosted runs outstanding)
+      status: partially-done (6eaeaca; Intel macOS, amd64 image and hosted runs outstanding)
       note: M2 stays open until a hosted run
     - id: 10
       title: Synchronize maintainer and user documentation
-      status: pending
-      note: M4 and bilingual docsite review
+      status: committed
+      note: M4 resolved; locales match; repeat the sweep if phases 2 or 5 change guidance
     - id: 11
       title: Validate and hand over the results
       status: pending
