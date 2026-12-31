@@ -8,6 +8,7 @@
 
 use std::future::Future;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::{self, Thread};
 
@@ -23,23 +24,37 @@ use crate::scan::has_second_statement;
 /// A unit of work for the thread that owns the connection.
 pub(crate) type Command = Box<dyn FnOnce(&mut Connection) + Send>;
 
-struct Unpark(Thread);
+/// The flag is what counts as a wake. The thread's park token alone does not: code inside the future may
+/// park the same thread and take the token.
+struct Unpark {
+    thread: Thread,
+    woken: AtomicBool,
+}
 
 impl Wake for Unpark {
     fn wake(self: Arc<Self>) {
-        self.0.unpark();
+        self.woken.store(true, Ordering::Release);
+        self.thread.unpark();
     }
 }
 
 /// Runs a future to completion on the current thread, parking while it waits.
 pub(crate) fn block_on<T>(future: impl Future<Output = T>) -> T {
-    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let unpark = Arc::new(Unpark {
+        thread: thread::current(),
+        woken: AtomicBool::new(false),
+    });
+    let waker = Waker::from(Arc::clone(&unpark));
     let mut context = Context::from_waker(&waker);
     let mut future = std::pin::pin!(future);
     loop {
         match future.as_mut().poll(&mut context) {
             Poll::Ready(value) => return value,
-            Poll::Pending => thread::park(),
+            Poll::Pending => {
+                while !unpark.woken.swap(false, Ordering::Acquire) {
+                    thread::park();
+                }
+            }
         }
     }
 }
@@ -283,5 +298,30 @@ mod tests {
         assert_eq!(text(Value::DateTime(date(1991, 7, 31).at(9, 30, 5, 0))), "1991-07-31T09:30:05");
         let timestamp = "1991-07-31T09:30:05+02:00".parse::<jiff::Timestamp>().unwrap();
         assert_eq!(text(Value::Timestamp(timestamp)), "1991-07-31T07:30:05Z");
+    }
+
+    /// Leaves a wake behind, then parks the thread for a reason of its own, as a contended lock inside the
+    /// engine may do.
+    struct ParksWhilePolled(bool);
+
+    impl Future for ParksWhilePolled {
+        type Output = &'static str;
+
+        fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+            if std::mem::replace(&mut self.0, true) {
+                return Poll::Ready("Mischief managed");
+            }
+            cx.waker().wake_by_ref();
+            thread::park();
+            Poll::Pending
+        }
+    }
+
+    #[test]
+    fn a_wake_is_kept_when_the_future_parks_the_thread_itself() {
+        let (answer, answered) = std::sync::mpsc::channel();
+        thread::spawn(move || answer.send(block_on(ParksWhilePolled(false))));
+        let answer = answered.recv_timeout(std::time::Duration::from_secs(10));
+        assert_eq!(answer, Ok("Mischief managed"));
     }
 }
