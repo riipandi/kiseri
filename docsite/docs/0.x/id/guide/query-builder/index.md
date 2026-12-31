@@ -34,6 +34,8 @@ select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "
 
 `compile()` mengembalikan `CompiledQuery`: field `sql` berisi teksnya, `parameters` berisi daftar nilai sesuai urutan placeholder, dan tree asal SQL itu disimpan di `query` untuk diperiksa.
 
+Select tidak melakukan apa pun sampai kamu menjalankan atau mengompilasinya. Mulai v0.11.0, compiler memberi peringatan (`unused_must_use`) kalau kamu menyusun select lalu tidak memakainya. Kalau crate kamu menolak warning, peringatan itu menjadi error: panggil `execute()` atau `compile()`, atau tambahkan `let _ =` di depannya kalau memang sengaja dibuang. Builder insert, update, dan delete tidak memberi peringatan ini.
+
 ## Satu query, dua dialect {#one-query-two-dialects}
 
 Query tree-nya sama untuk setiap dialect. Dialect yang menentukan gaya placeholder. Dengan `SqliteDialect::compile_only()`, chain yang sama menghasilkan `?` sebagai ganti `$1`:

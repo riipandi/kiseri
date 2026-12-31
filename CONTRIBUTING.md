@@ -128,6 +128,7 @@ Examples are crates under `examples/`; `examples/README.md` ("Layout") has the C
 - Give the folder a `README.md` with what it shows, the run command, and a sample of the output.
 - Add the example to the [Examples page](https://riipandi.github.io/kiseri/guide/examples) (`docsite/docs/0.x/en/guide/examples.md`) and to `examples/README.md`, in the same topic group and with the same one-sentence description, so the two lists agree.
 - Run `cargo run -p example-<folder>` before you open the pull request.
+- CI compiles every example but runs only `sqlite-basic`, and checks that its first two rows are Harry and Hermione. If you change those rows, change the check in `.github/workflows/ci-rust.yml` too.
 
 ## Pull requests
 

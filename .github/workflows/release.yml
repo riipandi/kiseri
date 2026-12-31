@@ -1,15 +1,16 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-# A pushed tag `vX.Y.Z` builds the `kiseri` archives, publishes the GitHub Release with them and the
-# filled Homebrew formula, pushes the formula to riipandi/homebrew-tap, and publishes the crates to
-# crates.io. The tag must match `[workspace.package] version`, and the release notes page
+# A pushed tag `vX.Y.Z` builds the `kiseri` archives, fills the Homebrew formula, installs it on both macOS
+# targets from the archives just built, and only then publishes the GitHub Release with the archives and the
+# formula, pushes the formula to riipandi/homebrew-tap, and publishes the crates to crates.io. The tag must match `[workspace.package] version`, and the release notes page
 # (docsite/docs/0.x/en/releases.md) must have a `## vX.Y.Z` section: it becomes the release notes. The
 # page lives in the default docs version, so a new default version moves the path below. Links
 # that start with `/` point into the site, so the extract makes them absolute for the release page.
 # The tap push needs HOMEBREW_TAP_TOKEN (a fine-grained token with contents write on the tap only);
 # the crates.io publish needs CARGO_REGISTRY_TOKEN. A tag run whose secret is unset fails in the first job,
 # before anything is built or released, so a release never starts that cannot finish.
-# A manual run builds the archives from its branch and uploads them as artifacts; it never publishes.
+# A manual run builds the archives and the formula from its branch, checks them the same way, and uploads them
+# as artifacts; it never publishes.
 name: Release
 
 on:
@@ -144,16 +145,13 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  publish:
-    name: GitHub Release and Homebrew formula
+  formula:
+    name: Render the Homebrew formula
     needs: [version, build]
-    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       # Checkout comes first: it cleans the workspace, which would delete dist/ if the artifacts came before it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,11 +165,6 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-notes
-          path: ${{ runner.temp }}/notes
-
       - name: Render the Homebrew formula
         run: |
           sum() { awk '{print $1}' "dist/kiseri-$VERSION-$1.tar.gz.sha256"; }
@@ -184,6 +177,86 @@ jobs:
           if grep -q '@' dist/kiseri.rb; then echo "::error::the formula still has a placeholder"; exit 1; fi
           ruby -c dist/kiseri.rb
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebrew-formula
+          path: dist/kiseri.rb
+          retention-days: 1
+
+  # Installs the archive the way a user gets it, before anything is public. Only the scratch copy of the
+  # formula points at the local archive; the one that is published keeps its release URLs.
+  formula-check:
+    name: Install the formula (${{ matrix.target }})
+    needs: [version, formula]
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.version.outputs.version }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kiseri-${{ matrix.target }}
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: homebrew-formula
+          path: dist
+
+      - name: Check the archive against its checksum
+        run: cd dist && shasum -a 256 -c "kiseri-$VERSION-$TARGET.tar.gz.sha256"
+
+      - name: Install the archive from a scratch copy of the formula
+        run: |
+          brew tap-new --no-git kiseri/check
+          scratch="$(brew --repository kiseri/check)/Formula/kiseri.rb"
+          sed "s|https://github.com/riipandi/kiseri/releases/download/v$VERSION/|file://$PWD/dist/|" dist/kiseri.rb > "$scratch"
+          grep -qF "file://$PWD/dist/kiseri-$VERSION-$TARGET.tar.gz" "$scratch"
+          brew install --formula kiseri/check/kiseri
+
+      - name: Check the installed command
+        run: |
+          got="$("$(brew --prefix)/bin/kiseri" --version)"
+          [ "$got" = "kiseri $VERSION" ] || { echo "::error::the installed command prints '$got', not 'kiseri $VERSION'"; exit 1; }
+          brew test kiseri/check/kiseri
+
+  publish:
+    name: GitHub Release and Homebrew formula
+    needs: [version, build, formula-check]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kiseri-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: homebrew-formula
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes
+
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,12 +266,6 @@ jobs:
             --title "v$VERSION" \
             --notes-file "$RUNNER_TEMP/notes/notes.md" \
             --verify-tag
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: homebrew-formula
-          path: dist/kiseri.rb
-          retention-days: 1
 
   homebrew:
     name: Push the formula to riipandi/homebrew-tap
@@ -230,7 +297,7 @@ jobs:
 
   crates:
     name: Publish the crates to crates.io
-    needs: [version, build]
+    needs: [version, build, formula-check]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
