@@ -12,6 +12,10 @@ There is no backward compatibility before 1.0. A release that changes the API ra
 
 ## Unreleased
 
+**Query builder**
+
+- Breaking: warn (`unused_must_use`) when a select is built and dropped without being run or compiled. A crate that denies warnings stops compiling at that line: call `execute()` or `compile()`, or write `let _ =` to drop the query on purpose. The SQL does not change.
+
 ## v0.10.0
 
 _Dec 29, 2026_

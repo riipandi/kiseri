@@ -34,6 +34,8 @@ select "w"."first_name", "h"."name" as "house" from "wizard" as "w" inner join "
 
 `compile()` returns a `CompiledQuery`: its `sql` field is the text, `parameters` is the list of values in placeholder order, and the tree the SQL came from is kept in `query` for inspection.
 
+A select does nothing until you run or compile it. From v0.11.0 the compiler warns (`unused_must_use`) when you build a select and drop it. If your crate denies warnings, that is an error: call `execute()` or `compile()`, or put `let _ =` in front when you mean to drop it. The insert, update, and delete builders do not warn.
+
 ## One query, two dialects
 
 The query tree is the same for every dialect. The dialect decides the placeholder style. With `SqliteDialect::compile_only()` the same chain gives `?` instead of `$1`:

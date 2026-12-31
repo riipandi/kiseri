@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:18:55+07:00
+updated: 2026-12-31T19:21:23+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -17,16 +17,16 @@ phases:
       note: M1 resolved; selectors simulated for six paths, first hosted run still to come
     - id: 4
       title: Review dependency ownership and nested updates
-      status: committed
-      note: M3 resolved in b056b8f; 34 direct packages decided, libsql 0.10.1 and turso pre.13 to investigate
+      status: committed (b056b8f, 8f2f6df)
+      note: M3 resolved; 34 direct packages decided, libsql 0.10.1 and turso pre.13 to investigate
     - id: 5
       title: Exercise traversal and transformation contracts
       status: pending
       note: Core behavior, not a coverage quota
     - id: 6
       title: Diagnose discarded SELECT queries
-      status: pending
-      note: M5, type-level must_use chosen
+      status: committed
+      note: M5 resolved for v0.11.0; release note entry needs its pull request link
     - id: 7
       title: Triage Rust diagnostics and defensive contracts
       status: pending

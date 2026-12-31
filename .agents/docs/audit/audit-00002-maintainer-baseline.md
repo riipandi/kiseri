@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T19:19:08+07:00
+updated_at: 2026-12-31T19:21:23+07:00
 completed_at: null
 scope:
     type: system
@@ -330,3 +330,15 @@ Unknown upstream: `hyper` 0.14, `libsql`, `mysql_async`, `tokio-postgres-rustls`
 | Several parents at once | `getrandom`, `rand`, `rand_core`, `syn` 2, `windows-link`, `windows-sys` |
 
 Kiseri's own requirements are on the newer line of each pair, except `hyper` 0.14, which `libsql` needs. Forcing one version would break a parent's requirement.
+
+### M5. Discarded SELECT, 2026-12-31
+
+Parent `8f2f6df`. An external edition-2024 crate with `#![deny(unused_must_use)]`, a path dependency on `crates/kiseri` and a copy of `Cargo.lock`:
+
+| Consumer code | Before | After |
+| --- | --- | --- |
+| Consumed with `compile()`, and explicit `let _ =` | exit 0 | exit 0 |
+| Discarded SELECT added | exit 0 | exit 101, "unused `SelectQueryBuilder` that must be used", lint `unused_must_use` |
+| Discarded `Result` added (control) | exit 101 | exit 101 |
+
+The same pair is in the type's rustdoc: a `compile_fail` example, which failed before the attribute because it compiled, and a positive control that passed in both runs. `compile_fail` cannot name the lint, so the consumer crate is the evidence for the name. After the change `cargo test -p kiseri --all-features --locked` passed 972 cases with doctests, including the SQL and parameter snapshots, and workspace Clippy with warnings denied reported nothing. No snapshot changed.

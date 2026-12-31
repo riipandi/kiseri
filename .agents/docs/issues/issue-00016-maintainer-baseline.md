@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:17:00+07:00
+updated: 2026-12-31T19:21:23+07:00
 summary: "Example selection, packaged CLI checks, nested dependency updates, the workspace map and builder diagnostics need follow-up."
 count: 5
 ---
@@ -40,7 +40,7 @@ Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-ba
 
 ## M5. Diagnose a discarded SELECT builder
 
-- status: open
+- status: resolved (2026-12-31, plan-00025 phase 6: `#[must_use]` on the type, consumer fixture and doctest controls pass)
   area: core
 
-`crates/kiseri/src/query_builder/select_query_builder.rs:44-45,113` permits discarding a new query without an `unused_must_use` diagnostic. The external consumer probe in audit-00002 confirms it. The owner chose type-level `#[must_use]` for SELECT only on 2026-12-31. Keep this open until the downstream diagnostic and positive controls pass in plan-00025 phase 6.
+`crates/kiseri/src/query_builder/select_query_builder.rs:44-45,113` permits discarding a new query without an `unused_must_use` diagnostic. The external consumer probe in audit-00002 confirms it. The owner chose type-level `#[must_use]` for SELECT only on 2026-12-31.

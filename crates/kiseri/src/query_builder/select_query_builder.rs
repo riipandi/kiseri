@@ -40,7 +40,28 @@ use crate::{AliasedExpression, CompiledQuery, Error, Expression, ExpressionBuild
 /// # Ok::<(), kiseri::Error>(())
 /// ```
 ///
+/// Building a query does not run it, so the compiler warns when you drop a builder without using it.
+/// Under `deny(unused_must_use)` that is an error:
+///
+/// ```compile_fail
+/// #![deny(unused_must_use)]
+/// fn read_wizards(db: &kiseri::Kiseri) {
+///     db.select_from("wizard").select("id");
+/// }
+/// ```
+///
+/// Run or compile the query, or write `let _ =` when you mean to drop it:
+///
+/// ```
+/// #![deny(unused_must_use)]
+/// fn read_wizards(db: &kiseri::Kiseri) -> kiseri::Result<String> {
+///     let _ = db.select_from("wizard").select("id");
+///     Ok(db.select_from("wizard").select("id").compile()?.sql)
+/// }
+/// ```
+///
 /// Since v0.1.0.
+#[must_use = "building a query does not run it; call `execute` or `compile`"]
 #[derive(Clone)]
 pub struct SelectQueryBuilder {
     context: QueryContext,
