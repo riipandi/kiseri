@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2027-01-01T00:39:05+07:00
+updated_at: 2027-01-01T02:04:14+07:00
 completed_at: null
 scope:
     type: system
@@ -372,11 +372,11 @@ Read at `fb0315e`. This maps stated policy to existing functional tests. It is n
 | Identifiers are quoted | `tests/execute.rs:563`, `tests/sanitize_identifiers.rs`; CLI `session.rs:138` | none found |
 | Raw SQL is explicit, one statement | `tests/execute.rs:531`; conformance `a_second_statement_in_one_query_is_rejected`; the scanner tests in the DuckDB, libSQL, Turso and MySQL drivers | SQL Server accepts a second raw statement by design; its raw SQL is documented as trusted text |
 | URLs and secrets are masked | CLI `url.rs` tests, `context/tests.rs:362`, `runner.rs:249`, `guard.rs:125,150`, `root_cert.rs:143`; SQL Server `config.rs:250` | none found |
-| TLS modes | CLI `tls.rs:252,321`; MySQL `pool.rs:363-379`; Neon `neon/tests.rs:69-90`; live certificate name rejection in `kiseri-postgres/tests/neon.rs` | No local suite connects with `verify-ca` or `verify-full` to a server with a private CA. Only the hosted Neon run checks a real certificate. |
+| TLS modes | CLI `tls.rs:252,321`; MySQL `pool.rs:363-379`; Neon `neon/tests.rs:69-90`; live certificate name rejection in `kiseri-postgres/tests/neon.rs` | Closed on 2026-12-31 for Postgres: see "Verified TLS" below. No suite connects MySQL or MariaDB with a trusted private CA. |
 | Waits are bounded | driver timeout tests (`kiseri-duckdb/tests/connection.rs:52`), Turso pull timeout | Turso `build()` with sync has no timeout, so the hang of issue-00018 has no bound |
 | Release provenance | `docker.yml:119-120` requests provenance and an SBOM; archives ship a `.sha256` | The archives and the formula have no signed attestation, and no job verifies the image's attestation |
 
-Both gaps without an issue (local TLS verification, archive attestation) need an owner decision before work starts, because each adds a fixture or a release step. They are not product defects.
+The archive attestation needs an owner decision before work starts, because it adds a release step. It is not a product defect.
 
 ### T3. Performance and resources, 2026-12-31
 
@@ -492,4 +492,17 @@ Left uncovered on purpose: a raw root statement, which has no builder that compi
 
 `just verify` on `ab996a2` exited 0: format, check, Clippy with warnings denied, tests, doctests, documentation and the full `cargo deny check`, advisories included. Pull request 113 ran every database suite on the parent product tree with no failure, and its gate job ran the new example step. No driver, executor or migrator source changed in this plan, so the local database suites were not run again beyond the coverage groups.
 
-Outstanding, by name: the hosted image check (M2), a local test of `verify-ca` and `verify-full`, and signed attestations for the archives. The race detector and a secret scan were not run. No sign-off for production or 1.0 follows from this record. The lost wakeup is fixed separately ([issue-00018](../archive/issue-00018-turso-lost-wakeup.md)).
+Outstanding, by name: the hosted image check (M2) and signed attestations for the archives. The race detector and a secret scan were not run. No sign-off for production or 1.0 follows from this record. The lost wakeup is fixed separately ([issue-00018](../archive/issue-00018-turso-lost-wakeup.md)).
+
+### Verified TLS, 2026-12-31
+
+The owner chose to close the local TLS gap first. `crates/kiseri-cli/tests/postgres_tls.rs` runs the CLI against the Postgres server of `DATABASE_URL` through a proxy inside the test, which ends TLS with a certificate of a private authority made for the run.
+
+| Server certificate | `verify-ca` | `verify-full` |
+| --- | --- | --- |
+| Signed by the `sslrootcert` authority, right host | connects | connects |
+| Signed by it, another host | connects | refused, name not valid |
+| Signed by it, expired | refused | refused |
+| Signed by another authority, or no `sslrootcert` | refused | refused |
+
+In each refusal the client sent nothing inside the connection, so no user name or password left it. Three mutations of `tls.rs` (no host check in `verify-full`, any error accepted in `verify-ca`, `sslrootcert` ignored) each failed a test. No defect was found. The tests ran with OpenSSL 4.1 and LibreSSL 3.3; the certificate commands also ran on OpenSSL 3.0.
