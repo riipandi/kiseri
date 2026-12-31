@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-31T18:11:21+07:00
-updated: 2026-12-31T18:11:21+07:00
+updated: 2026-12-31T18:54:30+07:00
 summary: "Reconcile instrumented Turso sync timing and LLVM data before enforcing a coverage threshold."
 count: 2
 ---
@@ -12,7 +12,7 @@ Observations from [audit-00002](../audit/audit-00002-maintainer-baseline.md) at 
 
 ## Isolate the Turso sync timeout
 
-- status: open
+- status: resolved (2026-12-31, plan-00025 phase 1: cause identified, bounded protocol recorded in audit-00002 C1; the defect itself is issue-00018)
   area: turso/tests
 
 The instrumented all-feature sync binary with four threads exceeded a 115-second group limit. `crates/kiseri-turso/tests/sync.rs:163-188` was still waiting after 60 seconds. The case passed alone in 0.77 seconds; the five other ignored cases passed serially. The earlier uninstrumented sync recipe used a different feature selection. Compare the same all-feature build with and without instrumentation, varying only thread count against fresh local servers. Record timeouts separately from assertion failures. Close after identifying the cause or documenting a repeatable bounded measurement protocol.

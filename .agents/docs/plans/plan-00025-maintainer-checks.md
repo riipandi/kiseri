@@ -1,12 +1,12 @@
 ---
-status: awaiting-approval
+status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T18:18:14+07:00
+updated: 2026-12-31T18:54:30+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
-      status: pending
-      note: C1, measurement only until reproduced
+      status: committed
+      note: C1 reproduced as a lost wakeup, not instrumentation; cause in issue-00018, fix needs its own scope
     - id: 2
       title: Establish reproducible coverage
       status: pending
@@ -55,7 +55,9 @@ phases:
 
 Give the next agent a reproducible way to improve verification, API diagnostics and distribution without changing SQL or redesigning the drivers. Work on `feat/maintainer-audit`. Read [audit-00002](../audit/audit-00002-maintainer-baseline.md), [issue-00016](../issues/issue-00016-maintainer-baseline.md) and [issue-00017](../issues/issue-00017-coverage-reproducibility.md) first. C1 and C2 below refer to the first and second items of issue-00017. This revision replaces the earlier six-phase numbering; no phase had started.
 
-**Decision record, 2026-12-31:** the owner accepted the recommendations and reserved execution for another agent in a later session. Design choices are settled. No phase is authorized in the planning session. `awaiting-approval` refers to the execution grant, not unresolved design. The next agent must receive the phase range before editing. Do not ask again about settled choices unless new evidence changes the cost or scope.
+**Decision record, 2026-12-31:** the owner accepted the recommendations and reserved execution for another agent in a later session. Design choices are settled. No phase is authorized in the planning session. The next agent must receive the phase range before editing. Do not ask again about settled choices unless new evidence changes the cost or scope.
+
+**Execution grant, 2026-12-31:** the owner authorized phases 1 through 11 with their commits and pushes. Merge, publication, tags and releases stay excluded.
 
 ## Current state
 

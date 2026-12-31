@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T18:18:14+07:00
+updated_at: 2026-12-31T18:54:30+07:00
 completed_at: null
 scope:
     type: system
@@ -225,3 +225,33 @@ S1–S2 partial: parameter ownership and typed placeholders at `crates/kiseri/sr
 | API and developer experience | 5 | M5 and M4 open. H1: locale checker passed, not a full content or video review. |
 
 No aggregate score: unmeasured areas cannot be scored as passes. T2 covered the selected integrations. T3 still needs a comparable performance workload and coverage follow-up. H2: findings mapped to pending phases; no package updates, database provisioning, changes to product code or publication. Revisit the sign-off only after recording the missing evidence.
+
+## Plan-00025 execution follow-ups
+
+The sections above stay as recorded at `3cc5412`. Each entry below is dated and names its own revision.
+
+### C1. Turso sync timing, 2026-12-31
+
+Revision `b7cca5a` (no product change since `3cc5412`), `aarch64-apple-darwin`, rustc 1.100.0, 10 cores, `tursodb` 0.9.0-pre.9 from the checksum-verified recipe cache. Each trial had a new loopback port, an empty data directory and new replicas, and ran the six ignored cases of the all-feature `sync` binary. The instrumented build adds only `-C instrument-coverage`.
+
+| Build | Threads | Trials | Result | Group seconds |
+| --- | ---: | ---: | --- | --- |
+| Plain | 1 | 3 | 6/6 each | 3.87, 2.75, 2.71 |
+| Plain | 4 | 3 | 6/6 each | 0.96, 0.95, 1.03 |
+| Instrumented | 1 | 3 | 6/6 each | 3.70, 2.60, 2.63 |
+| Instrumented | 4 | 3 | 6/6 each | 0.96, 0.95, 0.96 |
+
+No timeout in the 12 groups. All rollbacks completed, no replica directory was left and every server was stopped. `a_pull_waits_for_an_open_write_to_finish` ended within 1 second of the group start in each four-thread group.
+
+Three trials per cell cannot show a rare hang, so more four-thread groups followed:
+
+| Probe | Groups | Hangs | Stuck cases |
+| --- | ---: | ---: | --- |
+| Instrumented, idle host, 60 s limit | 60 | 1 | `a_pull_that_waits_too_long_...`, `a_second_replica_bootstraps_...` |
+| Instrumented, 16 busy processes, 60 s limit | 60 | 1 | `a_pull_timeout_too_large_...` |
+| Plain, 12 s limit | 502 | 1 | `a_pull_waits_for_an_open_write_to_finish`, `a_pull_that_waits_too_long_...` |
+| Plain, `block_on` with a wake flag and a 5 s park limit | 503 | 1 stall, then passed | not recorded |
+
+**Classification: reproduced, about one group in 280. Not caused by instrumentation, the server or an open write.** In both sampled hangs the stuck threads were parked inside `TursoDriver::builder(..).build()`, the first bootstrap, and the engine's I/O thread was idle. In the plain hang the server answered a new request and no client connection was open. The last probe is the direct evidence: the waker had been called while the thread still slept, and one more poll completed the test. The `block_on` helper keeps no flag of its own, so any other `park` on the thread can consume its token. The code that consumed it was not identified. See [issue-00018](../issues/issue-00018-turso-lost-wakeup.md).
+
+Bounded protocol for coverage: run the sync group alone against a new server with a 120-second group limit; on a timeout, discard the group's profiles, record it and start the whole group again in a new profile directory. Never merge a timed-out group.

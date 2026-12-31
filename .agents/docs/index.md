@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2026-12-29T04:27:12+07:00
+updated: 2026-12-31T18:54:30+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -58,9 +58,10 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | Path | What it holds |
 | --- | --- |
 | `audit/audit-00002-maintainer-baseline.md` | Maintainer baseline on `3cc5412`, with `audit/audit-00002-maintainer-baseline.cdx.json` for declared inputs. |
+| `issues/issue-00018-turso-lost-wakeup.md` | Open: a `block_on` on the bare park token can miss its wake; seen in the Turso sync tests, same pattern in the Turso worker. |
 | `issues/issue-00017-coverage-reproducibility.md` | Open: instrumented Turso sync timeout and LLVM profile warning. |
 | `issues/issue-00016-maintainer-baseline.md` | Open: example selection, packaged CLI checks, nested dependency updates, workspace map and SELECT diagnostics. |
-| `plans/plan-00025-maintainer-checks.md` | Decisions accepted, execution pending: 11 phases covering sync timing, coverage, CI, dependencies, core contracts, diagnostics, performance, packaging and handover. |
+| `plans/plan-00025-maintainer-checks.md` | In progress on `feat/maintainer-audit`, phases 1 to 11 authorized: covering sync timing, coverage, CI, dependencies, core contracts, diagnostics, performance, packaging and handover. |
 | `audit/audit-00001-whole-system.md` | approved (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info. |
 | `archive/plan-00024-whole-system-audit-repairs.md` | done (2026-12-29, PR #111, final validation green): F-01 to F-10 of the whole-system audit; MySQL text-protocol second statement refused, URL parameter values omitted from errors, DDL immediates, fragment password masked, rollback confirmed, migration folders confined, JSON array locations gated. |
 | `archive/plan-00023-flaky-test-harness.md` | done (2026-12-25, PR #103, no release): two false test failures, issue-00008 (the example runner is built once per nextest run) and issue-00013 (a 60 s deadline); test code only. |
