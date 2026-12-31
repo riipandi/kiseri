@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T20:44:08+07:00
+updated: 2027-01-01T00:33:56+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -9,7 +9,7 @@ phases:
       note: C1 reproduced as a lost wakeup, not instrumentation; cause in issue-00018, fix needs its own scope
     - id: 2
       title: Establish reproducible coverage
-      status: committed
+      status: committed (a03b2cf)
       note: C2 resolved; 91.96% lines without conformance in two matching runs, report-only
     - id: 3
       title: Select example changes and run a smoke test
@@ -21,8 +21,8 @@ phases:
       note: M3 resolved; 34 direct packages decided, libsql 0.10.1 and turso pre.13 to investigate
     - id: 5
       title: Exercise traversal and transformation contracts
-      status: pending
-      note: Core behavior, not a coverage quota
+      status: committed
+      note: 27 statements, six contracts, four mutations caught; core tests alone 88.40% to 93.44%
     - id: 6
       title: Diagnose discarded SELECT queries
       status: committed (fb0315e)
@@ -37,8 +37,8 @@ phases:
       note: Five measured runs, memory, size and a 15-minute run recorded; single host, no budget set
     - id: 9
       title: Test packaged CLI artifacts before promotion
-      status: partially-done (6eaeaca; Intel macOS, amd64 image and hosted runs outstanding)
-      note: M2 stays open until a hosted run
+      status: partially-done (6eaeaca; formula passed on both hosted macOS runners, hosted image check waits for the next release)
+      note: M2 stays open until docker.yml runs
     - id: 10
       title: Synchronize maintainer and user documentation
       status: committed (98f2014)

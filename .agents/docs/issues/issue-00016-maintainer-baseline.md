@@ -1,8 +1,8 @@
 ---
 status: open
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T20:06:34+07:00
-summary: "Four of five items resolved by plan-00025. The packaged CLI checks landed and wait for a hosted run."
+updated: 2027-01-01T00:33:56+07:00
+summary: "Four of five items resolved by plan-00025. The packaged CLI checks landed and wait for the first hosted image build."
 count: 5
 ---
 
@@ -12,14 +12,14 @@ Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-ba
 
 ## M1. Select examples in Rust CI
 
-- status: resolved (2026-12-31, plan-00025 phase 3: both selectors include `examples`, the gate runs `example-sqlite-basic`; not yet observed on a hosted run)
+- status: resolved (2026-12-31, plan-00025 phase 3: both selectors include `examples`, the gate runs `example-sqlite-basic`; pull request 113 ran the gate)
   area: CI
 
 `Cargo.toml:3` includes examples but `.github/workflows/ci-rust.yml:17-28,74-77` omits them in both filters. A change only to an example can skip the gate. Match both filters and exercise an in-memory example.
 
 ## M2. Exercise the packaged CLI before promotion
 
-- status: considering (trigger: a hosted run; both checks landed and passed locally on arm64 on 2026-12-31, plan-00025 phase 9. Resolve after a manual `release.yml` run and the first image build pass)
+- status: considering (trigger: the next release; the formula check passed on both macOS runners in manual run 52970231975 on 2026-12-31, and the image check passed locally on arm64. Resolve when `docker.yml` passes on both platforms)
   area: release
 
 `.github/workflows/docker.yml:109-120,174-179` builds and inspects image metadata without invoking the entrypoint. `.github/workflows/release.yml:185` checks formula syntax, not installation. Test the actual packaged commands before promotion.

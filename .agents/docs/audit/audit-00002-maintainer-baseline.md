@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T20:44:08+07:00
+updated_at: 2027-01-01T00:33:56+07:00
 completed_at: null
 scope:
     type: system
@@ -428,7 +428,9 @@ Parent `255e780`. The `run` blocks below were extracted from the workflow files 
 
 Promotion order now: `publish`, and through it the tap push, and `crates` need `formula-check`; the image `merge` needs both platform builds, which include the run check. The image digest is pushed before it is tested, but it has no tag until `merge`. `actionlint` reported nothing. The runner labels are the ones the v0.10.0 release already used.
 
-**Not run:** the Intel macOS job, the `linux/amd64` image and any hosted job, so M2 stays open. A manual run of `release.yml` on the branch covers both macOS jobs and publishes nothing. `docker.yml` has no such mode: every run pushes to GHCR, so its first hosted proof is the next release.
+**Hosted run.** Manual run 52970231975 of `release.yml` on the branch, authorized by the owner, passed: four builds, the formula, and the install check on `macos-15` and `macos-15-intel`. The release, tap and crates.io jobs were skipped. The first attempt lost the arm64 build to a runner shortage, and only the failed jobs ran again.
+
+**Not run:** the `linux/amd64` image and the image check on a hosted runner, so M2 stays open. Every run of `docker.yml` pushes to GHCR, so its first hosted proof is the next release.
 
 ### M4. Workspace map and documentation sweep, 2026-12-31
 
@@ -456,3 +458,30 @@ The default selection alone gave 26,076 lines (82.85%), 23,108 without conforman
 **One failure.** In run 2 the first Postgres attempt failed `tokio_runtime::conformance::ignore_query_lets_the_statement_finish` and took 126 seconds instead of 37. An LLVM export ran on the host at the same time. Its profiles were discarded and the whole group passed again. The case then passed 40 times alone and five times in the full suite. The failure text was not kept, so host load is only the likely cause.
 
 Against the planning targets: above the minimum for the workspace (90), every driver (90), the CLI (90), macros (85), functions (85) and regions (85). Core is just below its 90, at 89.93%. These targets stay report-only; no CI check was added.
+
+### Core traversal and transformation, 2026-12-31
+
+Parent `a03b2cf`, no change under `crates/kiseri/src`. `crates/kiseri/tests/operation_node.rs` builds 27 statements through the public builders on the dialects that write them and checks these contracts:
+
+| Contract | Check |
+| --- | --- |
+| The default transformer changes nothing | the tree it returns equals the input |
+| A transformer reaches every child | each quoted name and each bound value changes, in the SQL and in parameter order, and no other text does |
+| A visitor meets every child once | its names and values equal those of the SQL, as a multiset |
+| Visit order | node fields, so `order by` comes before `where`, as in `visit_select_query` |
+| A targeted change stays targeted | moving one table to a schema leaves aliases, references and a table with its own schema alone |
+| Overriding stops the walk | an overridden method does not visit its children |
+
+Four mutations that dropped one child each (`visit_having`, `visit_rename_constraint`, `transform_rename_constraint`, `transform_group_by_item`) all failed a test. No unexpected semantics were found.
+
+Coverage of `cargo llvm-cov -p kiseri --all-features --locked`, the same source and tools with and without the new file, 853 and 847 cases:
+
+| Scope | Before | After |
+| --- | ---: | ---: |
+| `operation_node_visitor.rs` | 246 / 619 | 548 / 619 |
+| `operation_node_transformer.rs` | 520 / 758 | 718 / 758 |
+| Core crate | 8,769 / 9,920 (88.40%) | 9,269 / 9,920 (93.44%) |
+
+These core figures use the core tests alone, so compare them with each other and not with the 89.93% above, where the driver suites also ran.
+
+Left uncovered on purpose: a raw root statement, which has no builder that compiles it (the executor tests run one); `explain`, end modifiers and other optional fields that the statements do not set; and leaf methods with an empty body.
