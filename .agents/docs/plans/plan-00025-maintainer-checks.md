@@ -1,20 +1,20 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T18:54:30+07:00
+updated: 2026-12-31T19:11:02+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
-      status: committed
+      status: committed (0e777a9)
       note: C1 reproduced as a lost wakeup, not instrumentation; cause in issue-00018, fix needs its own scope
     - id: 2
       title: Establish reproducible coverage
       status: pending
-      note: C2, no blocking threshold
+      note: Waiting for the owner: llvm-tools-preview for 1.100.0 is not installed and needs an approved isolated installation
     - id: 3
       title: Select example changes and run a smoke test
-      status: pending
-      note: M1
+      status: committed
+      note: M1 resolved; selectors simulated for six paths, first hosted run still to come
     - id: 4
       title: Review dependency ownership and nested updates
       status: pending

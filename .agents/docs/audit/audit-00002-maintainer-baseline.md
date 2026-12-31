@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T18:54:30+07:00
+updated_at: 2026-12-31T19:11:02+07:00
 completed_at: null
 scope:
     type: system
@@ -255,3 +255,18 @@ Three trials per cell cannot show a rare hang, so more four-thread groups follow
 **Classification: reproduced, about one group in 280. Not caused by instrumentation, the server or an open write.** In both sampled hangs the stuck threads were parked inside `TursoDriver::builder(..).build()`, the first bootstrap, and the engine's I/O thread was idle. In the plain hang the server answered a new request and no client connection was open. The last probe is the direct evidence: the waker had been called while the thread still slept, and one more poll completed the test. The `block_on` helper keeps no flag of its own, so any other `park` on the thread can consume its token. The code that consumed it was not identified. See [issue-00018](../issues/issue-00018-turso-lost-wakeup.md).
 
 Bounded protocol for coverage: run the sync group alone against a new server with a 120-second group limit; on a timeout, discard the group's profiles, record it and start the whole group again in a new profile directory. Never merge a timed-out group.
+
+### M1. Example selection and smoke run, 2026-12-31
+
+Parent `0e777a9`. Before the change neither selector named `examples`, so no path under the 16 example crates matched. The simulation evaluates the push patterns and runs the unmodified `changes` script in a scratch repository with one changed file.
+
+| Changed file | Push | Pull request |
+| --- | --- | --- |
+| `examples/sqlite-basic/src/main.rs` | selected | `rust=true` |
+| `examples/sqlite-basic/Cargo.toml` | selected | `rust=true` |
+| `crates/kiseri/src/lib.rs` | selected | `rust=true` |
+| `Cargo.lock` | selected | `rust=true` |
+| `README.md` | not selected | `rust=false` |
+| `docsite/docs/0.x/en/index.md` | not selected | `rust=false` |
+
+With `rust=false` the gate jobs are skipped and the `result` job still runs, because it has `if: always()`. The smoke step passed on the real example and failed on swapped rows and on a non-zero exit. `actionlint` (container, digest `b1934ee5f1c5`) reported nothing. No hosted run was observed.

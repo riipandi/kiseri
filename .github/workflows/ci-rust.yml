@@ -16,6 +16,7 @@ on:
     # Keep this list the same as the one in the `changes` job.
     paths:
       - 'crates/**'
+      - 'examples/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -72,7 +73,7 @@ jobs:
           rust=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             files="$(git diff --name-only HEAD^1 HEAD -- \
-              crates Cargo.toml Cargo.lock rust-toolchain.toml deny.toml .cargo compose.yaml justfile \
+              crates examples Cargo.toml Cargo.lock rust-toolchain.toml deny.toml .cargo compose.yaml justfile \
               'scripts/*.just' .github/workflows/ci-rust.yml .github/actions/setup-sdk-rust)"
             [ -n "$files" ] || rust=false
           fi
@@ -110,6 +111,15 @@ jobs:
       # nextest does not run doctests.
       - name: Run the doctests
         run: cargo test --workspace --all-features --doc --locked
+
+      # The steps above compile this example but never run it. It needs no database server. The rows are
+      # matched by id and name, so a change to the rest of the output does not fail it.
+      - name: Run the first example and check its rows
+        run: |
+          output="$(cargo run --locked -p example-sqlite-basic)"
+          echo "$output"
+          rows="$(grep -oE '^[0-9]+: [A-Za-z]+' <<<"$output" | head -n 2)"
+          [ "$rows" = $'1: Harry\n2: Hermione' ]
 
       - name: Build the docs, warnings as errors
         run: cargo doc --workspace --no-deps --all-features --locked

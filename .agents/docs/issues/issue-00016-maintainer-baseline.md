@@ -1,18 +1,18 @@
 ---
 status: open
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T18:18:14+07:00
+updated: 2026-12-31T19:11:02+07:00
 summary: "Example selection, packaged CLI checks, nested dependency updates, the workspace map and builder diagnostics need follow-up."
 count: 5
 ---
 
 # Maintainer baseline follow-up
 
-Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-baseline.md). No fixes applied. Proposed sequence: [plan-00025](../plans/plan-00025-maintainer-checks.md).
+Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-baseline.md). Repair sequence: [plan-00025](../plans/plan-00025-maintainer-checks.md).
 
 ## M1. Select examples in Rust CI
 
-- status: open
+- status: resolved (2026-12-31, plan-00025 phase 3: both selectors include `examples`, the gate runs `example-sqlite-basic`; not yet observed on a hosted run)
   area: CI
 
 `Cargo.toml:3` includes examples but `.github/workflows/ci-rust.yml:17-28,74-77` omits them in both filters. A change only to an example can skip the gate. Match both filters and exercise an in-memory example.
