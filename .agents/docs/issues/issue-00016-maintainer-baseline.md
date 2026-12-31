@@ -1,7 +1,7 @@
 ---
 status: open
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:11:02+07:00
+updated: 2026-12-31T19:17:00+07:00
 summary: "Example selection, packaged CLI checks, nested dependency updates, the workspace map and builder diagnostics need follow-up."
 count: 5
 ---
@@ -26,7 +26,7 @@ Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-ba
 
 ## M3. Account for independent video dependency roots
 
-- status: open
+- status: resolved (2026-12-31, plan-00025 phase 4: `.github/dependabot.yml` names each of the four lock roots once; hosted update runs not observed)
   area: dependencies
 
 `.github/dependabot.yml:8-9,34-35` only names the root Cargo workspace and docsite. The video npm lock and separate Cargo workspace (`docsite/video/samples/Cargo.toml:6`) need explicit update ownership.

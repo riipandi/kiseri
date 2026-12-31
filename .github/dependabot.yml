@@ -42,3 +42,28 @@ updates:
         update-types: [minor, patch]
     commit-message:
       prefix: 'chore(deps)'
+
+  # The explainer video is a project of its own, and its code samples are a Cargo workspace outside the root one.
+  - package-ecosystem: npm
+    directory: /docsite/video
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      video-npm:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: cargo
+    directory: /docsite/video/samples
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      video-samples:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: 'chore(deps)'

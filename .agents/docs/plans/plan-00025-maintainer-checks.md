@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:11:02+07:00
+updated: 2026-12-31T19:17:00+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -13,12 +13,12 @@ phases:
       note: Waiting for the owner: llvm-tools-preview for 1.100.0 is not installed and needs an approved isolated installation
     - id: 3
       title: Select example changes and run a smoke test
-      status: committed
+      status: committed (b57b5b8)
       note: M1 resolved; selectors simulated for six paths, first hosted run still to come
     - id: 4
       title: Review dependency ownership and nested updates
-      status: pending
-      note: M3, no package upgrades
+      status: in_progress
+      note: Configuration landed, dependency review follows in its own commit
     - id: 5
       title: Exercise traversal and transformation contracts
       status: pending

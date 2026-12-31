@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T19:11:02+07:00
+updated_at: 2026-12-31T19:17:00+07:00
 completed_at: null
 scope:
     type: system
@@ -270,3 +270,7 @@ Parent `0e777a9`. Before the change neither selector named `examples`, so no pat
 | `docsite/docs/0.x/en/index.md` | not selected | `rust=false` |
 
 With `rust=false` the gate jobs are skipped and the `result` job still runs, because it has `if: always()`. The smoke step passed on the real example and failed on swapped rows and on a non-zero exit. `actionlint` (container, digest `b1934ee5f1c5`) reported nothing. No hosted run was observed.
+
+### M3. Update ownership, 2026-12-31
+
+Parent `b57b5b8`. Parsed `.github/dependabot.yml` against `git ls-files`: Cargo `/` and `/docsite/video/samples`, npm `/docsite` and `/docsite/video` are each covered once. GitHub Actions keeps `/` and `/.github/actions/setup-sdk-rust`. All entries share one schedule, cooldown and grouping. No lockfile changed. The regenerated inventory has the same 1,159 components as the snapshot, compared by type, purl, name, version and origin: nothing added, nothing removed. That run read both pnpm documents and the local composite action. No hosted Dependabot run was observed.
