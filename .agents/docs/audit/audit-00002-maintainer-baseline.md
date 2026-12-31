@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T19:17:00+07:00
+updated_at: 2026-12-31T19:19:08+07:00
 completed_at: null
 scope:
     type: system
@@ -274,3 +274,59 @@ With `rust=false` the gate jobs are skipped and the `result` job still runs, bec
 ### M3. Update ownership, 2026-12-31
 
 Parent `b57b5b8`. Parsed `.github/dependabot.yml` against `git ls-files`: Cargo `/` and `/docsite/video/samples`, npm `/docsite` and `/docsite/video` are each covered once. GitHub Actions keeps `/` and `/.github/actions/setup-sdk-rust`. All entries share one schedule, cooldown and grouping. No lockfile changed. The regenerated inventory has the same 1,159 components as the snapshot, compared by type, purl, name, version and origin: nothing added, nothing removed. That run read both pnpm documents and the local composite action. No hosted Dependabot run was observed.
+
+### D4. Direct dependency decisions, 2026-12-31
+
+Parent `b056b8f`, `Cargo.lock` unchanged. Sources: `cargo metadata --locked --all-features`, `cargo tree -d`, the locked registry sources and the crates.io API on 2026-12-31. "Files" counts Rust files in the consuming members that name the crate, which shows use, not how much is used. Consumer names omit the `kiseri-` prefix. Dates are the release of the locked version, then the newest version if it differs. All 34 direct packages are used. None is proposed for removal, and nothing was upgraded.
+
+| Package | Consumers | Features | Use | License | MSRV | Released / newest | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `async-io` 2.7.0 | normal (optional): postgres | defaults | smol runtime: sockets and timers (5 files) | Apache-2.0 OR MIT | 1.85 | 2026-12-18 / same | keep |
+| `async-net` 2.0.0 | normal (optional): postgres | defaults | smol runtime: TCP and Unix sockets. Oldest release here; small wrapper over `async-io` (1 files) | Apache-2.0 OR MIT | 1.63 | 2023-10-29 / same | keep; check again when `async-io` 3 appears |
+| `clap` 4.6.10 | normal: cli | no defaults + `derive`, `error-context`, `help`, `std`, `suggestions`, `usage` | CLI arguments (6 files) | MIT OR Apache-2.0 | 1.85 | 2026-11-24 / same | keep |
+| `clap_complete` 4.6.12 | normal: cli | defaults | CLI shell completions (2 files) | MIT OR Apache-2.0 | 1.85 | 2026-11-16 / same | keep |
+| `clickhouse` 0.15.3 | normal (optional): clickhouse | no defaults + `rustls-tls-ring`, `rustls-tls-webpki-roots` | ClickHouse client; exact pin for its MSRV (9 files) | MIT OR Apache-2.0 | 1.89.0 | 2026-10-13 / same | keep |
+| `deadpool` 0.13.1 | normal (optional): mssql, mysql, postgres | no defaults + `managed` | connection pool of three drivers (15 files) | MIT OR Apache-2.0 | 1.85 | 2026-08-26 / same | keep |
+| `duckdb` 1.20001.0 | normal (optional): duckdb | no defaults + `bundled`, `json` | engine and client; the version encodes the engine's (7 files) | MIT | 1.88 | 2026-11-20 / same | keep |
+| `futures-core` 0.3.34 | normal: example-sqlite-streaming, kiseri, conformance, libsql, turso; normal (optional): 6 members; dev: clickhouse, mssql, mysql | defaults | `Stream` in public signatures (30 files) | MIT OR Apache-2.0 | 1.36 | 2026-08-11 / same | keep |
+| `hyper` 0.14.32 | normal: libsql | no defaults + `client`, `tcp` | `HttpConnector` for `libsql`, on the 0.14 line it needs. Newest 0.14 release is this one; upstream works on 1.x (2 files) | MIT | not declared | 2024-12-16 / 1.13.1 | investigate with `libsql` ([issue-00009](../issues/issue-00009-cli-tls-connector-waits-for-libsql-hyper-1.md)) |
+| `jiff` 1.1.1 | normal: example-sqlite-value-types, conformance; dev: 6 members; normal (optional): kiseri, clickhouse, duckdb, mssql, mysql | no defaults + `std` | date and time values (38 files) | Unlicense OR MIT | 1.85 | 2026-12-09 / same | keep |
+| `libsql` 0.10.0 | normal: libsql | no defaults + `remote` | remote client. 0.10.1 adds `hyper` 1 and `rustls` 0.23 but still requires `hyper` 0.14 and `tonic` 0.11 (7 files) | MIT | not declared | 2026-10-13 / 0.10.1 | investigate 0.10.1 ([issue-00009](../issues/issue-00009-cli-tls-connector-waits-for-libsql-hyper-1.md)) |
+| `mysql_async` 0.37.1 | normal (optional): mysql | no defaults + `minimal-rust` | MySQL client (10 files) | MIT OR Apache-2.0 | not declared | 2026-09-01 / same | keep ([issue-00011](../issues/issue-00011-mysql-async-ignores-verify-identity.md)) |
+| `proc-macro2` 1.0.107 | normal: macros | defaults | macro tokens (4 files) | MIT OR Apache-2.0 | 1.71 | 2026-07-19 / 1.0.113 | keep; patch through Dependabot |
+| `quote` 1.0.47 | normal: macros | defaults | macro output (4 files) | MIT OR Apache-2.0 | 1.71 | 2026-07-19 / same | keep |
+| `rusqlite` 0.44.0 | normal (optional): sqlite | defaults + `bundled` | SQLite engine and client (5 files) | MIT | 1.89.0 | 2026-12-10 / same | keep |
+| `rustls` 0.23.49 | normal (optional): cli, mysql, postgres | no defaults + `ring`, `std`, `tls12` | TLS with `ring` for two drivers and the CLI (7 files) | Apache-2.0 OR ISC OR MIT | 1.71 | 2026-12-11 / same | keep |
+| `rustls-pki-types` 1.16.0 | normal (optional): cli | no defaults + `std` | reads `sslrootcert` PEM files (1 files) | MIT OR Apache-2.0 | 1.60 | 2026-11-10 / same | keep |
+| `serde` 1.0.230 | normal: cli | no defaults + `derive`, `std` | CLI configuration (1 files) | MIT OR Apache-2.0 | 1.71 | 2026-12-08 / same | keep |
+| `serde_json` 1.0.157 | normal: example-sqlite-value-types, cli, conformance; dev: 7 members; normal (optional): kiseri, clickhouse, mysql | no defaults + `std` | JSON values and CLI JSON output (33 files) | MIT OR Apache-2.0 | 1.71 | 2026-12-07 / 1.0.158 | keep; patch through Dependabot |
+| `sha2` 0.11.3 | normal: kiseri | no defaults | migration checksums, a direct dependency of core (1 files) | MIT OR Apache-2.0 | 1.88 | 2026-11-30 / same | keep |
+| `socket2` 0.6.7 | normal (optional): postgres | defaults + `all` | keepalive and user timeout (3 files) | MIT OR Apache-2.0 | 1.70 | 2026-12-11 / same | keep |
+| `syn` 3.0.10 | normal: macros | no defaults + `derive`, `full`, `parsing`, `printing`, `proc-macro` | macro parsing (5 files) | MIT OR Apache-2.0 | 1.71 | 2026-11-09 / 3.0.14 | keep; patch through Dependabot |
+| `thiserror` 2.0.24 | normal: kiseri | defaults | `kiseri::Error` (2 files) | MIT OR Apache-2.0 | 1.77 | 2026-12-23 / 2.0.28 | keep; patch through Dependabot |
+| `tiberius` 0.13.0 | normal (optional): mssql | no defaults + `rustls`, `tds80` | SQL Server client; the only source of `aws-lc-rs` (7 files) | MIT/Apache-2.0 | 1.88 | 2026-09-25 / same | keep |
+| `tokio` 1.55.0 | normal: 17 members; normal (optional): clickhouse, mssql, mysql, postgres, turso; dev: clickhouse, libsql, mssql, mysql, postgres | no defaults + `io-util`, `macros`, `net`, `rt`, `rt-multi-thread`, `sync`, `time` | runtime of the tokio drivers, CLI, tests and examples (71 files) | MIT | 1.85 | 2026-12-20 / 1.55.1 | keep; patch through Dependabot |
+| `tokio-postgres` 0.7.19 | normal (optional): postgres | no defaults | Postgres client (14 files) | MIT OR Apache-2.0 | 1.85 | 2026-12-03 / same | keep |
+| `tokio-postgres-rustls` 0.14.0 | normal (optional): cli, postgres | no defaults + `ring` | Postgres TLS connector (2 files) | MIT | not declared | 2026-05-21 / same | keep |
+| `tokio-util` 0.7.20 | normal (optional): mssql | no defaults + `compat` | I/O trait adapter for `tiberius` (1 files) | MIT | 1.85 | 2026-10-09 / same | keep |
+| `toml` 1.2.3 | normal: cli | no defaults + `parse`, `serde`, `std` | CLI configuration file (17 files) | MIT OR Apache-2.0 | 1.85 | 2026-11-25 / same | keep |
+| `tracing` 0.1.45 | normal (optional): kiseri, mysql; normal: conformance | no defaults + `std` | query log events (13 files) | MIT | 1.71.0 | 2026-12-14 / same | keep |
+| `turso` 0.9.0-pre.10 | normal: turso | no defaults | embedded engine; exact pre-release pin. Pre.11 to pre.13 followed on 2026-12-29 and 2026-12-30 (9 files) | MIT | not declared | 2026-12-14 / 0.9.0-pre.13 | investigate pre.13 ([issue-00018](../issues/issue-00018-turso-lost-wakeup.md) needs a rerun on it) |
+| `uuid` 1.30.0 | normal: example-sqlite-value-types, conformance; dev: 8 members; normal (optional): kiseri, clickhouse | no defaults + `v4` | UUID values (44 files) | Apache-2.0 OR MIT | 1.89.0 | 2026-12-22 / 1.30.1 | keep; patch through Dependabot |
+| `webpki-roots` 1.0.12 | normal (optional): cli, postgres | no defaults | Mozilla roots for `verify-full` (2 files) | CDLA-Permissive-2.0 | 1.71 | 2026-11-10 / same | keep |
+| `zeroize` 1.9.2 | normal: turso | no defaults + `alloc` | wipes the encryption key (1 files) | Apache-2.0 OR MIT | 1.85 | 2026-11-17 / same | keep |
+
+Unknown upstream: `hyper` 0.14, `libsql`, `mysql_async`, `tokio-postgres-rustls` and `turso` declare no MSRV. The workspace check on Rust 1.90 compiled the locked versions, which is the only evidence. Release dates show activity, not maintenance commitments; no upstream repository was reviewed for staffing or open advisories. `cargo machete` still reports manifest errors, so its zero exit is not used here.
+
+**Duplicates.** `cargo deny` still reports 36. Each one follows from a version requirement of an upstream parent:
+
+| Older line held by | Duplicated crates |
+| --- | --- |
+| `libsql` 0.10.0 (`hyper` 0.14, `libsql-hrana`, SQL parser) | `base64` 0.21, `http` 0.2, `http-body` 0.4, `hyper` 0.14, `phf` and `phf_shared` 0.11, `prost` and `prost-derive` 0.12, `socket2` 0.5, `thiserror` and `thiserror-impl` 1 |
+| `mysql_async` (`mysql_common`) and `turso` | `base64` 0.22, `block-buffer`, `cpufeatures`, `crypto-common`, `digest`, `sha2` 0.10, `num-bigint` 0.4 |
+| `turso` (`turso_core`, `bindgen`, `which`, `miette`) | `allocator-api2` 0.4, `linux-raw-sys` 0.4, `rustix` 0.38, `rustc-hash` 1, `shlex` 1, `strum` and `strum_macros` 0.26, `unicode-width` 0.1 |
+| `duckdb` (`arrow`) | `foldhash` 0.1, `hashbrown` 0.15, `hashlink` 0.10 |
+| `tokio-postgres` and `tokio-postgres-rustls` | `const-oid` 0.9, `fallible-iterator` 0.2 |
+| Several parents at once | `getrandom`, `rand`, `rand_core`, `syn` 2, `windows-link`, `windows-sys` |
+
+Kiseri's own requirements are on the newer line of each pair, except `hyper` 0.14, which `libsql` needs. Forcing one version would break a parent's requirement.

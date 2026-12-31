@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2026-12-31T19:17:00+07:00
+updated: 2026-12-31T19:18:55+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -17,8 +17,8 @@ phases:
       note: M1 resolved; selectors simulated for six paths, first hosted run still to come
     - id: 4
       title: Review dependency ownership and nested updates
-      status: in_progress
-      note: Configuration landed, dependency review follows in its own commit
+      status: committed
+      note: M3 resolved in b056b8f; 34 direct packages decided, libsql 0.10.1 and turso pre.13 to investigate
     - id: 5
       title: Exercise traversal and transformation contracts
       status: pending
