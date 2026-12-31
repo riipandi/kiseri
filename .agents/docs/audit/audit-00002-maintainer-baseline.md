@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2027-01-01T00:33:56+07:00
+updated_at: 2027-01-01T00:39:05+07:00
 completed_at: null
 scope:
     type: system
@@ -18,8 +18,8 @@ repo:
     commit: 3cc5412aabf12d539f67fa1f7311047f6afc278052ebfe91d60ec8c05b6b6ee1
     working_tree_clean: true
 environment:
-    executed: [check, clippy, nextest, doctests, rustdoc, cargo-hack, cargo-tree, metadata, deny-bans-licenses-sources, consumer-probe, locale-check, compose-integration, neon, turso-sync, MSRV, coverage]
-    not_run: [release-benchmarks, race-detector, advisory-scan, secret-scan]
+    executed: [check, clippy, nextest, doctests, rustdoc, cargo-hack, cargo-tree, metadata, deny-bans-licenses-sources, consumer-probe, locale-check, compose-integration, neon, turso-sync, MSRV, coverage, release-benchmarks]
+    not_run: [race-detector, advisory-scan, secret-scan]
 baseline:
     build: pass
     tests: pass
@@ -30,13 +30,13 @@ baseline:
 findings:
     total: 5
     by_severity: { critical: 0, high: 0, medium: 2, low: 3, info: 0 }
-    by_status: { open: 5, fixed: 0, deferred: 0, wont_fix: 0, false_positive: 0 }
+    by_status: { open: 1, fixed: 4, deferred: 0, wont_fix: 0, false_positive: 0 }
     verified: 5
     unverified: 0
 cleanup_candidates: 0
 optimization_opportunities: 0
 open_questions: 0
-tests_added: 0
+tests_added: 6
 standards: [Rust API Guidelines, CycloneDX, OpenSSF, SLSA]
 generated_by: maintainer-audit
 ---
@@ -49,9 +49,11 @@ The local Rust gates, seven Compose recipes, local Turso sync and live Neon chec
 
 Start with the CI selectors. An example-only change can receive a successful Rust result without running the workspace gate. Next verify that the actual release packages can start. No broken release or incorrect SQL was demonstrated. No repair was applied.
 
-[Component inventory](audit-00002-maintainer-baseline.cdx.json) · [Issue rollup](../issues/issue-00016-maintainer-baseline.md) · [Pending repair plan](../plans/plan-00025-maintainer-checks.md)
+[Component inventory](audit-00002-maintainer-baseline.cdx.json) · [Issue rollup](../issues/issue-00016-maintainer-baseline.md) · [Repair plan](../plans/plan-00025-maintainer-checks.md)
 
 ## Findings
+
+**Update, 2026-12-31:** M1, M3, M4 and M5 are fixed, and M2 waits for the first hosted image build. The section "Plan-00025 execution follow-ups" at the end has the evidence. The text below is the baseline as it was found.
 
 All five are open with high confidence in the observed behavior. Severity reflects impact, not implementation cost. Verification means a local probe or a comparison of the named tracked inputs, not a hosted CI run.
 
@@ -190,7 +192,7 @@ Final function coverage: 4,527/4,981 (90.89%). Region coverage: 35,904/39,218 (9
 
 The largest remaining gaps are `crates/kiseri/src/operation_node/operation_node_visitor.rs:27` (373 uncovered lines) and `operation_node_transformer.rs:27` (232). Prioritize traversal and transformation contract tests over maximizing the percentage. A line gap alone is not a defect.
 
-**Measurement limits.** The first combined run exceeded 420 seconds. Its partial profiles were set aside. Instrumented test binaries then ran grouped by package, separating direct and pooled PostgreSQL and isolating raw profiles per group. A four-thread Turso sync group exceeded 115 seconds with `a_pull_waits_for_an_open_write_to_finish` still running. The isolated case passed in 0.77 seconds and the other five passed serially. This does not establish the cause of either timeout. HTML generation also warned `3 functions have mismatched data`. Treat this as a provisional baseline, not a CI threshold. See [measurement follow-up](../issues/issue-00017-coverage-reproducibility.md).
+**Measurement limits.** The first combined run exceeded 420 seconds. Its partial profiles were set aside. Instrumented test binaries then ran grouped by package, separating direct and pooled PostgreSQL and isolating raw profiles per group. A four-thread Turso sync group exceeded 115 seconds with `a_pull_waits_for_an_open_write_to_finish` still running. The isolated case passed in 0.77 seconds and the other five passed serially. This does not establish the cause of either timeout. HTML generation also warned `3 functions have mismatched data`. Treat this as a provisional baseline, not a CI threshold. See [measurement follow-up](../archive/issue-00017-coverage-reproducibility.md).
 
 ## Dependencies and defensive controls
 
@@ -485,3 +487,9 @@ Coverage of `cargo llvm-cov -p kiseri --all-features --locked`, the same source 
 These core figures use the core tests alone, so compare them with each other and not with the 89.93% above, where the driver suites also ran.
 
 Left uncovered on purpose: a raw root statement, which has no builder that compiles it (the executor tests run one); `explain`, end modifiers and other optional fields that the statements do not set; and leaf methods with an empty body.
+
+### Final gate, 2026-12-31
+
+`just verify` on `ab996a2` exited 0: format, check, Clippy with warnings denied, tests, doctests, documentation and the full `cargo deny check`, advisories included. Pull request 113 ran every database suite on the parent product tree with no failure, and its gate job ran the new example step. No driver, executor or migrator source changed in this plan, so the local database suites were not run again beyond the coverage groups.
+
+Outstanding, by name: the hosted image check (M2), the lost wakeup ([issue-00018](../issues/issue-00018-turso-lost-wakeup.md)), a local test of `verify-ca` and `verify-full`, and signed attestations for the archives. The race detector and a secret scan were not run. No sign-off for production or 1.0 follows from this record.

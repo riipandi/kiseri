@@ -1,7 +1,7 @@
 ---
 status: in-progress
 created: 2026-12-31T06:25:54+07:00
-updated: 2027-01-01T00:33:56+07:00
+updated: 2027-01-01T00:39:05+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -21,7 +21,7 @@ phases:
       note: M3 resolved; 34 direct packages decided, libsql 0.10.1 and turso pre.13 to investigate
     - id: 5
       title: Exercise traversal and transformation contracts
-      status: committed
+      status: committed (ab996a2)
       note: 27 statements, six contracts, four mutations caught; core tests alone 88.40% to 93.44%
     - id: 6
       title: Diagnose discarded SELECT queries
@@ -45,15 +45,15 @@ phases:
       note: M4 resolved; locales match; repeat the sweep if phase 5 changes guidance
     - id: 11
       title: Validate and hand over the results
-      status: pending
-      note: Close only verified items
+      status: done
+      note: just verify green on ab996a2; handover-00026 written; plan stays open for phase 9
 ---
 
 # Maintainer improvements after the v0.10.0 baseline
 
 ## Objective and handoff
 
-Give the next agent a reproducible way to improve verification, API diagnostics and distribution without changing SQL or redesigning the drivers. Work on `feat/maintainer-audit`. Read [audit-00002](../audit/audit-00002-maintainer-baseline.md), [issue-00016](../issues/issue-00016-maintainer-baseline.md) and [issue-00017](../issues/issue-00017-coverage-reproducibility.md) first. C1 and C2 below refer to the first and second items of issue-00017. This revision replaces the earlier six-phase numbering; no phase had started.
+Give the next agent a reproducible way to improve verification, API diagnostics and distribution without changing SQL or redesigning the drivers. Work on `feat/maintainer-audit`. Read [audit-00002](../audit/audit-00002-maintainer-baseline.md), [issue-00016](../issues/issue-00016-maintainer-baseline.md) and [issue-00017](../archive/issue-00017-coverage-reproducibility.md) first. C1 and C2 below refer to the first and second items of issue-00017. This revision replaces the earlier six-phase numbering; no phase had started.
 
 **Decision record, 2026-12-31:** the owner accepted the recommendations and reserved execution for another agent in a later session. Design choices are settled. No phase is authorized in the planning session. The next agent must receive the phase range before editing. Do not ask again about settled choices unless new evidence changes the cost or scope.
 
