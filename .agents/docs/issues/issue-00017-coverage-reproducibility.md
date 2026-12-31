@@ -1,7 +1,7 @@
 ---
-status: open
+status: resolved
 created: 2026-12-31T18:11:21+07:00
-updated: 2026-12-31T18:54:30+07:00
+updated: 2026-12-31T20:44:08+07:00
 summary: "Reconcile instrumented Turso sync timing and LLVM data before enforcing a coverage threshold."
 count: 2
 ---
@@ -19,7 +19,7 @@ The instrumented all-feature sync binary with four threads exceeded a 115-second
 
 ## Reconcile LLVM function records
 
-- status: open
+- status: resolved (2026-12-31, plan-00025 phase 2: two comparable exports, the three records belong to the registry crate `clickhouse`)
   area: coverage tooling
 
 HTML export reported `3 functions have mismatched data` after combining profiles on macOS ARM64. The compiler was Rust 1.100.0 and LLVM tools came from stable Rust 1.101.0, both LLVM 23. This is not proof of the cause. Regenerate in a fresh target with matching `llvm-tools-preview`, keep only the exact instrumented binaries and successful profiles, and compare JSON and HTML denominators. Require a warning-free export or explicitly bound the affected records before setting thresholds.

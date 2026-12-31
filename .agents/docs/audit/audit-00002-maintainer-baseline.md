@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2026-12-31T20:06:34+07:00
+updated_at: 2026-12-31T20:44:08+07:00
 completed_at: null
 scope:
     type: system
@@ -433,3 +433,26 @@ Promotion order now: `publish`, and through it the tap push, and `crates` need `
 ### M4. Workspace map and documentation sweep, 2026-12-31
 
 `Cargo.toml:3` and `cargo metadata --no-deps --locked` agree on 28 members, 12 crates and 16 examples, and `shape.md` now names both globs. The CI and release descriptions in `shape.md` changed with their workflows. `CONTRIBUTING.md` says which example CI runs. The query builder page in both languages and the release notes changed with M5. The homepage, the comparison page and `README.md` make no claim that these phases affect. No Rust snippet was added to the site. The locale check passed.
+
+### C2. Reproducible coverage, 2026-12-31
+
+Revision `98f2014`, Apple M2 Pro. rustc 1.100.0 and `llvm-tools-preview` 23.1.5 of the same 1.100.0 toolchain, installed in a separate `RUSTUP_HOME`; `cargo-llvm-cov` 0.8.7. Two full measurements, each in an empty target directory of about 8 GiB.
+
+| Measure | Run 1 | Run 2 |
+| --- | --- | --- |
+| Default selection | 2,103 passed | 2,103 passed |
+| Compose groups (Postgres 312, PgBouncer 103, MySQL 143, MariaDB 130, SQL Server 147, ClickHouse 139, libSQL 132) | 1,106 passed | 1,106 passed, Postgres on its second attempt |
+| Turso sync group | 6 passed | 6 passed |
+| Files and mapped lines | 207 files, 31,473 lines | same files, same mapped segments |
+| Lines, combined | 29,182 (92.72%) | 29,182 (92.72%) |
+| Lines without the conformance crate, the primary figure | 25,911 / 28,175 (91.96%) | same |
+| Functions without conformance | 4,035 / 4,482 (90.03%) | same |
+| Regions without conformance | 31,134 / 34,389 (90.53%) | 31,135 |
+
+The default selection alone gave 26,076 lines (82.85%), 23,108 without conformance. Line figures per crate equal the table of the first measurement. The one-region difference comes from two timing branches: `kiseri-sqlite/src/driver.rs:471` ran only in run 1 and `worker.rs:186` only in run 2.
+
+**The mismatch warning is explained.** Matching tools did not remove it, so the tool version was not the cause. `llvm-cov report -dump` names the three records: `InsertState::is_not_started`, `ChunkSender::try_send` and `InsertFormatted::try_send`, all in the registry crate `clickhouse` with hash `0x0`. That crate is outside the reported files, so no reported figure depends on them. The JSON export prints no warning, the HTML export does.
+
+**One failure.** In run 2 the first Postgres attempt failed `tokio_runtime::conformance::ignore_query_lets_the_statement_finish` and took 126 seconds instead of 37. An LLVM export ran on the host at the same time. Its profiles were discarded and the whole group passed again. The case then passed 40 times alone and five times in the full suite. The failure text was not kept, so host load is only the likely cause.
+
+Against the planning targets: above the minimum for the workspace (90), every driver (90), the CLI (90), macros (85), functions (85) and regions (85). Core is just below its 90, at 89.93%. These targets stay report-only; no CI check was added.
