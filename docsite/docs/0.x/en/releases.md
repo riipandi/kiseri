@@ -12,11 +12,22 @@ There is no backward compatibility before 1.0. A release that changes the API ra
 
 ## Unreleased
 
+## v0.11.0
+
+_Jan 1, 2027_
+
+Kiseri now warns when you build a SELECT query and discard it without using it. The Turso driver also keeps a wake notification that could previously be lost while waiting for the engine.
+
+**Highlights**
+
+- Catch a discarded SELECT at compile time: [Query builder](/guide/query-builder).
+- Keep Turso's worker from losing a wake notification while it waits: [Turso driver](/guide/drivers/official/turso).
+
 **Query builder**
 
 - Breaking: warn (`unused_must_use`) when a select is built and dropped without being run or compiled. A crate that denies warnings stops compiling at that line: call `execute()` or `compile()`, or write `let _ =` to drop the query on purpose. The SQL does not change. ([#113](https://github.com/riipandi/kiseri/pull/113))
 
-**Drivers**
+**Turso**
 
 - Fix a wait in the Turso driver's worker thread that could miss its wake and never end. No statement was seen to hang; the same wait did hang the project's sync tests. ([#114](https://github.com/riipandi/kiseri/pull/114))
 
