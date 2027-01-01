@@ -2,7 +2,7 @@
 title: "Audit: Kiseri maintainer baseline"
 status: draft
 created_at: 2026-12-31T06:20:51+07:00
-updated_at: 2027-01-01T02:04:14+07:00
+updated_at: 2027-01-01T16:42:22+07:00
 completed_at: null
 scope:
     type: system
@@ -30,7 +30,7 @@ baseline:
 findings:
     total: 5
     by_severity: { critical: 0, high: 0, medium: 2, low: 3, info: 0 }
-    by_status: { open: 1, fixed: 4, deferred: 0, wont_fix: 0, false_positive: 0 }
+    by_status: { open: 0, fixed: 5, deferred: 0, wont_fix: 0, false_positive: 0 }
     verified: 5
     unverified: 0
 cleanup_candidates: 0
@@ -49,7 +49,7 @@ The local Rust gates, seven Compose recipes, local Turso sync and live Neon chec
 
 Start with the CI selectors. An example-only change can receive a successful Rust result without running the workspace gate. Next verify that the actual release packages can start. No broken release or incorrect SQL was demonstrated. No repair was applied.
 
-[Component inventory](audit-00002-maintainer-baseline.cdx.json) · [Issue rollup](../issues/issue-00016-maintainer-baseline.md) · [Repair plan](../plans/plan-00025-maintainer-checks.md)
+[Component inventory](audit-00002-maintainer-baseline.cdx.json) · [Issue rollup](../archive/issue-00016-maintainer-baseline.md) · [Repair plan](../archive/plan-00025-maintainer-checks.md)
 
 ## Findings
 
@@ -506,3 +506,7 @@ The owner chose to close the local TLS gap first. `crates/kiseri-cli/tests/postg
 | Signed by another authority, or no `sslrootcert` | refused | refused |
 
 In each refusal the client sent nothing inside the connection, so no user name or password left it. Three mutations of `tls.rs` (no host check in `verify-full`, any error accepted in `verify-ca`, `sslrootcert` ignored) each failed a test. No defect was found. The tests ran with OpenSSL 4.1 and LibreSSL 3.3; the certificate commands also ran on OpenSSL 3.0.
+
+### M2 closeout, 2027-01-01
+
+At release tag `v0.11.0` (`da5a714`), [run 53116656608](https://github.com/riipandi/kiseri/actions/runs/53116656608) passed the entrypoint version check on `linux/amd64` and `linux/arm64`, then promoted the manifest. The registry lists both platforms; `0.11.0`, `0.11` and `latest` resolve to the same digest. The earlier formula rehearsal passed on both macOS targets. Neither check depends on signed archive attestations, which remain separate work.
