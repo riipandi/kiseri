@@ -95,7 +95,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install cargo-nextest and cargo-deny
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-nextest,cargo-deny
 
@@ -147,7 +147,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install cargo-hack
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-hack
 
@@ -223,7 +223,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-semver-checks
 
@@ -316,7 +316,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install just
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: just
 
@@ -571,7 +571,7 @@ jobs:
         uses: ./.github/actions/setup-sdk-rust
 
       - name: Install just
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: just
 
