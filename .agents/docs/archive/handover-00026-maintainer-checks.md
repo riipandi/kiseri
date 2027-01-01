@@ -1,10 +1,10 @@
 ---
-status: partial
+status: done
 created: 2027-01-01T00:39:05+07:00
 plan: plan-00025-maintainer-checks
 ---
 
-# Handover: maintainer checks landed, the hosted image check is left
+# Handover: maintainer checks shipped and the hosted image check passed
 
 ## What this session did
 
@@ -28,13 +28,13 @@ Ledger moves: issue-00017 resolved and archived, issue-00018 filed, four of the 
 
 ## What stayed open
 
-- **M2, issue-00016.** `docker.yml` always pushes to GHCR, so the image check first runs hosted at the next release. Then set the item to resolved, phase 9 to done, and archive the plan.
-- **issue-00018.** Fixed on `fix/turso-lost-wakeup`, stacked on this branch. Merge it after PR #113.
-- **Verified TLS.** Tests for `verify-ca` and `verify-full` are on `test/cli-verified-tls`, stacked on the wake fix.
+- **M2, issue-00016.** Resolved: [v0.11.0 image workflow](https://github.com/riipandi/kiseri/actions/runs/53116656608) ran both native images before promotion.
+- **issue-00018.** Fixed in PR #114 (`95274b2`), merged after PR #113.
+- **Verified TLS.** The private CA tests merged in PR #115 (`ef7ffd9`).
 - **Owner decision, no issue yet.** Attestations for the archives.
-- **Next release is v0.11.0**, because the dropped-select warning breaks crates that deny warnings.
+- **Released as v0.11.0**, because the dropped-select warning breaks crates that deny warnings.
 
-Next step: review and merge PR #113. Check the tree with `just verify`; rehearse the formula with `gh workflow run release.yml --ref <branch>`, which publishes nothing.
+PRs #113, #114 and #115 are merged. To check a future branch, run `just verify`; rehearse the formula with `gh workflow run release.yml --ref <branch>`, which publishes nothing.
 
 ## The trap
 

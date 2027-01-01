@@ -1,14 +1,14 @@
 ---
-status: open
+status: resolved
 created: 2026-12-31T06:25:54+07:00
-updated: 2027-01-01T00:33:56+07:00
-summary: "Four of five items resolved by plan-00025. The packaged CLI checks landed and wait for the first hosted image build."
+updated: 2027-01-01T16:42:22+07:00
+summary: "All five items resolved by plan-00025; both hosted image checks passed for v0.11.0."
 count: 5
 ---
 
 # Maintainer baseline follow-up
 
-Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-baseline.md). Repair sequence: [plan-00025](../plans/plan-00025-maintainer-checks.md).
+Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-baseline.md). Repair sequence: [plan-00025](../archive/plan-00025-maintainer-checks.md).
 
 ## M1. Select examples in Rust CI
 
@@ -19,7 +19,7 @@ Evidence and acceptance checks: [audit-00002](../audit/audit-00002-maintainer-ba
 
 ## M2. Exercise the packaged CLI before promotion
 
-- status: considering (trigger: the next release; the formula check passed on both macOS runners in manual run 52970231975 on 2026-12-31, and the image check passed locally on arm64. Resolve when `docker.yml` passes on both platforms)
+- status: resolved (2027-01-01: hosted image checks passed on linux/amd64 and linux/arm64 in run 53116656608; both macOS formula checks passed in run 52970231975)
   area: release
 
 `.github/workflows/docker.yml:109-120,174-179` builds and inspects image metadata without invoking the entrypoint. `.github/workflows/release.yml:185` checks formula syntax, not installation. Test the actual packaged commands before promotion.

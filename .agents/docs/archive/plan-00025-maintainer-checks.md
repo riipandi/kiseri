@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 created: 2026-12-31T06:25:54+07:00
-updated: 2027-01-01T00:39:05+07:00
+updated: 2027-01-01T16:42:22+07:00
 phases:
     - id: 1
       title: Isolate Turso sync timing
@@ -37,8 +37,8 @@ phases:
       note: Five measured runs, memory, size and a 15-minute run recorded; single host, no budget set
     - id: 9
       title: Test packaged CLI artifacts before promotion
-      status: partially-done (6eaeaca; formula passed on both hosted macOS runners, hosted image check waits for the next release)
-      note: M2 stays open until docker.yml runs
+      status: done
+      note: M2 resolved; native images verified before manifest promotion in run 53116656608
     - id: 10
       title: Synchronize maintainer and user documentation
       status: committed (98f2014)
@@ -46,18 +46,20 @@ phases:
     - id: 11
       title: Validate and hand over the results
       status: done
-      note: just verify green on ab996a2; handover-00026 written; plan stays open for phase 9
+      note: just verify green on ab996a2; handover-00026 written; phase 9 verified on v0.11.0
 ---
 
 # Maintainer improvements after the v0.10.0 baseline
 
 ## Objective and handoff
 
-Give the next agent a reproducible way to improve verification, API diagnostics and distribution without changing SQL or redesigning the drivers. Work on `feat/maintainer-audit`. Read [audit-00002](../audit/audit-00002-maintainer-baseline.md), [issue-00016](../issues/issue-00016-maintainer-baseline.md) and [issue-00017](../archive/issue-00017-coverage-reproducibility.md) first. C1 and C2 below refer to the first and second items of issue-00017. This revision replaces the earlier six-phase numbering; no phase had started.
+Give the next agent a reproducible way to improve verification, API diagnostics and distribution without changing SQL or redesigning the drivers. Work on `feat/maintainer-audit`. Read [audit-00002](../audit/audit-00002-maintainer-baseline.md), [issue-00016](../archive/issue-00016-maintainer-baseline.md) and [issue-00017](../archive/issue-00017-coverage-reproducibility.md) first. C1 and C2 below refer to the first and second items of issue-00017. This revision replaces the earlier six-phase numbering; no phase had started.
 
 **Decision record, 2026-12-31:** the owner accepted the recommendations and reserved execution for another agent in a later session. Design choices are settled. No phase is authorized in the planning session. The next agent must receive the phase range before editing. Do not ask again about settled choices unless new evidence changes the cost or scope.
 
 **Execution grant, 2026-12-31:** the owner authorized phases 1 through 11 with their commits and pushes. Merge, publication, tags and releases stay excluded.
+
+**Closeout, 2027-01-01:** Hosted image smoke checks passed on both platforms before manifest promotion in [run 53116656608](https://github.com/riipandi/kiseri/actions/runs/53116656608). The earlier manual workflow passed both Homebrew install checks. See [audit-00002](../audit/audit-00002-maintainer-baseline.md).
 
 ## Current state
 

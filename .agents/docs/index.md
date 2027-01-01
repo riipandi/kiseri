@@ -1,6 +1,6 @@
 # Agents Documentation Index
 
-updated: 2027-01-01T00:39:05+07:00
+updated: 2027-01-01T16:42:22+07:00
 
 Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), then the core documents below.
 
@@ -60,8 +60,8 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `audit/audit-00002-maintainer-baseline.md` | Maintainer baseline on `3cc5412`, with `audit/audit-00002-maintainer-baseline.cdx.json` for declared inputs. |
 | `archive/issue-00018-turso-lost-wakeup.md` | resolved (2026-12-31): a `block_on` on the bare park token could miss its wake; the Turso worker and its test helper now keep a flag. |
 | `archive/issue-00017-coverage-reproducibility.md` | Resolved: the LLVM warning comes from a registry crate, the sync timeout is explained in issue-00018. |
-| `issues/issue-00016-maintainer-baseline.md` | Four of five items resolved; the image check (M2) waits for the first hosted image build. |
-| `plans/plan-00025-maintainer-checks.md` | In progress on `feat/maintainer-audit`: all phases landed; the hosted image check of phase 9 waits for the next release; covering sync timing, coverage, CI, dependencies, core contracts, diagnostics, performance, packaging and handover. |
+| `archive/issue-00016-maintainer-baseline.md` | Resolved: all five follow-ups verified, including the first hosted image build at v0.11.0. |
+| `archive/plan-00025-maintainer-checks.md` | Done: all phases verified; v0.11.0 passed both native image checks before promotion. |
 | `audit/audit-00001-whole-system.md` | approved (2026-12-29): whole-system audit of every crate on `f8437d5`; 0 critical, 0 high, 3 medium, 5 low, 2 info. |
 | `archive/plan-00024-whole-system-audit-repairs.md` | done (2026-12-29, PR #111, final validation green): F-01 to F-10 of the whole-system audit; MySQL text-protocol second statement refused, URL parameter values omitted from errors, DDL immediates, fragment password masked, rollback confirmed, migration folders confined, JSON array locations gated. |
 | `archive/plan-00023-flaky-test-harness.md` | done (2026-12-25, PR #103, no release): two false test failures, issue-00008 (the example runner is built once per nextest run) and issue-00013 (a 60 s deadline); test code only. |
@@ -81,7 +81,7 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `issues/issue-00012-duckdb-linker-warnings-on-macos.md` | considering (2026-12-22; plan-00019): on macOS the linker warns that it cannot open an object of `libduckdb_static_extension_autoregister.a` for every crate that links `libduckdb-sys`; the build and tests pass, so it is parked until it hides a failure, shows on CI, or a `duckdb` upgrade. |
 | `issues/issue-00011-mysql-async-ignores-verify-identity.md` | considering (2026-12-21; plan-00018 phase 22): `mysql_async` 0.37.1 does not honour `verify_identity=false` on `rustls` 0.23, so MySQL and MariaDB have no `verify-ca`; shipped as is and documented (C6); fixed upstream on 2026-09-21 (pull request 408), unlocks with the first `mysql_async` release after 0.37.1. |
 | `archive/issue-00010-cli-postgres-tls-has-no-private-ca.md` | resolved (2026-12-21; plan-00018 phase 22, `9b43347`): the CLI's private root CA through `sslrootcert` and Postgres `verify-ca`; the MySQL `verify-ca` item moved to issue-00011. |
-| `handover/handover-00026-maintainer-checks.md` | partial (plan-00025, PR #113): what landed, the hosted image check that is left, and the traps of the measurements. |
+| `archive/handover-00026-maintainer-checks.md` | Done: maintainer checks shipped in v0.11.0; remaining work is outside the plan. |
 | `handover/handover-00025-whole-system-audit-repairs.md` | done (plan-00024, PR #111): the eight phases landed and the final validation matrix is green. Merging PR #111 waits for the owner. |
 | `archive/handover-00024-flaky-test-harness.md` | done (plan-00023, PR #103): the two test fixes, the macOS trap, and what to check when `libsql` and `mysql_async` release. |
 | `archive/handover-00023-clickhouse-driver.md` | done (plan-00022 phases 1 to 9; v0.9.0 released 2026-12-24, PR #100 and #101): what each phase landed with its commit, the traps (the insert path, a lock table a killed run leaves, 26.3 against 26.8), the validation, and the open threads. |
