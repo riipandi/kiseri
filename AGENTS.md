@@ -81,6 +81,7 @@ A skill advises; this file and `.agents/docs/` win. Project skills live in `.age
 - `rebase`: sync the current branch onto the default branch, keeping uncommitted work without a stash.
 - `ship`: commit, push, PR, merge, and, when the merged work warrants it, the release (the tag triggers the archives, the Homebrew tap, the crates.io publish, and the GHCR image).
 - `triage-issue`: resolve a GitHub issue (number, URL, or search), verify it against the tree, decide the outcome, and plan or fix it with `Closes #N`.
+- `explain`: answer a person's question about the project from its files; read-only.
 - `clarity`: human prose (commit and PR text, docs, rustdoc).
 
 ## Git
