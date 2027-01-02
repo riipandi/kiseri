@@ -136,3 +136,4 @@ Agent-only documentation. Start at the repo root `AGENTS.md` (workflow rules), t
 | `rebase` | Sync the branch onto the default branch without a stash. |
 | `ship` | Commit, push, PR, merge, release, and the crates.io publish. |
 | `triage-issue` | Turn a GitHub issue into verified, classified work. |
+| `explain` | Answer a person's question about the project from its own files; read-only. |

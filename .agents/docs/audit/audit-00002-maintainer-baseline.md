@@ -53,7 +53,7 @@ Start with the CI selectors. An example-only change can receive a successful Rus
 
 ## Findings
 
-**Update, 2026-12-31:** M1, M3, M4 and M5 are fixed, and M2 waits for the first hosted image build. The section "Plan-00025 execution follow-ups" at the end has the evidence. The text below is the baseline as it was found.
+**Update, 2026-12-31:** M1, M3, M4 and M5 are fixed. M2 was closed on 2027-01-01, after the first hosted image build. The section "Plan-00025 execution follow-ups" at the end has the evidence. The text below is the baseline as it was found.
 
 All five are open with high confidence in the observed behavior. Severity reflects impact, not implementation cost. Verification means a local probe or a comparison of the named tracked inputs, not a hosted CI run.
 
